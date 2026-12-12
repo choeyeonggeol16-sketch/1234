@@ -1,11 +1,11 @@
 package l1j.server.server.model.character.skill;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
 
-import static l1j.server.server.model.character.skill.L1SkillId.*;
+import static l1j.server.server.model.character.skill.CSkillId.*;
 
 /** Resolves the first movement-speed tier using the existing skill timers. */
 public final class MovementSpeedEffects {
@@ -15,21 +15,21 @@ public final class MovementSpeedEffects {
 
     private MovementSpeedEffects() {}
 
-    public static int activeSlow(L1Character target, int except) {
+    public static int activeSlow(CCreature target, int except) {
         if (except != SLOW && target.hasSkillEffect(SLOW)) return SLOW;
         if (except != MOB_SLOW_1 && target.hasSkillEffect(MOB_SLOW_1)) return MOB_SLOW_1;
         if (except != MOB_SLOW_18 && target.hasSkillEffect(MOB_SLOW_18)) return MOB_SLOW_18;
         return 0;
     }
 
-    public static int activeHaste(L1Character target, int except) {
+    public static int activeHaste(CCreature target, int except) {
         if (except != HASTE && target.hasSkillEffect(HASTE)) return HASTE;
         if (except != GREATER_HASTE && target.hasSkillEffect(GREATER_HASTE)) return GREATER_HASTE;
         if (except != STATUS_HASTE && target.hasSkillEffect(STATUS_HASTE)) return STATUS_HASTE;
         return 0;
     }
 
-    public static boolean appliedOnCast(L1Character target, int skillId) {
+    public static boolean appliedOnCast(CCreature target, int skillId) {
         return switch (skillId) {
             case SLOW, MOB_SLOW_1, MOB_SLOW_18 -> target.getMoveSpeed() == SLOWED;
             case HASTE, GREATER_HASTE -> target.getMoveSpeed() == HASTED && !hasEquippedHaste(target);
@@ -37,19 +37,19 @@ public final class MovementSpeedEffects {
         };
     }
 
-    public static void endSlow(L1Character target, int skillId) {
+    public static void endSlow(CCreature target, int skillId) {
         if (target.getMoveSpeed() != SLOWED || activeSlow(target, skillId) != 0) return;
 
         // Independent haste sources can outlive the final slow timer. Do not
         // erase them by forcing normal speed as the slow effect disappears.
         final int haste = activeHaste(target, 0);
         final boolean equipped = hasEquippedHaste(target);
-        final boolean npcBerserk = target instanceof L1NpcInstance
+        final boolean npcBerserk = target instanceof CNPC
                 && target.hasSkillEffect(MOB_BERSERKERS);
         if (haste != 0 || equipped || npcBerserk) {
             target.setMoveSpeed(HASTED);
             if (target.getId() != 0) {
-                if (target instanceof L1PcInstance pc) {
+                if (target instanceof User pc) {
                     final int duration = haste == 0 ? 0
                             : Math.max(0, pc.getSkillEffectTimeSec(haste));
                     SC_SkillHaste.send(pc, pc.getId(), HASTED, duration);
@@ -61,10 +61,10 @@ public final class MovementSpeedEffects {
         reset(target, true);
     }
 
-    public static void endHaste(L1Character target, int skillId) {
+    public static void endHaste(CCreature target, int skillId) {
         if (target.getMoveSpeed() != HASTED || hasEquippedHaste(target)
                 || activeHaste(target, skillId) != 0) return;
-        if (target instanceof L1NpcInstance && skillId != MOB_BERSERKERS && target.hasSkillEffect(MOB_BERSERKERS))
+        if (target instanceof CNPC && skillId != MOB_BERSERKERS && target.hasSkillEffect(MOB_BERSERKERS))
             return;
 
         // Match endSlow: a surviving independent slow timer wins once the
@@ -73,7 +73,7 @@ public final class MovementSpeedEffects {
         if (slow != 0) {
             target.setMoveSpeed(SLOWED);
             if (target.getId() != 0) {
-                if (target instanceof L1PcInstance pc) {
+                if (target instanceof User pc) {
                     SC_SkillHaste.send(pc, pc.getId(), SLOWED,
                             Math.max(0, pc.getSkillEffectTimeSec(slow)));
                 }
@@ -85,7 +85,7 @@ public final class MovementSpeedEffects {
         reset(target, true);
     }
 
-    public static boolean cancelSlowWithPotion(L1PcInstance pc) {
+    public static boolean cancelSlowWithPotion(User pc) {
         final int slow = activeSlow(pc, 0);
         if (slow == 0) return false;
         pc.killSkillEffectTimer(slow);
@@ -93,14 +93,14 @@ public final class MovementSpeedEffects {
         return true;
     }
 
-    private static boolean hasEquippedHaste(L1Character target) {
-        return target instanceof L1PcInstance pc && pc.getHasteItemEquipped() > 0;
+    private static boolean hasEquippedHaste(CCreature target) {
+        return target instanceof User pc && pc.getHasteItemEquipped() > 0;
     }
 
-    private static void reset(L1Character target, boolean broadcastNpc) {
+    private static void reset(CCreature target, boolean broadcastNpc) {
         target.setMoveSpeed(NORMAL);
         if (target.getId() == 0) return;
-        if (target instanceof L1PcInstance pc) {
+        if (target instanceof User pc) {
             SC_SkillHaste.send(pc, pc.getId(), NORMAL, 0);
             SC_SkillHaste.broadcastFast(pc, pc.getId(), NORMAL, 0);
         } else if (broadcastNpc) {

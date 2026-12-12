@@ -8,9 +8,9 @@ import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.world.cleanup.MapCleaner;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.shared.GameRandom;
@@ -21,8 +21,8 @@ public final class CIceCaveSpawn {
 
     private CIceCaveSpawn() {}
 
-    public static L1NpcInstance spawn(int x, int y, short mapId, int heading, int npcId, int radius) {
-        final L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
+    public static CNPC spawn(int x, int y, short mapId, int heading, int npcId, int radius) {
+        final CNPC npc = CObjectDB.CreateNPC(npcId);
         if (npc == null) throw new IllegalStateException("Missing ice-cave NPC template " + npcId);
         npc.setId(IdFactory.getInstance().nextId());
         npc.setMap(mapId);
@@ -61,7 +61,7 @@ public final class CIceCaveSpawn {
 
         CWorld.getInstance().storeAndEnterWorld(npc);
         npc.refreshLight();
-        npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE);
+        npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
         return npc;
     }
 
@@ -75,14 +75,14 @@ public final class CIceCaveSpawn {
         }
     }
 
-    public static void finish(L1Map map, int exitX, int exitY) {
+    public static void finish(CMap map, int exitX, int exitY) {
         final CWorld world = CWorld.getInstance();
         for (CWorldObject object : world.snapshotZoneOccupants(map)) {
             if (object.getMap() != map) continue;
             try {
-                if (object instanceof L1PcInstance pc) {
+                if (object instanceof User pc) {
                     pc.TeleportToLocation(exitX, exitY, 4, 5, 169, true, false);
-                } else if (object instanceof L1NpcInstance npc && !CInstantZoneManager.isPlayerCompanion(npc)) {
+                } else if (object instanceof CNPC npc && !CInstantZoneManager.isPlayerCompanion(npc)) {
                     npc.deleteMe();
                 }
             } catch (RuntimeException failure) {

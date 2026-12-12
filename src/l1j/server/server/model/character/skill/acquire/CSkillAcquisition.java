@@ -5,18 +5,18 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
 import l1j.server.server.model.network.core.sc.packet.SC_HorunOK;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 
 /** Player-side permanent acquisition. The existing inventory receipt owns cost and publication. */
 public final class CSkillAcquisition {
@@ -28,8 +28,8 @@ public final class CSkillAcquisition {
         CSkillDB definitions = CSkillDB.getInstance();
         int[] levels = new int[30];
         for (int skillId : acquiredIds) {
-            if (L1SkillId.isRetiredPlayerActiveSkill(skillId)) continue;
-            L1Skills skill = definitions.getTemplate(skillId);
+            if (CSkillId.isRetiredPlayerActiveSkill(skillId)) continue;
+            CSkillData skill = definitions.getTemplate(skillId);
             if (skill == null || skill.getSkillLevel() < 1 || skill.getSkillLevel() > 29) continue;
             int slot = skillId == 234 ? skill.getSkillLevel() : skill.getSkillLevel() - 1;
             levels[slot] |= skill.getId();
@@ -37,15 +37,15 @@ public final class CSkillAcquisition {
         return levels;
     }
 
-    public static void publish(L1PcInstance pc, List<L1Skills> skills) {
+    public static void publish(User pc, List<CSkillData> skills) {
         if (skills.size() == 1) {
             pc.AcquireSkill(skills.getFirst().getSkillId());
         } else if (!skills.isEmpty()) {
-            pc.AcquireSkills(skills.stream().mapToInt(L1Skills::getSkillId).toArray());
+            pc.AcquireSkills(skills.stream().mapToInt(CSkillData::getSkillId).toArray());
         }
     }
 
-    public static void learnFromNpc(L1PcInstance pc, int selection, boolean exchange) {
+    public static void learnFromNpc(User pc, int selection, boolean exchange) {
         if (selection == 0 || pc.isItemTransferBusy()) return;
         CSkillDB definitions = CSkillDB.getInstance();
         int eligible = selection & definitions.acquireDB().npcLearnMask(pc.getType(), pc.getLevel(), exchange);
@@ -56,7 +56,7 @@ public final class CSkillAcquisition {
         }
         if (pending == 0) return;
 
-        try (L1InventoryTransaction tx = L1InventoryTransaction.beginCharacterStat(pc)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.beginCharacterStat(pc)) {
             int price = CSkillAcquireDB.npcPrice(pending, exchange);
             int learnedMask = pending;
             int notifications = 0;
@@ -66,13 +66,13 @@ public final class CSkillAcquisition {
                 // Higher tiers keep their existing free grant and there is no spell 24.
                 for (int remaining = pending & 255; remaining != 0; remaining &= remaining - 1) {
                     int bit = Integer.lowestOneBit(remaining);
-                    if (tx.debit(L1ItemId.PANS_LEATHER, price)) previous = Integer.numberOfTrailingZeros(bit) + 1;
+                    if (tx.debit(CItemId.PANS_LEATHER, price)) previous = Integer.numberOfTrailingZeros(bit) + 1;
                     else {
                         learnedMask &= ~bit;
                         notifications++;
                     }
                 }
-            } else if (!tx.debit(L1ItemId.ADENA, price)) {
+            } else if (!tx.debit(CItemId.ADENA, price)) {
                 SC_ServerMessage.send(pc, 189);
                 return;
             }
@@ -83,7 +83,7 @@ public final class CSkillAcquisition {
                 for (int i = 0; i < rejected; i++) SC_HorunOK.send(pc, lastTierOne);
                 return;
             }
-            List<L1Skills> skills = new ArrayList<>(Integer.bitCount(flags));
+            List<CSkillData> skills = new ArrayList<>(Integer.bitCount(flags));
             for (int remaining = flags; remaining != 0; remaining &= remaining - 1)
                 skills.add(definitions.getTemplate(Integer.numberOfTrailingZeros(remaining) + 1));
             tx.requireTables("character_skills");

@@ -6,10 +6,10 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 public final class CKnownObjectContainer {
     private static final CWorldObject[] NO_OBJECTS = new CWorldObject[0];
-    private static final L1PcInstance[] NO_PLAYERS = new L1PcInstance[0];
+    private static final User[] NO_PLAYERS = new User[0];
     private static final int INITIAL_CAPACITY = 16;
     private static final int PLAYER_INDEX_BUILD_COUNT = 16;
     private static final int MIN_RETAINED_PLAYER_CAPACITY = 16;
@@ -17,16 +17,16 @@ public final class CKnownObjectContainer {
     private int[] hashes;
     private CWorldObject[] table;
     private int[] playerPositions;
-    private L1PcInstance[] players;
+    private User[] players;
     private int count;
     private int playerCount;
     private boolean closed;
     private CWorldObject[] objectSnapshot = NO_OBJECTS;
-    private L1PcInstance[] playerSnapshot = NO_PLAYERS;
+    private User[] playerSnapshot = NO_PLAYERS;
     private boolean objectsDirty;
     private boolean playersDirty;
     private Set<CWorldObject> objectsView;
-    private Set<L1PcInstance> playersView;
+    private Set<User> playersView;
 
     // Shared by all characters: one scratch chain per thread, not per PC.
     private static final int MAX_RETAINED_SCAN = 2048;
@@ -34,7 +34,7 @@ public final class CKnownObjectContainer {
         @SuppressWarnings("unchecked")
         ArrayList<CWorldObject>[] objects = (ArrayList<CWorldObject>[]) new ArrayList<?>[4];
         @SuppressWarnings("unchecked")
-        ArrayList<L1PcInstance>[] players = (ArrayList<L1PcInstance>[]) new ArrayList<?>[4];
+        ArrayList<User>[] players = (ArrayList<User>[]) new ArrayList<?>[4];
         int objectDepth;
         int playerDepth;
     }
@@ -77,12 +77,12 @@ public final class CKnownObjectContainer {
         result.clear(); // No object references retained by a reused buffer.
     }
 
-    public List<L1PcInstance> borrowPlayers() {
+    public List<User> borrowPlayers() {
         final ScanScratch scratch = SCAN.get();
         final int depth = scratch.playerDepth;
         if (depth == scratch.players.length)
             scratch.players = Arrays.copyOf(scratch.players, depth << 1);
-        ArrayList<L1PcInstance> result = scratch.players[depth];
+        ArrayList<User> result = scratch.players[depth];
         if (result == null) scratch.players[depth] = result = new ArrayList<>(16);
         scratch.playerDepth = depth + 1;
         try {
@@ -99,7 +99,7 @@ public final class CKnownObjectContainer {
         }
     }
 
-    public static void releasePlayers(List<L1PcInstance> result) {
+    public static void releasePlayers(List<User> result) {
         final ScanScratch scratch = SCAN.get();
         final int depth = scratch.playerDepth - 1;
         if (depth < 0 || scratch.players[depth] != result)
@@ -160,9 +160,9 @@ public synchronized boolean add(CWorldObject obj) {
     ++count;
     objectSnapshot = NO_OBJECTS;
     objectsDirty = true;
-    if (obj instanceof L1PcInstance pc) {
+    if (obj instanceof User pc) {
         if (players == null) {
-            players = new L1PcInstance[4];
+            players = new User[4];
         } else if (playerCount == players.length) {
             players = Arrays.copyOf(players, players.length << 1);
         }
@@ -182,7 +182,7 @@ private void indexPlayers() {
     // The table may be large mostly because of NPCs or items.
     final int[] positions = new int[table.length];
     for (int i = 0; i < playerCount; i++) {
-        final L1PcInstance pc = players[i];
+        final User pc = players[i];
         positions[locate(pc, System.identityHashCode(pc))] = i + 1;
     }
     playerPositions = positions;
@@ -217,11 +217,11 @@ public synchronized boolean remove(CWorldObject obj) {
     if (closed || obj == null) return false;
     final int slot = locate(obj, System.identityHashCode(obj));
     if (slot < 0) return false;
-    final boolean removedPlayer = obj instanceof L1PcInstance;
+    final boolean removedPlayer = obj instanceof User;
     if (removedPlayer) {
         final int index = playerPositions == null ? findPlayer(obj) : playerPositions[slot] - 1;
         final int last = --playerCount;
-        final L1PcInstance swapped = players[last];
+        final User swapped = players[last];
         players[index] = swapped;
         players[last] = null;
         if (playerPositions != null) {
@@ -302,7 +302,7 @@ objectSnapshot = snapshot;
 objectsDirty = false;
 return snapshot;
 }
-public synchronized L1PcInstance[] playersSnapshot() {
+public synchronized User[] playersSnapshot() {
     if (!playersDirty) return playerSnapshot;
     playerSnapshot = playerCount == 0 ? NO_PLAYERS : Arrays.copyOf(players, playerCount);
     playersDirty = false;
@@ -312,7 +312,7 @@ public synchronized Set<CWorldObject> objectsView() {
     if (objectsView == null) objectsView = new View<>(false);
     return objectsView;
 }
-public synchronized Set<L1PcInstance> playersView() {
+public synchronized Set<User> playersView() {
     if (playersView == null) playersView = new View<>(true);
     return playersView;
 }
@@ -324,11 +324,11 @@ private final class View<T extends CWorldObject> extends AbstractSet<T> {
 @Override public int size() { return playersOnly ? playerSize() : CKnownObjectContainer.this.size(); }
 @Override public boolean contains(Object obj) {
     if (!(obj instanceof CWorldObject)) return false;
-    return (!playersOnly || obj instanceof L1PcInstance)
+    return (!playersOnly || obj instanceof User)
     && CKnownObjectContainer.this.contains((CWorldObject) obj);
 }
 @Override public boolean add(T obj) {
-    return (!playersOnly || obj instanceof L1PcInstance) && CKnownObjectContainer.this.add(obj);
+    return (!playersOnly || obj instanceof User) && CKnownObjectContainer.this.add(obj);
 }
 @Override public boolean remove(Object obj) {
     return contains(obj) && CKnownObjectContainer.this.remove((CWorldObject) obj);
@@ -338,7 +338,7 @@ private final class View<T extends CWorldObject> extends AbstractSet<T> {
         CKnownObjectContainer.this.clear();
         return;
     }
-for (L1PcInstance pc : playersSnapshot()) CKnownObjectContainer.this.remove(pc);
+for (User pc : playersSnapshot()) CKnownObjectContainer.this.remove(pc);
 }
 @Override public Iterator<T> iterator() {
     final CWorldObject[] snapshot = playersOnly ? playersSnapshot() : objectsSnapshot();

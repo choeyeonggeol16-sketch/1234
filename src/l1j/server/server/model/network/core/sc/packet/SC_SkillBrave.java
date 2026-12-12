@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -33,15 +33,15 @@ public static boolean send(CUserSocket client, int objectId, int mode, int time)
         }
     }
 
-    public static boolean send(L1Character target, int objectId, int mode, int time) {
-        return target instanceof L1PcInstance && send(((L1PcInstance) target).getNetConnection(), objectId, mode, time);
+    public static boolean send(CCreature target, int objectId, int mode, int time) {
+        return target instanceof User && send(((User) target).getNetConnection(), objectId, mode, time);
     }
 
-    public static void broadcast(L1Character anchor, int objectId, int mode, int time) {
+    public static void broadcast(CCreature anchor, int objectId, int mode, int time) {
         CSharedBroadcast.sendMovementSpeed(anchor, CSharedBroadcast.FORMAT_SKILLBRAVE, Opcodes.S_EMOTION, objectId, mode, time, false);
     }
 
-    public static void broadcastFast(L1Character anchor, int objectId, int mode, int time) {
+    public static void broadcastFast(CCreature anchor, int objectId, int mode, int time) {
         CSharedBroadcast.sendMovementSpeed(anchor, CSharedBroadcast.FORMAT_SKILLBRAVE, Opcodes.S_EMOTION, objectId, mode, time, true);
     }
 

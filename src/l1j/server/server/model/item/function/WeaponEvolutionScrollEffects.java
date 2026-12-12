@@ -7,8 +7,8 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.util.logging.Logger;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 
 
 
@@ -16,7 +16,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 
 
@@ -58,7 +58,7 @@ final class WeaponEvolutionScrollEffects {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private WeaponEvolutionScrollEffects() {}
 
-    static void 집행진화주문서(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+    static void 집행진화주문서(User pc, CItem scroll, CItem target,
             CEnchantOptionDB options) {
 		if (scroll == null || target == null || scroll == target
 				|| pc.getInventory().GetByServerID(scroll.getId()) != scroll
@@ -116,8 +116,8 @@ final class WeaponEvolutionScrollEffects {
 
 		// Preserve the original unsupported-target failure: spend one scroll.
 		// Unlike the old live removeItem(), it is durable before the notice.
-		try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-				User.CheckAndSetPendingUseETCItem(pc,
+		try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+				CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
 						l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
 			if (!tx.debit(scroll, 1)) return;
 			tx.onFailure(() -> SC_SystemMessage.send(pc, "진화 주문서 소모를 저장하지 못했습니다."));

@@ -4,9 +4,9 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import java.util.ArrayList;
 import java.util.List;
 
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -68,7 +68,7 @@ public final class SC_COMPANION_BUFF_NOTI extends ProtoPacket {
     // ── 구 send 2종 — 시그니처 동일 유지 ──
 
     /** 단일 버프 추가 통지 */
-    public static void send(L1PcInstance master, int spellId, int duration) {
+    public static void send(User master, int spellId, int duration) {
         if (master == null) return;
         List<Buff> notiWire_buffList = null;
 
@@ -86,7 +86,7 @@ public final class SC_COMPANION_BUFF_NOTI extends ProtoPacket {
     }
 
     /** 컴패니언 현재 버프 전체 통지 */
-    public static void send(L1PcInstance master, L1CompanionInstance companionInstance) {
+    public static void send(User master, CCompanion companionInstance) {
         if (master == null || companionInstance == null) return;
         List<Buff> notiWire_buffList = null;
         // The NPC owner can still be applying the effects admitted at summon.
@@ -94,7 +94,7 @@ public final class SC_COMPANION_BUFF_NOTI extends ProtoPacket {
         for (int i = 0; i < seconds.length; i++) {
             if (seconds[i] <= 0) continue;
             Buff buff = Buff.newInstance();
-            buff.set_spell_id(L1SkillId.COMPANION_BUFFS[i]);
+            buff.set_spell_id(CSkillId.COMPANION_BUFFS[i]);
             buff.set_duration(seconds[i]);
             if (notiWire_buffList == null) notiWire_buffList = new ArrayList<>();
             notiWire_buffList.add(buff);
@@ -128,7 +128,7 @@ public final class SC_COMPANION_BUFF_NOTI extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, List<Buff> _buffList) {
+    public static boolean sendFields(User recipient, List<Buff> _buffList) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _buffList);
     }
 
@@ -160,11 +160,11 @@ public final class SC_COMPANION_BUFF_NOTI extends ProtoPacket {
         return sendCtor(protoRecipient);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient) {
+    public static boolean sendNewInstance(User protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 }

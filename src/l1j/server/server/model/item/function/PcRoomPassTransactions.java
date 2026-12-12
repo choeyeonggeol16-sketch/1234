@@ -1,9 +1,9 @@
 package l1j.server.server.model.item.function;
 
 
-import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.L1SkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.L1SkillId.SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
+import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
+import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
@@ -34,10 +34,10 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -47,14 +47,14 @@ public final class PcRoomPassTransactions {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private PcRoomPassTransactions() {}
 
-	public static void 피씨방코인(L1PcInstance pc, int itemId, L1ItemInstance useItem, int day) {
+	public static void 피씨방코인(User pc, int itemId, CItem useItem, int day) {
         if (pc == null || useItem == null || useItem.getItemId() != itemId || day <= 0
                 || pc.PC방_버프 || pc.getInventory().GetByServerID(useItem.getId()) != useItem) return;
         final long now = System.currentTimeMillis();
         final Timestamp expiration = new Timestamp(now + 86400000L * day + 10000L);
         final String accountName = pc.getAccount().getName();
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                User.CheckAndSetPendingUseETCItem(pc,
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                         CacheD.accountOrderKey("pcroom:", pc.getId()))) {
             if (!tx.debit(useItem, 1)) return;
             tx.requireTables("accounts");

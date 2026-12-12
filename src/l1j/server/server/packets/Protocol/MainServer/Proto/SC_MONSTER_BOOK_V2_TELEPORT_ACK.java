@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -67,7 +67,7 @@ public final class SC_MONSTER_BOOK_V2_TELEPORT_ACK extends ProtoPacket {
         return p;
     }
 
-    public static void send(L1PcInstance pc, int deckIndex, int cardIndex, eResultCode resultCode) {
+    public static void send(User pc, int deckIndex, int cardIndex, eResultCode resultCode) {
         if (pc == null) return;
         SC_MONSTER_BOOK_V2_TELEPORT_ACK.sendNewInstance(pc, deckIndex, cardIndex, resultCode);
     }
@@ -97,7 +97,7 @@ public final class SC_MONSTER_BOOK_V2_TELEPORT_ACK extends ProtoPacket {
             if (_result != null) w.enumV(3, _result.toInt());
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _deckIndex, int _cardIndex, eResultCode _result) {
+    public static boolean sendFields(User recipient, int _deckIndex, int _cardIndex, eResultCode _result) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _deckIndex, _cardIndex, _result);
     }
 
@@ -131,7 +131,7 @@ public final class SC_MONSTER_BOOK_V2_TELEPORT_ACK extends ProtoPacket {
         return sendCtor(protoRecipient);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient) {
+    public static boolean sendNewInstance(User protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
 
@@ -147,11 +147,11 @@ public final class SC_MONSTER_BOOK_V2_TELEPORT_ACK extends ProtoPacket {
                 return SC_MONSTER_BOOK_V2_TELEPORT_ACK.sendFields(protoRecipient, pWire_deckIndex, pWire_cardIndex, pWire_result);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient, int deckIndex, int cardIndex, eResultCode result) {
+    public static boolean sendNewInstance(User protoRecipient, int deckIndex, int cardIndex, eResultCode result) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), deckIndex, cardIndex, result);
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 }

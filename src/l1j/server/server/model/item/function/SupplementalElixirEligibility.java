@@ -1,6 +1,6 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -8,7 +8,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 final class SupplementalElixirEligibility {
     private SupplementalElixirEligibility() {}
 
-    static boolean allow(L1PcInstance pc, int itemId) {
+    static boolean allow(User pc, int itemId) {
 
 
 		if (itemId >= 40033 && itemId <= 40038) {

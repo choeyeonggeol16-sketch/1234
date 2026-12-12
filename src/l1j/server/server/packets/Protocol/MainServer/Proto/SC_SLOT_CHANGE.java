@@ -4,7 +4,7 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import java.util.List;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
@@ -19,7 +19,7 @@ public final class SC_SLOT_CHANGE extends ProtoPacket {
 	private final boolean _pcMode;
 	private final boolean _valid;
 
-	public static SC_SLOT_CHANGE create(int type, L1PcInstance pc) {
+	public static SC_SLOT_CHANGE create(int type, User pc) {
 		return new SC_SLOT_CHANGE(type, pc);
 	}
 
@@ -27,7 +27,7 @@ public final class SC_SLOT_CHANGE extends ProtoPacket {
 		return new SC_SLOT_CHANGE(type, slot);
 	}
 
-	private SC_SLOT_CHANGE(int type, L1PcInstance pc) {
+	private SC_SLOT_CHANGE(int type, User pc) {
 		_pcMode = true;
 
 		if (type != SLOT_CHANGE || pc == null) {
@@ -115,7 +115,7 @@ public final class SC_SLOT_CHANGE extends ProtoPacket {
             w.int32(3, 2).int32(4, 1);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _slotNumber, int[] _slot0Items, int[] _slot1Items, boolean _pcMode, boolean _valid) {
+    public static boolean sendFields(User recipient, int _slotNumber, int[] _slot0Items, int[] _slot1Items, boolean _pcMode, boolean _valid) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _slotNumber, _slot0Items, _slot1Items, _pcMode, _valid);
     }
 
@@ -136,7 +136,7 @@ public final class SC_SLOT_CHANGE extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_SLOT_CHANGE);
     }
 
-    private static boolean sendCtor(CUserSocket protoRecipient, int type, L1PcInstance pc) {
+    private static boolean sendCtor(CUserSocket protoRecipient, int type, User pc) {
         int proto60_slotNumber = 0;
         int[] proto60_slot0Items = null;
         int[] proto60_slot1Items = null;
@@ -175,11 +175,11 @@ public final class SC_SLOT_CHANGE extends ProtoPacket {
         return sendFields(protoRecipient, proto61_slotNumber, proto61_slot0Items, proto61_slot1Items, proto61_pcMode, proto61_valid);
     }
 
-    public static boolean sendCreate(CUserSocket protoRecipient, int type, L1PcInstance pc) {
+    public static boolean sendCreate(CUserSocket protoRecipient, int type, User pc) {
         return sendCtor(protoRecipient, type, pc);
     }
 
-    public static boolean sendCreate(L1PcInstance protoRecipient, int type, L1PcInstance pc) {
+    public static boolean sendCreate(User protoRecipient, int type, User pc) {
         return sendCreate(protoRecipient == null ? null : protoRecipient.getNetConnection(), type, pc);
     }
 
@@ -187,17 +187,17 @@ public final class SC_SLOT_CHANGE extends ProtoPacket {
         return sendCtor(protoRecipient, type, slot);
     }
 
-    public static boolean sendCreate(L1PcInstance protoRecipient, int type, int slot) {
+    public static boolean sendCreate(User protoRecipient, int type, int slot) {
         return sendCreate(protoRecipient == null ? null : protoRecipient.getNetConnection(), type, slot);
     }
-    public static boolean sendConstructed(CUserSocket protoRecipient, int type, L1PcInstance pc) { return sendCtor(protoRecipient, type, pc); }
+    public static boolean sendConstructed(CUserSocket protoRecipient, int type, User pc) { return sendCtor(protoRecipient, type, pc); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int type, L1PcInstance pc) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), type, pc); }
+            User protoRecipient, int type, User pc) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), type, pc); }
 
     public static boolean sendConstructed(CUserSocket protoRecipient, int type, int slot) { return sendCtor(protoRecipient, type, slot); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int type, int slot) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), type, slot); }
+            User protoRecipient, int type, int slot) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), type, slot); }
 
 }

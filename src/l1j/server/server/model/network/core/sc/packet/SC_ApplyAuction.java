@@ -2,8 +2,8 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.world.residence.AuctionBoardTable;
-import l1j.server.server.model.world.residence.L1AuctionBoard;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.world.residence.CAuctionBoardData;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -13,14 +13,14 @@ public final class SC_ApplyAuction {
 
     private SC_ApplyAuction() {}
 
-    public static boolean send(L1PcInstance receiver, int objectId, String houseNumber) {
+    public static boolean send(User receiver, int objectId, String houseNumber) {
         if (receiver == null) return false;
         final CUserSocket client = receiver.getNetConnection();
         if (client == null || !client.isCurrentCharacter(receiver)) return false;
         final int houseId;
         try { houseId = Integer.parseInt(houseNumber); }
         catch (NumberFormatException invalid) { return false; }
-        final L1AuctionBoard board = AuctionBoardTable.getInstance().getAuctionBoardTable(houseId);
+        final CAuctionBoardData board = AuctionBoardTable.getInstance().getAuctionBoardTable(houseId);
         if (board == null) return false;
         final long round;
         final long deadline;

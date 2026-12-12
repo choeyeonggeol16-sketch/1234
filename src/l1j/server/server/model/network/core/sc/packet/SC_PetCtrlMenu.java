@@ -9,15 +9,15 @@ import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 public final class SC_PetCtrlMenu {
 	private SC_PetCtrlMenu() {}
 
-	public static boolean send(L1PcInstance receiver, L1NpcInstance npc, boolean open) {
+	public static boolean send(User receiver, CNPC npc, boolean open) {
 		return receiver != null && send(receiver.getNetConnection(), receiver, npc, open);
 	}
 
-	public static boolean send(L1PcInstance receiver, L1PcInstance statePc, L1NpcInstance npc, boolean open) {
+	public static boolean send(User receiver, User statePc, CNPC npc, boolean open) {
 		return receiver != null && send(receiver.getNetConnection(), statePc, npc, open);
 	}
 
-	public static boolean send(CUserSocket client, L1PcInstance pc, L1NpcInstance npc, boolean open) {
+	public static boolean send(CUserSocket client, User pc, CNPC npc, boolean open) {
 		if (client == null || !client.isConnected() || npc == null || pc == null ) return false;
 		final CUserSocket connection = client;
 		if (connection == null || !connection.isClientConnected()) return false;

@@ -6,7 +6,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_Pledge;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.thread.CServerTimer;
@@ -92,7 +92,7 @@ public final class CClanBlessing implements Runnable {
     private void TimerExpired() {
         final CWorld world = CWorld.getInstance();
         final var cache = CacheD.getInstance();
-        for (L1Clan clan : world.getActiveClanBlessings()) {
+        for (CPledge clan : world.getActiveClanBlessings()) {
             try {
                 synchronized (clan) {
                     final int clanId = clan.getClanId();
@@ -115,14 +115,14 @@ public final class CClanBlessing implements Runnable {
         }
     }
 
-    private void expireBlessing(CWorld world, L1Clan clan, int clanId, int bless, long generation) {
+    private void expireBlessing(CWorld world, CPledge clan, int clanId, int bless, long generation) {
         if (world.getClan(clanId) != clan || !clan.matchesBlessingExpiry(clanId, bless, generation)) return;
         if (!ClanTable.persistBlessingExpiry(world, clan, clanId, bless, generation)) return;
         if (world.getClan(clanId) != clan) return;
         final long expired = clan.completeBlessingExpiry(clanId, bless, generation);
         if (expired == 0) return;
         try {
-            for (L1PcInstance member : clan.getOnlineClanMember()) {
+            for (User member : clan.getOnlineClanMember()) {
                 final int stamp = member.getSessionStamp();
                 CIOThreadCallback.getInstance().completeWarehouseMove(member, stamp, () -> {
                     if (member.getClan() != clan || !clan.matchesBlessing(0, expired)) return;

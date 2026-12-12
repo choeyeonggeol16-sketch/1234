@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -18,27 +18,27 @@ public final class SC_ServerMessage {
 	public static final int YOUR_WEAPON_BLESSING = 693;
 	public static final int YOUR_Are_Slowed = 29;
 
-    public static boolean send(L1PcInstance pc, int type) {
+    public static boolean send(User pc, int type) {
         return send(pc, type, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance pc, int type, String msg1) {
+    public static boolean send(User pc, int type, String msg1) {
         return send(pc, type, msg1, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance pc, int type, String msg1, String msg2) {
+    public static boolean send(User pc, int type, String msg1, String msg2) {
         return send(pc, type, msg1, msg2, null, null, null);
     }
 
-    public static boolean send(L1PcInstance pc, int type, String msg1, String msg2, String msg3) {
+    public static boolean send(User pc, int type, String msg1, String msg2, String msg3) {
         return send(pc, type, msg1, msg2, msg3, null, null);
     }
 
-    public static boolean send(L1PcInstance pc, int type, String msg1, String msg2, String msg3, String msg4) {
+    public static boolean send(User pc, int type, String msg1, String msg2, String msg3, String msg4) {
         return send(pc, type, msg1, msg2, msg3, msg4, null);
     }
 
-    public static boolean send(L1PcInstance pc, int type, String msg1, String msg2, String msg3, String msg4, String msg5) {
+    public static boolean send(User pc, int type, String msg1, String msg2, String msg3, String msg4, String msg5) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;

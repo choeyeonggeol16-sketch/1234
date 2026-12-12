@@ -6,7 +6,7 @@ import java.util.logging.Logger;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.world.instance.CInstanceEvents;
@@ -32,7 +32,7 @@ final class CDominanceFloor implements Runnable {
         if (boss == null) return;
         final CWorld world = CWorld.getInstance();
         try {
-            final L1Map terrain = boss.getMap();
+            final CMap terrain = boss.getMap();
             announce(terrain, APPEAR[floor - 1]);
             Thread.sleep(7_000L);
             for (int remaining = 3_599; remaining > 0; remaining--) {
@@ -52,7 +52,7 @@ final class CDominanceFloor implements Runnable {
         }
     }
 
-    private static void announce(L1Map terrain, int text) {
+    private static void announce(CMap terrain, int text) {
         try {
             CSharedBroadcast.sendWrittenRecipientsBestEffort(CWorld.getInstance().getVisiblePlayers(terrain),
                     SC_PacketBox.nativeGreenWriter("\\fY$" + text));

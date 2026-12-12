@@ -2,8 +2,8 @@ package l1j.server.server.utils;
 
 import l1j.server.server.model.item.CDefinitionScript;
 
-import static l1j.server.server.model.character.skill.L1SkillId.ABSOLUTE_BARRIER;
-import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
+import static l1j.server.server.model.character.skill.CSkillId.ABSOLUTE_BARRIER;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -12,12 +12,12 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Properties;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -38,7 +38,7 @@ public class GameUtils {
 
     public static void sendGameNotice(java.util.logging.Logger noticeLog, 
             CAsyncSendConstBuffer shared,
-            L1PcInstance pc) {
+            User pc) {
         if (shared == null || pc == null) return;
         try {
             CSharedBroadcast.sendRecipient(shared, pc);
@@ -274,8 +274,8 @@ public class GameUtils {
 		return false;
 	}
 	
-	public static int getSpaceHeadingAndCombatZone(L1Character c){
-		L1Map map = c.getMap();
+	public static int getSpaceHeadingAndCombatZone(CCreature c){
+		CMap map = c.getMap();
 		for(int h=0; h<8; h++){
 			int cx = c.getX() + HEADING_TABLE_X[h];
 			int cy = c.getY() + HEADING_TABLE_Y[h];
@@ -291,7 +291,7 @@ public class GameUtils {
 		if(sx == dx && sy == dy)
 			return true;
 		
-		L1Map map = L1WorldMap.getInstance().getMap(mid);
+		CMap map = CWorldMap.getInstance().getMap(mid);
 		int cx = sx;
 		int cy = sy;
 		
@@ -307,7 +307,7 @@ public class GameUtils {
 	}
 	
 	public static int checkObject(int x, int y, short m, int d) {
-		L1Map map = L1WorldMap.getInstance().getMap(m);
+		CMap map = CWorldMap.getInstance().getMap(m);
 		
 		for(int i=0; i<3; i++){
 			int h = _headingLines[(i + d) % 8];
@@ -318,7 +318,7 @@ public class GameUtils {
 	}
 	
 	public static int checkPassable(int x, int y, short m){
-		L1Map map = L1WorldMap.getInstance().getMap(m);
+		CMap map = CWorldMap.getInstance().getMap(m);
 		for(int i=0; i<8; i++){
 			int h = _headingLines[i];
 			int cx = x + HEADING_TABLE_X[h];
@@ -332,7 +332,7 @@ public class GameUtils {
 	}
 	
 	public static int checkPassable(int x, int y, short m, int d){
-		L1Map map = L1WorldMap.getInstance().getMap(m);
+		CMap map = CWorldMap.getInstance().getMap(m);
 		for(int i=0; i<3; i++){
 			int h = _headingLines[(i + d) % 8];
 			int cx = x + HEADING_TABLE_X[h];
@@ -345,7 +345,7 @@ public class GameUtils {
 		return -1;
 	}
 	
-	public static int checkAroundPassable(L1PcInstance body, int d){
+	public static int checkAroundPassable(User body, int d){
 		int h 		= _headingLines[d];
 		if(!isVisibleObjects(body, h))
 			return h;
@@ -357,7 +357,7 @@ public class GameUtils {
 		return -1;
 	}
 	
-	public static int checkReverseAroundPassable(L1PcInstance body, int d){
+	public static int checkReverseAroundPassable(User body, int d){
 		int h		= _headingLines[d];
 		if(!isVisibleObjects(body, h))
 			return h;
@@ -368,7 +368,7 @@ public class GameUtils {
 		return -1;
 	}
 	
-	public static int checkAroundWidePassable(L1PcInstance body, int d){
+	public static int checkAroundWidePassable(User body, int d){
 		if(GameRandom.nextBoolean()){
 			int h		= _headingWideLines[(d + 1) % 8];
 			if(!isVisibleObjects(body, h))
@@ -402,41 +402,41 @@ public class GameUtils {
 		return -1;
 	}
 	
-	public static boolean isAroundDirection(L1Character owner, L1Character target){
+	public static boolean isAroundDirection(CCreature owner, CCreature target){
 		int oh = owner.getHeading();
 		int th = calcheading(owner.getX(), owner.getY(), target.getX(), target.getY());
 		return (oh == th || _headingLines[oh] == th || _headingLines[(oh + 2) % 8] == th); 
 	}
 	
-	public static boolean isWideAroundDirection(L1Character owner, L1Character target){
+	public static boolean isWideAroundDirection(CCreature owner, CCreature target){
 		int oh = owner.getHeading();
 		int th = calcheading(owner.getX(), owner.getY(), target.getX(), target.getY());
 		return (oh == th || _headingWideLines[oh] == th || _headingWideLines[(oh + 1) % 8] == th || _headingWideLines[(oh + 2) % 8] == th|| _headingWideLines[(oh + 3) % 8] == th || _headingWideLines[(oh + 4) % 8] == th); 
 	}
 	
-	public static boolean isVisibleObjects(L1PcInstance body, int h){
-		L1Map map 	= L1WorldMap.getInstance().getMap(body.getMapId());
+	public static boolean isVisibleObjects(User body, int h){
+		CMap map 	= CWorldMap.getInstance().getMap(body.getMapId());
 		int cx 		= body.getX() + HEADING_TABLE_X[h];
 		int cy 		= body.getY() + HEADING_TABLE_Y[h];
 		return !map.isPassable(cx, cy);
 	}
 	
-	public static boolean isCounterMagic(L1Character c) {
+	public static boolean isCounterMagic(CCreature c) {
         return c.consumeWeaponProcCounterMagic();
 	}
 	
-	public boolean isRock(L1PcInstance pc) {
+	public boolean isRock(User pc) {
 		if (pc.hasSkillEffect(ABSOLUTE_BARRIER))
 			return true;
 
 		if (pc.hasSkillEffect(EARTH_BIND)
-				|| pc.hasSkillEffect(L1SkillId.ICE_LANCE))
+				|| pc.hasSkillEffect(CSkillId.ICE_LANCE))
 			return true;
 
 		return false;
 	}
 
-	public static boolean isMagicSuccess(L1Character attacker, L1Character target, int default_ratio, int defenseMr) {
+	public static boolean isMagicSuccess(CCreature attacker, CCreature target, int default_ratio, int defenseMr) {
         final double[] _mr_ratioDef_table = spellDefense.ratio();
 		int hit = attacker.GetStatMagicBonus()
 				+ attacker.GetStatMagicLevel();
@@ -501,11 +501,11 @@ public class GameUtils {
 		return getMagicDamage((double) mdmg, mdefen);
 	}
 
-	public static boolean isMagicSuccess(L1Character attacker, L1Character target, int default_ratio) {
+	public static boolean isMagicSuccess(CCreature attacker, CCreature target, int default_ratio) {
 		return isMagicSuccess(attacker, target, default_ratio, target.GetMDefendAndConsumeErase());
 	}
 
-	public static int getMagicDamage(L1Character attacker, L1Character target, int pure) {
+	public static int getMagicDamage(CCreature attacker, CCreature target, int pure) {
 		double dmg = pure * (attacker.GetStatSp() * MCS_DYCSPELL_SPADDER);
 		dmg += attacker.GetStatMagicBonus();
 		dmg += (attacker.GetTotalStatInt() * MCS_DYCSPELL_INTADDER);
@@ -514,7 +514,7 @@ public class GameUtils {
 		return (int) dmg;
 	}
 
-	public static int getMagicDamage(L1Character attacker, L1Character target, int min, int max) {
+	public static int getMagicDamage(CCreature attacker, CCreature target, int min, int max) {
 		int result = 0;
 		try{
 			int intel = attacker.GetTotalStatInt();
@@ -527,13 +527,13 @@ public class GameUtils {
 		return result;
 	}
 	
-	public static int calcDamage(L1Character attacker, L1PcInstance pc, int min, int max, boolean isMagic){
+	public static int calcDamage(CCreature attacker, User pc, int min, int max, boolean isMagic){
 		return calcDamage(attacker, pc, min, max, isMagic, false, true);
 	}
 
 	/** Raid skills historically use an exclusive upper physical bound and ordinary raids omit Majesty.
 	 * Preserve those policies and the existing magic/RNG/skill-check order. */
-	public static int calcDamage(L1Character attacker, L1PcInstance pc, int min, int max,
+	public static int calcDamage(CCreature attacker, User pc, int min, int max,
 			boolean isMagic, boolean raidPhysicalRange, boolean applyMajesty){
 		double imm = pc.getImmuneReduction();
 		
@@ -545,8 +545,8 @@ public class GameUtils {
 		int dmg = 0;
 		if(isMagic){
 			dmg = getMagicDamage(attacker, pc, min, max);
-			if(pc.hasSkillEffect(L1SkillId.FAFU_MAAN) || pc.hasSkillEffect(L1SkillId.LIFE_MAAN) || 
-					pc.hasSkillEffect(L1SkillId.SHAPE_MAAN) || pc.hasSkillEffect(L1SkillId.BIRTH_MAAN)){
+			if(pc.hasSkillEffect(CSkillId.FAFU_MAAN) || pc.hasSkillEffect(CSkillId.LIFE_MAAN) ||
+					pc.hasSkillEffect(CSkillId.SHAPE_MAAN) || pc.hasSkillEffect(CSkillId.BIRTH_MAAN)){
 				int MaanMagicCri = GameRandom.nextInt(100) + 1;
 			    if (MaanMagicCri <= 35)
 			    	dmg /= 2;
@@ -558,14 +558,14 @@ public class GameUtils {
 		
 		dmg -= pc.getDamageReductionByArmor();
 
-		if (pc.hasSkillEffect(L1SkillId.REDUCTION_ARMOR)) {
+		if (pc.hasSkillEffect(CSkillId.REDUCTION_ARMOR)) {
 			int targetPcLvl = pc.getLevel();
 			if (targetPcLvl < 50) 
 				targetPcLvl = 50;
 			dmg -= (targetPcLvl - 50) / 5 + 1;
 		}
 
-		if (applyMajesty && pc.hasSkillEffect(L1SkillId.MAJESTY)) {
+		if (applyMajesty && pc.hasSkillEffect(CSkillId.MAJESTY)) {
 			int targetPcLvl = pc.getLevel();
 			if (targetPcLvl < 50) {
 				targetPcLvl = 50;
@@ -574,13 +574,13 @@ public class GameUtils {
 			dmg -= r;
 			
 		}
-		if (pc.hasSkillEffect(L1SkillId.IllUSION_AVATAR))
+		if (pc.hasSkillEffect(CSkillId.IllUSION_AVATAR))
 			dmg += dmg / 5;
 		
-		if (pc.hasSkillEffect(L1SkillId.PATIENCE))
+		if (pc.hasSkillEffect(CSkillId.PATIENCE))
 			dmg -= 4;
 		
-		if (pc.hasSkillEffect(L1SkillId.DRAGON_SKIN))
+		if (pc.hasSkillEffect(CSkillId.DRAGON_SKIN))
 			dmg -= 3;
 		return dmg;
 	}
@@ -623,25 +623,25 @@ public class GameUtils {
 		return list.get(GameRandom.nextInt(list.size()));
 	}
 	
-	public static ArrayList<CWorldObject> createKnownPlayers(L1PcInstance body){
+	public static ArrayList<CWorldObject> createKnownPlayers(User body){
 		return new ArrayList<CWorldObject>(body.getKnownPlayers());
 	}
 
-	public static ArrayList<CWorldObject> createKnownList(L1PcInstance body){
+	public static ArrayList<CWorldObject> createKnownList(User body){
 		return new ArrayList<CWorldObject>(body.getKnownObjects());
 	}
 
-	public static ArrayDeque<CWorldObject> createKnownQ(L1PcInstance body){
+	public static ArrayDeque<CWorldObject> createKnownQ(User body){
 		return new ArrayDeque<CWorldObject>(body.getKnownObjects());
 	}
 	
-	public static boolean isBlessed(L1Character body){
-		return body.hasSkillEffect(L1SkillId.ARMOR_BLESSING);
+	public static boolean isBlessed(CCreature body){
+		return body.hasSkillEffect(CSkillId.ARMOR_BLESSING);
 	}
 	
-	public static double calcHealing(L1Character c, double healing){
+	public static double calcHealing(CCreature c, double healing){
 		double rate = 0D;
-		if(c.hasSkillEffect(L1SkillId.DESPERADO)){
+		if(c.hasSkillEffect(CSkillId.DESPERADO)){
 			int atlvl = c.Desperadolevel;
 			int dflvl = c.getLevel();
 			
@@ -650,7 +650,7 @@ public class GameUtils {
 				rate += ((atlvl - dflvl) * 0.01D);
 		}
 		
-		if(c.hasSkillEffect(L1SkillId.POLLUTE_WATER))
+		if(c.hasSkillEffect(CSkillId.POLLUTE_WATER))
 			rate += 0.50D;
 		
 		if(rate == 0D)

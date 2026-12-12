@@ -4,7 +4,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
@@ -21,7 +21,7 @@ public final class FantasyIslandSystem {
 
     public static FantasyIslandSystem getInstance() { return INSTANCE; }
 
-    public void startRaid(L1PcInstance pc) {
+    public void startRaid(User pc) {
         if (pc == null || activePlayers.containsKey(pc.getId())) return;
         final CInstantZone<FantasyIsland> zone = zones.tryOpen(BASE_MAP, BASE_MAP, BASE_MAP + 1, 2035);
         if (zone == null) {

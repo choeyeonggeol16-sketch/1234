@@ -1,17 +1,17 @@
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.character.skill.L1SkillId.COUNTER_MAGIC;
+import static l1j.server.server.model.character.skill.CSkillId.COUNTER_MAGIC;
 import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -24,7 +24,7 @@ import l1j.server.server.shared.GameRandom;
 final class AvengerItemEffect {
     private AvengerItemEffect() {}
 
-    public static boolean 어벤저(L1PcInstance pc, int targetId, L1ItemInstance item) {
+    public static boolean 어벤저(User pc, int targetId, CItem item) {
         if (pc == null || item == null || item.getItemId() != 707779
                 || pc.getInventory().GetByServerID(item.getId()) != item
                 || pc.isDead() || pc.get_teleport()) return false;
@@ -34,8 +34,8 @@ final class AvengerItemEffect {
         int rnd = GameRandom.nextInt(100) + 1;
         if ((pc.getType() == 4 && pc.getLevel() >= 85) || pc.isGm()) {
             if (target != null) {
-                if (target instanceof L1PcInstance) {
-                    L1PcInstance member = (L1PcInstance)target;
+                if (target instanceof User) {
+                    User member = (User)target;
                     if (member.getMapId() != pc.getMapId() || member.isDead() || member.get_teleport()) return false;
                     int aa1 = GameRandom.nextInt(100) + 1;
                     int aa = member.getAc() / 2;
@@ -51,8 +51,8 @@ final class AvengerItemEffect {
                         SC_SystemMessage.send(pc, "\\fY거리가 멀어서 사용할 수 없습니다.");
                         return false;
                     }
-                    if (pc.hasSkillEffect(L1SkillId.어벤저대기)) {
-                        int n = pc.getSkillEffectTimeSec(L1SkillId.어벤저대기);
+                    if (pc.hasSkillEffect(CSkillId.어벤저대기)) {
+                        int n = pc.getSkillEffectTimeSec(CSkillId.어벤저대기);
                         SC_SystemMessage.send(pc, "\\fY어벤저 대기시간 : " + n + "초 후에 사용가능합니다.");
                         return false;
                     }
@@ -118,9 +118,9 @@ final class AvengerItemEffect {
                         SC_SkillSound.send(member, member.getId(), 14545);
                         SC_SkillSound.broadcast(member, member.getId(), 14545);
                     }
-                    pc.setSkillEffect(L1SkillId.어벤저대기, Config.어벤저대기 * 1000);
+                    pc.setSkillEffect(CSkillId.어벤저대기, Config.어벤저대기 * 1000);
                     pc.setCurrentMp(pc.getCurrentMp() - 25);
-                    L1SkillUse.cast(pc, L1SkillId.보조버프, pc.getId(), pc.getX(), pc.getY(), null, 0, L1SkillUse.TYPE_SPELLSC);
+                    CSkillUse.cast(pc, CSkillId.보조버프, pc.getId(), pc.getX(), pc.getY(), null, 0, CSkillUse.TYPE_SPELLSC);
                     return true;
                 } else {
                     SC_SystemMessage.send(pc, "\\aHPC에게만 가능합니다.");

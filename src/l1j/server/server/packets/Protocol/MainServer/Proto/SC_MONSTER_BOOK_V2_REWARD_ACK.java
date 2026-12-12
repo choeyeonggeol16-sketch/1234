@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.eMonsterBookV2RewardGrade;
 
@@ -31,7 +31,7 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
         return p;
     }
 
-    public static void send(L1PcInstance pc, int deckIndex, eMonsterBookV2RewardGrade grade, eResultCode result) {
+    public static void send(User pc, int deckIndex, eMonsterBookV2RewardGrade grade, eResultCode result) {
         if (pc == null) return;
         
         SC_MONSTER_BOOK_V2_REWARD_ACK.sendNewInstance(pc, deckIndex, grade, result);
@@ -104,7 +104,7 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
     }
 
     public static boolean sendFields(
-            L1PcInstance recipient, int _deckIndex, eMonsterBookV2RewardGrade _grade, eResultCode _result,
+            User recipient, int _deckIndex, eMonsterBookV2RewardGrade _grade, eResultCode _result,
             int _rewardExpAmount, boolean _hasRewardExp) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _deckIndex, _grade, _result, _rewardExpAmount, _hasRewardExp);
     }
@@ -143,7 +143,7 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
         return sendCtor(protoRecipient);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient) {
+    public static boolean sendNewInstance(User protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
 
@@ -163,11 +163,11 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
                         pWire_hasRewardExp);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient, int deckIndex, eMonsterBookV2RewardGrade grade, eResultCode result) {
+    public static boolean sendNewInstance(User protoRecipient, int deckIndex, eMonsterBookV2RewardGrade grade, eResultCode result) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), deckIndex, grade, result);
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 }

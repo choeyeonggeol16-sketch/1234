@@ -1,13 +1,13 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import java.nio.charset.Charset;
 import java.util.List;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.inventory.warehouse.ElfWarehouse;
 import l1j.server.server.model.inventory.warehouse.PrivateWarehouse;
 import l1j.server.server.model.inventory.warehouse.WarehouseManager;
@@ -16,11 +16,11 @@ public final class SC_RetrieveList {
     private static final Charset MS949 = Charset.forName("MS949");
     private SC_RetrieveList() {}
 
-    public static void sendPrivate(L1PcInstance pc, int objId) {
+    public static void sendPrivate(User pc, int objId) {
         sendPrivate(pc, objId, 0);
     }
 
-    public static void sendPrivate(L1PcInstance pc, int objId, int suppliedPassword) {
+    public static void sendPrivate(User pc, int objId, int suppliedPassword) {
         final CUserSocket client = pc == null ? null : pc.getNetConnection();
         if (client == null) return;
         final int generation = client.BeginWarehouseView(pc, objId, 3, suppliedPassword, 0);
@@ -33,7 +33,7 @@ public final class SC_RetrieveList {
         sendItems(client, pc, objId, wh.GetItemsSnapshot(), 3, suppliedPassword, generation);
     }
 
-    public static boolean sendElf(L1PcInstance pc, int objId) {
+    public static boolean sendElf(User pc, int objId) {
         final CUserSocket client = pc == null ? null : pc.getNetConnection();
         if (client == null) return false;
         final int generation = client.BeginWarehouseView(pc, objId, 9, 0, 0);
@@ -47,7 +47,7 @@ public final class SC_RetrieveList {
         return sendItems(client, pc, objId, wh.GetItemsSnapshot(), 9, 0, generation);
     }
 
-    public static boolean sendPackage(L1PcInstance pc, int objId) {
+    public static boolean sendPackage(User pc, int objId) {
         final CUserSocket client = pc == null ? null : pc.getNetConnection();
         if (client == null) return false;
         final int generation = client.BeginWarehouseView(pc, objId, 10, 0, 0);
@@ -61,14 +61,14 @@ public final class SC_RetrieveList {
         return sendItems(client, pc, objId, wh.GetItemsSnapshot(), 15, 0, generation);
     }
 
-    private static boolean canView(L1PcInstance pc) {
+    private static boolean canView(User pc) {
         if (pc == null || pc.getInventory() == null) return false;
         if (pc.getInventory().getSize() < 180) return true;
         SC_ServerMessage.send(pc, 263);
         return false;
     }
 
-    private static boolean sendItems(CUserSocket client, L1PcInstance pc, int objId, List<L1ItemInstance> raw, int type, int suppliedPassword, int generation) {
+    private static boolean sendItems(CUserSocket client, User pc, int objId, List<CItem> raw, int type, int suppliedPassword, int generation) {
         if (raw == null || raw.isEmpty()) return true;
         if (!client.IsPendingWarehouseView(pc, objId, type == 15 ? 10 : type, generation)) return false;
         final int size = raw.size();
@@ -79,7 +79,7 @@ public final class SC_RetrieveList {
         int count = 0;
         long wireSize = 2 + 8 + (type == 15 ? 1 : 10);
         for (int i = 0; i < size; i++) {
-            final L1ItemInstance item = raw.get(i);
+            final CItem item = raw.get(i);
             if (item == null) continue;
             final int p = count * 4;
             final var template = item.getItem();

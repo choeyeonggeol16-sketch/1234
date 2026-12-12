@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 
@@ -46,7 +46,7 @@ final class CelebrationSoundItems {
         return consumeSound(use.player(), use.item(), use.itemId() - 34946, false);
     }
 
-    private static ItemActionResult consumeSound(L1PcInstance pc, L1ItemInstance item, int soundid, boolean firework) {
+    private static ItemActionResult consumeSound(User pc, CItem item, int soundid, boolean firework) {
         final long sound = SC_SkillSound.pack(pc.getId(), soundid);
         UseDurableConsume(pc, item, () -> {
             try {

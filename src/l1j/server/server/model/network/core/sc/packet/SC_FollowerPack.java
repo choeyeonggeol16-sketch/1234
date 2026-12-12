@@ -9,11 +9,11 @@ import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 public final class SC_FollowerPack {
     private SC_FollowerPack() {}
 
-    public static boolean send(L1PcInstance receiver, L1FollowerInstance follower) {
+    public static boolean send(User receiver, CFollower follower) {
         return receiver != null && send(receiver.getNetConnection(), follower);
     }
 
-    public static boolean send(CUserSocket client, L1FollowerInstance follower) {
+    public static boolean send(CUserSocket client, CFollower follower) {
         if (client == null || !client.isConnected() || follower == null ) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;

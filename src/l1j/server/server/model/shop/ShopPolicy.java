@@ -1,11 +1,11 @@
 package l1j.server.server.model.shop;
 
 import l1j.server.Config;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 
 enum ShopPolicy {
-    ADENA(L1ItemId.ADENA, 2_000_000_000, null, null, Delivery.CONFIGURED),
-    STOCK(L1ItemId.ADENA, 2_000_000_000, null, null, Delivery.CONFIGURED),
+    ADENA(CItemId.ADENA, 2_000_000_000, null, null, Delivery.CONFIGURED),
+    STOCK(CItemId.ADENA, 2_000_000_000, null, null, Delivery.CONFIGURED),
     FEATHER(41159, 0, null, "픽시의 깃털이 부족합니다.", Delivery.CONFIGURED),
     MARK(3000032, 50_000, "한번에 50,000개 이상 사용할 수 없습니다.", "징표가 부족합니다.", Delivery.PLAIN),
     BERRY(41302, 1_000_000_000, "베리는 한번에 10억개 이상 사용할 수 없습니다.", "베리가 부족합니다.", Delivery.PLAIN),
@@ -55,7 +55,7 @@ enum ShopPolicy {
     }
 
     int buybackCurrency(int npcId) {
-        return this == PACKAGE || this == BERRY ? currency(npcId) : L1ItemId.ADENA;
+        return this == PACKAGE || this == BERRY ? currency(npcId) : CItemId.ADENA;
     }
 
     boolean capsBuyback(int npcId) {

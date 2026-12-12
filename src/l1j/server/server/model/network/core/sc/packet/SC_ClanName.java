@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -32,7 +32,7 @@ public final class SC_ClanName {
         }
     }
 
-    public static boolean send(L1PcInstance pc, L1PcInstance target, int emblemId, int rank) {
+    public static boolean send(User pc, User target, int emblemId, int rank) {
         if (pc == null) return false;
         final String name = target != null && rank > 0 && target.getClanname() != null ? target.getClanname() : "";
         return send(pc.getNetConnection(), target != null ? target.getId() : 0, name, emblemId, rank > 0 ? rank : 0);

@@ -3,9 +3,9 @@ package l1j.server.server.model.network.core.broadcast;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1ExcludingList;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CExcludingList;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 /** One stateless service for all three native pledge chat channels. */
@@ -13,21 +13,21 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 public interface CPledgeMemberService {
     CPledgeMemberService CHAT = CPledgeMemberService::ServeChat;
 
-    void Serve(L1Clan pledge, L1PcInstance recipient, L1PcInstance speaker,
+    void Serve(CPledge pledge, User recipient, User speaker,
             int channel, CAsyncSendConstBuffer shared);
 
-    private static boolean IsOfficer(L1PcInstance pc) {
+    private static boolean IsOfficer(User pc) {
         final int rank = pc.getClanRank();
-        return rank == L1Clan.군주 || rank == L1Clan.수호;
+        return rank == CPledge.군주 || rank == CPledge.수호;
     }
 
-    private static void ServeChat(L1Clan pledge, L1PcInstance recipient, L1PcInstance speaker,
+    private static void ServeChat(CPledge pledge, User recipient, User speaker,
             int channel, CAsyncSendConstBuffer shared) {
         if (shared == null || speaker.getClan() != pledge || speaker.isLogoutStarted()) return;
         final CUserSocket socket = recipient.getNetConnection();
         final int stamp = recipient.getSessionStamp();
         if (socket == null || !socket.isCurrentCharacter(recipient)) return;
-        if (recipient.IsInBlockList(L1ExcludingList.CHAT, speaker.getId(), speaker.getName())) return;
+        if (recipient.IsInBlockList(CExcludingList.CHAT, speaker.getId(), speaker.getName())) return;
         switch (channel) {
             case 4 -> { }
             case 13 -> { if (!IsOfficer(speaker) || !IsOfficer(recipient)) return; }

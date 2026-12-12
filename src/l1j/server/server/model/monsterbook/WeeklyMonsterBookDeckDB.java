@@ -8,7 +8,7 @@ import java.sql.Statement;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.monsterbook.UserMonsterBook;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info;
@@ -58,7 +58,7 @@ public class WeeklyMonsterBookDeckDB {
         // user book is entered. One failing session must not skip later users.
         try (var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                 SC_SystemMessage.nativeWriter(message), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
+            for (User pc : CWorld.getInstance().getAllPlayers()) {
                 if (pc == null) continue;
                 try {
                     final UserMonsterBook book = pc.GetMonsterBook();

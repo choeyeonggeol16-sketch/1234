@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.UserAttendanceState;
 
@@ -43,7 +43,7 @@ public final class SC_ATTENDANCE_REWARD_ACK extends ProtoPacket {
             w.enumV(3, _status.toInt());
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _attendanceId, int _groupId, UserAttendanceState _status) {
+    public static boolean sendFields(User recipient, int _attendanceId, int _groupId, UserAttendanceState _status) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _attendanceId, _groupId, _status);
     }
 
@@ -79,6 +79,6 @@ public final class SC_ATTENDANCE_REWARD_ACK extends ProtoPacket {
             CUserSocket protoRecipient, int attendanceId, int groupId, UserAttendanceState status) { return sendCtor(protoRecipient, attendanceId, groupId, status); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int attendanceId, int groupId, UserAttendanceState status) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), attendanceId, groupId, status); }
+            User protoRecipient, int attendanceId, int groupId, UserAttendanceState status) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), attendanceId, groupId, status); }
 
 }

@@ -1,8 +1,8 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.acquire.CSkillBook;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -12,7 +12,7 @@ import static l1j.server.server.model.item.function.SpellBookItems.SpellBook;
 final class GeneralSpellbookConsumable {
     private GeneralSpellbookConsumable() {}
 
-	static void useSpellBook(L1PcInstance pc, L1ItemInstance item, int itemId) {
+	static void useSpellBook(User pc, CItem item, int itemId) {
 		int itemAttr = 1;
 		int locAttr = 1; // 0:other 1:law 2:chaos
 		boolean isLawful = true;
@@ -21,9 +21,9 @@ final class GeneralSpellbookConsumable {
 		// int mapId = pc.getMapId();
 		int level = pc.getLevel();
 		final int skillId = switch (itemId) {
-			case 40195 -> L1SkillId.FREEZEENG_ARMOR;
-			case 40201 -> L1SkillId.ENCHANT_ACURUCY;
-			case 40221 -> L1SkillId.ICE_METEOR_STRIKE;
+			case 40195 -> CSkillId.FREEZEENG_ARMOR;
+			case 40201 -> CSkillId.ENCHANT_ACURUCY;
+			case 40221 -> CSkillId.ICE_METEOR_STRIKE;
 			default -> 0;
 		};
 		if (skillId != 0 && !CSkillBook.meetsLearningRequirement(pc, skillId)) {

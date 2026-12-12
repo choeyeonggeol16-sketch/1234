@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.listener.ActionListenerLoader;
 import l1j.server.server.model.character.action.listener.npc.TeleporterActionListener;
 
@@ -38,7 +38,7 @@ public final class CFieldCycleSystem {
         return ActionListenerLoader.getInstance().isFieldOpen(npcId);
     }
 
-    public static void Enter(L1PcInstance pc, int npcId, int x, int y, int map) {
+    public static void Enter(User pc, int npcId, int x, int y, int map) {
         final var loader = ActionListenerLoader.getInstance();
         final CFieldCycle cycle = loader.getOpenField(npcId);
         if (cycle != null) {

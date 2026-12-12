@@ -1,6 +1,6 @@
 package l1j.server.server.model.character.action;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public final class CMoveToTargetWaitAction extends CNewAction {
 
@@ -16,7 +16,7 @@ public final class CMoveToTargetWaitAction extends CNewAction {
 
     @Override
     public boolean OnTick(long nowMs) {
-        final L1PcInstance actor = controller.actor();
+        final User actor = controller.actor();
         if (actor == null || actor.isDead()) {
             return true;
         }

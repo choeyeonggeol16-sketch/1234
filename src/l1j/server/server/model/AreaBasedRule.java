@@ -1,12 +1,12 @@
 package l1j.server.server.model;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.world.residence.L1HouseLocation;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.world.residence.CHouseLocation;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.model.world.siege.War;
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.ClientAutomationSession;
@@ -24,129 +24,129 @@ public final class AreaBasedRule {
         return mapId == MARKET_MAP_ID;
     }
 
-    public static int zoneType(L1Character actor) {
+    public static int zoneType(CCreature actor) {
         if (isRawSafetyTile(actor)) {
             return actor.getMapId() == 5153 ? COMBAT_ZONE : SAFETY_ZONE;
         }
         return isRawCombatTile(actor) ? COMBAT_ZONE : NORMAL_ZONE;
     }
 
-    public static boolean isRawSafetyTile(L1Character actor) {
+    public static boolean isRawSafetyTile(CCreature actor) {
         return isRawSafetyTile(actor.getMap(), actor.getX(), actor.getY());
     }
 
-    public static boolean isRawSafetyTile(L1Map map, int x, int y) {
+    public static boolean isRawSafetyTile(CMap map, int x, int y) {
         return map.isSafetyZone(x, y);
     }
 
-    private static boolean isRawCombatTile(L1Character actor) {
+    private static boolean isRawCombatTile(CCreature actor) {
         return actor.getMap().isCombatZone(actor.getX(), actor.getY());
     }
 
-    public static boolean isSafetyZone(L1Character actor) {
+    public static boolean isSafetyZone(CCreature actor) {
         return actor.getZoneType() == SAFETY_ZONE;
     }
 
-    public static boolean eitherInSafetyZone(L1Character first, L1Character second) {
+    public static boolean eitherInSafetyZone(CCreature first, CCreature second) {
         return isSafetyZone(first) || isSafetyZone(second);
     }
 
-    public static boolean isInCastleArea(L1Character actor) {
-        return L1CastleLocation.getCastleIdByArea(actor) != 0;
+    public static boolean isInCastleArea(CCreature actor) {
+        return CCastleLocation.getCastleIdByArea(actor) != 0;
     }
 
-    public static boolean isInActiveSiege(L1Character actor) {
-        return isActiveSiege(L1CastleLocation.getCastleIdByArea(actor));
+    public static boolean isInActiveSiege(CCreature actor) {
+        return isActiveSiege(CCastleLocation.getCastleIdByArea(actor));
     }
 
     public static boolean isActiveSiege(int castleId) {
         return castleId != 0 && CCastleSiegeManager.getInstance().isNowWar(castleId);
     }
 
-    public static boolean isInSameActiveSiege(L1PcInstance pc, L1PcInstance target) {
-        final int castleId = L1CastleLocation.getCastleIdByArea(pc);
-        final int targetCastleId = L1CastleLocation.getCastleIdByArea(target);
+    public static boolean isInSameActiveSiege(User pc, User target) {
+        final int castleId = CCastleLocation.getCastleIdByArea(pc);
+        final int targetCastleId = CCastleLocation.getCastleIdByArea(target);
         return castleId == targetCastleId && isActiveSiege(castleId);
     }
 
-    public static boolean blocksAttackFromSafetyZone(L1PcInstance attacker, L1Character target) {
+    public static boolean blocksAttackFromSafetyZone(User attacker, CCreature target) {
         if (attacker == null || target == null) return false;
         final int attackerZone = attacker.getZoneType();
         final int targetZone = target.getZoneType();
         return attackerZone == SAFETY_ZONE && (targetZone == NORMAL_ZONE || targetZone == COMBAT_ZONE);
     }
 
-    public static boolean blocksFollowerHitInSafetyZone(L1Character attacker, L1PcInstance target) {
+    public static boolean blocksFollowerHitInSafetyZone(CCreature attacker, User target) {
         return attacker != null && target != null && isSafetyZone(target) && isPlayerFollower(attacker);
     }
 
-    public static boolean isPlayerFollower(L1Character actor) {
-        return actor instanceof L1SummonInstance || actor instanceof L1CompanionInstance;
+    public static boolean isPlayerFollower(CCreature actor) {
+        return actor instanceof CSummon || actor instanceof CCompanion;
     }
 
     /** The receiver supplies the raw combat tile for the legacy non-PvP check. */
-    public static boolean blocksNonPvP(L1PcInstance receiver, L1PcInstance pc, L1Character target) {
-        final L1PcInstance targetPlayer = playerResponsibleFor(target);
+    public static boolean blocksNonPvP(User receiver, User pc, CCreature target) {
+        final User targetPlayer = playerResponsibleFor(target);
         if (targetPlayer == null || Config.ALT_NONPVP || isRawCombatTile(receiver)) return false;
 
-        final L1Clan clan = pc.getClan();
-        final L1Clan targetClan = targetPlayer.getClan();
+        final CPledge clan = pc.getClan();
+        final CPledge targetClan = targetPlayer.getClan();
         if (clan != null && targetClan != null) {
             final War war = clan.getCurrentWar();
             final War targetWar = targetClan.getCurrentWar();
             if (war != null && targetWar != null && war.equals(targetWar)) return false;
         }
-        return !(target instanceof L1PcInstance player && receiver.isInWarAreaAndWarTime(pc, player));
+        return !(target instanceof User player && receiver.isInWarAreaAndWarTime(pc, player));
     }
 
-    public static L1PcInstance playerResponsibleFor(L1Character actor) {
-        if (actor instanceof L1PcInstance pc) return pc;
-        if (actor instanceof L1CompanionInstance companion) return companion.get_master();
-        if (actor instanceof L1SummonInstance summon) return (L1PcInstance) summon.getMaster();
+    public static User playerResponsibleFor(CCreature actor) {
+        if (actor instanceof User pc) return pc;
+        if (actor instanceof CCompanion companion) return companion.get_master();
+        if (actor instanceof CSummon summon) return (User) summon.getMaster();
         return null;
     }
 
-    public static boolean blocksPcWeaponHit(L1PcInstance attacker, L1PcInstance target) {
+    public static boolean blocksPcWeaponHit(User attacker, User target) {
         return eitherInSafetyZone(attacker, target) || target.checkNonPvP(target, attacker);
     }
 
-    public static boolean blocksHostileSkill(L1PcInstance player, L1Character target) {
+    public static boolean blocksHostileSkill(User player, CCreature target) {
         return isSafetyZone(player) || (target != null
                 && (isSafetyZone(target) || player.checkNonPvP(player, target)));
     }
 
-    public static boolean blocksSkillInCastleArea(L1PcInstance pc, int skillId) {
+    public static boolean blocksSkillInCastleArea(User pc, int skillId) {
         return isInCastleArea(pc) && SkillUseHelper.isBlockedInCastleWar(skillId);
     }
 
-    public static boolean blocksSkillOnSafetyTile(L1PcInstance pc, int skillId) {
-        final L1Map map = pc.getMap();
+    public static boolean blocksSkillOnSafetyTile(User pc, int skillId) {
+        final CMap map = pc.getMap();
         return map != null && isRawSafetyTile(map, pc.getX(), pc.getY())
                 && SkillUseHelper.isBlockedInSafetyZone(skillId);
     }
 
-    public static boolean allowsGuiltyFlag(L1PcInstance target, L1PcInstance attacker, L1PcInstance siegeActor) {
+    public static boolean allowsGuiltyFlag(User target, User attacker, User siegeActor) {
         return target.getZoneType() == NORMAL_ZONE && attacker.getZoneType() == NORMAL_ZONE
                 && !siegeActor.isInWarArea();
     }
 
-    public static boolean exemptsExperienceDeathPenalty(L1PcInstance pc) {
+    public static boolean exemptsExperienceDeathPenalty(User pc) {
         if (pc.getMapId() == 13005) return true;
         final int zone = pc.getZoneType();
         return zone == SAFETY_ZONE || zone == COMBAT_ZONE;
     }
 
-    public static boolean isDeathPenaltyEnabled(L1Character actor) {
+    public static boolean isDeathPenaltyEnabled(CCreature actor) {
         return actor.getMap().isEnabledDeathPenalty();
     }
 
     /** Legacy travel consumables and commands allow the ordinary GM override. */
-    public static boolean canEscapeOrGm(L1PcInstance pc) {
+    public static boolean canEscapeOrGm(User pc) {
         return pc.getMap().isEscapable() || pc.isGm();
     }
 
     /** Bookmark and random teleport keep the player restrictions during client PSS. */
-    public static boolean canBypassTeleportMapRestrictions(L1PcInstance pc) {
+    public static boolean canBypassTeleportMapRestrictions(User pc) {
         if (pc == null || !pc.isGm()) return false;
         final var client = pc.getNetConnection();
         final var session = client == null ? null : client.getAutomationSession();
@@ -154,7 +154,7 @@ public final class AreaBasedRule {
                 && (session == null || session == ClientAutomationSession.SERVER);
     }
 
-    public static boolean canEscapeWithTeleportRules(L1PcInstance pc) {
+    public static boolean canEscapeWithTeleportRules(User pc) {
         return pc.getMap().isEscapable() || canBypassTeleportMapRestrictions(pc);
     }
 
@@ -168,11 +168,11 @@ public final class AreaBasedRule {
         return mapId >= 1708 && mapId <= 1709;
     }
 
-    public static boolean canRandomTeleportByMap(L1PcInstance pc, L1Map map) {
+    public static boolean canRandomTeleportByMap(User pc, CMap map) {
         return map.isTeleportable() || canBypassTeleportMapRestrictions(pc);
     }
 
-    public static boolean canUseItemsHere(L1PcInstance pc) {
+    public static boolean canUseItemsHere(User pc) {
         return pc.getMap().isUsableItem();
     }
 
@@ -184,14 +184,14 @@ public final class AreaBasedRule {
         };
     }
 
-    public static boolean canMarkCurrentLocation(L1PcInstance pc) {
+    public static boolean canMarkCurrentLocation(User pc) {
         return pc.getMap() != null && (pc.isGm()
                 || pc.getMap().isMarkable() && !isRestrictedBookmarkArea(pc.getX(), pc.getY(), pc.getMapId()));
     }
 
     private static boolean isRestrictedBookmarkArea(int x, int y, int mapId) {
-        if (L1CastleLocation.checkInAllWarArea(x, y, (short) mapId)
-                || L1HouseLocation.isInHouse(x, y, (short) mapId)) return true;
+        if (CCastleLocation.checkInAllWarArea(x, y, (short) mapId)
+                || CHouseLocation.isInHouse(x, y, (short) mapId)) return true;
         if (mapId == 4) {
             return containsBookmarkTile(x, y, 33514, 33809, 32216, 32457)
                     || containsBookmarkTile(x, y, 34280, 34287, 33103, 33492)

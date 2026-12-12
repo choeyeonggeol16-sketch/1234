@@ -4,7 +4,7 @@ import l1j.server.server.model.monsterbook.MonsterBookCard;
 import l1j.server.server.model.monsterbook.MonsterBookScript;
 import l1j.server.server.model.monsterbook.MonsterBookManager;
 import l1j.server.server.model.monsterbook.WeeklyMonsterBookDeckDB;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MONSTER_BOOK_V2_TELEPORT_ACK.eResultCode;
@@ -37,7 +37,7 @@ public final class CS_MONSTER_BOOK_V2_TELEPORT_REQ {
             if (!hasDeck || !hasCard) return;
 
             // ---------- 처리 로직 ----------
-            final L1PcInstance pc = client.getActiveChar();
+            final User pc = client.getActiveChar();
             if (pc == null) return;
 
             if (!MonsterBookManager.BQS_IS_ONUPDATE_BOOKS) {

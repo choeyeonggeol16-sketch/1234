@@ -9,8 +9,8 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.util.logging.Logger;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 
 
 
@@ -18,7 +18,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 
 
@@ -60,16 +60,16 @@ final class WeaponBlessingScrollEffects {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private WeaponBlessingScrollEffects() {}
 
-    static void 무기축복(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+    static void 무기축복(User pc, CItem scroll, CItem target,
             CEnchantOptionDB options) {
         applyWeaponBlessing(pc, scroll, target, options, false);
     }
 
-    static void 무기축복100(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+    static void 무기축복100(User pc, CItem scroll, CItem target) {
         applyWeaponBlessing(pc, scroll, target, null, true);
     }
 
-    private static void applyWeaponBlessing(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+    private static void applyWeaponBlessing(User pc, CItem scroll, CItem target,
             CEnchantOptionDB options, boolean guaranteed) {
         if (!isOwnedScrollTarget(pc, scroll, target)) return;
         if (target.getBless() >= 128) {
@@ -102,8 +102,8 @@ final class WeaponBlessingScrollEffects {
                     : roll < options.setting("축복5단"));
         }
         final String itemName = target.getLogName();
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                User.CheckAndSetPendingUseETCItem(pc,
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                         l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(scroll, 1)) return;
             if (success) tx.change(target, image -> {

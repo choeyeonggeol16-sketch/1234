@@ -1,9 +1,9 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.templates.L1EtcItem;
+import l1j.server.server.templates.CEtcItem;
 
 /** Immutable packet and selected-item snapshot for one synchronous use.
  * Decoded fields are derived from a shared targeting mode, without a per-use array.
@@ -11,28 +11,28 @@ import l1j.server.server.templates.L1EtcItem;
  */
 final class ItemActionContext {
     private final CUserSocket client;
-    private final L1PcInstance player;
-    private final L1ItemInstance item, targetItem;
+    private final User player;
+    private final CItem item, targetItem;
     private final int itemId, itemObjectId, targetId, x, y, skillId, mode;
     private final String name;
     private final boolean delayEffect;
 
-    ItemActionContext(CUserSocket client, L1PcInstance player, L1ItemInstance item,
+    ItemActionContext(CUserSocket client, User player, CItem item,
             int itemObjectId, int targetId, int x, int y, String name, int skillId) {
         this.client=client; this.player=player; this.item=item;
         this.itemId=item.getItem().getItemId(); this.itemObjectId=itemObjectId;
         this.targetId=targetId; this.x=x; this.y=y; this.name=name; this.skillId=skillId;
         mode=ItemTargetDecoder.modeOf(itemId,item.getItem().getUseType());
-        delayEffect=item.getItem().getType2()==0 && ((L1EtcItem)item.getItem()).get_delayEffect()>0;
+        delayEffect=item.getItem().getType2()==0 && ((CEtcItem)item.getItem()).get_delayEffect()>0;
         // A zero target is not an item object id. Avoid the inventory's
         // linear scan for the overwhelmingly common untargeted consumable.
         final int selectedObjectId = targetItemObjectId();
         targetItem = selectedObjectId == 0 ? null : player.getInventory().GetByServerID(selectedObjectId);
     }
     CUserSocket client(){return client;}
-    L1PcInstance player(){return player;}
-    L1ItemInstance item(){return item;}
-    L1ItemInstance targetItem(){return targetItem;}
+    User player(){return player;}
+    CItem item(){return item;}
+    CItem targetItem(){return targetItem;}
     int itemId(){return itemId;}
     int itemObjectId(){return itemObjectId;}
     int targetId(){return targetId;}

@@ -7,8 +7,8 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
@@ -17,7 +17,7 @@ public final class InventorySlotExpansionItems {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private InventorySlotExpansionItems() {}
 
-    public static void UseSpecialSizeExpansion(L1PcInstance pc, L1ItemInstance input) {
+    public static void UseSpecialSizeExpansion(User pc, CItem input) {
         if (pc == null || input == null || input.getItemId() != 89136
                 || pc.getInventory().GetByServerID(input.getId()) != input) return;
         final int before = pc.get_SpecialSize();
@@ -31,8 +31,8 @@ public final class InventorySlotExpansionItems {
         try {
             CacheD.getInstance().saveCharacter(
                     new l1j.server.server.storage.cached.CUser.CharacterSnapshot(pc));
-            try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                    l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, input.getId())) {
+            try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                    l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, input.getId())) {
                 if (!tx.debit(input, 1)) return;
                 tx.requireTables("characters");
                 tx.sql(con -> {

@@ -7,10 +7,10 @@ import org.agrona.collections.Long2LongHashMap;
 
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 
 public final class TileOccupancyNpc {
 
@@ -65,12 +65,12 @@ public final class TileOccupancyNpc {
     // 1. MapContext
     // =========================================================
     private static final class MapContext {
-        private final L1Map terrain;
+        private final CMap terrain;
         private final Long2LongHashMap cells;
         private final Long2LongHashMap reserves;
         private final StampedLock lock = new StampedLock();
 
-        MapContext(L1Map terrain, int initialCapacity) {
+        MapContext(CMap terrain, int initialCapacity) {
             this.terrain = terrain;
             this.cells = new Long2LongHashMap(initialCapacity, 0.5f, 0L);
             this.reserves = new Long2LongHashMap(1024, 0.5f, 0L);
@@ -133,7 +133,7 @@ public final class TileOccupancyNpc {
             final long stamp = lock.writeLock();
             try {
                 if (cells.get(key) == (int) smartId
-                        && CWorld.getInstance().findObjectBySmartId(smartId) instanceof L1NpcInstance npc
+                        && CWorld.getInstance().findObjectBySmartId(smartId) instanceof CNPC npc
                         && npc.isDead()) {
                     cells.remove(key);
                 }
@@ -278,7 +278,7 @@ public final class TileOccupancyNpc {
     private MapContext peekContext(int id) {
         if (id < 0 || id >= contexts.length) return null;
         MapContext ctx = (MapContext) CONTEXT.getAcquire(contexts, id);
-        return ctx != null && ctx.terrain == L1WorldMap.getInstance().findMap(id) ? ctx : null;
+        return ctx != null && ctx.terrain == CWorldMap.getInstance().findMap(id) ? ctx : null;
     }
 
     private MapContext getContext(int id) {
@@ -286,7 +286,7 @@ public final class TileOccupancyNpc {
         MapContext ctx = peekContext(id);
         if (ctx != null) return ctx;
         synchronized (initLock) {
-            L1Map terrain = L1WorldMap.getInstance().findMap(id);
+            CMap terrain = CWorldMap.getInstance().findMap(id);
             if (terrain == null || terrain.isNull()) return null;
             ctx = (MapContext) CONTEXT.getAcquire(contexts, id);
             if (ctx == null || ctx.terrain != terrain) {
@@ -297,7 +297,7 @@ public final class TileOccupancyNpc {
         }
     }
 
-    public void retireMap(L1Map terrain) {
+    public void retireMap(CMap terrain) {
         int id = terrain.getId();
         if (id < 0 || id >= contexts.length) return;
         synchronized (initLock) {
@@ -330,7 +330,7 @@ public final class TileOccupancyNpc {
         return tryOccupyNow(getContext(mapId), mapId, x, y, occupierId);
     }
 
-    public boolean tryOccupyNow(L1Map terrain, int x, int y, int occupierId) {
+    public boolean tryOccupyNow(CMap terrain, int x, int y, int occupierId) {
         if (terrain == null) return false;
         final short mapId = (short) terrain.getId();
         final MapContext ctx = getContext(mapId);
@@ -349,7 +349,7 @@ public final class TileOccupancyNpc {
     }
 
     /** Rind may share a tile only with the player selected for its landing. */
-    public boolean claimLandingTile(L1NpcInstance npc, L1PcInstance target, L1Map terrain, int x, int y) {
+    public boolean claimLandingTile(CNPC npc, User target, CMap terrain, int x, int y) {
         final short mapId = npc.getMapId();
         final MapContext ctx = getContext(mapId);
         if (ctx == null || ctx.terrain != terrain) return false;
@@ -376,7 +376,7 @@ public final class TileOccupancyNpc {
         releaseNow(peekContext(mapId), mapId, x, y, occupierId);
     }
 
-    public void releaseNow(L1Map terrain, int x, int y, int occupierId) {
+    public void releaseNow(CMap terrain, int x, int y, int occupierId) {
         if (terrain == null) return;
         final short mapId = (short) terrain.getId();
         final MapContext ctx = peekContext(mapId);
@@ -385,7 +385,7 @@ public final class TileOccupancyNpc {
     }
 
     /** Deferred corpse release checks the exact registration under the cell write lock. */
-    public void releaseDeadNpcTile(L1Map terrain, int x, int y, long smartId) {
+    public void releaseDeadNpcTile(CMap terrain, int x, int y, long smartId) {
         if (terrain == null || smartId == 0L) return;
         final MapContext ctx = peekContext(terrain.getId());
         if (ctx != null && ctx.terrain == terrain) ctx.releaseDeadNpc(ctx.getKey(x, y), smartId);
@@ -433,7 +433,7 @@ public final class TileOccupancyNpc {
         return canMoveTo(getContext(mapId), mapId, x, y, occupierId, reserveTtlMs);
     }
 
-    public boolean canMoveTo(L1Map terrain, int x, int y, int occupierId, long reserveTtlMs) {
+    public boolean canMoveTo(CMap terrain, int x, int y, int occupierId, long reserveTtlMs) {
         if (terrain == null) return false;
         final short mapId = (short) terrain.getId();
         final MapContext ctx = getContext(mapId);
@@ -475,7 +475,7 @@ public final class TileOccupancyNpc {
         cancelMove(peekContext(mapId), mapId, dx, dy, occupierId);
     }
 
-    public void cancelMove(L1Map terrain, int dx, int dy, int occupierId) {
+    public void cancelMove(CMap terrain, int dx, int dy, int occupierId) {
         if (terrain == null) return;
         final short mapId = (short) terrain.getId();
         final MapContext ctx = peekContext(mapId);
@@ -514,9 +514,9 @@ public final class TileOccupancyNpc {
         CWorldObject obj = CWorld.getInstance().findObject(occupierId);
         if (obj == null) return true;
 
-        if (obj instanceof L1PcInstance pc) {
+        if (obj instanceof User pc) {
             return pc.isDead() || pc.isGhost() || pc.isGmInvis();
-        } else if (obj instanceof L1NpcInstance npc) {
+        } else if (obj instanceof CNPC npc) {
             return npc.isDead() || npc.getHiddenStatus() != 0 || npc.isPassableNpc();
         }
         return false;

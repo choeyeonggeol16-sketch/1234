@@ -10,13 +10,13 @@ import java.util.logging.Level;
 import l1j.server.server.Account;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
 import java.util.logging.Logger;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_PssNativeWindow;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -43,7 +43,7 @@ public final class PlaySupport2019 {
     private PlaySupport2019() {}
 
     /** Explicit GM experiment: send the C->S settings ID in the opposite direction. */
-    public static void gmProbe2111(L1PcInstance gm, String param) {
+    public static void gmProbe2111(User gm, String param) {
         if (gm == null || !gm.isGm()) return;
         CUserSocket client = gm.getNetConnection();
         if (player(client) != gm) return;
@@ -76,7 +76,7 @@ public final class PlaySupport2019 {
 
     /** Receive the one-way client setting request; observe it without starting either AI. */
     public static void handleChangePlaySupportSettingRequest(CUserSocket client, byte[] data, int offset, int length) {
-        L1PcInstance pc = player(client);
+        User pc = player(client);
         if (pc == null || !pc.isGm()) return;
         final String fields;
         try {
@@ -117,7 +117,7 @@ public final class PlaySupport2019 {
     }
 
     static void handleStartPlaySupportRequest(CUserSocket client, byte[] data, int offset, int length, long now) {
-        L1PcInstance pc = player(client);
+        User pc = player(client);
         if (pc == null) return;
         final int mode;
         try {
@@ -214,7 +214,7 @@ public final class PlaySupport2019 {
                         accepted.set(true);
                         client.invalidatePssCache();
                         for (CWorldObject known : pc.getKnownObjects()) {
-                            if (known instanceof L1MonsterInstance monster)
+                            if (known instanceof CMonster monster)
                                 advertiseUnavailableMonster(pc, monster);
                         }
                     } finally {
@@ -236,7 +236,7 @@ public final class PlaySupport2019 {
     }
 
     /** Check an owner-thread movement/attack request without suppressing ordinary manual combat. */
-    public static boolean rejectHuntTarget(L1PcInstance hunter, int targetId, CWorldObject target) {
+    public static boolean rejectHuntTarget(User hunter, int targetId, CWorldObject target) {
         if (targetId <= 0) return false;
         final CUserSocket client = hunter.getNetConnection();
         final ClientAutomationSession session = clientHuntSession(hunter, client);
@@ -248,7 +248,7 @@ public final class PlaySupport2019 {
     }
 
     /** Native pursuit can begin before an attack packet reaches the server. */
-    public static void advertiseUnavailableMonster(L1PcInstance hunter, L1MonsterInstance target) {
+    public static void advertiseUnavailableMonster(User hunter, CMonster target) {
         final CUserSocket client = hunter.getNetConnection();
         final ClientAutomationSession session = clientHuntSession(hunter, client);
         if (session == null || target.getMap() != hunter.getMap()) return;
@@ -258,8 +258,8 @@ public final class PlaySupport2019 {
     }
 
     /** Used by monster visibility publications and real safety-tile changes. */
-    public static void broadcastMonsterHuntState(L1MonsterInstance monster) {
-        for (L1PcInstance hunter : CWorld.getInstance().getVisiblePlayerFast(monster)) {
+    public static void broadcastMonsterHuntState(CMonster monster) {
+        for (User hunter : CWorld.getInstance().getVisiblePlayerFast(monster)) {
             final CUserSocket client = hunter.getNetConnection();
             final ClientAutomationSession session = clientHuntSession(hunter, client);
             if (session == null || monster.getMap() != hunter.getMap() || !hunter.knownsObject(monster)) continue;
@@ -268,27 +268,27 @@ public final class PlaySupport2019 {
         }
     }
 
-    private static ClientAutomationSession clientHuntSession(L1PcInstance hunter, CUserSocket client) {
+    private static ClientAutomationSession clientHuntSession(User hunter, CUserSocket client) {
         if (client == null) return null;
         final ClientAutomationSession session = client.getAutomationSession();
         return session != null && session.clientDriven() && session.playerStamp() == hunter.getSessionStamp()
                 && session.mapId() == hunter.getMapId() ? session : null;
     }
 
-    static int huntTargetState(L1PcInstance hunter, CWorldObject object) {
-        if (!(object instanceof L1Character target) || target.isDead() || target.isInvisble()
+    static int huntTargetState(User hunter, CWorldObject object) {
+        if (!(object instanceof CCreature target) || target.isDead() || target.isInvisble()
                 || target.getMap() == null || target.getMap() != hunter.getMap())
             return SC_PssNativeWindow.TARGET_RETRY;
-        if (target instanceof L1NpcInstance npc) {
+        if (target instanceof CNPC npc) {
             if (npc.isDestroyed()) return SC_PssNativeWindow.TARGET_RETRY;
-            if (npc.getHiddenStatus() != L1NpcInstance.HIDDEN_STATUS_NONE)
+            if (npc.getHiddenStatus() != CNPC.HIDDEN_STATUS_NONE)
                 return SC_PssNativeWindow.TARGET_BLOCKED;
         }
-        return target instanceof L1MonsterInstance && target.getZoneType() == 1
+        return target instanceof CMonster && target.getZoneType() == 1
                 ? SC_PssNativeWindow.TARGET_BLOCKED : SC_PssNativeWindow.TARGET_AVAILABLE;
     }
 
-    private static void failClaim(CUserSocket client, L1PcInstance expected, String message) {
+    private static void failClaim(CUserSocket client, User expected, String message) {
         client.endPssClaim();
         CIOThreadCallback.getInstance().completeSessionReply(client, () -> {
             if (player(client) == expected) {
@@ -308,7 +308,7 @@ public final class PlaySupport2019 {
     }
 
     static void handleFinishPlaySupportRequest(CUserSocket client, byte[] data, int offset, int length, long now) {
-        L1PcInstance pc = player(client);
+        User pc = player(client);
         if (pc == null) return;
         try {
             ProtoReader in = reader(data, offset, length);
@@ -335,7 +335,7 @@ public final class PlaySupport2019 {
     }
 
     static void handlePssTimeCheckRequest(CUserSocket client, byte[] data, int offset, int length, long now) {
-        L1PcInstance pc = player(client);
+        User pc = player(client);
         if (pc == null) return;
         try {
             ProtoReader in = reader(data, offset, length);
@@ -353,7 +353,7 @@ public final class PlaySupport2019 {
         }
     }
 
-    private static void queryTime(CUserSocket client, L1PcInstance pc, int response) {
+    private static void queryTime(CUserSocket client, User pc, int response) {
         final int charId = pc.getId();
         final PssConfig.Settings settings = PssConfig.get();
         final long day = PssDailyQuota.dayStart(System.currentTimeMillis(), settings.resetMinuteOfDay());
@@ -437,14 +437,14 @@ public final class PlaySupport2019 {
 
     /** Reload recalculates active leases without stopping the client's PSS automation. */
     public static void refreshForReload() {
-        for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
+        for (User pc : CWorld.getInstance().getAllPlayers()) {
             final CUserSocket client = pc.getNetConnection();
             if (client == null) continue;
             final ClientAutomationSession session = client.getAutomationSession();
             if (session == null || !session.clientDriven()) continue;
             new PssOwner(client, pc).complete(() -> {
                 client.invalidatePssCache();
-                final L1PcInstance live = player(client);
+                final User live = player(client);
                 if (live != null && client.getAutomationSession() == session) {
                     if (!PssConfig.get().permits(live)) checkSession(client, live, session, System.nanoTime());
                     else refreshLease(client, live, session);
@@ -457,7 +457,7 @@ public final class PlaySupport2019 {
         }
     }
 
-    private static boolean checkSession(CUserSocket client, L1PcInstance pc,
+    private static boolean checkSession(CUserSocket client, User pc,
             ClientAutomationSession session, long now) {
         int reason = !PssConfig.get().permits(pc) || session.playerStamp() != pc.getSessionStamp()
                 || session.mapId() != pc.getMapId() ? INVALID_MAP
@@ -519,14 +519,14 @@ public final class PlaySupport2019 {
         @Override public void run() {
             final CUserSocket socket = client.get();
             if (socket == null || socket.getAutomationSession() != session) return;
-            final L1PcInstance pc = player(socket);
+            final User pc = player(socket);
             if (pc != null) checkSession(socket, pc, session, session.deadlineNanos());
             else onClientDetached(socket);
         }
     }
 
     /** Existing CacheD ordered lane performs a durable rollover without losing client PSS ownership. */
-    private static void refreshLease(CUserSocket client, L1PcInstance pc,
+    private static void refreshLease(CUserSocket client, User pc,
             ClientAutomationSession old) {
         if (client.getAutomationSession() != old || !client.tryBeginPssClaim()) return;
         final PssOwner owner = new PssOwner(client, pc);
@@ -613,9 +613,9 @@ public final class PlaySupport2019 {
 
     // Lease changes can take the actor monitor to update tile occupancy. The
     // owner shard serializes game actions without holding the socket monitor.
-    private record PssOwner(CUserSocket client, CWorld world, Account account, L1PcInstance actor,
+    private record PssOwner(CUserSocket client, CWorld world, Account account, User actor,
             int stamp, CConnectionState state, int shard) {
-        PssOwner(CUserSocket client, L1PcInstance actor) {
+        PssOwner(CUserSocket client, User actor) {
             this(client, CWorld.getInstance(), client.getAccount(), actor, actor.getSessionStamp(),
                     client.getConnectionState(), client.affinityShard());
         }
@@ -635,10 +635,10 @@ public final class PlaySupport2019 {
         }
     }
 
-    private static L1PcInstance player(CUserSocket client) {
+    private static User player(CUserSocket client) {
         if (client == null || !client.isConnected() || !client.isGameSessionReady()
                 || client.getConnectionState() != CConnectionState.IN_GAME) return null;
-        L1PcInstance pc = client.getActiveChar();
+        User pc = client.getActiveChar();
         return pc == null || pc.getNetConnection() != client || pc.isLogoutStarted() ? null : pc;
     }
 
@@ -684,7 +684,7 @@ public final class PlaySupport2019 {
         return in.next();
     }
 
-    private static void malformed(L1PcInstance pc, int id, byte[] data, int offset,
+    private static void malformed(User pc, int id, byte[] data, int offset,
             int length, RuntimeException invalid) {
         if (!pc.isGm()) return;
         String hex = data != null && offset >= 0 && length >= 0 && offset <= data.length
@@ -706,7 +706,7 @@ public final class PlaySupport2019 {
     }
 
     private static void sendForceFinishPlaySupportNoti(CUserSocket client, int reason) {
-        final L1PcInstance pc = player(client);
+        final User pc = player(client);
         if (pc != null) pc.getCreatureController().StopPlaySupportAutoActions();
         ProtoWriter out = Proto.begin(client, ProtoMsg.SC_FORCE_FINISH_PLAY_SUPPORT_NOTI, 32);
         if (out == null) return;

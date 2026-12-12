@@ -9,19 +9,19 @@ import java.sql.Timestamp;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.TimeUnit;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.storage.CacheD;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Account;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_TAM_WINDOW;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
@@ -50,11 +50,11 @@ public final class TamFruitUseService {
 
     private static final int[] TAM_SKILLS = {
             0,
-            L1SkillId.Tam_Fruit1,
-            L1SkillId.Tam_Fruit2,
-            L1SkillId.Tam_Fruit3,
-            L1SkillId.Tam_Fruit4,
-            L1SkillId.Tam_Fruit5
+            CSkillId.Tam_Fruit1,
+            CSkillId.Tam_Fruit2,
+            CSkillId.Tam_Fruit3,
+            CSkillId.Tam_Fruit4,
+            CSkillId.Tam_Fruit5
     };
 
     private static final int[] ICON1 = { 0, 8265, 8266, 8267, 8268, 8269 };
@@ -78,8 +78,8 @@ public final class TamFruitUseService {
      * - "탐 5캐릭 제한"은 "새로 켜는 캐릭"만 막는다.
      * - 이미 탐이 켜져있는 캐릭(=ALREADY_ACTIVE)에 먹이면 "예약"은 5캐릭 꽉 차도 가능해야 한다.
      */
-    public static void useFruit(final L1PcInstance caller, final int rawObjId,
-            final L1ItemInstance item, final int day, final Runnable completion) {
+    public static void useFruit(final User caller, final int rawObjId,
+            final CItem item, final int day, final Runnable completion) {
         if (caller == null || item == null || caller.getId() == 0 || day <= 0) return;
         final String account = caller.getAccountName();
         if (account == null || account.isEmpty()) return;
@@ -87,7 +87,7 @@ public final class TamFruitUseService {
         final int targetId = rawObjId <= 0 ? callerId : rawObjId;
         final long now = System.currentTimeMillis();
         final FruitResult result = new FruitResult();
-        try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(
+        try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(
                 caller, CacheD.accountOrderKey(account))) {
             if (!tx.debit(item, 1)) return;
             tx.requireTables("characters", "tam");
@@ -258,7 +258,7 @@ public final class TamFruitUseService {
 
     private static void syncOnlineTarget(String account, int id, FruitResult result) {
         CWorldObject object = CWorld.getInstance().findObject(id);
-        if (!(object instanceof L1PcInstance target) || !account.equalsIgnoreCase(target.getAccountName())) return;
+        if (!(object instanceof User target) || !account.equalsIgnoreCase(target.getAccountName())) return;
         final var client = target.getNetConnection();
         if (client == null || client.getActiveChar() != target) return;
         CIOThreadCallback.getInstance().completeSession(client, () -> {
@@ -270,7 +270,7 @@ public final class TamFruitUseService {
         });
     }
 
-    public static void cancelReservation(L1PcInstance pc, String encoded) {
+    public static void cancelReservation(User pc, String encoded) {
         if (pc == null || encoded == null) return;
         final CUserSocket client = pc.getNetConnection();
         final Account account = client == null ? null : client.getAccount();
@@ -297,7 +297,7 @@ public final class TamFruitUseService {
         }
     }
 
-    private static boolean canCancelReservation(L1PcInstance pc, CUserSocket client, Account account, int session) {
+    private static boolean canCancelReservation(User pc, CUserSocket client, Account account, int session) {
         return pc.isItemTransferSession(client, session) && client.getAccount() == account
                 && !pc.isItemTransferBusy() && !pc.isTradeResolving() && pc.getTradeID() == 0;
     }
@@ -319,14 +319,14 @@ public final class TamFruitUseService {
         }
     }
 
-    private static void refundReservation(L1PcInstance pc, String login, int accountLane,
+    private static void refundReservation(User pc, String login, int accountLane,
             String encoded, Reservation reservation) {
         final int itemId = switch (reservation.day) { case 3 -> 600226; case 7 -> 3000235; case 30 -> 600227; default -> 0; };
         if (itemId == 0 || reservation.targetId <= 0) return;
         // The account read can still be retiring on CacheD when the CIO completion runs.
         // Reserve the inventory here and queue the refund behind the account read.
-        try (L1InventoryTransaction tx = L1InventoryTransaction.beginOrderedResource(pc, accountLane)) {
-            final L1ItemInstance fruit = tx.grant(itemId, 1);
+        try (CInventoryTransaction tx = CInventoryTransaction.beginOrderedResource(pc, accountLane)) {
+            final CItem fruit = tx.grant(itemId, 1);
             if (fruit == null) return;
             tx.requireTables("characters", "tam");
             tx.sql(con -> deleteReservation(con, login, encoded, reservation.id, reservation.targetId, reservation.day));
@@ -370,7 +370,7 @@ public final class TamFruitUseService {
         }
     }
 
-    private static void applyOnlineBuffWithSnapshot(L1PcInstance pc, int stage, int remainSec) {
+    private static void applyOnlineBuffWithSnapshot(User pc, int stage, int remainSec) {
         if (pc == null) return;
 
         if (stage < 0) stage = 0;
@@ -387,7 +387,7 @@ public final class TamFruitUseService {
         try { SC_OwnCharStatus.send(pc); } catch (Throwable ignore) {};
     }
 
-    private static void clearAllTamEffects(L1PcInstance pc) {
+    private static void clearAllTamEffects(User pc) {
         for (int s = 1; s <= MAX_STAGE; s++) {
             final int skill = TAM_SKILLS[s];
             try {
@@ -409,7 +409,7 @@ public final class TamFruitUseService {
         }
     }
 
-    private static void applyStage(L1PcInstance pc, int stage, int remainSec) {
+    private static void applyStage(User pc, int stage, int remainSec) {
         if (remainSec < 0) remainSec = 0;
 
         // 아이콘/버프창
@@ -436,7 +436,7 @@ public final class TamFruitUseService {
         return (int) Math.min(Integer.MAX_VALUE, Math.max(0L, (long) remainSec * 1000L));
     }
 
-    public static void onTamSkillStopped(L1PcInstance pc, int skillId) {
+    public static void onTamSkillStopped(User pc, int skillId) {
         // The skill container removes the expired ID before invoking its stop
         // handler. clearAllTamEffects cannot see that ID to undo its stats.
         for (int stage = 1; stage <= MAX_STAGE; stage++) {
@@ -452,7 +452,7 @@ public final class TamFruitUseService {
         syncForPc(pc);
     }
 
-    private static void postEffectForCaller(L1PcInstance caller) {
+    private static void postEffectForCaller(User caller) {
         SC_TAM_WINDOW.sendAsync(caller);
         SC_ServerMessage.send(caller, 3916);
         SC_SkillSound.sendAndBroadcast(caller, caller.getId(), 2028);
@@ -460,7 +460,7 @@ public final class TamFruitUseService {
         try { SC_OwnCharStatus.send(caller); } catch (Throwable ignore) {};
     }
 
-    private static void invalidateTamCacheForPc(L1PcInstance pc) {
+    private static void invalidateTamCacheForPc(User pc) {
         try {
             if (pc == null) return;
             if (pc.getNetConnection() == null) return;
@@ -539,7 +539,7 @@ public final class TamFruitUseService {
         return ((long) result.stage << 32) | (result.remainSec & 0xffffffffL);
     }
 
-    public static void applyLoginSnapshot(L1PcInstance pc, long packed) {
+    public static void applyLoginSnapshot(User pc, long packed) {
         if (pc == null || pc.getNetConnection() == null) return;
         applyLoginBuffWithSnapshot(pc, (int) (packed >>> 32), (int) packed);
     }
@@ -548,7 +548,7 @@ public final class TamFruitUseService {
      * 로그인/리프레시용 강제 동기화
      * - pc 로그인 직후, 또는 TamEndTime 변경 직후 호출하면 됨.
      */
-    public static void syncForPc(L1PcInstance pc) {
+    public static void syncForPc(User pc) {
         if (pc == null) return;
         if(pc.getNetConnection() == null) {
         	return;
@@ -557,7 +557,7 @@ public final class TamFruitUseService {
         applyLoginBuffWithSnapshot(pc, fresh.stage, fresh.remainSec);
     }
     
-    private static void applyLoginBuffWithSnapshot(L1PcInstance pc, int stage, int remainSec) {
+    private static void applyLoginBuffWithSnapshot(User pc, int stage, int remainSec) {
         if (pc == null) return;
 
         if (stage < 0) stage = 0;

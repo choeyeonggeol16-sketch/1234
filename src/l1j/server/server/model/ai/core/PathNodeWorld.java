@@ -15,8 +15,8 @@ import java.util.logging.Logger;
 
 import it.unimi.dsi.fastutil.ints.Int2DoubleOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.utils.GameUtils;
 
 /**
@@ -51,7 +51,7 @@ public final class PathNodeWorld {
     private static final int GEO_N = 3;
     private static final int[] GEO_DX = { 1, -1, 0, 0 };
     private static final int[] GEO_DY = { 0, 0, 1, -1 };
-    private static final int[] GEO_TO_L1_HEADING = { 2, 6, 4, 0 };
+    private static final int[] GEO_TO_GAME_HEADING = { 2, 6, 4, 0 };
 
     public static final int SEARCH_LIMIT_MOVE_TO_TARGET = 0x190;
     public static final int SEARCH_LIMIT_LONG = 0x3E8;
@@ -80,7 +80,7 @@ public final class PathNodeWorld {
 
     /** PathMaker 단계. 서버 기동 전/관리 단계에서 한 번 실행하고 cache를 만든다. */
     public void rebuild(int mapId) {
-        final L1Map map = L1WorldMap.getInstance().getMap((short) mapId);
+        final CMap map = CWorldMap.getInstance().getMap((short) mapId);
         if (map == null || map.isNull()) return;
         final PathGraph graph = PathMaker.build(map);
         graphs.put(mapId, graph);
@@ -103,7 +103,7 @@ public final class PathNodeWorld {
             int toY,
             int maxExpansions) {
 
-        final L1Map map = L1WorldMap.getInstance().getMap((short) mapId);
+        final CMap map = CWorldMap.getInstance().getMap((short) mapId);
         if (map == null || map.isNull()) return NO_PATH;
 
         if (moveStraight(map, fromX, fromY, toX, toY)) {
@@ -125,7 +125,7 @@ public final class PathNodeWorld {
 
     public long pathFindBlocked(
             int mapId,
-            L1Map map,
+            CMap map,
             int fromX,
             int fromY,
             int toX,
@@ -140,7 +140,7 @@ public final class PathNodeWorld {
 
     public long pathFindBlocked(
             int mapId,
-            L1Map map,
+            CMap map,
             int fromX,
             int fromY,
             int toX,
@@ -284,7 +284,7 @@ public final class PathNodeWorld {
     private static void debugCandidateProbe(
             final String role,
             final PathGraph g,
-            final L1Map map,
+            final CMap map,
             final int x,
             final int y,
             final int mapId,
@@ -398,7 +398,7 @@ public final class PathNodeWorld {
 
     private static int collectDirectionalCandidates(
             PathGraph g,
-            L1Map map,
+            CMap map,
             int x,
             int y,
             boolean pointToNode,
@@ -490,7 +490,7 @@ public final class PathNodeWorld {
 
     private static int findGraphPath(
             PathGraph g,
-            L1Map map,
+            CMap map,
             int fromX,
             int fromY,
             int toX,
@@ -628,7 +628,7 @@ public final class PathNodeWorld {
     }
 
     public static boolean isStepPassableStrict(
-            final L1Map map,
+            final CMap map,
             final int x,
             final int y,
             final int heading) {
@@ -642,7 +642,7 @@ public final class PathNodeWorld {
     }
 
     public static int firstStraightHeading(
-            final L1Map map,
+            final CMap map,
             final int x0,
             final int y0,
             final int x1,
@@ -692,7 +692,7 @@ public final class PathNodeWorld {
     }
 
     public static boolean moveStraight(
-            final L1Map map,
+            final CMap map,
             final int x0,
             final int y0,
             final int x1,
@@ -772,7 +772,7 @@ public final class PathNodeWorld {
     }
 
     private static boolean geoTransitionPassable(
-            final L1Map map,
+            final CMap map,
             final int x,
             final int y,
             final int nx,
@@ -816,7 +816,7 @@ public final class PathNodeWorld {
     }
 
     private static boolean canGeoCardinal(
-            final L1Map map,
+            final CMap map,
             final int x,
             final int y,
             final int dir) {
@@ -825,7 +825,7 @@ public final class PathNodeWorld {
         final int ny = y + GEO_DY[dir];
         return map.isInMap(x, y)
                 && map.isInMap(nx, ny)
-                && map.isMovePassableGeoNpc(x, y, GEO_TO_L1_HEADING[dir]);
+                && map.isMovePassableGeoNpc(x, y, GEO_TO_GAME_HEADING[dir]);
     }
 
     private static int floorGeoCell(final double world) {

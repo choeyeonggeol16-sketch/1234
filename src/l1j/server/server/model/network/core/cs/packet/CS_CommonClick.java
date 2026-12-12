@@ -27,7 +27,7 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.server.Account;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_CharAmount;
 import l1j.server.server.model.network.core.sc.packet.SC_CharPacks;
@@ -164,7 +164,7 @@ public class CS_CommonClick {
         if (entry.clanName() == null || entry.clanName().isEmpty()) return;
         CIOThreadCallback.getInstance().completeOnShard(ownerShard, () -> {
             if (CWorld.getInstance() != world) return;
-            final L1Clan clan = world.findClan(entry.clanName());
+            final CPledge clan = world.findClan(entry.clanName());
             if (clan != null) clan.removeClanMember(entry.objectId());
         }, failure -> {
             if (failure != null) LOG.log(Level.WARNING, "Expired character clan cleanup failed: " + entry.name(), failure);

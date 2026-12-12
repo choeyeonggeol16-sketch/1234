@@ -4,7 +4,7 @@ import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.ResultSet;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.instance.raid.objects.RaidAntaras;
 import l1j.server.server.model.world.instance.raid.objects.RaidFafurion;
 import l1j.server.server.model.world.instance.raid.objects.RaidRindvior;
@@ -143,23 +143,23 @@ public class RaidType {
 		return _outY;
 	}
 	
-	public void inputRaid(L1PcInstance pc, int mid){
+	public void inputRaid(User pc, int mid){
 		pc.TeleportToLocation(_inputX, _inputY, mid, 5, 169, true, false);
 	}
 	
-	public void outRaid(L1PcInstance pc){
+	public void outRaid(User pc){
 		pc.TeleportToLocation(_outX, _outY, _outMid, 5, 169, true, false);
 	}
 	
-	public void move(L1PcInstance pc, int mid){
+	public void move(User pc, int mid){
 		pc.TeleportToLocation(_movX, _movY, mid, 5, 169, true, false);
 	}
 	
-	public void create(L1PcInstance pc) {
+	public void create(User pc) {
         create(pc, () -> true);
     }
 
-    public boolean create(L1PcInstance pc, java.util.function.BooleanSupplier accept){
+    public boolean create(User pc, java.util.function.BooleanSupplier accept){
 		RaidObject obj = null;
 		switch(_id){
 		case RID_ANTARAS:

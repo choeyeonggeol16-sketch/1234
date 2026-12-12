@@ -9,7 +9,7 @@ import java.util.ArrayDeque;
 import java.util.Properties;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.combat.statistics.chart.KdaChartScheduler;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -24,7 +24,7 @@ public class KdaLoadManager {
 		return _instance;
 	}
 	
-	public static void commands(L1PcInstance gm, String param){
+	public static void commands(User gm, String param){
 		try{
 			ArrayDeque<Integer> argsQ = GameUtils.parseToIntQ(param);
 			if(argsQ == null || argsQ.isEmpty())
@@ -55,12 +55,12 @@ public class KdaLoadManager {
 		}
 	}
 	
-	private static void initCommands(L1PcInstance gm, String s){
+	private static void initCommands(User gm, String s){
 		try{
 			if(s == null || s.equalsIgnoreCase(""))
 				throw new Exception("");
 			
-			L1PcInstance pc = CWorld.getInstance().getPlayer(s);
+			User pc = CWorld.getInstance().getPlayer(s);
 			if(pc == null){
 				SC_SystemMessage.send(gm, String.format("%s(을)를 찾을 수 없습니다.", s));
 			}else{
@@ -72,7 +72,7 @@ public class KdaLoadManager {
 		}
 	}
 	
-	private static void chartCommands(L1PcInstance gm, ArrayDeque<Integer> argsQ){
+	private static void chartCommands(User gm, ArrayDeque<Integer> argsQ){
 		try{
 			if(argsQ.isEmpty())
 				throw new Exception("");

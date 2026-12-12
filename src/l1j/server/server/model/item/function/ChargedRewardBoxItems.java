@@ -5,10 +5,10 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
@@ -17,7 +17,7 @@ public final class ChargedRewardBoxItems {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private ChargedRewardBoxItems() {}
 
-    private static void sendCommittedReward(L1PcInstance pc, String rewardName) {
+    private static void sendCommittedReward(User pc, String rewardName) {
         try {
             SC_ServerMessage.send(pc, 403, rewardName);
         } catch (RuntimeException outputFailure) {
@@ -26,7 +26,7 @@ public final class ChargedRewardBoxItems {
         }
     }
 
-    private static void sendCommittedText(L1PcInstance pc, String message) {
+    private static void sendCommittedText(User pc, String message) {
         try {
             SC_SystemMessage.send(pc, message);
         } catch (RuntimeException outputFailure) {
@@ -35,7 +35,7 @@ public final class ChargedRewardBoxItems {
         }
     }
 
-    public static void UseDurableChargedBox(L1PcInstance pc, L1ItemInstance box) {
+    public static void UseDurableChargedBox(User pc, CItem box) {
         if (pc == null || box == null || pc.getInventory().GetByServerID(box.getId()) != box)
             return;
         final int id = box.getItemId();
@@ -53,8 +53,8 @@ public final class ChargedRewardBoxItems {
         }
         final boolean exhausted = charge == 1;
         final String boxName = exhausted ? box.getLogName() : null;
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                User.CheckAndSetPendingUseETCItem(pc,
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                         CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (exhausted) {
                 // Legacy removeItem(box) removed the entire exhausted instance.
@@ -62,8 +62,8 @@ public final class ChargedRewardBoxItems {
             } else {
                 tx.changeChargeCount(box, charge - 1);
             }
-            L1ItemInstance r1 = null, r2 = null, r3 = null, r4 = null;
-            L1ItemInstance r5 = null, r6 = null;
+            CItem r1 = null, r2 = null, r3 = null, r4 = null;
+            CItem r5 = null, r6 = null;
             if (id == 90737) {
                 r1 = tx.grant(700013, 1);
             } else if (id == 6012) {
@@ -84,8 +84,8 @@ public final class ChargedRewardBoxItems {
                 SC_ServerMessage.send(pc, 82);
                 return;
             }
-            final L1ItemInstance reward1 = r1, reward2 = r2, reward3 = r3;
-            final L1ItemInstance reward4 = r4, reward5 = r5, reward6 = r6;
+            final CItem reward1 = r1, reward2 = r2, reward3 = r3;
+            final CItem reward4 = r4, reward5 = r5, reward6 = r6;
             tx.onFailure(() -> SC_SystemMessage.send(pc,
                     "상자 사용 내역을 저장하지 못했습니다. 아이템을 확인해 주세요."));
             CDB.RequestUseItem(pc, tx, () -> {

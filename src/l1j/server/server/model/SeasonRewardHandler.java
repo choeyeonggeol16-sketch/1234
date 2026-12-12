@@ -5,10 +5,10 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 
 /**
  * 시즌 정보 및 레벨 보상 핸들러
@@ -18,7 +18,7 @@ public class SeasonRewardHandler {
 	/**
 	 * 시즌 정보 출력 UI
 	 */
-	public static void showSeasonInfo(L1PcInstance pc) {
+	public static void showSeasonInfo(User pc) {
 		if (pc == null) return;
 
 		// 데이터 배열로 깔끔하게 정리
@@ -35,7 +35,7 @@ public class SeasonRewardHandler {
 	/**
 	 * 레벨 보상 지급 
 	 */
-    public static void claimLevelReward(L1PcInstance pc) {
+    public static void claimLevelReward(User pc) {
         if (pc == null || pc.isItemTransferBusy() || pc.getTradeID() != 0) return;
         if (pc.getLevel() < Config.SEASON_REWARD_LEVEL) {
             SC_ChatPacket.sendDirect(pc, pc, String.format("레벨이 부족합니다. (필요 레벨: %d)", Config.SEASON_REWARD_LEVEL));
@@ -53,7 +53,7 @@ public class SeasonRewardHandler {
         }
         final int objectId = pc.getId();
         final int beforeFlag = pc.getLevel_q();
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc,
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc,
                 CacheD.accountOrderKey("season-reward:" + objectId))) {
             tx.requireTables("characters");
             if (tx.grant(itemId, amount) == null) return;

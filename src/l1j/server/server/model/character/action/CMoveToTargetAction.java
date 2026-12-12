@@ -1,9 +1,9 @@
 package l1j.server.server.model.character.action;
 
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
 
 public final class CMoveToTargetAction extends CNewAction {
@@ -21,7 +21,7 @@ public final class CMoveToTargetAction extends CNewAction {
 
     @Override
     public boolean OnTick(long nowMs) {
-        final L1PcInstance actor = controller.actor();
+        final User actor = controller.actor();
         if (actor == null || actor.isDead()) {
             return true;
         }
@@ -29,11 +29,11 @@ public final class CMoveToTargetAction extends CNewAction {
         final int targetId = controller.i0();
         final CWorldObject obj = CWorld.getInstance().findObject(targetId);
         if (controller.isForceAttack() && PlaySupport2019.rejectHuntTarget(actor, targetId, obj)) return true;
-        if (!(obj instanceof L1Character)) {
+        if (!(obj instanceof CCreature)) {
             return true;
         }
 
-        final L1Character target = (L1Character) obj;
+        final CCreature target = (CCreature) obj;
         if (target.isDead()
                 || target.getMapId() != actor.getMapId()
                 || target.isInvisble()) {

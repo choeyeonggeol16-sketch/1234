@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CUserEquipment;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -10,7 +10,7 @@ import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 public final class SC_OwnCharStatus2 {
     private SC_OwnCharStatus2() {}
 
-    public static boolean send(L1PcInstance pc) {
+    public static boolean send(User pc) {
         if (pc == null) return false;
         if (CUserEquipment.deferPresetUi(pc, CUserEquipment.PRESET_UI_PRIMARY)) return true;
         int str = 0, intel = 0, wis = 0, dex = 0, con = 0, cha = 0;

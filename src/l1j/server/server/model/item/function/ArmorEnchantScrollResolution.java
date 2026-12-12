@@ -11,23 +11,23 @@ import static l1j.server.server.model.item.function.EnchantmentItems.enchant_sna
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper1;
 import static l1j.server.server.model.item.function.RandomEnchantLevelEffects.RandomELevel;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB.Kind;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Armor;
+import l1j.server.server.templates.CArmor;
 import l1j.server.server.utils.CommonUtil;
 
 /** Resolves armor and accessory scroll results before submitting the inventory receipt. */
 final class ArmorEnchantScrollResolution {
     private ArmorEnchantScrollResolution() {}
 
-    private static void resultNotice(L1PcInstance pc, String message) {
+    private static void resultNotice(User pc, String message) {
         try { SC_SystemMessage.send(pc, message); }
         catch (RuntimeException e) {
             CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING,
@@ -36,19 +36,19 @@ final class ArmorEnchantScrollResolution {
     }
 
     static ItemActionResult apply(ItemActionContext use, CEnchantOptionDB options) {
-        L1PcInstance pc = use.player();
+        User pc = use.player();
         CUserSocket client = use.client();
-        L1ItemInstance item = use.item();
-        L1ItemInstance targetItem = use.targetItem();
+        CItem item = use.item();
+        CItem targetItem = use.targetItem();
         int itemId = use.itemId();
-        int safe_enchant = ((L1Armor) targetItem.getItem()).get_safeenchant();
+        int safe_enchant = ((CArmor) targetItem.getItem()).get_safeenchant();
         int armorId = targetItem.getItem().getItemId();
         Kind kind = ArmorEnchantChanceCalculation.kindFor(targetItem.getItem().getType());
         int enchant_level = targetItem.getEnchantLevel();
         // BEGIN_ORIGINAL_ARMORENCHANTSCROLLRESOLUTION
-            if (itemId == L1ItemId.C_SCROLL_OF_ENCHANT_ARMOR || itemId == L1ItemId.Inadril_T_ScrollC
-                    || itemId == L1ItemId.ENCHANT_ARMOR || itemId == L1ItemId.Inadril_T_ScrollB3
-                    || itemId == L1ItemId.B_SCROLL_OF_ENCHANT_ARMOR5) {
+            if (itemId == CItemId.C_SCROLL_OF_ENCHANT_ARMOR || itemId == CItemId.Inadril_T_ScrollC
+                    || itemId == CItemId.ENCHANT_ARMOR || itemId == CItemId.Inadril_T_ScrollB3
+                    || itemId == CItemId.B_SCROLL_OF_ENCHANT_ARMOR5) {
 
                 final int roll = GameRandom.nextInt(100) + 1;
                 if ((safe_enchant == 0 && roll <= options.setting("armorCurseFailure")) || enchant_level < -1) {
@@ -295,8 +295,8 @@ final class ArmorEnchantScrollResolution {
         return ItemActionResult.COMPLETE;
     }
 
-    private static void applyScriptedResult(L1PcInstance pc, L1ItemInstance scroll,
-            L1ItemInstance target, CUserSocket client, int result) {
+    private static void applyScriptedResult(User pc, CItem scroll,
+            CItem target, CUserSocket client, int result) {
         switch (result) {
             case CEnchantOptionDB.KEEP ->
                     ItemReceiptOperations.useEnchantScrollOnly(pc, scroll, () ->

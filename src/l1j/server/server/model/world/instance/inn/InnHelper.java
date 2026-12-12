@@ -6,16 +6,16 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 public class InnHelper {
     private static final Logger LOG = Logger.getLogger(InnHelper.class.getName());
@@ -59,7 +59,7 @@ public class InnHelper {
 	
     private static final int MAX_RENTAL_KEYS = 20;
 
-    public void onResult(L1NpcInstance npc, L1PcInstance pc, String s, int amount) throws IOException {
+    public void onResult(CNPC npc, User pc, String s, int amount) throws IOException {
         if (amount <= 0 || amount > MAX_RENTAL_KEYS || pc.isItemTransferBusy()) return;
         final boolean hall = "inn12".equals(s);
         if (!hall && !"inn2".equals(s)) return;
@@ -80,27 +80,27 @@ public class InnHelper {
             return;
         }
         final int price = hall ? HALL_PRICE : INN_PRICE;
-        if (!inv.HaveItemByClassId(L1ItemId.ADENA, amount * price)) {
+        if (!inv.HaveItemByClassId(CItemId.ADENA, amount * price)) {
             sendNormal(pc, npc.getId(), "inn3");
             return;
         }
         final int objectId = npc.getId();
-        final L1Item definition = CObjectDB.LoadItem().getTemplate(INN_KEYID);
+        final CItemConstInfo definition = CObjectDB.LoadItem().getTemplate(INN_KEYID);
         if (definition == null || definition.isStackable()) return;
         InnRoom reserved = null;
         boolean submitted = false;
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, INN_KEYID)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, INN_KEYID)) {
             if (inv.HaveItemByClassId(INN_KEYID)) {
                 sendNormal(pc, objectId, hall ? "inn15" : "inn5");
                 return;
             }
-            if (!tx.debit(L1ItemId.ADENA, amount * price)) {
+            if (!tx.debit(CItemId.ADENA, amount * price)) {
                 sendNormal(pc, objectId, "inn3");
                 return;
             }
             final int[] ids = new int[amount];
             for (int i = 0; i < amount; i++) {
-                L1ItemInstance key = tx.grant(INN_KEYID, 1);
+                CItem key = tx.grant(INN_KEYID, 1);
                 if (key == null || key.isStackable()) return;
                 // grant() preserves the 180-minute expiry of storeItem().
                 key.setHotel_Town(info.town);
@@ -128,16 +128,16 @@ public class InnHelper {
         }
     }
 
-    private static void returnKeys(L1PcInstance pc, int objectId, String name, L1ItemInstance[] keys) {
+    private static void returnKeys(User pc, int objectId, String name, CItem[] keys) {
         if (keys == null || keys.length == 0) return;
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, INN_KEYID)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, INN_KEYID)) {
             int price = 0;
-            for (L1ItemInstance key : keys) {
+            for (CItem key : keys) {
                 if (key == null || key.getItemId() != INN_KEYID || key.getCount() != 1
                         || key.isStackable() || !tx.debit(key, 1)) return;
                 price += SELL_PRICE;
             }
-            if (tx.grant(L1ItemId.ADENA, price) == null) return;
+            if (tx.grant(CItemId.ADENA, price) == null) return;
             final int refund = price;
             // Committed replay removes world objects and room registrations
             // through CWorld.removeObject, once per key.
@@ -149,7 +149,7 @@ public class InnHelper {
         }
     }
 
-	public void onTalk(L1NpcInstance npc, L1PcInstance pc){
+	public void onTalk(CNPC npc, User pc){
 		try{
 			sendNormal(pc, npc.getId(), pc.getLawful() < 0 ? "inn11" : "inn");
 		}catch(Exception e){
@@ -157,9 +157,9 @@ public class InnHelper {
 		}
 	}
 	
-	public void onAction(L1NpcInstance npc, L1PcInstance pc, String s) throws IOException{
+	public void onAction(CNPC npc, User pc, String s) throws IOException{
         if (pc.isItemTransferBusy()) return;
-		L1ItemInstance[] keys = pc.getInventory().GetItemListByClassID(INN_KEYID);
+		CItem[] keys = pc.getInventory().GetItemListByClassID(INN_KEYID);
 		
 		switch(s){
 		
@@ -204,7 +204,7 @@ public class InnHelper {
 		}
 	}
 	
-    private static boolean sendNormal(L1PcInstance pc, int objId, String html) {
+    private static boolean sendNormal(User pc, int objId, String html) {
         if (pc == null || html == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
@@ -228,7 +228,7 @@ public class InnHelper {
         }
     }
 
-    private static boolean sendInput(L1PcInstance pc, int objId, int cost, String html, String name) {
+    private static boolean sendInput(User pc, int objId, int cost, String html, String name) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
@@ -254,7 +254,7 @@ public class InnHelper {
         }
     }
 
-    private static boolean sendReturn(L1PcInstance pc, int objId, String name, int value) {
+    private static boolean sendReturn(User pc, int objId, String name, int value) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;

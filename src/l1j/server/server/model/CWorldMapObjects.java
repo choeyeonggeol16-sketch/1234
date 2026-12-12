@@ -5,10 +5,10 @@ import java.util.BitSet;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReferenceArray;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1GroundInventory;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CGroundInventory;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 
 /** Map-wide membership. The cell index independently serves bounded spatial queries. */
 final class CWorldMapObjects {
@@ -18,41 +18,41 @@ final class CWorldMapObjects {
             new AtomicReferenceArray<>((CWorld.MAX_MAP_ID >>> PAGE_BITS) + 1);
     // Some traps and items enter before receiving a factory registration; their IDs
     // must still retire across maps on replacement. Tile inventories are local to a map.
-    private final L1IntRegistry<CWorldObject> mapOnly = new L1IntRegistry<>();
+    private final CIntRegistry<CWorldObject> mapOnly = new CIntRegistry<>();
     private final BitSet configured = new BitSet();
-    private final L1ObjectFactory identities;
+    private final CObjectFactory identities;
 
     private static final class MapMembers {
-        final L1IntRegistry<CWorldObject> objects = new L1IntRegistry<>();
-        volatile L1IntRegistry<L1PcInstance> players;
+        final CIntRegistry<CWorldObject> objects = new CIntRegistry<>();
+        volatile CIntRegistry<User> players;
 
         // The actor's factory ID stripe serializes changes to this identity across both
         // registries. Never nest their shared radix write stripes.
-        void addPlayer(L1PcInstance pc) {
+        void addPlayer(User pc) {
             var roster = players;
             if (roster == null) {
                 synchronized (this) {
                     roster = players;
-                    if (roster == null) players = roster = new L1IntRegistry<>();
+                    if (roster == null) players = roster = new CIntRegistry<>();
                 }
             }
             roster.put(pc.getId(), pc);
         }
 
-        void removePlayer(L1PcInstance pc) {
+        void removePlayer(User pc) {
             var roster = players;
             if (roster != null) roster.remove(pc.getId(), pc);
         }
     }
 
-    private boolean containsPlayer(MapMembers members, L1PcInstance pc, L1Map terrain) {
+    private boolean containsPlayer(MapMembers members, User pc, CMap terrain) {
         int id = pc.getId();
         // The factory installs a replacement before it can lock and retire the old actor.
         return LocalWorldMap.publishedTerrain(pc) == terrain && members.objects.get(id) == pc
                 && identities.find(id) == pc;
     }
 
-    CWorldMapObjects(Iterable<Integer> configuredMaps, L1ObjectFactory identities) {
+    CWorldMapObjects(Iterable<Integer> configuredMaps, CObjectFactory identities) {
         this.identities = identities;
         for (int id : configuredMaps) {
             if (valid(id)) configured.set(id);
@@ -83,37 +83,37 @@ final class CWorldMapObjects {
         return members;
     }
 
-    L1IntRegistry<CWorldObject> registry(int mapId, boolean create) {
+    CIntRegistry<CWorldObject> registry(int mapId, boolean create) {
         final var members = slot(mapId, create);
         return members == null ? null : members.objects;
     }
 
-    List<L1PcInstance> players(int mapId, L1Map terrain) {
+    List<User> players(int mapId, CMap terrain) {
         final var members = slot(mapId, false);
         final var roster = members == null ? null : members.players;
         if (roster == null || roster.isEmpty()) return new ArrayList<>();
-        if (terrain == null) terrain = L1WorldMap.getInstance().findMap(mapId);
-        var result = new ArrayList<L1PcInstance>(roster.size());
+        if (terrain == null) terrain = CWorldMap.getInstance().findMap(mapId);
+        var result = new ArrayList<User>(roster.size());
         if (terrain != null) {
-            for (L1PcInstance pc : roster.values()) {
+            for (User pc : roster.values()) {
                 if (containsPlayer(members, pc, terrain)) result.add(pc);
             }
         }
         return result;
     }
 
-    boolean hasOtherPlayer(L1Map terrain, L1PcInstance except) {
+    boolean hasOtherPlayer(CMap terrain, User except) {
         final var members = slot(terrain.getId(), false);
         final var roster = members == null ? null : members.players;
         if (roster != null && !roster.isEmpty()) {
-            for (L1PcInstance pc : roster.values()) {
+            for (User pc : roster.values()) {
                 if (pc != except && containsPlayer(members, pc, terrain)) return true;
             }
         }
         return false;
     }
 
-    L1IntRegistry<CWorldObject> legacyRegistry(int mapId) {
+    CIntRegistry<CWorldObject> legacyRegistry(int mapId) {
         return registry(mapId, valid(mapId) && configured.get(mapId));
     }
 
@@ -125,7 +125,7 @@ final class CWorldMapObjects {
     boolean remove(CWorldObject object, int mapId) {
         final var members = slot(mapId, false);
         if (members == null || !members.objects.remove(object.getId(), object)) return false;
-        if (object instanceof L1PcInstance pc) members.removePlayer(pc);
+        if (object instanceof User pc) members.removePlayer(pc);
         return true;
     }
 
@@ -158,13 +158,13 @@ final class CWorldMapObjects {
         final CWorldObject previous;
         synchronized (map.lockForKey(id)) {
             previous = map.get(id);
-            if (previous != null && previous != object && (!canonical || previous instanceof L1GroundInventory))
+            if (previous != null && previous != object && (!canonical || previous instanceof CGroundInventory))
                 return false;
             if (previous != object) map.put(id, object);
         }
         if (previous != object) {
-            if (object instanceof L1PcInstance pc) members.addPlayer(pc);
-            else if (previous instanceof L1PcInstance old) members.removePlayer(old);
+            if (object instanceof User pc) members.addPlayer(pc);
+            else if (previous instanceof User old) members.removePlayer(old);
         }
         if (previousMap != mapId) remove(object, previousMap);
         return true;

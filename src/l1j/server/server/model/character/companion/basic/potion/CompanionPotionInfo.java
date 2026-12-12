@@ -4,9 +4,9 @@ import java.sql.SQLException;
 import java.util.HashMap;
 
 import l1j.server.server.model.item.CDefinitionScript;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.shared.GameRandom;
 
 public class CompanionPotionInfo {
@@ -75,8 +75,8 @@ public class CompanionPotionInfo {
 		return m_potion_effect;
 	}
 	
-	public void use_item(L1PcInstance pc, L1ItemInstance item){
-		L1CompanionInstance companion = pc.get_companion();
+	public void use_item(User pc, CItem item){
+		CCompanion companion = pc.get_companion();
 		if(companion == null)
 			return;
 		

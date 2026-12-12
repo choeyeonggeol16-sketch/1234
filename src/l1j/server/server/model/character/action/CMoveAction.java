@@ -2,16 +2,16 @@ package l1j.server.server.model.character.action;
 
 import l1j.server.server.model.Dungeon;
 import l1j.server.server.model.DungeonRandom;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.world.transport.L1NeigeShip;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.world.transport.CNeigeShip;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.actionValidator.WalkDelayValidator;
 import l1j.server.server.model.character.animation.EActionCodes;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_MoveChar;
@@ -49,7 +49,7 @@ public final class CMoveAction extends CNewAction {
     }
 
     private boolean moveRequestedStep(long nowMs) {
-        final L1PcInstance pc = controller.actor();
+        final User pc = controller.actor();
         if (pc == null
                 || pc.getMapId() != controller.flags()
                 || pc.teleportTimerEpoch() != controller.i3()) {
@@ -60,7 +60,7 @@ public final class CMoveAction extends CNewAction {
     }
 
     /** One approved step, a blocked step, or time until the next eligible step. */
-    long moveStep(L1PcInstance pc, int originX, int originY, int heading,
+    long moveStep(User pc, int originX, int originY, int heading,
             long nowMs, long nowNanos, boolean predictedByClient) {
         if (pc == null || pc.isDead() || pc.isGhost() || pc.get_teleport() || pc.isLogoutStarted()) {
             return BLOCKED;
@@ -75,7 +75,7 @@ public final class CMoveAction extends CNewAction {
             cadenceTeleportEpoch = teleportEpoch;
             cadence.reset();
         }
-        final L1Map map = pc.getMap();
+        final CMap map = pc.getMap();
         final int sx = pc.getX();
         final int sy = pc.getY();
         if (map == null || (heading & ~7) != 0 || originX != sx || originY != sy
@@ -119,8 +119,8 @@ public final class CMoveAction extends CNewAction {
                 return rejectStep(pc, true, BLOCKED);
             }
 
-            if (!pc.hasSkillEffect(L1SkillId.비욘드)) {
-                pc.killSkillEffectTimer(L1SkillId.MEDITATION);
+            if (!pc.hasSkillEffect(CSkillId.비욘드)) {
+                pc.killSkillEffectTimer(CSkillId.MEDITATION);
             }
             pc.offFishing();
             if (usesMapTransition(pc, moveMap, nextX, nextY)) return BLOCKED;
@@ -145,22 +145,22 @@ public final class CMoveAction extends CNewAction {
         }
     }
 
-    private static long rejectStep(L1PcInstance pc, boolean predictedByClient, long result) {
+    private static long rejectStep(User pc, boolean predictedByClient, long result) {
         if (predictedByClient && !pc.get_teleport()) {
             SC_PacketBox.send(pc, SC_PacketBox.유저빽스탭, pc);
         }
         return result;
     }
 
-    private static boolean stillAtOrigin(L1PcInstance pc, CUserSocket session, int stamp,
-            int teleportEpoch, L1Map map, int x, int y) {
+    private static boolean stillAtOrigin(User pc, CUserSocket session, int stamp,
+            int teleportEpoch, CMap map, int x, int y) {
         return !pc.isDead() && !pc.isGhost() && !pc.get_teleport() && !pc.isLogoutStarted()
                 && pc.getNetConnection() == session && session.isConnected() && session.getActiveChar() == pc
                 && pc.getSessionStamp() == stamp && pc.teleportTimerEpoch() == teleportEpoch
                 && pc.getMap() == map && pc.getX() == x && pc.getY() == y;
     }
 
-    private static boolean isMovementRestricted(L1PcInstance pc) {
+    private static boolean isMovementRestricted(User pc) {
         return !CCreatureSkillMod.CanMove(pc);
     }
 
@@ -180,7 +180,7 @@ public final class CMoveAction extends CNewAction {
     }
 
     /** Terrain and door checks shared by walking and teleport landing checks. */
-    public static boolean canWalkTile(L1Map map, int heading, int sx, int sy, int nextX, int nextY) {
+    public static boolean canWalkTile(CMap map, int heading, int sx, int sy, int nextX, int nextY) {
         if (!map.isInMap(sx, sy) || !map.isInMap(nextX, nextY)
                 || map.isClosedDoorCached(nextX, nextY) || !map.isPassable(sx, sy, heading)) {
             return false;
@@ -193,7 +193,7 @@ public final class CMoveAction extends CNewAction {
                 && !map.isTileBlocked(sx, nextY));
     }
 
-    private static boolean usesMapTransition(L1PcInstance pc, int mapId, int nextX, int nextY) {
+    private static boolean usesMapTransition(User pc, int mapId, int nextX, int nextY) {
         try {
             final int inn = InnMapInfoLoader.isInInnArea(nextX, nextY, mapId);
             if (inn != -1 && InnRoom.input(pc, inn)) {
@@ -208,12 +208,12 @@ public final class CMoveAction extends CNewAction {
             }
 
             if (nextX >= 32750 && nextX <= 32752 && nextY == 32874 && mapid == 445) {
-                L1NeigeShip.join(pc);
+                CNeigeShip.join(pc);
                 return true;
             }
 
             if (nextX >= 32731 && nextX <= 32733 && nextY == 32796 && mapid == 447) {
-                L1NeigeShip.out(pc);
+                CNeigeShip.out(pc);
                 return true;
             }
         } catch (Exception e) {
@@ -224,7 +224,7 @@ public final class CMoveAction extends CNewAction {
         return false;
     }
 
-    private static void publishStep(L1PcInstance pc, CUserSocket session,
+    private static void publishStep(User pc, CUserSocket session,
             int sx, int sy, int heading, boolean predictedByClient) {
         try {
             // The shared broadcast excludes the actor. Only server-generated
@@ -254,13 +254,13 @@ public final class CMoveAction extends CNewAction {
 
             CCastleSiegeManager.updateSiegeZone(pc);
 
-//            if (L1HauntedHouse.getInstance().getHauntedHouseStatus()
-//                    == L1HauntedHouse.STATUS_PLAYING) {
+//            if (CHauntedHouse.getInstance().getHauntedHouseStatus()
+//                    == CHauntedHouse.STATUS_PLAYING) {
 //
-//                if (L1HauntedHouse.getInstance().isMember(pc)
+//                if (CHauntedHouse.getInstance().isMember(pc)
 //                        && nextX >= 32872 && nextX <= 32875
 //                        && nextY >= 32828 && nextY <= 32833) {
-//                    L1HauntedHouse.getInstance().endHauntedHouse(pc);
+//                    CHauntedHouse.getInstance().endHauntedHouse(pc);
 //                }
 //            }
 

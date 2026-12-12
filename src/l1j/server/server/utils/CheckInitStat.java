@@ -7,7 +7,7 @@
  * */
 package l1j.server.server.utils;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public class CheckInitStat{
 
@@ -20,13 +20,13 @@ public class CheckInitStat{
 	 * @param pc
 	 * @return true : 정상 or 운영자, false : 비정상
 	 */
-	public static boolean CheckPcStat(L1PcInstance pc){
+	public static boolean CheckPcStat(User pc){
         return pc != null && CheckBaseStats(pc, pc.GetOriginalStatStr(), pc.GetOriginalStatDex(),
                 pc.GetOriginalStatCon(), pc.GetOriginalStatInt(), pc.GetOriginalStatWis(),
                 pc.GetOriginalStatCha());
     }
 
-    public static boolean CheckBaseStats(L1PcInstance pc, int str, int dex, int con, int intel, int wis, int cha) {
+    public static boolean CheckBaseStats(User pc, int str, int dex, int con, int intel, int wis, int cha) {
         if (pc.isGm()) return true;
 		int basestr = 0;
 		int basedex = 0;

@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.npc.ai.TimerData;
 
 /** Lazy state behind the NPC's existing dialogue slot. The NPC monitor protects changes. */
@@ -15,7 +15,7 @@ public final class NpcChatSchedule {
     private volatile TimerData head;
     private volatile long dailyDue;
     private volatile boolean dailyDirty;
-    private L1NpcChat dailyDefinition;
+    private CNpcChat dailyDefinition;
     private ZoneId zone;
     private long smartId;
     private int lifeEpoch;
@@ -53,19 +53,19 @@ public final class NpcChatSchedule {
 
     public boolean needsRefresh() { return dailyDirty; }
 
-    private static L1NpcChat definition(NpcChatTable table, L1NpcInstance npc) {
+    private static CNpcChat definition(NpcChatTable table, CNPC npc) {
         return table == null || npc.getNpcTemplate() == null ? null
                 : table.getTemplateGameTime(npc.getNpcTemplate().get_npcId());
     }
 
-    private static boolean maySpeak(L1NpcInstance npc) {
-        return !npc.isDestroyed() && !npc.isDead() && npc.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_NONE;
+    private static boolean maySpeak(CNPC npc) {
+        return !npc.isDestroyed() && !npc.isDead() && npc.getHiddenStatus() == CNPC.HIDDEN_STATUS_NONE;
     }
 
-    public void refresh(L1NpcInstance npc, long now) {
+    public void refresh(CNPC npc, long now) {
         dailyDirty = false;
         final NpcChatTable table = NpcChatTable.current();
-        final L1NpcChat definition = definition(table, npc);
+        final CNpcChat definition = definition(table, npc);
         final long identity = CWorld.getInstance().smartIdOf(npc);
         final int epoch = npc.npcEventEpoch();
         if (identity != smartId || epoch != lifeEpoch) {
@@ -100,7 +100,7 @@ public final class NpcChatSchedule {
         else previous.next = timer;
     }
 
-    public void prune(L1NpcInstance npc) {
+    public void prune(CNPC npc) {
         TimerData previous = null;
         TimerData current = head;
         while (current != null) {
@@ -116,7 +116,7 @@ public final class NpcChatSchedule {
         }
     }
 
-    public TimerData takeDue(L1NpcInstance npc, long now) {
+    public TimerData takeDue(CNPC npc, long now) {
         if (dailyDirty || (dailyDue > 0L && dailyDue <= now)) advanceDaily(npc, now);
         final TimerData timer = head;
         if (timer == null || timer.deadlineMs > now) return null;
@@ -125,7 +125,7 @@ public final class NpcChatSchedule {
         return timer;
     }
 
-    private void advanceDaily(L1NpcInstance npc, long now) {
+    private void advanceDaily(CNPC npc, long now) {
         final NpcChatTable table = NpcChatTable.current();
         if (dailyDirty || dailyDefinition != definition(table, npc)
                 || (zone != null && (table == null || !zone.equals(table.zone())))

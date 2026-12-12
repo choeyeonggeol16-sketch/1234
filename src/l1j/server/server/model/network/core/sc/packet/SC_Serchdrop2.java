@@ -1,17 +1,17 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.templates.L1Npc.DropDefinition;
+import l1j.server.server.templates.CNPCClassConst.DropDefinition;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.templates.CNPCClassConst;
 
 import l1j.server.server.Account;
 
@@ -24,7 +24,7 @@ public final class SC_Serchdrop2 {
     private SC_Serchdrop2() {}
 
     private static String loadDescription(int npcid) {
-        final L1Npc npc = CObjectDB.GetNPC(npcid);
+        final CNPCClassConst npc = CObjectDB.GetNPC(npcid);
         final String npcName = npc != null && npc.get_name() != null ? npc.get_name() : "알 수 없음";
         final DropDefinition definition = npc == null
                 ? CObjectDB.GetNPCDropDefinition(npcid) : npc.GetDropDefinition();
@@ -32,7 +32,7 @@ public final class SC_Serchdrop2 {
         sb.append("\r검색할 몹 : ").append(npcName).append("\n\n\r****** 드랍하는아이템 ******\n\n\r");
         for (int i = 0; i < 15; i++) {
             if (i < definition.GetDisplayItemCount()) {
-                final L1Item item = CObjectDB.GetItem(definition.GetDisplayItemClassId(i));
+                final CItemConstInfo item = CObjectDB.GetItem(definition.GetDisplayItemClassId(i));
                 sb.append(item != null && item.getName() != null ? item.getName() : "알수없는아이템");
             }
             sb.append(" |\n ");
@@ -40,7 +40,7 @@ public final class SC_Serchdrop2 {
         return sb.toString();
     }
 
-    public static boolean send(L1PcInstance receiver, int npcid) {
+    public static boolean send(User receiver, int npcid) {
         if (receiver == null) return false;
         final CUserSocket client = receiver.getNetConnection();
         if (client == null || !client.isConnected() || !client.isClientConnected()) return false;

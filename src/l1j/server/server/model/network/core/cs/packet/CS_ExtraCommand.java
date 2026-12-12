@@ -1,12 +1,12 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import static l1j.server.server.model.character.skill.L1SkillId.SHAPE_CHANGE;
+import static l1j.server.server.model.character.skill.CSkillId.SHAPE_CHANGE;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
 import l1j.server.Config;
 import l1j.server.server.model.world.instance.dungeon.orim.OrimController;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 
@@ -26,7 +26,7 @@ public final class CS_ExtraCommand {
             return;
         }
 
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
 
         if (pc == null || pc.isGhost()) {
             return;
@@ -82,14 +82,14 @@ public final class CS_ExtraCommand {
     }
 
     private static void handleAttackTrap(OrimController orim) {
-        final L1PcInstance[] members = orim.getPlayMemberArray();
+        final User[] members = orim.getPlayMemberArray();
 
         if (members == null) {
             return;
         }
 
         for (int i = 0; i < members.length; i++) {
-            final L1PcInstance member = members[i];
+            final User member = members[i];
 
             if (member == null) {
                 continue;
@@ -127,14 +127,14 @@ public final class CS_ExtraCommand {
 
     private static void handleDefenceTrap(OrimController orim) {
 
-        final L1PcInstance[] members = orim.getPlayMemberArray();
+        final User[] members = orim.getPlayMemberArray();
 
         if (members == null) {
             return;
         }
 
         for (int i = 0; i < members.length; i++) {
-            final L1PcInstance member = members[i];
+            final User member = members[i];
 
             if (member == null) {
                 continue;

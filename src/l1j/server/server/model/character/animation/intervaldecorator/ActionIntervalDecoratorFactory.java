@@ -4,10 +4,10 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 
@@ -39,13 +39,13 @@ public class ActionIntervalDecoratorFactory {
 	
 	
 	
-	public static final ActionIntervalDecorator<L1PcInstance> PC_WALK_DECORATOR = new ActionIntervalDecorator<L1PcInstance>(){
+	public static final ActionIntervalDecorator<User> PC_WALK_DECORATOR = new ActionIntervalDecorator<User>(){
 		@Override
-		public double decoration(L1PcInstance owner, double interval) {
+		public double decoration(User owner, double interval) {
 			if(owner.isHaste()) {
 				interval *= HASTE_WALK_ACCELERATION;
 			}
-			else if(owner.hasSkillEffect(L1SkillId.SLOW)) {
+			else if(owner.hasSkillEffect(CSkillId.SLOW)) {
 				interval *= HASTE_WALK_RETERADATION;
 			}
 			// 2단가속, 블러드러스트, 허리케인, 댄싱, 와퍼, 홀리, 
@@ -65,15 +65,15 @@ public class ActionIntervalDecoratorFactory {
 		}
 	};
 	
-	public static final ActionIntervalDecorator<L1PcInstance> PC_ATT_DECORATOR =
+	public static final ActionIntervalDecorator<User> PC_ATT_DECORATOR =
 			(owner, interval) -> decoratePcAction(owner, interval, true);
-	public static final ActionIntervalDecorator<L1PcInstance> PC_NON_ATTACK_DECORATOR =
+	public static final ActionIntervalDecorator<User> PC_NON_ATTACK_DECORATOR =
 			(owner, interval) -> decoratePcAction(owner, interval, false);
 
-	private static double decoratePcAction(L1PcInstance owner, double interval, boolean weaponAttack) {
+	private static double decoratePcAction(User owner, double interval, boolean weaponAttack) {
 		if (owner.isHaste()) {
 			interval *= HASTE_ACCELERATION;
-		} else if (owner.hasSkillEffect(L1SkillId.SLOW)) {
+		} else if (owner.hasSkillEffect(CSkillId.SLOW)) {
 			interval *= HASTE_RETARDATION;
 		}
 		final int focusLevel = owner.getFocusWaveLevel();
@@ -101,7 +101,7 @@ public class ActionIntervalDecoratorFactory {
 		if (owner.isDragonPearl()) {
 			interval *= THIRD_ACCELERATION;
 		}
-		if (owner.hasSkillEffect(L1SkillId.WIND_SHACKLE)) {
+		if (owner.hasSkillEffect(CSkillId.WIND_SHACKLE)) {
 			interval *= HASTE_WALK_RETERADATION;
 		}
 		if (Config.USE_ACTION_TIME_LOGGING) {
@@ -111,24 +111,24 @@ public class ActionIntervalDecoratorFactory {
 		return interval;
 	}
 	
-	public static final ActionIntervalDecorator<L1Character> CHA_WALK_DECORATOR = new ActionIntervalDecorator<L1Character>(){
+	public static final ActionIntervalDecorator<CCreature> CHA_WALK_DECORATOR = new ActionIntervalDecorator<CCreature>(){
 		@Override
-		public double decoration(L1Character owner, double interval) {
-			if(owner instanceof L1CompanionInstance){
-				interval -= (interval * ((L1CompanionInstance) owner).get_movedelay_reduce() * 0.01);
+		public double decoration(CCreature owner, double interval) {
+			if(owner instanceof CCompanion){
+				interval -= (interval * ((CCompanion) owner).get_movedelay_reduce() * 0.01);
 			}else if(owner instanceof DogFightInstance){
 				interval -= (interval * ((DogFightInstance) owner).get_movedelay_reduce() * 0.01);
 			}else{
 				if(owner.isHaste()) {
 					interval *= HASTE_WALK_ACCELERATION;
 				}
-				else if(owner.hasSkillEffect(L1SkillId.SLOW)) {
+				else if(owner.hasSkillEffect(CSkillId.SLOW)) {
 					interval *= HASTE_WALK_RETERADATION;
 				}
 				if(owner.getBraveSpeed() == 1) {
 					interval *= BRAVE_WALK_ACCELERATION;
 				}
-				if(owner.hasSkillEffect(L1SkillId.WIND_SHACKLE)) {
+				if(owner.hasSkillEffect(CSkillId.WIND_SHACKLE)) {
 					interval *= HASTE_WALK_RETERADATION;
 				}
 			}
@@ -136,24 +136,24 @@ public class ActionIntervalDecoratorFactory {
 		}
 	};
 	
-	public static final ActionIntervalDecorator<L1Character> CHA_ATT_DECORATOR = new ActionIntervalDecorator<L1Character>(){
+	public static final ActionIntervalDecorator<CCreature> CHA_ATT_DECORATOR = new ActionIntervalDecorator<CCreature>(){
 		@Override
-		public double decoration(L1Character owner, double interval) {
-			if(owner instanceof L1CompanionInstance){
-				interval -= (interval * ((L1CompanionInstance) owner).get_attackdelay_reduce() * 0.01);
+		public double decoration(CCreature owner, double interval) {
+			if(owner instanceof CCompanion){
+				interval -= (interval * ((CCompanion) owner).get_attackdelay_reduce() * 0.01);
 			}else if(owner instanceof DogFightInstance){
 				interval -= (interval * ((DogFightInstance) owner).get_attackdelay_reduce() * 0.01);
 			}else{
 				if(owner.isHaste()) {
 					interval *= HASTE_WALK_ACCELERATION;
 				}
-				else if(owner.hasSkillEffect(L1SkillId.SLOW)) {
+				else if(owner.hasSkillEffect(CSkillId.SLOW)) {
 					interval *= HASTE_WALK_RETERADATION;
 				}
 				if(owner.getBraveSpeed() == 1) {
 					interval *= BRAVE_WALK_ACCELERATION;
 				}
-				if(owner.hasSkillEffect(L1SkillId.WIND_SHACKLE)) {
+				if(owner.hasSkillEffect(CSkillId.WIND_SHACKLE)) {
 					interval *= HASTE_WALK_RETERADATION;
 				}
 			}
@@ -161,9 +161,9 @@ public class ActionIntervalDecoratorFactory {
 		}
 	};
 	
-	public static final ActionIntervalDecorator<L1Character> NULL_DECORATOR = new ActionIntervalDecorator<L1Character>(){
+	public static final ActionIntervalDecorator<CCreature> NULL_DECORATOR = new ActionIntervalDecorator<CCreature>(){
 		@Override
-		public double decoration(L1Character owner, double interval) {
+		public double decoration(CCreature owner, double interval) {
 			return interval;	
 		}
 	};

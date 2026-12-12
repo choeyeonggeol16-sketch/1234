@@ -1,11 +1,11 @@
 package l1j.server.server.model.character.skill.helper;
 
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
 public final class SummonHelper {
     private SummonHelper() {}
@@ -55,7 +55,7 @@ public final class SummonHelper {
     }
 
     /** 성공 시 true */
-    public static boolean summonByOrder(L1PcInstance pc, int order) {
+    public static boolean summonByOrder(User pc, int order) {
         if (pc == null) return false;
         if (order <= 0 || order > MAX_SUMMON_ORDER) return false;
 
@@ -79,11 +79,11 @@ public final class SummonHelper {
         }
 
         // NPC 템플릿
-        final L1Npc npcTemp = CObjectDB.GetNPC(summonId);
+        final CNPCClassConst npcTemp = CObjectDB.GetNPC(summonId);
         if (npcTemp == null) return false;
 
         // 소환
-        final L1SummonInstance summon = new L1SummonInstance(npcTemp, pc);
+        final CSummon summon = new CSummon(npcTemp, pc);
         summon.setPetcost(0);
         return true;
     }

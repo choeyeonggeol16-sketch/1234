@@ -1,9 +1,9 @@
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.CReplyChecker;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -21,7 +21,7 @@ public final class CS_JoinPledge {
             return;
         }
 
-        final L1PcInstance pc =
+        final User pc =
                 client.getActiveChar();
 
         if (pc == null
@@ -30,7 +30,7 @@ public final class CS_JoinPledge {
             return;
         }
 
-        final L1PcInstance target =
+        final User target =
                 FaceToFace.faceToFace(pc);
 
         if (target == null) {
@@ -43,8 +43,8 @@ public final class CS_JoinPledge {
     }
 
     private static void joinClanProcess(
-            L1PcInstance player,
-            L1PcInstance target) {
+            User player,
+            User target) {
 
         if (player == null
                 || target == null) {
@@ -57,7 +57,7 @@ public final class CS_JoinPledge {
          */
         if (!target.isCrown()
                 && target.getClanRank()
-                        != L1Clan.수호) {
+                        != CPledge.수호) {
 
             SC_SystemMessage.send(player, target.getName()
                                     + "는 왕자나 공주 수호기사가 아닙니다.");
@@ -75,7 +75,7 @@ public final class CS_JoinPledge {
             return;
         }
 
-        final L1Clan clan =
+        final CPledge clan =
                 CWorld
                         .getInstance()
                         .getClan(targetClanId);
@@ -94,7 +94,7 @@ public final class CS_JoinPledge {
 
             if (player.isCrown()) {
 
-                final L1Clan playerClan =
+                final CPledge playerClan =
                         CWorld
                                 .getInstance()
                                 .getClan(playerClanId);

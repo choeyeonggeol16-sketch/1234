@@ -7,11 +7,11 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -22,7 +22,7 @@ final class NpcExperienceCommands {
     private static final Logger LOG = Logger.getLogger(NpcExperienceCommands.class.getName());
     private NpcExperienceCommands() {}
 
-    static String levelSupport(L1PcInstance pc, String s, String htmlid) {
+    static String levelSupport(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("0")) {// 한번씩 지급
 					if (pc.getLevel() < 51) {
 						pc.addExp((ExpTable.getExpByLevel(51) - 1) - pc.getExp()
@@ -65,7 +65,7 @@ final class NpcExperienceCommands {
 
     // Debit and grant are one receipt; EXP is an owner-side post-commit effect,
     // not itself a durable field of that receipt.
-    static String ekins(L1PcInstance pc, int npcObjectId, String command, String tail) {
+    static String ekins(User pc, int npcObjectId, String command, String tail) {
         final int catalyst, reward;
         final boolean diamond, largeExp;
         if ("d".equalsIgnoreCase(command)) { catalyst = 3000215; reward = 8; diamond = true; largeExp = true; }
@@ -74,7 +74,7 @@ final class NpcExperienceCommands {
         else if ("a".equalsIgnoreCase(command)) { catalyst = 810001; reward = 1; diamond = false; largeExp = false; }
         else return tail;
         if (!pc.getInventory().HaveItemByClassId(catalyst, 1) || (diamond && !pc.getInventory().HaveItemByClassId(1000004, 1))) return "ekins5";
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 7200000)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, 7200000)) {
             if (!NpcExchangeCommands.debitLegacy(tx, pc, catalyst, 1)
                     || (diamond && !NpcExchangeCommands.debitLegacy(tx, pc, 1000004, 1))
                     || tx.grant(810010, reward) == null) return "ekins5";
@@ -91,10 +91,10 @@ final class NpcExperienceCommands {
         }
     }
 
-	private static boolean 봉인템(L1PcInstance pc, int item_id, int count, int EnchantLevel, int Bless, int attr,
+	private static boolean 봉인템(User pc, int item_id, int count, int EnchantLevel, int Bless, int attr,
 			boolean identi) {
 		// 봉인템(pc, 5000045, 1, 5, 128);
-        L1ItemInstance item = CObjectDB.LoadItem().createItem(item_id);
+        CItem item = CObjectDB.LoadItem().createItem(item_id);
 		if (item != null) {
 			try {
 				item.setCount(count);
@@ -103,7 +103,7 @@ final class NpcExperienceCommands {
 				item.setAttrEnchantLevel(attr);
 				item.setIdentified(true);
 				if (pc.getInventory().CheckAddable(item, count) == CInventory.OK) {
-					L1ItemInstance stored = pc.getInventory().CreateOrAddItem(item);
+					CItem stored = pc.getInventory().CreateOrAddItem(item);
 					if (stored == null) return false;
 					stored.setBless(Bless);
 					pc.getInventory().updateItem(stored, CUserInventory.COL_BLESS);
@@ -127,7 +127,7 @@ final class NpcExperienceCommands {
 		}
 	}
 
-	static String arcFreePass(L1PcInstance pc, String s, String htmlid) {
+	static String arcFreePass(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("a")) {
 					if (pc.getLevel() >= 56 && pc.getLevel() <= 59) {
 						if (!pc.getInventory().DeleteItemInInventory(700016, 3)) {
@@ -188,7 +188,7 @@ final class NpcExperienceCommands {
 	}
 
 
-	private static void 에킨스경험치2(L1PcInstance pc) {
+	private static void 에킨스경험치2(User pc) {
 		int needExp = ExpTable.getNeedExpNextLevel(52);
 		double exppenalty = ExpTable.getPenaltyRate(pc.getLevel());
 		int exp = 0;
@@ -208,7 +208,7 @@ final class NpcExperienceCommands {
 		SC_SkillSound.send(pc, pc.getId(), 3944);
 	}
 
-	private static void 에킨스경험치6(L1PcInstance pc) {
+	private static void 에킨스경험치6(User pc) {
 		int needExp = ExpTable.getNeedExpNextLevel(52);
 		double exppenalty = ExpTable.getPenaltyRate(pc.getLevel());
 		int exp = 0;
@@ -230,7 +230,7 @@ final class NpcExperienceCommands {
 
 
 
-    static String 게렝(L1PcInstance pc, String s) {
+    static String 게렝(User pc, String s) {
 		String htmlid = "";
 		if (s.equalsIgnoreCase("a")) {
 			if (pc.getInventory().HaveItemByClassId(6003, 1) && pc.getInventory().HaveItemByClassId(6013, 100) && pc.getLevel() < 70) {
@@ -258,7 +258,7 @@ final class NpcExperienceCommands {
 		return htmlid;
 	}
 
-    static void 마빈경험치지급2(L1PcInstance pc) {
+    static void 마빈경험치지급2(User pc) {
 		int needExp = ExpTable.getNeedExpNextLevel(52);
 		double exppenalty = ExpTable.getPenaltyRate(pc.getLevel());
 		int exp = 0;
@@ -276,7 +276,7 @@ final class NpcExperienceCommands {
 		pc.addExp(exp);
 	}
 
-    static void 마빈경험치지급6(L1PcInstance pc) {
+    static void 마빈경험치지급6(User pc) {
 		int needExp = ExpTable.getNeedExpNextLevel(52);
 		double exppenalty = ExpTable.getPenaltyRate(pc.getLevel());
 		int exp = 0;
@@ -296,7 +296,7 @@ final class NpcExperienceCommands {
 
     /** The reward and every consumed material share the inventory receipt.
      * Experience remains an existing owner-side post-commit effect. */
-    static String marbin(L1PcInstance pc, int objectId, String command, String tail) {
+    static String marbin(User pc, int objectId, String command, String tail) {
         final boolean small = "a".equalsIgnoreCase(command);
         final boolean gift = "b".equalsIgnoreCase(command);
         final boolean diamond = "d".equalsIgnoreCase(command);
@@ -308,7 +308,7 @@ final class NpcExperienceCommands {
         final String success = small ? "marbinquest4" : gift ? "marbinquest2" : "marbinquest6";
         if (!gift && (!pc.getInventory().HaveItemByClassId(first, 1) || !pc.getInventory().HaveItemByClassId(second, 1)
                 || !pc.getInventory().HaveItemByClassId(700015, 100))) return failure;
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 70000)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, 70000)) {
             if (!gift && (!NpcExchangeCommands.debitLegacy(tx, pc, first, 1)
                     || !NpcExchangeCommands.debitLegacy(tx, pc, second, 1)
                     || !NpcExchangeCommands.debitLegacy(tx, pc, 700015, 100))) return failure;

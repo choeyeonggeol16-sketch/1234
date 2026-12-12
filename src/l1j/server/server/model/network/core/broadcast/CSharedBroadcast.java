@@ -15,13 +15,13 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.connection.CIOBufferEx;
 import l1j.server.server.model.network.core.connection.CIOBufferPool;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -95,13 +95,13 @@ public final class CSharedBroadcast {
     public static void sendFormatted(
             CWorldObject anchor, int format, int opcode,
             int p0, int p1, int p2, int p3,
-            boolean fast, int radius, Predicate<L1PcInstance> filter) {
+            boolean fast, int radius, Predicate<User> filter) {
         sendFormatted(anchor, format, opcode, p0, p1, p2, p3, radius, filter, false);
     }
 
-    public static void sendMovementSpeed(L1Character anchor, int format, int opcode,
+    public static void sendMovementSpeed(CCreature anchor, int format, int opcode,
             int objectId, int mode, int time, boolean fast) {
-        if (anchor instanceof L1PcInstance player && !player.isGmInvis()) {
+        if (anchor instanceof User player && !player.isGmInvis()) {
             final int configuredRange = Config.PC_RECOGNIZE_RANGE;
             final int radius = configuredRange == -1 ? Point.SCREEN_RADIUS : configuredRange;
             // The viewport can be asymmetric. Check visibility from the receiver's position.
@@ -115,14 +115,14 @@ public final class CSharedBroadcast {
     public static void sendFormattedBestEffort(
             CWorldObject anchor, int format, int opcode,
             int p0, int p1, int p2, int p3,
-            boolean fast, int radius, Predicate<L1PcInstance> filter) {
+            boolean fast, int radius, Predicate<User> filter) {
         sendFormatted(anchor, format, opcode, p0, p1, p2, p3, radius, filter, true);
     }
 
     private static void sendFormatted(
             CWorldObject anchor, int format, int opcode,
             int p0, int p1, int p2, int p3,
-            int radius, Predicate<L1PcInstance> filter, boolean optional) {
+            int radius, Predicate<User> filter, boolean optional) {
         if (anchor != null) {
             sendFixed(anchor, anchor.getId(), format, opcode, false, p0, p1, p2, p3, 0, 0, 0, 0, 0, 0, 0,
                     radius, filter, optional);
@@ -131,21 +131,21 @@ public final class CSharedBroadcast {
 
     private static void sendFixed(CWorldObject anchor, int senderId, int format, int opcode, boolean extended,
             int p0, int p1, int p2, int p3, int p4, int p5, int p6, int p7, int p8, int p9, int p10,
-            int radius, Predicate<L1PcInstance> filter, boolean optional) {
+            int radius, Predicate<User> filter, boolean optional) {
         if (anchor == null) return;
-        final L1Map terrain = anchor.getMap();
+        final CMap terrain = anchor.getMap();
         final CWorld world = CWorld.getInstance();
         final int scopeRadius = Math.max(-1, radius);
         final boolean pcMove = !extended && format == FORMAT_MOVE && opcode == Opcodes.S_MOVE_OBJECT
-                && anchor instanceof L1PcInstance;
-        final List<L1PcInstance> recipients = pcMove
+                && anchor instanceof User;
+        final List<User> recipients = pcMove
                 ? world.borrowMoveBroadcastPlayers(anchor)
                 : world.borrowVisiblePlayerFast(anchor, scopeRadius);
         CUserSocket sourceOwner = null;
         CIOBufferEx source = null;
         try {
             for (int i = 0, size = recipients.size(); i < size; i++) {
-                final L1PcInstance pc = recipients.get(i);
+                final User pc = recipients.get(i);
                 final CUserSocket socket;
                 try {
                     if (!CTLMFilter.sameWorldOther(anchor, pc)
@@ -223,28 +223,28 @@ public final class CSharedBroadcast {
     }
 
     public static void sendWritten(CWorldObject anchor,NativeWireWriter writer,boolean fast,
-            int radius,Predicate<L1PcInstance> filter) {
+            int radius,Predicate<User> filter) {
         sendWritten(anchor, writer, fast, radius, filter, false);
     }
 
     public static void sendWrittenBestEffort(CWorldObject anchor, NativeWireWriter writer, boolean fast,
-            int radius, Predicate<L1PcInstance> filter) {
+            int radius, Predicate<User> filter) {
         sendWritten(anchor, writer, fast, radius, filter, true);
     }
 
     private static void sendWritten(CWorldObject anchor, NativeWireWriter writer, boolean fast,
-            int radius, Predicate<L1PcInstance> filter, boolean optional) {
+            int radius, Predicate<User> filter, boolean optional) {
         if(anchor==null||writer==null)return;
-        final L1Map terrain = anchor.getMap();
+        final CMap terrain = anchor.getMap();
         final CWorld world=CWorld.getInstance();
         final boolean borrowed=fast&&radius<0;
-        final List<L1PcInstance> recipients=borrowed
+        final List<User> recipients=borrowed
                 ? world.borrowVisiblePlayerFast(anchor)
                 : radius<0?world.getVisiblePlayer(anchor)
                           :world.getVisiblePlayer(anchor,radius);
         CAsyncSendConstBufferExceptSelf shared=null;
         try {
-            for(L1PcInstance pc:recipients) {
+            for(User pc:recipients) {
                 final CUserSocket socket;
                 try {
                     if(!CTLMFilter.sameWorldOther(anchor,pc)
@@ -278,13 +278,13 @@ public final class CSharedBroadcast {
     }
 
     /** Recipient socket lookup for the reference design visual fanouts. */
-    private static CUserSocket eligibleBroadcastSocket(L1PcInstance pc) {
+    private static CUserSocket eligibleBroadcastSocket(User pc) {
         if (pc == null) return null;
         final CUserSocket socket = pc.getNetConnection();
         return socket != null && socket.isConnected() && socket.isClientConnected() ? socket : null;
     }
 
-    static boolean matchesScope(CUserSocket socket, L1PcInstance pc, L1Map terrain, CWorldObject anchor,
+    static boolean matchesScope(CUserSocket socket, User pc, CMap terrain, CWorldObject anchor,
             int radius, Integer teamId, int groundSightEpoch) {
         if (terrain == null || !socket.isCurrentCharacter(pc) || pc.isLogoutStarted()
                 || !pc.isPublishedIn(terrain) || pc.getMap() != terrain
@@ -298,8 +298,8 @@ public final class CSharedBroadcast {
         return anchor == pc || CTLMFilter.nearby(anchor, pc, radius, radius < 0);
     }
 
-    private static boolean currentTerrain(L1Map terrain) {
-        return terrain != null && L1WorldMap.getInstance().findMap(terrain.getId()) == terrain;
+    private static boolean currentTerrain(CMap terrain) {
+        return terrain != null && CWorldMap.getInstance().findMap(terrain.getId()) == terrain;
     }
 
     /**
@@ -313,7 +313,7 @@ public final class CSharedBroadcast {
     private static final AtomicLong OPTIONAL_NOTICE_FAILURES =
             new AtomicLong();
 
-    public static void sendRecipientBestEffort(CAsyncSendConstBuffer shared,L1PcInstance pc) {
+    public static void sendRecipientBestEffort(CAsyncSendConstBuffer shared,User pc) {
         if (shared == null) return;
         try {
             final CUserSocket socket = eligibleBroadcastSocket(pc);
@@ -345,12 +345,12 @@ public final class CSharedBroadcast {
     }
 
     private static CAsyncSendConstBuffer sendWrittenOptionalTo(
-            CAsyncSendConstBuffer shared,L1PcInstance pc,NativeWireWriter writer) {
+            CAsyncSendConstBuffer shared,User pc,NativeWireWriter writer) {
         return sendWrittenOptionalTo(shared, pc, writer, null, null, null);
     }
 
     private static CAsyncSendConstBuffer sendWrittenOptionalTo(CAsyncSendConstBuffer shared,
-            L1PcInstance pc, NativeWireWriter writer, L1Map terrain, CWorldObject anchor, Integer teamId) {
+            User pc, NativeWireWriter writer, CMap terrain, CWorldObject anchor, Integer teamId) {
         final CUserSocket socket;
         final int recipient;
         try {
@@ -402,11 +402,11 @@ public final class CSharedBroadcast {
 
     /** Optional visual-only broadcast. No fallback or packet duplication. */
     public static void sendWrittenRecipientsBestEffort(
-            Iterable<? extends L1PcInstance> recipients,NativeWireWriter writer) {
+            Iterable<? extends User> recipients,NativeWireWriter writer) {
         if(recipients==null||writer==null)return;
         CAsyncSendConstBuffer shared=null;
         try {
-            for (L1PcInstance pc : recipients)
+            for (User pc : recipients)
                 shared = sendWrittenOptionalTo(shared, pc, writer);
         } catch (UnavailableOptionalSource invalid) {
             // Already logged once at the failed source. Do not retry it.
@@ -415,11 +415,11 @@ public final class CSharedBroadcast {
         } finally { closeOptional(shared); }
     }
 
-    public static void sendWrittenArrayBestEffort(L1PcInstance[] members,NativeWireWriter writer) {
+    public static void sendWrittenArrayBestEffort(User[] members,NativeWireWriter writer) {
         if(members==null||writer==null)return;
         CAsyncSendConstBuffer shared=null;
         try {
-            for(L1PcInstance pc:members)
+            for(User pc:members)
                 shared=sendWrittenOptionalTo(shared,pc,writer);
         } catch (UnavailableOptionalSource invalid) {
             // Source has already been released by the helper.
@@ -427,13 +427,13 @@ public final class CSharedBroadcast {
     }
 
     public static void sendWrittenGroupsBestEffort(
-            Iterable<? extends L1PcInstance> first,
-            Iterable<? extends L1PcInstance> second,NativeWireWriter writer) {
+            Iterable<? extends User> first,
+            Iterable<? extends User> second,NativeWireWriter writer) {
         if(writer==null)return;
         CAsyncSendConstBuffer shared=null;
         try {
             if (first != null) try {
-                for (L1PcInstance pc : first)
+                for (User pc : first)
                     shared = sendWrittenOptionalTo(shared, pc, writer);
             } catch (UnavailableOptionalSource invalid) {
                 return; // Do not retry a broken writer in the next group.
@@ -441,7 +441,7 @@ public final class CSharedBroadcast {
                 logOptionalNoticeFailure(failure);
             }
             if (second != null) try {
-                for (L1PcInstance pc : second)
+                for (User pc : second)
                     shared = sendWrittenOptionalTo(shared, pc, writer);
             } catch (UnavailableOptionalSource invalid) {
                 return;
@@ -455,7 +455,7 @@ public final class CSharedBroadcast {
         if(writer==null)return;
         CAsyncSendConstBuffer shared=null;
         try {
-            for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
+            for (User pc : CWorld.getInstance().getAllPlayers()) {
                 if (pc == null) continue;
                 try {
                     if (pc.isPrivateShop() || !pc.is_world()) continue;
@@ -477,7 +477,7 @@ public final class CSharedBroadcast {
         if(writer==null)return;
         CAsyncSendConstBuffer shared=null;
         try {
-            for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
+            for (User pc : CWorld.getInstance().getGameMasters()) {
                 if (pc == null) continue;
                 try {
                     if (pc.isGm())
@@ -508,7 +508,7 @@ public final class CSharedBroadcast {
         CAsyncSendConstBuffer shared=null;
         try {
             for(CWorldObject object:objects)
-                if(object instanceof L1PcInstance pc)
+                if(object instanceof User pc)
                     shared=sendWrittenOptionalTo(shared,pc,writer);
         } catch(UnavailableOptionalSource invalid) {
             // Broken plaintext; no valid frame to fan out.
@@ -521,14 +521,14 @@ public final class CSharedBroadcast {
      * included). Errors in one optional area visual only affect that viewer.
      */
     public static void sendWrittenSelfAndVisibleBestEffort(
-            L1Character anchor,NativeWireWriter writer) {
+            CCreature anchor,NativeWireWriter writer) {
         if(anchor==null||writer==null)return;
-        final L1Map terrain = anchor.getMap();
+        final CMap terrain = anchor.getMap();
         CAsyncSendConstBuffer shared=null;
         try {
-            if(anchor instanceof L1PcInstance pc)
+            if(anchor instanceof User pc)
                 shared=sendWrittenOptionalTo(shared,pc,writer,terrain,anchor,null);
-            for(L1PcInstance viewer:CWorld.getInstance().getVisiblePlayer(anchor))
+            for(User viewer:CWorld.getInstance().getVisiblePlayer(anchor))
                 shared=sendWrittenOptionalTo(shared,viewer,writer,terrain,anchor,null);
         } catch(UnavailableOptionalSource invalid) {
             // Broken source must not be regenerated for every viewer.
@@ -543,17 +543,17 @@ public final class CSharedBroadcast {
     public static void sendWrittenNestedVisibleBestEffort(
             CWorldObject origin,NativeWireWriter writer) {
         if(origin==null||writer==null)return;
-        final L1Map terrain = origin.getMap();
+        final CMap terrain = origin.getMap();
         final CWorld world=CWorld.getInstance();
         CAsyncSendConstBuffer shared=null;
         try {
-            final List<L1PcInstance> anchors = world.getVisiblePlayer(origin);
+            final List<User> anchors = world.getVisiblePlayer(origin);
             if (anchors.isEmpty()) return;
-            final List<L1PcInstance> recipients = new ArrayList<>(anchors.size());
-            for(L1PcInstance anchor:anchors) {
+            final List<User> recipients = new ArrayList<>(anchors.size());
+            for(User anchor:anchors) {
                 if (!isNestedAnchor(world, origin, anchor, terrain)) continue;
                 world.collectVisiblePlayers(anchor, -1, recipients);
-                for(L1PcInstance recipient:recipients) {
+                for(User recipient:recipients) {
                     try {
                         if(!CTLMFilter.sameWorldOther(anchor,recipient))continue;
                         shared=sendWrittenOptionalTo(shared,recipient,writer,terrain,anchor,null);
@@ -569,7 +569,7 @@ public final class CSharedBroadcast {
         } finally { closeOptional(shared); }
     }
 
-    private static boolean isNestedAnchor(CWorld world, CWorldObject origin, L1PcInstance anchor, L1Map terrain) {
+    private static boolean isNestedAnchor(CWorld world, CWorldObject origin, User anchor, CMap terrain) {
         return anchor != null && origin.getMap() == terrain && anchor.isPublishedIn(terrain)
                 && world.findObject(anchor.getId()) == anchor && CTLMFilter.nearby(origin, anchor, -1, true);
     }
@@ -577,22 +577,22 @@ public final class CSharedBroadcast {
     /** Optional team notice: identical recipient-major order and team filter. */
     public static void sendWrittenMapTeamBestEffort(
             int mapId,int teamId,NativeWireWriter writer) {
-        if (writer != null) sendWrittenMapTeamBestEffort(L1WorldMap.getInstance().findMap(mapId), teamId, writer);
+        if (writer != null) sendWrittenMapTeamBestEffort(CWorldMap.getInstance().findMap(mapId), teamId, writer);
     }
 
-    public static void sendWrittenMapTeamBestEffort(L1Map terrain, int teamId, NativeWireWriter writer) {
+    public static void sendWrittenMapTeamBestEffort(CMap terrain, int teamId, NativeWireWriter writer) {
         sendWrittenMapBestEffort(terrain, teamId, writer);
     }
 
-    public static void sendWrittenMapBestEffort(L1Map terrain, NativeWireWriter writer) {
+    public static void sendWrittenMapBestEffort(CMap terrain, NativeWireWriter writer) {
         sendWrittenMapBestEffort(terrain, null, writer);
     }
 
-    private static void sendWrittenMapBestEffort(L1Map terrain, Integer teamId, NativeWireWriter writer) {
+    private static void sendWrittenMapBestEffort(CMap terrain, Integer teamId, NativeWireWriter writer) {
         if (writer == null || !currentTerrain(terrain)) return;
         CAsyncSendConstBuffer shared=null;
         try {
-            for(L1PcInstance pc:CWorld.getInstance().getVisiblePlayers(terrain)) {
+            for(User pc:CWorld.getInstance().getVisiblePlayers(terrain)) {
                 if(pc==null)continue;
                 try {
                     if (teamId != null && pc.get_current_combat_team_id() != teamId.intValue()) continue;
@@ -610,11 +610,11 @@ public final class CSharedBroadcast {
 
     /** Literal recipient order, including duplicates and self: no AOI override. */
     public static void sendWrittenRecipients(
-            Iterable<? extends L1PcInstance> recipients,NativeWireWriter writer) {
+            Iterable<? extends User> recipients,NativeWireWriter writer) {
         if(recipients==null||writer==null)return;
         CAsyncSendConstBuffer shared=null;
         try {
-            for(L1PcInstance pc:recipients) {
+            for(User pc:recipients) {
                 final CUserSocket socket = eligibleBroadcastSocket(pc);
                 if (socket == null) continue;
                 if(shared==null) {
@@ -639,22 +639,22 @@ public final class CSharedBroadcast {
         out.put(lenPos,(byte)encoded);
     }
 
-    public static void sendWrittenClanBestEffort(L1Clan clan, NativeWireWriter writer) {
+    public static void sendWrittenClanBestEffort(CPledge clan, NativeWireWriter writer) {
         sendClan(clan, writer, true);
     }
 
-    public static void sendWrittenClan(L1Clan clan, NativeWireWriter writer) {
+    public static void sendWrittenClan(CPledge clan, NativeWireWriter writer) {
         sendClan(clan, writer, false);
     }
 
-    private static void sendClan(L1Clan clan, NativeWireWriter writer, boolean optional) {
+    private static void sendClan(CPledge clan, NativeWireWriter writer, boolean optional) {
         if (clan == null || writer == null) return;
         try (var members = clan.onlinePlayers()) {
             var it = members.iterator();
             if (!it.hasNext()) return;
             try (var shared = new CAsyncSendConstBuffer(writer, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
                 while (it.hasNext()) {
-                    L1PcInstance pc = it.next();
+                    User pc = it.next();
                     final CUserSocket socket;
                     try {
                         socket = eligibleBroadcastSocket(pc);
@@ -688,7 +688,7 @@ public final class CSharedBroadcast {
         CAsyncSendConstBufferExceptSelf shared=null;
         try {
             for(CWorldObject object:objects) {
-                if(!(object instanceof L1PcInstance pc))continue;
+                if(!(object instanceof User pc))continue;
                 final CUserSocket socket;
                 try { socket=eligibleBroadcastSocket(pc); }
                 catch(RuntimeException failure) {
@@ -719,12 +719,12 @@ public final class CSharedBroadcast {
     // One lazily assembled immutable source; self is sent first, then every
     // original AOI member (including duplicates). No ExceptSelf suppression.
     private static CAsyncSendConstBuffer sendWrittenTo(
-            CAsyncSendConstBuffer shared,L1PcInstance pc,NativeWireWriter writer) {
+            CAsyncSendConstBuffer shared,User pc,NativeWireWriter writer) {
         return sendWrittenTo(shared, pc, writer, null, null, null);
     }
 
-    private static CAsyncSendConstBuffer sendWrittenTo(CAsyncSendConstBuffer shared, L1PcInstance pc,
-            NativeWireWriter writer, L1Map terrain, CWorldObject anchor, Integer teamId) {
+    private static CAsyncSendConstBuffer sendWrittenTo(CAsyncSendConstBuffer shared, User pc,
+            NativeWireWriter writer, CMap terrain, CWorldObject anchor, Integer teamId) {
         final CUserSocket socket = eligibleBroadcastSocket(pc);
         if (socket == null) return shared;
         if(shared==null) {
@@ -751,14 +751,14 @@ public final class CSharedBroadcast {
     }
 
     public static void sendWrittenSelfAndVisible(
-            L1Character anchor,NativeWireWriter writer) {
+            CCreature anchor,NativeWireWriter writer) {
         if(anchor==null||writer==null)return;
-        final L1Map terrain = anchor.getMap();
+        final CMap terrain = anchor.getMap();
         CAsyncSendConstBuffer shared=null;
         try {
-            if(anchor instanceof L1PcInstance pc)
+            if(anchor instanceof User pc)
                 shared=sendWrittenTo(shared,pc,writer,terrain,anchor,null);
-            for(L1PcInstance viewer:CWorld.getInstance().getVisiblePlayer(anchor))
+            for(User viewer:CWorld.getInstance().getVisiblePlayer(anchor))
                 shared=sendWrittenTo(shared,viewer,writer,terrain,anchor,null);
         } finally {
             if(shared!=null)shared.close();
@@ -768,18 +768,18 @@ public final class CSharedBroadcast {
     // Ground item AOI: do not make the item 'known' until SEND was admitted.
     // Preserve the visible-list borrow, all duplicate entries and recipient FIFO.
     public static int sendWrittenGroundItem(
-            L1ItemInstance item,
+            CItem item,
             boolean addKnownObject,NativeWireWriter writer) {
         if(item==null||writer==null)return 0;
-        final L1Map terrain = item.getMap();
+        final CMap terrain = item.getMap();
         int viewers=0;
         CAsyncSendConstBuffer shared=null;
         final CWorld world=CWorld.getInstance();
         final int range=Config.PC_RECOGNIZE_RANGE;
         // L1's screen test is directional: user -> item, not item -> user.
-        final List<L1PcInstance> visible=world.borrowVisiblePlayerFast(item,range<0?22:range);
+        final List<User> visible=world.borrowVisiblePlayerFast(item,range<0?22:range);
         try {
-            for(L1PcInstance pc:visible) {
+            for(User pc:visible) {
                 if(pc==null||pc.isLogoutStarted()||!pc.canSeeObject(item))continue;
                 final int sightEpoch=pc.groundSightEpoch();
                 // Do not send ground sprites before the client's map/self
@@ -831,29 +831,29 @@ public final class CSharedBroadcast {
         CAsyncSendConstBuffer shared=null;
         try {
             for(CWorldObject obj:objects)
-                if(obj instanceof L1PcInstance pc)shared=sendWrittenTo(shared,pc,writer);
+                if(obj instanceof User pc)shared=sendWrittenTo(shared,pc,writer);
         } finally { if(shared!=null)shared.close(); }
     }
 
     /** Array traversal without an allocating adapter. */
-    public static void sendWrittenArray(L1PcInstance[] members,NativeWireWriter writer) {
+    public static void sendWrittenArray(User[] members,NativeWireWriter writer) {
         if(members==null||writer==null)return;
         CAsyncSendConstBuffer shared=null;
         try {
-            for(L1PcInstance pc:members)shared=sendWrittenTo(shared,pc,writer);
+            for(User pc:members)shared=sendWrittenTo(shared,pc,writer);
         } finally { if(shared!=null)shared.close(); }
     }
 
     /** The first recipient list is drained before the second, including duplicates. */
     public static void sendWrittenGroups(
-            Iterable<? extends L1PcInstance> first,
-            Iterable<? extends L1PcInstance> second,NativeWireWriter writer) {
+            Iterable<? extends User> first,
+            Iterable<? extends User> second,NativeWireWriter writer) {
         if(writer==null)return;
         CAsyncSendConstBuffer shared=null;
         try {
-            if(first!=null)for(L1PcInstance pc:first)
+            if(first!=null)for(User pc:first)
                 shared=sendWrittenTo(shared,pc,writer);
-            if(second!=null)for(L1PcInstance pc:second)
+            if(second!=null)for(User pc:second)
                 shared=sendWrittenTo(shared,pc,writer);
         } finally { if(shared!=null)shared.close(); }
     }
@@ -862,7 +862,7 @@ public final class CSharedBroadcast {
         if(writer==null)return;
         CAsyncSendConstBuffer shared=null;
         try {
-            for(L1PcInstance pc:CWorld.getInstance().getAllPlayers()) {
+            for(User pc:CWorld.getInstance().getAllPlayers()) {
                 if(pc==null||pc.isPrivateShop()||!pc.is_world())continue;
                 shared=sendWrittenTo(shared,pc,writer);
             }
@@ -873,7 +873,7 @@ public final class CSharedBroadcast {
         if(writer==null)return;
         CAsyncSendConstBuffer shared=null;
         try {
-            for(L1PcInstance pc:CWorld.getInstance().getAllPlayers()) {
+            for(User pc:CWorld.getInstance().getAllPlayers()) {
                 if(pc!=null&&pc.isGm())shared=sendWrittenTo(shared,pc,writer);
             }
         } finally { if(shared!=null)shared.close(); }
@@ -883,12 +883,12 @@ public final class CSharedBroadcast {
     public static void sendWrittenNestedVisible(CWorldObject origin,NativeWireWriter writer) {
         if(origin==null||writer==null)return;
         final CWorld world=CWorld.getInstance();
-        final L1Map terrain = origin.getMap();
+        final CMap terrain = origin.getMap();
         CAsyncSendConstBuffer shared=null;
         try {
-            for(L1PcInstance anchor:world.getVisiblePlayer(origin)) {
+            for(User anchor:world.getVisiblePlayer(origin)) {
                 if (!isNestedAnchor(world, origin, anchor, terrain)) continue;
-                for(L1PcInstance recipient:world.getVisiblePlayer(anchor)) {
+                for(User recipient:world.getVisiblePlayer(anchor)) {
                     if(!CTLMFilter.sameWorldOther(anchor,recipient))continue;
                     shared=sendWrittenTo(shared,recipient,writer,terrain,anchor,null);
                 }
@@ -902,20 +902,20 @@ public final class CSharedBroadcast {
      * This preserves self-first followed by exact visible-player traversal.
      */
     public static void sendWrittenLargeSelfAndVisible(
-            L1Character anchor,
+            CCreature anchor,
             int length,NativeWireWriter writer) {
         if(anchor==null||writer==null)return;
         if(length<=16384||length>0xFFFF)
             throw new IllegalArgumentException("large SC area frame length "+length);
-        final L1Map terrain = anchor.getMap();
+        final CMap terrain = anchor.getMap();
         try (var shared = new CAsyncSendConstBuffer(writer, anchor.getId(), Integer.MAX_VALUE, length)) {
-            if (anchor instanceof L1PcInstance pc) sendLargeTo(pc, shared, terrain, anchor);
-            for (L1PcInstance viewer : CWorld.getInstance().getVisiblePlayer(anchor))
+            if (anchor instanceof User pc) sendLargeTo(pc, shared, terrain, anchor);
+            for (User viewer : CWorld.getInstance().getVisiblePlayer(anchor))
                 sendLargeTo(viewer, shared, terrain, anchor);
         }
     }
 
-    private static void sendLargeTo(L1PcInstance pc, CAsyncSendConstBuffer shared, L1Map terrain, CWorldObject anchor) {
+    private static void sendLargeTo(User pc, CAsyncSendConstBuffer shared, CMap terrain, CWorldObject anchor) {
         final CUserSocket socket;
         try { socket = eligibleBroadcastSocket(pc); }
         catch (RuntimeException failure) {
@@ -936,11 +936,11 @@ public final class CSharedBroadcast {
         if(anchor==null||writer==null)return;
         if(length<=16384||length>0xFFFF)
             throw new IllegalArgumentException("large SC wire length "+length);
-        final L1Map terrain = anchor.getMap();
+        final CMap terrain = anchor.getMap();
         final CWorld world=CWorld.getInstance();
-        final List<L1PcInstance> visible=world.borrowVisiblePlayerFast(anchor);
+        final List<User> visible=world.borrowVisiblePlayerFast(anchor);
         try (var shared = new CAsyncSendConstBuffer(writer, anchor.getId(), Integer.MAX_VALUE, length)) {
-            for(L1PcInstance pc:visible) {
+            for(User pc:visible) {
                 try {
                     if(!CTLMFilter.sameWorldOther(anchor,pc))continue;
                 } catch(RuntimeException failure) {
@@ -992,45 +992,45 @@ public final class CSharedBroadcast {
     }
 
     /** Array fanout without an iterable adapter, one frame for all members. */
-    public static void sendRawArray(L1PcInstance[] recipients,byte[] encoded) {
+    public static void sendRawArray(User[] recipients,byte[] encoded) {
         if(recipients==null || recipients.length==0)return;
         sendRawArray(recipients, openRaw(encoded));
     }
 
-    public static void sendOwnedRawArray(L1PcInstance[] recipients, byte[] encoded) {
+    public static void sendOwnedRawArray(User[] recipients, byte[] encoded) {
         if (recipients == null || recipients.length == 0) return;
         sendRawArray(recipients, openOwnedRaw(encoded));
     }
 
-    private static void sendRawArray(L1PcInstance[] recipients, CAsyncSendConstBuffer shared) {
+    private static void sendRawArray(User[] recipients, CAsyncSendConstBuffer shared) {
         if (shared == null) return;
         try (shared) {
-            for (L1PcInstance pc : recipients) sendRecipient(shared, pc);
+            for (User pc : recipients) sendRecipient(shared, pc);
         }
     }
 
-    public static void sendRawRecipients(Iterable<? extends L1PcInstance> recipients,
+    public static void sendRawRecipients(Iterable<? extends User> recipients,
             byte[] encoded) {
         if(recipients==null)return;
         try(var shared=openRaw(encoded)) {
             if(shared==null)return;
-            for(L1PcInstance pc:recipients)sendRecipient(shared,pc);
+            for(User pc:recipients)sendRecipient(shared,pc);
         }
     }
 
-    public static void sendRawSelfAndVisible(L1PcInstance self,byte[] encoded) {
+    public static void sendRawSelfAndVisible(User self,byte[] encoded) {
         if(self==null)return;
-        final L1Map terrain = self.getMap();
+        final CMap terrain = self.getMap();
         try(var shared=openRaw(encoded)) {
             if(shared==null)return;
             sendRawVisibleRecipient(shared, self, terrain, self);
-            for(L1PcInstance pc:CWorld.getInstance().getVisiblePlayer(self))
+            for(User pc:CWorld.getInstance().getVisiblePlayer(self))
                 sendRawVisibleRecipient(shared, pc, terrain, self);
         }
     }
 
-    private static void sendRawVisibleRecipient(CAsyncSendConstBuffer shared, L1PcInstance pc,
-            L1Map terrain, CWorldObject anchor) {
+    private static void sendRawVisibleRecipient(CAsyncSendConstBuffer shared, User pc,
+            CMap terrain, CWorldObject anchor) {
         final CUserSocket socket = eligibleBroadcastSocket(pc);
         if (socket != null) shared.sendScoped(socket, pc, terrain, anchor, -1, null, false);
     }
@@ -1042,15 +1042,15 @@ public final class CSharedBroadcast {
      * This method never serializes inside the recipient iteration.
      */
     public static void sendWrittenMapTeam(int mapId,int teamId,NativeWireWriter writer) {
-        if (writer != null) sendWrittenMapTeam(L1WorldMap.getInstance().findMap(mapId), teamId, writer);
+        if (writer != null) sendWrittenMapTeam(CWorldMap.getInstance().findMap(mapId), teamId, writer);
     }
 
-    public static void sendWrittenMapTeam(L1Map terrain, int teamId, NativeWireWriter writer) {
+    public static void sendWrittenMapTeam(CMap terrain, int teamId, NativeWireWriter writer) {
         if (writer == null || !currentTerrain(terrain)) return;
         final Integer expectedTeam = teamId;
         CAsyncSendConstBuffer shared=null;
         try{
-            for(L1PcInstance pc:CWorld.getInstance().getVisiblePlayers(terrain)){
+            for(User pc:CWorld.getInstance().getVisiblePlayers(terrain)){
                 if(pc==null||pc.get_current_combat_team_id()!=teamId)continue;
                 shared=sendWrittenTo(shared,pc,writer,terrain,null,expectedTeam);
             }
@@ -1060,10 +1060,10 @@ public final class CSharedBroadcast {
     public static void sendWrittenMapTeamFrames(int mapId,int teamId,boolean teamOnly,
                                                  NativeWireWriter[] writers){
         if (writers != null && writers.length != 0)
-            sendWrittenMapTeamFrames(L1WorldMap.getInstance().findMap(mapId), teamId, teamOnly, writers);
+            sendWrittenMapTeamFrames(CWorldMap.getInstance().findMap(mapId), teamId, teamOnly, writers);
     }
 
-    public static void sendWrittenMapTeamFrames(L1Map terrain, int teamId, boolean teamOnly,
+    public static void sendWrittenMapTeamFrames(CMap terrain, int teamId, boolean teamOnly,
             NativeWireWriter[] writers) {
         if (writers == null || writers.length == 0 || !currentTerrain(terrain)) return;
         final Integer expectedTeam = teamOnly ? teamId : null;
@@ -1074,7 +1074,7 @@ public final class CSharedBroadcast {
                 if(writers[i]==null)return;
                 shared[i]=new CAsyncSendConstBuffer(writers[i],Integer.MIN_VALUE,Integer.MAX_VALUE);
             }
-            for(L1PcInstance pc:CWorld.getInstance().getVisiblePlayers(terrain)){
+            for(User pc:CWorld.getInstance().getVisiblePlayers(terrain)){
                 final CUserSocket socket;
                 try {
                     if(pc==null||(teamOnly&&pc.get_current_combat_team_id()!=teamId))continue;
@@ -1128,7 +1128,7 @@ public final class CSharedBroadcast {
      * side effects or other packets between fanout recipients without
      * changing per-client FIFO ordering or allocating new lists.
      */
-    public static void sendRecipient(CAsyncSendConstBuffer shared,L1PcInstance pc) {
+    public static void sendRecipient(CAsyncSendConstBuffer shared,User pc) {
         if (shared == null) return;
         final CUserSocket socket = eligibleBroadcastSocket(pc);
         if (socket != null) shared.send(socket, pc.getId());

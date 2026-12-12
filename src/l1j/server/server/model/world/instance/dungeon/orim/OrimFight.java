@@ -5,20 +5,20 @@ import java.util.Iterator;
 
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.utils.L1SpawnUtil;
+import l1j.server.server.utils.CSpawnUtil;
 
 class OrimFight extends Thread {
 	private static OrimFight _instance;
-	public L1NpcInstance oldin = null;
+	public CNPC oldin = null;
 
 	private int type;
-	L1PcInstance summonChar = null;
+	User summonChar = null;
 
-	private ArrayList<L1NpcInstance> _mimikList = new ArrayList<L1NpcInstance>();
+	private ArrayList<CNPC> _mimikList = new ArrayList<CNPC>();
 
 	public static OrimFight getInstance(int type) {
 		if (_instance == null) {
@@ -39,31 +39,31 @@ class OrimFight extends Thread {
 			switch (type) {
 			case 0:
 				for (int i = 0; i < 3; i++) {
-					L1SpawnUtil.spawn5(32673, 32801, (short) 9101, 4, 91222, 8, false);
+					CSpawnUtil.spawn5(32673, 32801, (short) 9101, 4, 91222, 8, false);
 				}
 
-				L1SpawnUtil.spawn5(32676, 32796, (short)9101, 4, 91243, 1, false);
-				L1SpawnUtil.spawn5(32676, 32796, (short)9101, 4, 91235, 1, false);
+				CSpawnUtil.spawn5(32676, 32796, (short)9101, 4, 91243, 1, false);
+				CSpawnUtil.spawn5(32676, 32796, (short)9101, 4, 91235, 1, false);
 
 				summonChar.TeleportToLocation(32673, 32801, 9101, 2, 169, true, false);
 				break;
 			case 1:
 				for (int i = 0; i < 3; i++) {
-					L1SpawnUtil.spawn5(32735, 32862, (short)9101, 4, 91222, 8, false);
+					CSpawnUtil.spawn5(32735, 32862, (short)9101, 4, 91222, 8, false);
 				}
 
-				L1SpawnUtil.spawn5(32739, 32857, (short)9101, 4, 91243, 1, false);
-				L1SpawnUtil.spawn5(32739, 32857, (short)9101, 4, 91235, 1, false);
+				CSpawnUtil.spawn5(32739, 32857, (short)9101, 4, 91243, 1, false);
+				CSpawnUtil.spawn5(32739, 32857, (short)9101, 4, 91235, 1, false);
 
 				summonChar.TeleportToLocation(32735, 32862, 9101, 2, 169, true, false);
 				break;
 			case 2:
 				for (int i = 0; i < 3; i++) {
-					L1SpawnUtil.spawn5(32799, 32863, (short)9101, 4, 91222, 8, false);
+					CSpawnUtil.spawn5(32799, 32863, (short)9101, 4, 91222, 8, false);
 				}
 
-				L1SpawnUtil.spawn5(32804, 32857, (short)9101, 4, 91243, 1, false);
-				L1SpawnUtil.spawn5(32804, 32857, (short)9101, 4, 91235, 1, false);
+				CSpawnUtil.spawn5(32804, 32857, (short)9101, 4, 91243, 1, false);
+				CSpawnUtil.spawn5(32804, 32857, (short)9101, 4, 91235, 1, false);
 
 				summonChar.TeleportToLocation(32799, 32863, 9101, 2, 169, true, false);
 			}
@@ -106,7 +106,7 @@ class OrimFight extends Thread {
 	int dieMimik() {
 		int dieCount = 0;
 		for (int i = 0; i < _mimikList.size(); i++) {
-			if (((L1NpcInstance) _mimikList.get(i)).isDead()) {
+			if (((CNPC) _mimikList.get(i)).isDead()) {
 				dieCount++;
 			}
 		}
@@ -125,23 +125,23 @@ class OrimFight extends Thread {
 
 	private void ownEnd() {
 		for (int i = 0; i < _mimikList.size(); i++) {
-			if (!((L1NpcInstance) _mimikList.get(i)).isDead()) {
-				((L1NpcInstance) _mimikList.get(i)).setDead(true);
-				((L1NpcInstance) _mimikList.get(i)).setStatus(8);
-				((L1NpcInstance) _mimikList.get(i)).setCurrentHp(0);
-				((L1NpcInstance) _mimikList.get(i)).deleteMe();
+			if (!((CNPC) _mimikList.get(i)).isDead()) {
+				((CNPC) _mimikList.get(i)).setDead(true);
+				((CNPC) _mimikList.get(i)).setStatus(8);
+				((CNPC) _mimikList.get(i)).setCurrentHp(0);
+				((CNPC) _mimikList.get(i)).deleteMe();
 			}
 		}
 		_mimikList.clear();
 
-		L1NpcInstance Npc = null;
+		CNPC Npc = null;
 
 		Iterator<CWorldObject> localIterator = CWorld.getInstance().getMapObjects(9101).iterator();
 
 		while (localIterator.hasNext()) {
 			Object obj = localIterator.next();
-			if ((obj instanceof L1NpcInstance)) {
-				Npc = (L1NpcInstance) obj;
+			if ((obj instanceof CNPC)) {
+				Npc = (CNPC) obj;
 				if ((Npc.getNpcTemplate().get_npcId() != 91243) && (Npc.getNpcTemplate().get_npcId() != 91235)) 
 					continue;
 				Npc.deleteMe();

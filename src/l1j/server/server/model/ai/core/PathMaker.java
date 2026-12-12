@@ -2,7 +2,7 @@ package l1j.server.server.model.ai.core;
 
 import java.util.Arrays;
 
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 
 final class PathMaker {
 
@@ -13,7 +13,7 @@ final class PathMaker {
 
     private static final int[] CDX = { 1, -1,  0,  0 };
     private static final int[] CDY = { 0,  0,  1, -1 };
-    private static final int[] CARD_TO_L1_HEADING = { 2, 6, 4, 0 };
+    private static final int[] CARD_TO_GAME_HEADING = { 2, 6, 4, 0 };
 
     private static final int[] LEFT     = { N, S, E, W };
     private static final int[] RIGHT    = { S, N, W, E };
@@ -46,7 +46,7 @@ final class PathMaker {
     private PathMaker() {
     }
 
-    static PathGraph build(final L1Map map) {
+    static PathGraph build(final CMap map) {
         final Builder b = new Builder(map);
 
         b.buildNormalBoundaryNodes();
@@ -60,7 +60,7 @@ final class PathMaker {
     }
 
     private static final class Builder {
-        private final L1Map map;
+        private final CMap map;
         private final int mapId;
         private final int baseX;
         private final int baseY;
@@ -87,7 +87,7 @@ final class PathMaker {
         private int nodeCount;
         private int activeNodeCount;
 
-        Builder(final L1Map map) {
+        Builder(final CMap map) {
             this.map = map;
             this.mapId = map.getId();
             this.baseX = map.getX();
@@ -897,7 +897,7 @@ final class PathMaker {
             final int ny = y + CDY[dir];
             return map.isInMap(x, y)
                     && map.isInMap(nx, ny)
-                    && map.isMovePassableGeoNpc(x, y, CARD_TO_L1_HEADING[dir]);
+                    && map.isMovePassableGeoNpc(x, y, CARD_TO_GAME_HEADING[dir]);
         }
 
         private boolean canBidirectionalCardinal(

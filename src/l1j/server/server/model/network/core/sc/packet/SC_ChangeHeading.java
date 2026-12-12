@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -32,24 +32,24 @@ public final class SC_ChangeHeading {
         }
     }
 
-    public static boolean send(L1Character target, int objectId, int heading) {
-        return target instanceof L1PcInstance && send(((L1PcInstance) target).getNetConnection(), objectId, heading);
+    public static boolean send(CCreature target, int objectId, int heading) {
+        return target instanceof User && send(((User) target).getNetConnection(), objectId, heading);
     }
 
-    private static void broadcast0(L1Character anchor, int objectId, int heading, boolean fast) {
+    private static void broadcast0(CCreature anchor, int objectId, int heading, boolean fast) {
         if (anchor == null) return;
         CSharedBroadcast.sendFormatted(
                 anchor, CSharedBroadcast.FORMAT_HEADING,
                 Opcodes.S_CHANGE_DIRECTION, objectId, heading, 0, 0, fast, -1, null);
     }
-    public static void broadcast(L1Character anchor, int objectId, int heading) { broadcast0(anchor, objectId, heading, false); }
-    public static void broadcastFast(L1Character anchor, int objectId, int heading) { broadcast0(anchor, objectId, heading, true); }
+    public static void broadcast(CCreature anchor, int objectId, int heading) { broadcast0(anchor, objectId, heading, false); }
+    public static void broadcastFast(CCreature anchor, int objectId, int heading) { broadcast0(anchor, objectId, heading, true); }
 
-    public static void broadcast(L1Character object) {
+    public static void broadcast(CCreature object) {
         if (object != null) broadcast(object, object.getId(), object.getHeading());
     }
 
-    public static void broadcastFast(L1Character object) {
+    public static void broadcastFast(CCreature object) {
         if (object != null) broadcastFast(object, object.getId(), object.getHeading());
     }
 

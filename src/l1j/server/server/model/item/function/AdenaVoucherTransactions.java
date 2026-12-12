@@ -1,11 +1,10 @@
 package l1j.server.server.model.item.function;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 
 
 import l1j.server.server.model.item.function.SpecialConsumableRouter.Result;
@@ -19,7 +18,7 @@ final class AdenaVoucherTransactions {
     private static final int ITEM_ADENA = 40308;
     private static final int ADENA_EXCHANGE_LIMIT = 2_000_000_000;
 
-    static Result useAdenaVoucher(L1PcInstance pc, L1ItemInstance item) {
+    static Result useAdenaVoucher(User pc, CItem item) {
         final int itemId = item.getItemId();
         final int adena;
         final String success;
@@ -54,7 +53,7 @@ final class AdenaVoucherTransactions {
             return Result.RETURN;
         }
 
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, item.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, item.getId())) {
             if (!tx.debit(item, 1)) {
                 pc.sendPackets("수표가 부족합니다.");
                 return Result.RETURN;

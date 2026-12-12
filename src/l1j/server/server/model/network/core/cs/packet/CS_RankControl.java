@@ -7,10 +7,10 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -31,14 +31,14 @@ public final class CS_RankControl {
             return;
         }
 
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
 
         if (pc == null || pc.isGhost()) {
             return;
         }
 
         try {
-            final L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+            final CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
 
             switch (type) {
 
@@ -93,7 +93,7 @@ public final class CS_RankControl {
         }
     }
 
-    private static void handleRankAssignment(CUserSocket client, L1PcInstance pc, L1Clan clan, int rank, String name) throws Exception {
+    private static void handleRankAssignment(CUserSocket client, User pc, CPledge clan, int rank, String name) throws Exception {
 
    
         if (clan == null) {
@@ -107,11 +107,11 @@ public final class CS_RankControl {
 
         final int pcRank = pc.getClanRank();
 
-        if (!pc.isCrown() && pcRank != L1Clan.수호 && pcRank != L1Clan.부군주) {
+        if (!pc.isCrown() && pcRank != CPledge.수호 && pcRank != CPledge.부군주) {
             SC_SystemMessage.send(pc, "계급 부여 실패 : 계급 부여 권한이 없음.");
             return;
         }
-        final L1PcInstance onlineTarget = CWorld.getInstance().getPlayer(name);
+        final User onlineTarget = CWorld.getInstance().getPlayer(name);
 
         if (onlineTarget != null) {
             if (onlineTarget.getClanid() != pc.getClanid()) {
@@ -129,7 +129,7 @@ public final class CS_RankControl {
         // Key the read to the target character so earlier ordered saves finish
         // before the snapshot is restored. The owner handoff revalidates all
         // mutable privileges and the live target before applying the result.
-        final l1j.server.server.templates.L1CharName known =
+        final l1j.server.server.templates.CCharName known =
                 CUserDb.getInstance().GetCharName(name);
         if (known == null || known.getId() <= 0) {
             SC_SystemMessage.send(pc, "그러한 캐릭터는 없습니다.");
@@ -139,7 +139,7 @@ public final class CS_RankControl {
         final int sourceClanId = pc.getClanid();
         try {
             CacheD.getInstance().submitDbJobOrdered(targetId, () -> {
-                final L1PcInstance restored;
+                final User restored;
                 try {
                     restored = CUserDb.getInstance().GetUser(name);
                 } catch (Exception failure) {
@@ -152,15 +152,15 @@ public final class CS_RankControl {
                     if (client.getActiveChar() != pc || pc.isGhost()
                             || pc.getClanid() != sourceClanId
                             || CWorld.getInstance().getClan(sourceClanId) != clan
-                            || (!pc.isCrown() && pc.getClanRank() != L1Clan.수호
-                                    && pc.getClanRank() != L1Clan.부군주)) {
+                            || (!pc.isCrown() && pc.getClanRank() != CPledge.수호
+                                    && pc.getClanRank() != CPledge.부군주)) {
                         return;
                     }
                     // The offline character may have logged in while the DB
                     // worker was loading it. Never save a detached snapshot
                     // over a freshly connected instance.
-                    final L1PcInstance live = CWorld.getInstance().getPlayer(name);
-                    final L1PcInstance target = live != null ? live : restored;
+                    final User live = CWorld.getInstance().getPlayer(name);
+                    final User target = live != null ? live : restored;
                     if (target == null || target.getId() != targetId
                             || target.getClanid() != sourceClanId) {
                         SC_SystemMessage.send(pc, "그러한 캐릭터는 없습니다.");
@@ -172,7 +172,7 @@ public final class CS_RankControl {
                         try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
 SC_SystemMessage.nativeWriter(target.getName()
                                         + " 님의 계급이 " + rankString + "(으)로 변경되었습니다."),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-for (L1PcInstance member : clan.getOnlineClanMember()) {
+for (User member : clan.getOnlineClanMember()) {
                             if (member != null) {
                                 l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,member);
                             }
@@ -191,7 +191,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 
     // The stored alliance value blocks disbanding but does not identify a
     // verified member list. Event 62 requires a string, never just its header.
-    private static void AllianceInfoPacket(L1PcInstance pc, L1Clan clan) {
+    private static void AllianceInfoPacket(User pc, CPledge clan) {
         if (clan == null) return;
         if (clan.getAlliance() == 0) {
             SC_ServerMessage.send(pc, 1233);
@@ -200,13 +200,13 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         SC_SystemMessage.send(pc, "현재 동맹 목록을 조회할 수 없습니다.");
     }
 
-    private static void JoinAlliancePacket(L1PcInstance pc, L1Clan clan) {
+    private static void JoinAlliancePacket(User pc, CPledge clan) {
 
         if (clan == null) {
             return;
         }
 
-        final L1PcInstance allianceLeader = FaceToFace.faceToFace(pc);
+        final User allianceLeader = FaceToFace.faceToFace(pc);
 
         if (allianceLeader == null) {
             return;
@@ -236,7 +236,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         }
     }
 
-    private static void WithdrawAlliancePacket(L1PcInstance pc, L1Clan clan) {
+    private static void WithdrawAlliancePacket(User pc, CPledge clan) {
 
         if (clan == null) {
             return;
@@ -255,9 +255,9 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         }
     }
 
-    private static void handleCryOfSurvival(L1PcInstance pc) {
+    private static void handleCryOfSurvival(User pc) {
 
-        final L1ItemInstance weapon = pc.getWeapon();
+        final CItem weapon = pc.getWeapon();
 
         if (weapon == null) {
             SC_ServerMessage.send(pc, 1973);
@@ -332,9 +332,9 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         pc.setCurrentHp(pc.getCurrentHp() + addHp);
     }
 
-    private static void handleWeaponShowOff(L1PcInstance pc) {
+    private static void handleWeaponShowOff(User pc) {
 
-        final L1ItemInstance weapon = pc.getWeapon();
+        final CItem weapon = pc.getWeapon();
 
         if (weapon == null) {
             SC_ServerMessage.send(pc, 1973);
@@ -359,7 +359,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         SC_SkillSound.broadcast(pc, pc.getId(), gfx);
     }
 
-    private static void processRankAssignment(L1PcInstance pc, L1PcInstance target, L1Clan clan, int rank) {
+    private static void processRankAssignment(User pc, User target, CPledge clan, int rank) {
 
         try {
             /*
@@ -375,7 +375,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
             /*
              * 부군주 권한 제한.
              */
-            if (pcRank == L1Clan.부군주 && rank == 3) {
+            if (pcRank == CPledge.부군주 && rank == 3) {
                 SC_SystemMessage.send(pc, "계급 부여 실패 : 부여 계급이 자신보다 높거나 같은 계급");
                 return;
             }
@@ -383,7 +383,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
             /*
              * 수호기사 권한 제한.
              */
-            if (pcRank == L1Clan.수호) {
+            if (pcRank == CPledge.수호) {
                 if (rank == 9) {
                     SC_SystemMessage.send(pc, "계급 부여 실패 : 부여 계급이 자신보다 높거나 같은 계급");
                     return;
@@ -391,7 +391,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 
                 final int targetRank = target.getClanRank();
 
-                if (targetRank == L1Clan.군주 || targetRank == L1Clan.수호 || targetRank == L1Clan.부군주) {
+                if (targetRank == CPledge.군주 || targetRank == CPledge.수호 || targetRank == CPledge.부군주) {
                     SC_SystemMessage.send(pc, "계급 부여 실패 : 대상이 현재 자신보다 높거나 같은 계급");
                     return;
                 }

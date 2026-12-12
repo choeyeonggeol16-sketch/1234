@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import l1j.server.Config;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.utils.GameUtils;
@@ -26,7 +26,7 @@ public class CPacketFilter {
 		return Holder.INSTANCE;
 	}
 
-	public static void commands(L1PcInstance gm, String param){
+	public static void commands(User gm, String param){
 		try{
 			ArrayDeque<Integer> argsQ = GameUtils.parseToIntQ(param);
 			if(argsQ == null || argsQ.isEmpty())
@@ -130,7 +130,7 @@ public class CPacketFilter {
 	    }
 
 	    if (clnt == null) return RESULT_FILTER;
-	    L1PcInstance pc = clnt.getActiveChar();
+	    User pc = clnt.getActiveChar();
 	    if (pc == null) return RESULT_NORMAL;
 
 	    // 이름 변경 중 체크

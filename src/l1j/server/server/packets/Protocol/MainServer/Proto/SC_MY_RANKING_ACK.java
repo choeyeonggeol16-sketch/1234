@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -70,15 +70,15 @@ public final class SC_MY_RANKING_ACK extends ProtoPacket {
         }
     }
 
-    public static void send_not_service(L1PcInstance pc) {
+    public static void send_not_service(User pc) {
         SC_MY_RANKING_ACK.sendNotService(pc);
     }
 
-    public static void send(L1PcInstance pc) {
+    public static void send(User pc) {
         SC_MY_RANKING_ACK.sendNoChange(pc);
     }
 
-    public static void send(L1PcInstance pc, SC_TOP_RANKER_NOTI noti, long currentVersion) {
+    public static void send(User pc, SC_TOP_RANKER_NOTI noti, long currentVersion) {
     	 if (noti == null || noti.get_class_ranker() == null || noti.get_total_ranker() == null) {
              SC_MY_RANKING_ACK.sendNoChange(pc);
              return;
@@ -98,7 +98,7 @@ public final class SC_MY_RANKING_ACK extends ProtoPacket {
     }
 
     public static boolean sendFields(
-            L1PcInstance recipient, int _resultCode, long _version, int _classRank, int _prevClassRank, int _allRank,
+            User recipient, int _resultCode, long _version, int _classRank, int _prevClassRank, int _allRank,
             int _prevAllRank, boolean _hasRankFields) {
         return sendFields(
                 recipient == null ? null : recipient.getNetConnection(), _resultCode, _version, _classRank, _prevClassRank,
@@ -154,7 +154,7 @@ public final class SC_MY_RANKING_ACK extends ProtoPacket {
         return sendCtor(protoRecipient, ResultCode.NOW_NOT_SERVICE.toInt(), 0, 0, 0, 0, 0, false);
     }
 
-    public static boolean sendNotService(L1PcInstance protoRecipient) {
+    public static boolean sendNotService(User protoRecipient) {
         return sendNotService(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
 
@@ -162,7 +162,7 @@ public final class SC_MY_RANKING_ACK extends ProtoPacket {
         return sendCtor(protoRecipient, ResultCode.NO_CHANGE.toInt(), 0, 0, 0, 0, 0, false);
     }
 
-    public static boolean sendNoChange(L1PcInstance protoRecipient) {
+    public static boolean sendNoChange(User protoRecipient) {
         return sendNoChange(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
 
@@ -170,7 +170,7 @@ public final class SC_MY_RANKING_ACK extends ProtoPacket {
         return sendCtor(protoRecipient, ResultCode.SUCCESS.toInt(), version, classRank, prevClassRank, allRank, prevAllRank, true);
     }
 
-    public static boolean sendSuccess(L1PcInstance protoRecipient, int classRank, int prevClassRank, int allRank, int prevAllRank, long version) {
+    public static boolean sendSuccess(User protoRecipient, int classRank, int prevClassRank, int allRank, int prevAllRank, long version) {
         return sendSuccess(protoRecipient == null ? null : protoRecipient.getNetConnection(), classRank, prevClassRank, allRank, prevAllRank, version);
     }
     public static boolean sendConstructed(
@@ -178,7 +178,7 @@ public final class SC_MY_RANKING_ACK extends ProtoPacket {
             int prevAllRank, boolean hasRankFields) { return sendCtor(protoRecipient, resultCode, version, classRank, prevClassRank, allRank, prevAllRank, hasRankFields); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int resultCode, long version, int classRank, int prevClassRank, int allRank,
+            User protoRecipient, int resultCode, long version, int classRank, int prevClassRank, int allRank,
             int prevAllRank, boolean hasRankFields) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), resultCode, version, classRank, prevClassRank, allRank, prevAllRank, hasRankFields); }
 
 }

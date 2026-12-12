@@ -8,8 +8,8 @@ import java.util.concurrent.RejectedExecutionException;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.world.instance.CInstanceWork;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 
 public class BossTrainingSystem {
     private static final BossTrainingSystem INSTANCE = new BossTrainingSystem();
@@ -73,7 +73,7 @@ public class BossTrainingSystem {
         room.zone.close(room::cleanup);
     }
 
-    public boolean enter(L1PcInstance pc, L1ItemInstance key) {
+    public boolean enter(User pc, CItem key) {
         if (pc == null || key == null) return false;
         BossTraining room = rooms.get(key.getKeyId());
         if (room == null) return false;
@@ -83,7 +83,7 @@ public class BossTrainingSystem {
         }
     }
 
-    public boolean isActive(L1ItemInstance key) {
+    public boolean isActive(CItem key) {
         if (key == null) return false;
         BossTraining room = rooms.get(key.getKeyId());
         return room != null && room.acceptsKey(key.getId());

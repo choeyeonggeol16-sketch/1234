@@ -3,12 +3,12 @@ package l1j.server.server.model.character.transform;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeShape;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_CloseList;
@@ -24,13 +24,13 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 /** Immutable definition and shared L1 transform transition policy. */
 public final class CTransform {
     private static final Logger LOG = Logger.getLogger(CTransform.class.getName());
-    private static final int SHAPE = L1SkillId.SHAPE_CHANGE;
-    private static final int RING = L1SkillId.POLY_RING_MASTER;
+    private static final int SHAPE = CSkillId.SHAPE_CHANGE;
+    private static final int RING = CSkillId.POLY_RING_MASTER;
     private static final int RACE_FORM = 5065;
     private static final int[] CLASS_FORMS = {11408, 11409, 11410, 11411, 11412, 11413, 11414, 11415,
             11416, 11417, 11418, 11419, 11420, 11421, 12613, 12614};
@@ -55,7 +55,7 @@ public final class CTransform {
         return cause == TransformType.LOGIN || (common.causeMask() & cause.mask) != 0;
     }
 
-    public static boolean CanUseItem(int sprite, L1Item item) {
+    public static boolean CanUseItem(int sprite, CItemConstInfo item) {
         if (item == null) return true;
         CTransform definition = CTransformDB.getInstance().find(sprite);
         if (definition == null) return true;
@@ -78,7 +78,7 @@ public final class CTransform {
         return timing != null && timing.getSpriteId() == sprite;
     }
 
-    private int resolveOption(L1PcInstance pc, TransformType cause, boolean ring) {
+    private int resolveOption(User pc, TransformType cause, boolean ring) {
         if (pc.isGm() || cause != TransformType.ITEM_MAGIC) return common.sprite();
         int type = pc.getType();
         return switch (common.option()) {
@@ -91,17 +91,17 @@ public final class CTransform {
         };
     }
 
-    private static boolean hasMasterRingItem(L1PcInstance pc) {
+    private static boolean hasMasterRingItem(User pc) {
         for (int item = 4100023; item <= 4100032; item++)
             if (pc.getInventory().HaveItemByClassId(item)) return true;
         return false;
     }
 
-    public static boolean CanTransform(L1PcInstance pc, int sprite, TransformType cause, boolean ring) {
+    public static boolean CanTransform(User pc, int sprite, TransformType cause, boolean ring) {
         return pc != null && pc.상점변신 == 0 && CanTransform(CTransformDB.getInstance(), pc, sprite, cause, ring, false) != 0;
     }
 
-    private static int CanTransform(CTransformDB data, L1PcInstance pc, int sprite,
+    private static int CanTransform(CTransformDB data, User pc, int sprite,
             TransformType cause, boolean ring, boolean reply) {
         if (pc.isDead() || pc.isLogoutStarted()) return 0;
         int map = pc.getMapId();
@@ -123,10 +123,10 @@ public final class CTransform {
     }
 
     /** All appearance and effect mutations run on the target's existing owner. */
-    public static boolean SetTransformData(L1Character actor, int sprite, int seconds, TransformType cause,
+    public static boolean SetTransformData(CCreature actor, int sprite, int seconds, TransformType cause,
             boolean ring, Object equipmentSource) {
         if (actor == null || actor.isDead()) return false;
-        if (actor instanceof L1PcInstance pc) {
+        if (actor instanceof User pc) {
             var socket = pc.getNetConnection();
             if (socket != null && CIOThreadCallback.currentShardIndex() != socket.affinityShard()) {
                 return CIOThreadCallback.getInstance().completeSession(socket, () -> {
@@ -136,17 +136,17 @@ public final class CTransform {
             }
             return _OnTransform(pc, sprite, cause, ring, equipmentSource);
         }
-        if (!(actor instanceof L1MonsterInstance npc) || !IsKnownSprite(sprite) || npc.isDestroyed()) return false;
+        if (!(actor instanceof CMonster npc) || !IsKnownSprite(sprite) || npc.isDestroyed()) return false;
         if (CNPCServer.getInstance().isOwnerThread(npc)) return applyNpc(npc, sprite, seconds);
         return CIOThreadCallback.getInstance().postCharacterEffectOnOwner(npc, new NpcTransform(npc, sprite, seconds));
     }
 
-    private record NpcTransform(L1MonsterInstance npc, int sprite, int seconds) implements CIOThreadCallback.WheelTask {
+    private record NpcTransform(CMonster npc, int sprite, int seconds) implements CIOThreadCallback.WheelTask {
         public boolean isCancelled() { return npc.isDestroyed() || npc.isDead(); }
         public void run() { if (!isCancelled()) applyNpc(npc, sprite, seconds); }
     }
 
-    private static boolean applyNpc(L1MonsterInstance npc, int sprite, int seconds) {
+    private static boolean applyNpc(CMonster npc, int sprite, int seconds) {
         if (npc.isDestroyed() || npc.isDead()) return false;
         int duration = seconds > 0 ? (int) Math.min(Integer.MAX_VALUE, seconds * 1000L) : -1;
         if (!npc.replaceNpcTransformEffectFromOwner(duration)) return false;
@@ -158,7 +158,7 @@ public final class CTransform {
         return true;
     }
 
-    private static boolean _OnTransform(L1PcInstance pc, int sprite, TransformType cause, boolean ring, Object source) {
+    private static boolean _OnTransform(User pc, int sprite, TransformType cause, boolean ring, Object source) {
         CTransformDB data = CTransformDB.getInstance();
         int resolved = CanTransform(data, pc, sprite, cause, ring, true);
         if (resolved == 0 || pc.상점변신 != 0 || !pc.beginTransformChange()) return false;
@@ -197,7 +197,7 @@ public final class CTransform {
         }
     }
 
-    private static boolean applyRing(L1PcInstance pc, boolean active) {
+    private static boolean applyRing(User pc, boolean active) {
         if (active) {
             pc.skillEffectSetFromOwner(RING, -1);
             pc.applySkillModifierFromOwner(RING, 0L);
@@ -209,18 +209,18 @@ public final class CTransform {
     }
 
     /** Called by the existing skill effect owner after it removes the current effect. */
-    public static void PumpEndTransformSkill(L1Character actor, int skillId) {
-        if (skillId == RING && actor instanceof L1PcInstance pc) {
+    public static void PumpEndTransformSkill(CCreature actor, int skillId) {
+        if (skillId == RING && actor instanceof User pc) {
             boolean changed = pc.removeSkillModifierFromOwner(RING);
             if (changed) sendRingStats(pc);
         }
         if (actor.getTransformId() != 0) _OnCancelTransform(actor);
     }
 
-    public static void CancelTransform(L1Character actor) {
+    public static void CancelTransform(CCreature actor) {
         if (actor == null) return;
         long expected = actor.getTransformKey();
-        if (actor instanceof L1PcInstance pc) {
+        if (actor instanceof User pc) {
             var socket = pc.getNetConnection();
             if (socket != null && CIOThreadCallback.currentShardIndex() != socket.affinityShard()
                     && !pc.isLogoutStarted()) {
@@ -229,7 +229,7 @@ public final class CTransform {
                 });
                 return;
             }
-        } else if (actor instanceof L1MonsterInstance npc && !CNPCServer.getInstance().isOwnerThread(npc)) {
+        } else if (actor instanceof CMonster npc && !CNPCServer.getInstance().isOwnerThread(npc)) {
             CIOThreadCallback.getInstance().postCharacterEffectOnOwner(npc, new CIOThreadCallback.WheelTask() {
                 public boolean isCancelled() { return npc.isDestroyed() || npc.getTransformKey() != expected; }
                 public void run() { if (!isCancelled()) _OnCancelTransform(npc); }
@@ -239,14 +239,14 @@ public final class CTransform {
         _OnCancelTransform(actor);
     }
 
-    private static void _OnCancelTransform(L1Character actor) {
+    private static void _OnCancelTransform(CCreature actor) {
         if (!actor.beginTransformChange()) return;
         try {
             int before = actor.getTransformId();
             if (before == 0 && !actor.hasSkillEffect(SHAPE) && !actor.hasSkillEffect(RING)) return;
             actor.skillEffectRemoveFromOwner(SHAPE, false);
             actor.publishTransform(0);
-            if (actor instanceof L1PcInstance pc) {
+            if (actor instanceof User pc) {
                 pc.setTransformEquipmentSource(null);
                 boolean ringChanged = applyRing(pc, false);
                 if (pc.상점변신 == 0) {
@@ -259,7 +259,7 @@ public final class CTransform {
                     }
                 }
                 if (ringChanged) sendRingStats(pc);
-            } else if (actor instanceof L1MonsterInstance npc && npc.getNpcTemplate() != null) {
+            } else if (actor instanceof CMonster npc && npc.getNpcTemplate() != null) {
                 int base = npc.getNpcTemplate().get_gfxid();
                 npc.setCurrentSprite(base);
                 if (!npc.isDead()) SC_ChangeShape.broadcast(npc, npc.getId(), base, 29);
@@ -267,32 +267,32 @@ public final class CTransform {
         } finally {
             actor.endTransformChange();
         }
-        if (actor instanceof L1PcInstance pc && pc.getMapId() == 5143 && !pc.isDead()
+        if (actor instanceof User pc && pc.getMapId() == 5143 && !pc.isDead()
                 && !pc.isLogoutStarted() && pc.상점변신 == 0) {
             pc.Transform(RACE_FORM, 1000, TransformType.NPC, false);
         }
     }
 
-    static boolean canBroadcastShape(L1PcInstance pc) {
+    static boolean canBroadcastShape(User pc) {
         return !pc.isGmInvis() && !pc.isInvisble() && !pc.isGhost();
     }
 
-    static void broadcastShape(L1PcInstance pc, int sprite, int action) {
+    static void broadcastShape(User pc, int sprite, int action) {
         if (canBroadcastShape(pc)) {
             SC_ChangeShape.broadcast(pc, pc.getId(), sprite, action);
         }
     }
 
-    private static void transformNoticeFailed(L1PcInstance pc, String notice, RuntimeException failure) {
+    private static void transformNoticeFailed(User pc, String notice, RuntimeException failure) {
         LOG.log(Level.WARNING, "Transform notice failed: " + notice + " actor=" + pc.getId(), failure);
     }
 
-    private static void sendTransformRefusal(L1PcInstance pc, int message) {
+    private static void sendTransformRefusal(User pc, int message) {
         try { SC_ServerMessage.send(pc, message); }
         catch (RuntimeException failure) { transformNoticeFailed(pc, "refusal", failure); }
     }
 
-    private static void sendShape(L1PcInstance pc, int sprite, int action, int broadcastAction) {
+    private static void sendShape(User pc, int sprite, int action, int broadcastAction) {
         try { SC_ChangeShape.send(pc, pc.getId(), sprite, action); }
         catch (RuntimeException failure) { transformNoticeFailed(pc, "shape-self", failure); }
         try { broadcastShape(pc, sprite, broadcastAction); }
@@ -316,7 +316,7 @@ public final class CTransform {
         catch (RuntimeException failure) { transformNoticeFailed(pc, "attack-range", failure); }
     }
 
-    private static void sendRingStats(L1PcInstance pc) {
+    private static void sendRingStats(User pc) {
         try { SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp()); }
         catch (RuntimeException failure) { transformNoticeFailed(pc, "ring-hp", failure); }
         try { SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp()); }
@@ -331,7 +331,7 @@ public final class CTransform {
         catch (RuntimeException failure) { transformNoticeFailed(pc, "ring-party", failure); }
     }
 
-    public static void handleCommands(L1PcInstance pc, String name) {
+    public static void handleCommands(User pc, String name) {
         if (pc == null || pc.isDead() || name == null) return;
         if (name.equals("none")) {
             pc.CancelTransform();
@@ -346,7 +346,7 @@ public final class CTransform {
         } else SC_ServerMessage.send(pc, 181);
     }
 
-    public static void TransformFromBook(L1PcInstance pc, String name, int seconds) {
+    public static void TransformFromBook(User pc, String name, int seconds) {
         if (pc == null) return;
         if ("none".equals(name)) {
             pc.setMagicItemId(0);
@@ -369,11 +369,11 @@ public final class CTransform {
         });
     }
 
-    public static void TransformWithCost(L1PcInstance pc, int sprite, int seconds, TransformType cause,
+    public static void TransformWithCost(User pc, int sprite, int seconds, TransformType cause,
             boolean ring, int itemId, int count, Runnable onApplied) {
         if (pc == null || pc.상점변신 != 0
                 || CanTransform(CTransformDB.getInstance(), pc, sprite, cause, ring, true) == 0) return;
-        try (var tx = L1InventoryTransaction.begin(pc, CacheD.accountOrderKey("item-use:", pc.getId()))) {
+        try (var tx = CInventoryTransaction.begin(pc, CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(itemId, count)) return;
             tx.onFailure(() -> SC_SystemMessage.send(pc, "변신 비용을 저장하지 못했습니다."));
             tx.commitAfterInventoryRelease(() -> {

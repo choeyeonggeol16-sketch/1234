@@ -6,8 +6,8 @@ import l1j.server.server.model.CWorldObject;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.warehouse.CWareHouseRequest;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.shop.CEquipmentExchange;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
@@ -26,7 +26,7 @@ public final class CS_Result {
         if (size < 0 || size > 255 || (size > 0 && (hasFirst == 0
                 || (size > 1 && (params == null || params.length < (size - 1) * Long.BYTES))))) return;
 
-		L1PcInstance pc = client.getActiveChar();
+		User pc = client.getActiveChar();
 		if (pc == null)
 			return;
 
@@ -67,7 +67,7 @@ public final class CS_Result {
             if (pc.getMapId() != findObject.getMapId()
                     || Math.abs((long) pc.getX() - findObject.getX()) > 12
                     || Math.abs((long) pc.getY() - findObject.getY()) > 12) {
-                if (resultType == 5 && size == 0 && findObject instanceof L1NpcInstance dwarf
+                if (resultType == 5 && size == 0 && findObject instanceof CNPC dwarf
                         && CObjectDB.IsWarehouseNPC(dwarf.getNpcTemplate())) {
                     client.CloseWarehouseView(pc, npcObjectId, resultType);
                     pc.sendPackets("창고와 거리가 멀어 아이템을 찾을 수 없습니다.");
@@ -77,15 +77,15 @@ public final class CS_Result {
                 return;
             }
 
-			if (findObject instanceof L1NpcInstance targetNpc) {
+			if (findObject instanceof CNPC targetNpc) {
 				warehouseNpc = CObjectDB.IsWarehouseNPC(targetNpc.getNpcTemplate());
-				} else if (findObject instanceof L1PcInstance) {
-				L1PcInstance gm = (L1PcInstance) findObject;
+				} else if (findObject instanceof User) {
+				User gm = (User) findObject;
 				if (gm == pc && pc.isGm() && resultType == 3) {
 					if (hasFirst != 0) {
 						int objectId = param1(packed0, params, 0);
 						CWorldObject tmp = CWorld.getInstance().findObject(objectId);
-						if (tmp != null && tmp instanceof L1PcInstance) {
+						if (tmp != null && tmp instanceof User) {
 							pc.TeleportToLocation(tmp.getX(), tmp.getY(), tmp.getMapId(), pc.getHeading(), 169, false, false);
                             return;
 						} else {
@@ -120,7 +120,7 @@ public final class CS_Result {
 
         if (isPrivateShop && (findObject != pc || pc.isPrivateShop())) {
             if (size > 0 && (resultType == 0 || resultType == 1))
-                User.PrivateStoreBuy(pc, (L1PcInstance) findObject, resultType == 1, size, packed0, params);
+                CUserPacketHandler.PrivateStoreBuy(pc, (User) findObject, resultType == 1, size, packed0, params);
             return;
         }
 

@@ -8,8 +8,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.world.instance.CInstanceWork;
@@ -81,7 +81,7 @@ public class DungeonTimeUserInformation {
         return progress == null ? character.get(timerId) : progress;
     }
 
-    private DungeonTimeProgress<?> findOrCreate(L1PcInstance pc, DungeonTimeInformation info) {
+    private DungeonTimeProgress<?> findOrCreate(User pc, DungeonTimeInformation info) {
         refresh();
         var progresses = info.get_is_account_share() ? account : character;
         int timerId = info.get_timer_id();
@@ -109,7 +109,7 @@ public class DungeonTimeUserInformation {
 
     // Use the published map. Exit positions can be changed for the next login
     // without moving the current actor, and attempted teleports can fail.
-    public void onMapChanged(L1PcInstance pc) {
+    public void onMapChanged(User pc) {
         final int display;
         synchronized (this) {
             final var socket = pc.getNetConnection();
@@ -141,7 +141,7 @@ public class DungeonTimeUserInformation {
         display(pc, display);
     }
 
-    private static void display(L1PcInstance pc, int seconds) {
+    private static void display(User pc, int seconds) {
         if (!pc.isNoPlayerCK() && !pc.isNoPlayerck2()) {
             SC_PacketBox.send(pc, SC_PacketBox.MAP_TIMER, seconds);
         }
@@ -178,7 +178,7 @@ public class DungeonTimeUserInformation {
             save(visit.progress);
     }
 
-    public void initialize(L1PcInstance pc) {
+    public void initialize(User pc) {
         synchronized (this) {
             DungeonTimeProgressLoader.delete(pc);
             stop(false);
@@ -189,7 +189,7 @@ public class DungeonTimeUserInformation {
     }
 
     /** A null item is the existing NPC grant. A potion only refills exhausted time. */
-    public boolean refill(L1PcInstance pc, DungeonTimeInformation info, L1ItemInstance item) {
+    public boolean refill(User pc, DungeonTimeInformation info, CItem item) {
         if (info == null || info.get_amount_seconds() <= 0 || !DungeonTimeProgressLoader.tryPinGeneration())
             return false;
         final boolean show;
@@ -233,7 +233,7 @@ public class DungeonTimeUserInformation {
     }
 
     private final class Visit implements Runnable {
-        final L1PcInstance pc;
+        final User pc;
         final int stamp;
         final DungeonTimeProgress<?> progress;
         int mapId = -1;
@@ -242,7 +242,7 @@ public class DungeonTimeUserInformation {
         long wakeAt;
         boolean zeroSaved;
 
-        Visit(L1PcInstance pc, DungeonTimeProgress<?> progress) {
+        Visit(User pc, DungeonTimeProgress<?> progress) {
             this.pc = pc;
             this.stamp = pc.getSessionStamp();
             this.progress = progress;

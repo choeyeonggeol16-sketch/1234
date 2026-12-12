@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 
 import l1j.server.server.model.Attendance.AttendanceLoadManager;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
 
@@ -22,7 +22,7 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStre
  * 직렬화는 신규 엔진만. 게임로직(onUpdateDay/onUpdateTime) 1:1 유지.
  */
 public class UserAttendanceDataGroup {	
-    public static UserAttendanceDataGroup newInstance(L1PcInstance pc, AttendanceGroupType gType){
+    public static UserAttendanceDataGroup newInstance(User pc, AttendanceGroupType gType){
         UserAttendanceDataGroup dGroup = new UserAttendanceDataGroup();
         dGroup._groupType = gType;
         dGroup._attendanceTime = 0;

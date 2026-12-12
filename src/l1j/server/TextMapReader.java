@@ -9,8 +9,8 @@ import java.util.Map;
 import java.util.StringTokenizer;
 
 import l1j.server.server.datatables.MapsTable;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1V1Map;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CTileMap;
 
 /**
  * 텍스트 맵(maps/\d*.txt)을 읽어들인다.
@@ -96,7 +96,7 @@ public class TextMapReader extends MapReader {
     }
 
     @Override
-    public L1Map read(final int id) throws IOException {
+    public CMap read(final int id) throws IOException {
         final int[] info = MAP_INFO_BY_ID.get(id);
         if (info == null) {
             throw new FileNotFoundException("MapId not in MAP_INFO: " + id);
@@ -108,7 +108,7 @@ public class TextMapReader extends MapReader {
 
         final MapsTable mt = MapsTable.getInstance();
 
-        return new L1V1Map(
+        return new CTileMap(
                 (short) mapId,
                 this.read(mapId, xSize, ySize),
                 info[MAPINFO_START_X],
@@ -129,11 +129,11 @@ public class TextMapReader extends MapReader {
     }
 
     @Override
-    public Map<Integer, L1Map> read() throws IOException {
+    public Map<Integer, CMap> read() throws IOException {
         final MapsTable mt = MapsTable.getInstance();
 
         // MAP_INFO 개수 기반으로 초기 용량 대충 잡기
-        final Map<Integer, L1Map> maps = new HashMap<>(Math.max(16, (int) (MAP_INFO.length / 0.75f) + 1));
+        final Map<Integer, CMap> maps = new HashMap<>(Math.max(16, (int) (MAP_INFO.length / 0.75f) + 1));
 
         for (int[] info : MAP_INFO) {
             if (info == null || info.length < 5) continue;
@@ -143,7 +143,7 @@ public class TextMapReader extends MapReader {
             final int ySize = info[MAPINFO_END_Y] - info[MAPINFO_START_Y] + 1;
 
             try {
-                L1V1Map map = new L1V1Map(
+                CTileMap map = new CTileMap(
                         (short) mapId,
                         this.read(mapId, xSize, ySize),
                         info[MAPINFO_START_X],

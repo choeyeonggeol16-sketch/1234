@@ -9,8 +9,8 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.monsterbook.UserMonsterBook.MonsterBookUpdate;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info.DeckT;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.eMonsterBookV2DeckState;
@@ -56,7 +56,7 @@ public class UserMonsterBookDB {
             throw new IllegalStateException("Monster book system reset is in progress");
     }
 
-    public static void in(L1PcInstance pc){
+    public static void in(User pc){
         LoadMonsterBook(pc)
         .realloc_decks(pc)
         .send_bqs_batch(pc)
@@ -89,7 +89,7 @@ public class UserMonsterBookDB {
         return data;
     }
 
-    public static void applySnapshot(L1PcInstance pc, UserMonsterBook data) {
+    public static void applySnapshot(User pc, UserMonsterBook data) {
         if (data == null) return;
         if (!beginPersistence(data.persistenceGeneration()))
             throw new IllegalStateException("Monster book login crossed a system reset");
@@ -103,7 +103,7 @@ public class UserMonsterBookDB {
         }
     }
 
-    public static void out(L1PcInstance pc){
+    public static void out(User pc){
         UserMonsterBook bqs = pc.GetMonsterBook();
         if(bqs == null)
             return;
@@ -112,7 +112,7 @@ public class UserMonsterBookDB {
         pc.SetMonsterBook(null);
     }
     
-    public static UserMonsterBook LoadMonsterBook(L1PcInstance pc){
+    public static UserMonsterBook LoadMonsterBook(User pc){
         try {
             UserMonsterBook data = readSnapshot(pc.getId());
             if (!beginPersistence(data.persistenceGeneration()))
@@ -171,7 +171,7 @@ public class UserMonsterBookDB {
         }
     }
 
-    public static void stageOrdinaryReward(L1InventoryTransaction tx, UserMonsterBook book,
+    public static void stageOrdinaryReward(CInventoryTransaction tx, UserMonsterBook book,
             int characterId, int criteriaId, int achievementId, int level) {
         // Detached bytes, not live card/deck references, cross the CIO/DB boundary.
         // Do not enqueue a separate snapshot before reserving the receipt.
@@ -232,7 +232,7 @@ public class UserMonsterBookDB {
             throw new SQLException("Monster Book claim was not persisted: " + characterId);
     }
 
-    public static void stageWeeklyReward(L1InventoryTransaction tx, int characterId, long version, int deckIndex) {
+    public static void stageWeeklyReward(CInventoryTransaction tx, int characterId, long version, int deckIndex) {
         if (characterId <= 0 || version <= 0 || deckIndex < 0)
             throw new IllegalArgumentException("Invalid weekly Monster Book claim");
         tx.requireTables("mbook_characterinfo");
@@ -355,12 +355,12 @@ public class UserMonsterBookDB {
         return changed;
     }
 
-    public static void deleteCharactersBps(Collection<L1PcInstance> players) {
+    public static void deleteCharactersBps(Collection<User> players) {
         if (!activePersistence.compareAndSet(0, RESETTING))
             throw new IllegalStateException("Monster book saves or rewards are pending; retry reset after settlement");
         boolean uncertain = false;
         try {
-            for (L1PcInstance pc : players) {
+            for (User pc : players) {
                 UserMonsterBook book = pc == null ? null : pc.GetMonsterBook();
                 if (book != null && book.HasPendingReward())
                     throw new IllegalStateException("Monster book reward is pending; retry reset after settlement");
@@ -374,7 +374,7 @@ public class UserMonsterBookDB {
                 }
             }});
             ++generation;
-            for (L1PcInstance pc : players) {
+            for (User pc : players) {
                 UserMonsterBook book = pc == null ? null : pc.GetMonsterBook();
                 if (book == null) continue;
                 synchronized (book) {

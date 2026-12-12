@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -13,7 +13,7 @@ public final class SC_Strup {
 
     private SC_Strup() {}
 
-    public static boolean send(CUserSocket client, L1PcInstance actor, int type, int time) {
+    public static boolean send(CUserSocket client, User actor, int type, int time) {
         if (actor == null || actor.getInventory() == null) return false;
         final int totalStr = actor.GetTotalStatStr();
         final int weight100 = actor.getInventory().getWeight100();
@@ -38,11 +38,11 @@ public final class SC_Strup {
         }
     }
 
-    public static boolean send(L1Character target, L1PcInstance actor, int type, int time) {
-        return target instanceof L1PcInstance && send(((L1PcInstance) target).getNetConnection(), actor, type, time);
+    public static boolean send(CCreature target, User actor, int type, int time) {
+        return target instanceof User && send(((User) target).getNetConnection(), actor, type, time);
     }
 
-    public static void broadcast(L1Character anchor, L1PcInstance actor, int type, int time) {
+    public static void broadcast(CCreature anchor, User actor, int type, int time) {
         if(anchor==null)return;
         if(actor == null || actor.getInventory()==null)return;
         final int totalStr=actor.GetTotalStatStr();
@@ -50,7 +50,7 @@ public final class SC_Strup {
         CSharedBroadcast.sendFormatted(anchor, CSharedBroadcast.FORMAT_STRUP, Opcodes.S_MAGE_STRENGTH, time, totalStr, weight100, type, false, -1, null);
     }
 
-    public static void broadcastFast(L1Character anchor, L1PcInstance actor, int type, int time) {
+    public static void broadcastFast(CCreature anchor, User actor, int type, int time) {
         if(anchor==null)return;
         if(actor == null || actor.getInventory()==null)return;
         final int totalStr=actor.GetTotalStatStr();

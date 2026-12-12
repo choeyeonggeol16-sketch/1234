@@ -1,7 +1,7 @@
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.utils.NpcAiUtil;
 
 public final class dPetDefault {
@@ -13,8 +13,8 @@ public final class dPetDefault {
     }
 
     public static boolean onTick(
-            final L1NpcInstance creature,
-            final L1Character master,
+            final CNPC creature,
+            final CCreature master,
             final int mode) {
 
         if (creature == null) {
@@ -31,7 +31,7 @@ public final class dPetDefault {
             // recovers (the subclass already handles lost-map/stay policy).
             if (master != null
                     && master.getMapId() == creature.getMapId()) {
-                CCreatureController.sleep(creature, 500L);
+                CNpcController.sleep(creature, 500L);
                 return false;
             }
             return true;
@@ -57,7 +57,7 @@ public final class dPetDefault {
                     creature.setSleepTime(creature.setDirectionMove(dir));
                 }
             } else {
-                CCreatureController.sleep(creature, 500L);
+                CNpcController.sleep(creature, 500L);
             }
             return false;
         }
@@ -75,7 +75,7 @@ public final class dPetDefault {
                     creature.setSleepTime(creature.setDirectionMove(dir));
                 }
             } else {
-                CCreatureController.sleep(creature, 500L);
+                CNpcController.sleep(creature, 500L);
             }
             return false;
         }
@@ -84,27 +84,27 @@ public final class dPetDefault {
     }
 
     public static boolean follow(
-            final L1NpcInstance creature, final L1Character master) {
+            final CNPC creature, final CCreature master) {
         if (creature == null) return true;
         if (!canFollow(creature, master)) {
             dFollow.clear(creature);
             if (master != null && master.getMapId() == creature.getMapId()) {
-                CCreatureController.sleep(creature, 500L);
+                CNpcController.sleep(creature, 500L);
                 return false;
             }
             return true;
         }
 
-        final boolean close = creature.getTileLineDistance(master) <= CMoveAction.FOLLOW_RADIUS;
+        final boolean close = creature.getTileLineDistance(master) <= CNpcMoveAction.FOLLOW_RADIUS;
         final boolean stopped = dFollow.follow(creature, master);
         if (close && !stopped) {
-            CCreatureController.sleep(creature, 500L);
+            CNpcController.sleep(creature, 500L);
         }
         return stopped;
     }
 
     private static boolean canFollow(
-            final L1NpcInstance creature, final L1Character master) {
+            final CNPC creature, final CCreature master) {
         return creature != null
                 && master != null
                 && creature.getMapId() == master.getMapId()

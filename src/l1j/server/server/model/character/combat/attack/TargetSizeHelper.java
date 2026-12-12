@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.combat.attack;
 
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CNPC;
 
 public final class TargetSizeHelper {
 
@@ -12,11 +12,11 @@ public final class TargetSizeHelper {
      * - PVP(PC 대상)면 무조건 SMALL
      * - NPC면 템플릿 size가 "large"면 LARGE, 그 외(unknown/null 포함)는 SMALL
      */
-    public static boolean isSmall(final boolean pvp, final L1Character target) {
+    public static boolean isSmall(final boolean pvp, final CCreature target) {
         if (pvp || target == null) return true;
-        if (!(target instanceof L1NpcInstance)) return true;
+        if (!(target instanceof CNPC)) return true;
 
-        final L1NpcInstance npc = (L1NpcInstance) target;
+        final CNPC npc = (CNPC) target;
         final String sz = (npc.getNpcTemplate() != null) ? npc.getNpcTemplate().get_size() : null;
         return (sz == null) || !sz.trim().equalsIgnoreCase("large");
     }

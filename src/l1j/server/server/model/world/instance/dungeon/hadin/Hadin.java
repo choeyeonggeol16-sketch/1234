@@ -17,11 +17,11 @@ import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 
@@ -30,8 +30,8 @@ public final class Hadin implements Runnable {
     private final CInstantZone<Hadin> zone;
     private final short _map;
     private final CParty _pARTy;
-    private final L1Map entranceMap;
-    private final L1PcInstance[] participants;
+    private final CMap entranceMap;
+    private final User[] participants;
     private boolean began;
     private boolean returnRequested;
     private int stage = 1;
@@ -67,18 +67,18 @@ public final class Hadin implements Runnable {
 	private static final int TALK_ISLAND_DUNGEON_29 = 30;
 	private static final int TALK_ISLAND_DUNGEON_END = 31;
 	private int SubStep = 0;
-	private L1NpcInstance Npc_Hadin;
-	private final List<L1PcInstance> list2 = new ArrayList<>();
+	private CNPC Npc_Hadin;
+	private final List<User> list2 = new ArrayList<>();
 	private HadinTrap HT = null;
 
 	private boolean Running = true;
 
-	public ArrayList<L1NpcInstance> BasicNpcList;
-	public ArrayList<L1NpcInstance> NpcList;
+	public ArrayList<CNPC> BasicNpcList;
+	public ArrayList<CNPC> NpcList;
 
-	public HashMap<String, L1NpcInstance> BossRoomDoor;
+	public HashMap<String, CNPC> BossRoomDoor;
 
-    Hadin(CInstantZone<Hadin> zone, CParty party, L1Map entranceMap) {
+    Hadin(CInstantZone<Hadin> zone, CParty party, CMap entranceMap) {
         this.zone = zone;
         this._map = (short) zone.mapId();
         this._pARTy = party;
@@ -109,7 +109,7 @@ public final class Hadin implements Runnable {
                 if (HT != null && HT.timerUnavailable()) return;
                 final var members = list2.iterator();
                 while (members.hasNext()) {
-                    final L1PcInstance pc = members.next();
+                    final User pc = members.next();
                     final boolean inside = ownsPlayer(pc) && pc.getMap() == zone.map();
                     if (inside && pc.getParty() == _pARTy && _pARTy.getNumOfMembers() >= 5) continue;
                     if (inside) pc.TeleportToLocation(32574, 32942, 0, 5, 169, true, false);
@@ -153,7 +153,7 @@ public final class Hadin implements Runnable {
 						//그럼 시작해볼까?
 						SC_NpcChatPacket.broadcastNpc(Npc_Hadin, Npc_Hadin, "$8702", 0);                           
 					Sleep(3000);
-					for(L1PcInstance pc : list2){
+					for(User pc : list2){
 						if(pc.getMap() != zone.map() || pc.getParty() != _pARTy)
 							continue;
 						pc.TeleportToLocation(32665, 32793, _map, 5, 169, true, false);
@@ -528,7 +528,7 @@ public final class Hadin implements Runnable {
 					}
 					break;
 				case TALK_ISLAND_DUNGEON_27:
-					L1NpcInstance door = null;
+					CNPC door = null;
 					door = BossRoomDoor.get("보스방 후문 문 8");
 					door.PASS = 0;
 					SC_Door.broadcast(door, door.getX(), door.getY(), 0, door.PASS);
@@ -618,14 +618,14 @@ public final class Hadin implements Runnable {
     }
 
     private boolean allArrived() {
-        for (L1PcInstance pc : list2) {
+        for (User pc : list2) {
             if (!ownsPlayer(pc) || pc.getMap() != zone.map()) return false;
         }
         return true;
     }
 
     private void enterParticipants() {
-        for (L1PcInstance pc : participants) {
+        for (User pc : participants) {
             if (Thread.currentThread().isInterrupted()) return;
             if (ownsPlayer(pc) && pc.getParty() == _pARTy && pc.getMap() == entranceMap) {
                 list2.add(pc);
@@ -634,7 +634,7 @@ public final class Hadin implements Runnable {
         }
     }
 
-    private static boolean ownsPlayer(L1PcInstance pc) {
+    private static boolean ownsPlayer(User pc) {
         return pc != null && !pc.isLogoutStarted() && CWorld.getInstance().findObject(pc.getId()) == pc;
     }
 
@@ -643,7 +643,7 @@ public final class Hadin implements Runnable {
 	}
 
 	private void Hadin_Setting(){
-		for(L1NpcInstance npc : BasicNpcList){
+		for(CNPC npc : BasicNpcList){
 			if(npc != null){
 				if(npc.getName().equalsIgnoreCase("하딘")){
 					Npc_Hadin = npc;
@@ -668,10 +668,10 @@ public final class Hadin implements Runnable {
         for (CWorldObject object : CWorld.getInstance().snapshotZoneOccupants(zone.map())) {
             if (object == null || object.getMap() != zone.map()) continue;
             try {
-                if (object instanceof L1ItemInstance item) {
+                if (object instanceof CItem item) {
                     CInventory ground = CWorld.getInstance().findGroundInventory(item.getX(), item.getY(), _map);
                     if (ground != null && ground.getMap() == zone.map()) ground.DeleteItemAmount(item);
-                } else if (object instanceof L1NpcInstance npc && !CInstantZoneManager.isPlayerCompanion(npc)) {
+                } else if (object instanceof CNPC npc && !CInstantZoneManager.isPlayerCompanion(npc)) {
                     npc.deleteMe();
                 }
             } catch (RuntimeException failure) {
@@ -694,7 +694,7 @@ public final class Hadin implements Runnable {
 	}
 
 	private void DoorOpen(String name){
-		for(L1NpcInstance npc : BasicNpcList){
+		for(CNPC npc : BasicNpcList){
 			if(npc != null){
 				if(npc instanceof CDoor){
 					CDoor door = (CDoor)npc;
@@ -708,7 +708,7 @@ public final class Hadin implements Runnable {
 	}
 
 	private void Effect() { // 화면 떨림 이펙트.
-		for(L1PcInstance c : getParty().getMembers()) {
+		for(User c : getParty().getMembers()) {
 			SC_SkillSound.send(c, c.getId(), 1249);
 		}
 	}
@@ -720,7 +720,7 @@ public final class Hadin implements Runnable {
 
     private void RETURN_TEL() {
         returnRequested = true;
-        for (L1PcInstance pc : list2) {
+        for (User pc : list2) {
             if (!ownsPlayer(pc) || pc.getMap() != zone.map()) continue;
             try {
                 pc.TeleportToLocation(32572, 32944, 0, 3, 169, true, false);

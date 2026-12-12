@@ -2,12 +2,12 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.Config;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.utils.L1SpawnUtil;
+import l1j.server.server.utils.CSpawnUtil;
 import l1j.server.server.model.item.function.SpecialConsumableRouter.Result;
 
 final class ClanRaidTransactions {
@@ -15,8 +15,8 @@ final class ClanRaidTransactions {
     private static final int RAID_PORTAL_LIFETIME_MS = 600_000;
 
     static Result useRaidItem(
-            L1PcInstance pc,
-            L1ItemInstance item,
+            User pc,
+            CItem item,
             int requiredMapId,
             int teleportX,
             int teleportY,
@@ -53,7 +53,7 @@ final class ClanRaidTransactions {
         final var teleport = TeleportItemPayment.prepare(pc, teleportX, teleportY, teleportMapId, false);
         if (teleport == null) return Result.RETURN;
 
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, item.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, item.getId())) {
             if (!tx.debit(item, 1)) return Result.RETURN;
             // A stack retains its original item identity. Update its delay
             // within the same durable receipt, never on a failed use.
@@ -68,7 +68,7 @@ final class ClanRaidTransactions {
             });
             tx.commitAfterInventoryRelease(() -> {
                 if (!TeleportItemPayment.start(pc, teleport)) return;
-                L1SpawnUtil.spawn2(portalX, portalY, portalMapId,
+                CSpawnUtil.spawn2(portalX, portalY, portalMapId,
                         portalNpcId, 0, RAID_PORTAL_LIFETIME_MS, 0);
                 ClanRaidNpcSpawn.spawn(bossX, bossY, bossMapId, 0, bossId, 0, 1);
                 pc.getSharedReuseDelaysOfItems().UseDelayShareItem(item);

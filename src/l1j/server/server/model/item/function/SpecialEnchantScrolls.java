@@ -9,8 +9,8 @@ import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 
 
 
@@ -18,7 +18,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 
 
@@ -57,29 +57,29 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 public final class SpecialEnchantScrolls {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private SpecialEnchantScrolls() {}
-	public static void 악세인챈(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+	public static void 악세인챈(User pc, CItem scroll, CItem target) {
         AccessoryBlessingScrollEffects.악세인챈(pc, scroll, target, CEnchantOptionDB.current());
     }
 
-public static void 악세인챈100(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+public static void 악세인챈100(User pc, CItem scroll, CItem target) {
         AccessoryBlessingScrollEffects.악세인챈100(pc, scroll, target, CEnchantOptionDB.current());
     }
-public static void 집행진화주문서(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+public static void 집행진화주문서(User pc, CItem scroll, CItem target) {
         WeaponEvolutionScrollEffects.집행진화주문서(pc, scroll, target, CEnchantOptionDB.current());
     }
-public static void 방어구축복100(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+public static void 방어구축복100(User pc, CItem scroll, CItem target) {
         ArmorBlessingScrollEffects.방어구축복100(pc, scroll, target, CEnchantOptionDB.current());
     }
-public static void 방어구축복(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+public static void 방어구축복(User pc, CItem scroll, CItem target) {
         ArmorBlessingScrollEffects.방어구축복(pc, scroll, target, CEnchantOptionDB.current());
     }
-	public static void 무기축복(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+	public static void 무기축복(User pc, CItem scroll, CItem target) {
         WeaponBlessingScrollEffects.무기축복(pc, scroll, target, CEnchantOptionDB.current());
     }
-	public static void 무기축복100(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+	public static void 무기축복100(User pc, CItem scroll, CItem target) {
         WeaponBlessingScrollEffects.무기축복100(pc, scroll, target);
     }
-public static boolean isOwnedScrollTarget(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+public static boolean isOwnedScrollTarget(User pc, CItem scroll, CItem target) {
     return pc != null && scroll != null && target != null && scroll != target
             && scroll.getItem() != null
             && target.getItem() != null
@@ -88,14 +88,14 @@ public static boolean isOwnedScrollTarget(L1PcInstance pc, L1ItemInstance scroll
             && pc.getInventory().GetByServerID(target.getId()) == target;
 }
 
-public static boolean isAccessoryEnchantTarget(L1ItemInstance target) {
+public static boolean isAccessoryEnchantTarget(CItem target) {
     if (target == null || target.getItem() == null || target.getItem().getType2() != 2) return false;
     final int type = target.getItem().getType();
     return type == 9 || type == 11 || type == 8;
 }
 
     /** Shared validation and receipt path; retain each family and scroll policy. */
-    static void applyAccessoryProtection(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+    static void applyAccessoryProtection(User pc, CItem scroll, CItem target,
             CEnchantOptionDB options, boolean roomtis, boolean guaranteed) {
         if (!isOwnedScrollTarget(pc, scroll, target)) return;
         final int type = target.getItem().getType();
@@ -121,7 +121,7 @@ public static boolean isAccessoryEnchantTarget(L1ItemInstance target) {
     }
 
     /** Legacy protection scrolls without an additional AccessoryEnchantCap check. */
-    static void applyLegacyProtection(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+    static void applyLegacyProtection(User pc, CItem scroll, CItem target,
             CEnchantOptionDB options, String limitKey, String rateKey, String limitPrefix,
             String limitSuffix, boolean accessoryType, boolean guaranteed) {
         if (!isOwnedScrollTarget(pc, scroll, target)) return;
@@ -149,11 +149,11 @@ static int qualityBonus(int roll, CEnchantOptionDB options) {
     return -1;
 }
 
-public static void 옵션부여(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+public static void 옵션부여(User pc, CItem scroll, CItem target) {
         ItemOptionScrollEffects.옵션부여(pc, scroll, target, CEnchantOptionDB.current());
     }
 
-public static void 품질부여주문서(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+public static void 품질부여주문서(User pc, CItem scroll, CItem target) {
         ItemOptionScrollEffects.품질부여주문서(pc, scroll, target, CEnchantOptionDB.current());
     }
 

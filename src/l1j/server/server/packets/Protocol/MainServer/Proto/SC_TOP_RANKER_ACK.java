@@ -3,7 +3,7 @@ package l1j.server.server.packets.Protocol.MainServer.Proto;
 import java.util.ArrayList;
 import java.util.List;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Ranker.Ranker;
 
@@ -125,7 +125,7 @@ public final class SC_TOP_RANKER_ACK extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _resultCode, long _version, int _classId, int _totalPage, int _currentPage, boolean _hasVersion, boolean _hasPageFields, List<Ranker> _rankers) {
+    public static boolean sendFields(User recipient, int _resultCode, long _version, int _classId, int _totalPage, int _currentPage, boolean _hasVersion, boolean _hasPageFields, List<Ranker> _rankers) {
         return sendFields(
                 recipient == null ? null : recipient.getNetConnection(), _resultCode, _version, _classId, _totalPage,
                 _currentPage, _hasVersion, _hasPageFields, _rankers);
@@ -167,15 +167,15 @@ public final class SC_TOP_RANKER_ACK extends ProtoPacket {
         return sendCtor(protoRecipient);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient) {
+    public static boolean sendNewInstance(User protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 
-    public static boolean sendNoChange(L1PcInstance recipient, long version) {
+    public static boolean sendNoChange(User recipient, long version) {
         return sendNoChange(recipient == null ? null : recipient.getNetConnection(), version);
     }
 

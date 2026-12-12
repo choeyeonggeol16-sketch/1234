@@ -1,17 +1,17 @@
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
 import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.world.effect.L1EffectSpawn;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
@@ -28,7 +28,7 @@ import l1j.server.server.utils.eKind;
 final class DemolitionItemEffect {
     private DemolitionItemEffect() {}
 
-    public static boolean 데몰리션(L1PcInstance pc, int targetId, L1ItemInstance item) {
+    public static boolean 데몰리션(User pc, int targetId, CItem item) {
         if (pc == null || item == null || item.getItemId() != 707781
                 || pc.getInventory().GetByServerID(item.getId()) != item
                 || pc.isDead() || pc.get_teleport()) return false;
@@ -38,8 +38,8 @@ final class DemolitionItemEffect {
         int rnd = GameRandom.nextInt(100) + 1;
         if ((pc.getType() == 7 && pc.getLevel() >= 85) || pc.isGm()) {
             if (target != null) {
-                if (target instanceof L1PcInstance) {
-                    L1PcInstance member = (L1PcInstance)target;
+                if (target instanceof User) {
+                    User member = (User)target;
                     if (member.getMapId() != pc.getMapId() || member.isDead() || member.get_teleport()) return false;
                     int diffLocX = Math.abs(pc.getX() - member.getX());
                     int diffLocY = Math.abs(pc.getY() - member.getY());
@@ -48,8 +48,8 @@ final class DemolitionItemEffect {
                         SC_SystemMessage.send(pc, "\\fY거리가 멀어서 사용할 수 없습니다.");
                         return false;
                     }
-                    if (pc.hasSkillEffect(L1SkillId.데몰리션대기)) {
-                        int n = pc.getSkillEffectTimeSec(L1SkillId.데몰리션대기);
+                    if (pc.hasSkillEffect(CSkillId.데몰리션대기)) {
+                        int n = pc.getSkillEffectTimeSec(CSkillId.데몰리션대기);
                         SC_SystemMessage.send(pc, "\\fY데몰리션 대기시간 : " + n + "초 후에 사용가능합니다.");
                         return false;
                     }
@@ -120,23 +120,23 @@ final class DemolitionItemEffect {
                     int actionId = ActionCodes.ACTION_SkillBuff;
                     SC_DoActionGFX.send(pc.getNetConnection(), pc.getId(), actionId);
                     SC_DoActionGFX.broadcast(pc, actionId);
-                    pc.setSkillEffect(L1SkillId.데몰리션대기, Config.데몰리션대기 * 1000);
+                    pc.setSkillEffect(CSkillId.데몰리션대기, Config.데몰리션대기 * 1000);
                     pc.setCurrentMp(pc.getCurrentMp() - Config.데몰리션엠피);
                     if (rnd <= probability) {
-                        member.setSkillEffect(L1SkillId.쉐도우제약, 데몰리션시간);
+                        member.setSkillEffect(CSkillId.쉐도우제약, 데몰리션시간);
                         SC_Paralysis.send(member, SC_Paralysis.TYPE_BIND, true);
                         SC_SkillSound.send(member, member.getId(), 14449);
                         SC_SkillSound.broadcast(member, member.getId(), 14449);
                         int 요정 = (int)((double)데몰리션시간 * Config.리버레이션절감);
-                        if (member.hasSkillEffect(L1SkillId.리버레이션)) {
+                        if (member.hasSkillEffect(CSkillId.리버레이션)) {
                             DamagePoison.doInfection(pc, member, 800, pc.getLevel() * 2 / Config.데몰리션대미지, true, 요정);
-                            L1EffectSpawn.getInstance().spawnEffect(9418, 요정, member.getX(), member.getY(), member.getMapId());
-                            L1EffectSpawn.getInstance().spawnEffect(881162, 요정, member.getX(), member.getY(), member.getMapId());
+                            CEffectSpawn.getInstance().spawnEffect(9418, 요정, member.getX(), member.getY(), member.getMapId());
+                            CEffectSpawn.getInstance().spawnEffect(881162, 요정, member.getX(), member.getY(), member.getMapId());
                             member.setSkillEffect(STATUS_FREEZE, 요정);
                         } else {
                             DamagePoison.doInfection(pc, member, 800, pc.getLevel() * 2 / Config.데몰리션대미지, true, 데몰리션시간);
-                            L1EffectSpawn.getInstance().spawnEffect(9418, 데몰리션시간, member.getX(), member.getY(), member.getMapId());
-                            L1EffectSpawn.getInstance().spawnEffect(881162, 데몰리션시간, member.getX(), member.getY(), member.getMapId());
+                            CEffectSpawn.getInstance().spawnEffect(9418, 데몰리션시간, member.getX(), member.getY(), member.getMapId());
+                            CEffectSpawn.getInstance().spawnEffect(881162, 데몰리션시간, member.getX(), member.getY(), member.getMapId());
                             member.setSkillEffect(STATUS_FREEZE, 데몰리션시간);
                         }
                     } else {

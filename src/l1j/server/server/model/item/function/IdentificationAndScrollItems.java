@@ -1,10 +1,10 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_IdentifyDesc;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
@@ -17,9 +17,9 @@ final class IdentificationAndScrollItems {
     private IdentificationAndScrollItems() {}
 
     static ItemActionResult handleIdentifyItem(ItemActionContext use) {
-        final L1PcInstance pc = use.player();
-        final L1ItemInstance scroll = use.item();
-        final L1ItemInstance target = use.targetItem();
+        final User pc = use.player();
+        final CItem scroll = use.item();
+        final CItem target = use.targetItem();
         if (pc == null || scroll == null || target == null || scroll == target
                 || pc.getInventory().GetByServerID(scroll.getId()) != scroll
                 || pc.getInventory().GetByServerID(target.getId()) != target)
@@ -46,8 +46,8 @@ final class IdentificationAndScrollItems {
                 pc.getInventory().saveItem(scroll, CUserInventory.COL_SAVE_ALL);
             if (target.getRecordingColumns() != 0)
                 pc.getInventory().saveItem(target, CUserInventory.COL_SAVE_ALL);
-            try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                    User.CheckAndSetPendingUseETCItem(pc, CacheD.accountOrderKey("item-use:", pc.getId()))) {
+            try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                    CUserPacketHandler.CheckAndSetPendingUseETCItem(pc, CacheD.accountOrderKey("item-use:", pc.getId()))) {
                 if (!tx.debit(scroll, 1)) return ItemActionResult.COMPLETE;
                 if (!target.isIdentified()) tx.identify(target);
                 tx.onFailure(() -> {
@@ -89,8 +89,8 @@ final class IdentificationAndScrollItems {
     }
 
     static ItemActionResult handleWriteBlankScroll(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         int blankScrollSkillId = use.blankScrollSkillId();
         BlankMagicScrolls.write(pc, item, blankScrollSkillId);
         return ItemActionResult.STOP;

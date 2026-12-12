@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.action;
 
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CTrade;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -14,7 +14,7 @@ final class CPrivateStoreAction {
         this.controller = controller;
     }
 
-    void execute(L1PcInstance pc, CUserSocket session, int stamp, boolean opening, Runnable transition) {
+    void execute(User pc, CUserSocket session, int stamp, boolean opening, Runnable transition) {
         if (!isCurrent(pc, session, stamp)) return;
         final var inventory = pc.getInventory();
         if (!inventory.tryBeginEquipmentChange()) {
@@ -39,11 +39,11 @@ final class CPrivateStoreAction {
         }
     }
 
-    private static boolean isCurrent(L1PcInstance pc, CUserSocket session, int stamp) {
+    private static boolean isCurrent(User pc, CUserSocket session, int stamp) {
         return session.ownsReadyGameSession() && pc.isItemTransferSession(session, stamp);
     }
 
-    private boolean canStart(L1PcInstance pc) {
+    private boolean canStart(User pc) {
         if (pc.isDead() || pc.isGhost() || pc.get_teleport() || pc.is_non_action()
                 || !CCreatureSkillMod.CanAct(pc) || pc.GetTrade() != null || CTrade.HasPendingTradeBlocker(pc)) return false;
         if (controller.currentActionType() != CCreatureController.ACTION_SKILL) return true;

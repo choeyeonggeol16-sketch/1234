@@ -1,11 +1,11 @@
 package l1j.server.server.model.inventory;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 public interface EquipFail {
-    void apply(L1PcInstance pc);
+    void apply(User pc);
 
     // ===== 공용 Fail ) =====
     EquipFail MSG_ALREADY_EQUIPPED_124 = pc -> SC_ServerMessage.send(pc, 124);

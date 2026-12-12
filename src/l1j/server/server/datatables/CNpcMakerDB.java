@@ -18,10 +18,10 @@ import gnu.trove.set.hash.TIntHashSet;
 import l1j.server.server.model.CNpcMaker;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.templates.CNPCClassConst;
 import l1j.server.server.utils.NumberUtil;
 
 public class CNpcMakerDB {
@@ -54,7 +54,7 @@ public class CNpcMakerDB {
 
     public static void despawnForReload(Iterable<CWorldObject> members, int mapId) {
         for (CWorldObject member : members) {
-            if (member instanceof L1MonsterInstance monster && monster.getMapId() == mapId
+            if (member instanceof CMonster monster && monster.getMapId() == mapId
                     && monster.getHiddenStatus() == 0 && !monster.isDead()) {
                 monster.re();
             }
@@ -98,7 +98,7 @@ public class CNpcMakerDB {
                     final int id = row.getInt("id");
                     if (!ids.add(id)) throw new IllegalStateException("Duplicate spawnlist definition: " + id);
                     final int npcId = row.getInt("npc_templateid");
-                    final L1Npc template = CObjectDB.GetNPC(npcId);
+                    final CNPCClassConst template = CObjectDB.GetNPC(npcId);
                     if (template == null) {
                         _log.warning("mob data for id:" + npcId + " missing in npc table");
                         continue;
@@ -122,7 +122,7 @@ public class CNpcMakerDB {
         return new SpawnRows(makers, ids);
     }
 
-    private static CNpcMaker readMaker(CDefinitionScript.Rows row, int id, L1Npc template, short mapId, int count)
+    private static CNpcMaker readMaker(CDefinitionScript.Rows row, int id, CNPCClassConst template, short mapId, int count)
             throws SQLException, ClassNotFoundException {
         final CNpcMaker maker = new CNpcMaker(template);
         maker.setId(id);
@@ -166,7 +166,7 @@ public class CNpcMakerDB {
     static void retireMakers(Set<CNpcMaker> retired) {
         if (retired.isEmpty()) return;
         for (CNpcMaker maker : retired) maker.retire();
-        for (L1NpcInstance npc : CWorld.getInstance().getAllNpc()) {
+        for (CNPC npc : CWorld.getInstance().getAllNpc()) {
             if (retired.contains(npc.getSpawn())) npc.retireSpawnActor();
         }
     }
@@ -191,7 +191,7 @@ public class CNpcMakerDB {
         _spawntable = TCollections.unmodifiableMap(next);
     }
 
-	public static void storeSpawn(L1PcInstance pc, L1Npc npc) {
+	public static void storeSpawn(User pc, CNPCClassConst npc) {
         try {
             CDefinitionScript.addSpawn("spawnlist", java.util.Map.ofEntries(
                     java.util.Map.entry("location", npc.get_name()), java.util.Map.entry("count", 1),
@@ -206,7 +206,7 @@ public class CNpcMakerDB {
         }
     }
 
-	private static int calcCount(L1Npc npc, int count, double rate) {
+	private static int calcCount(CNPCClassConst npc, int count, double rate) {
 		if (rate == 0) {
 			return 0;
 		}

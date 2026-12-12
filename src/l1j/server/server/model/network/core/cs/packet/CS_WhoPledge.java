@@ -11,8 +11,8 @@ import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.datatables.ClanTable.PledgeMember;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_EinhasadClanBuff;
@@ -32,7 +32,7 @@ public final class CS_WhoPledge {
     private CS_WhoPledge() {}
 
     public static void handle(CUserSocket client) {
-        final L1PcInstance pc = client == null ? null : client.getActiveChar();
+        final User pc = client == null ? null : client.getActiveChar();
         if (pc == null || pc.isGhost()) return;
         final int clanId = pc.getClanid();
         if (clanId <= 0) {
@@ -40,7 +40,7 @@ public final class CS_WhoPledge {
             return;
         }
         final CWorld world = CWorld.getInstance();
-        final L1Clan clan = world.getClan(clanId);
+        final CPledge clan = world.getClan(clanId);
         if (clan == null || clan.IsDismissed()) return;
 
         SC_Pledge.sendAnnounce(pc, clan);
@@ -48,14 +48,14 @@ public final class CS_WhoPledge {
         requestRoster(world, clan, new RosterRequest(client, pc, pc.getSessionStamp(), false, true));
     }
 
-    private record RosterRequest(CUserSocket client, L1PcInstance pc, int session,
+    private record RosterRequest(CUserSocket client, User pc, int session,
                                  boolean requireOfflineRows, boolean canRefresh) {
-        boolean isCurrent(CWorld world, L1Clan clan) {
+        boolean isCurrent(CWorld world, CPledge clan) {
             return canReply(client, pc, session, world, clan, clan.getClanId());
         }
     }
 
-    private static void requestRoster(CWorld world, L1Clan clan, RosterRequest request) {
+    private static void requestRoster(CWorld world, CPledge clan, RosterRequest request) {
         try {
             CacheD.getInstance().submitDbReadOrdered(clan.getClanId(),
                     new RosterRead(world, clan, request));
@@ -66,11 +66,11 @@ public final class CS_WhoPledge {
 
     private static final class RosterRead implements CacheD.OrderedRead {
         private final CWorld world;
-        private final L1Clan clan;
+        private final CPledge clan;
         private final RosterRequest first;
         private ArrayList<RosterRequest> additional;
 
-        RosterRead(CWorld world, L1Clan clan, RosterRequest first) {
+        RosterRead(CWorld world, CPledge clan, RosterRequest first) {
             this.world = world;
             this.clan = clan;
             this.first = first;
@@ -152,23 +152,23 @@ public final class CS_WhoPledge {
         }
     }
 
-    private static void sendFailure(L1PcInstance pc) {
+    private static void sendFailure(User pc) {
         SC_SystemMessage.send(pc, "혈맹원 목록을 불러오지 못했습니다.");
     }
 
-    private static boolean canReply(CUserSocket client, L1PcInstance pc, int session,
-            CWorld world, L1Clan clan, int clanId) {
+    private static boolean canReply(CUserSocket client, User pc, int session,
+            CWorld world, CPledge clan, int clanId) {
         return world == CWorld.getInstance() && world.getClan(clanId) == clan && !clan.IsDismissed()
                 && client.isCurrentCharacter(pc) && pc.getSessionStamp() == session
                 && !pc.isLogoutStarted() && !pc.isGhost() && pc.getClanid() == clanId;
     }
 
-    private static boolean isCurrentProjection(CWorld world, L1Clan clan, long revision, long onlineRevision) {
+    private static boolean isCurrentProjection(CWorld world, CPledge clan, long revision, long onlineRevision) {
         return clan.getRosterRevision() == revision
                 && world.getOnlineClanCandidateRevision(clan.getClanId()) == onlineRevision;
     }
 
-    private static boolean sendRoster(L1PcInstance viewer, CWorld world, L1Clan clan,
+    private static boolean sendRoster(User viewer, CWorld world, CPledge clan,
             TIntObjectMap<PledgeMember> rows, long revision, long onlineRevision) {
         if (rows != null && !isCurrentProjection(world, clan, revision, onlineRevision)) return false;
         final var roster = clan.getClanMemberSnapshot();
@@ -176,13 +176,13 @@ public final class CS_WhoPledge {
         final var names = new ObjectOpenHashSet<String>(roster.size());
         final int[] pageStarts = new int[MAX_PAGES + 1];
         int pageCount = 0;
-        for (L1Clan.ClanMember member : roster) {
+        for (CPledge.ClanMember member : roster) {
             final String name = member.name;
             if (!names.add(name)) continue;
             final int page = Math.min((names.size() - 1) / MEMBERS_PER_PAGE, MAX_PAGES - 1);
             if (name == null) continue;
             while (pageCount <= page) pageStarts[pageCount++] = members.size();
-            if (world.findObject(member.memberId) instanceof L1PcInstance online && clan.isOnlineMember(online)) {
+            if (world.findObject(member.memberId) instanceof User online && clan.isOnlineMember(online)) {
                 final int rank = online.getClanRank();
                 members.add(online.getName(),
                         rank == 0 && "MJBOT".equals(online.getAccountName()) ? 7 : rank,

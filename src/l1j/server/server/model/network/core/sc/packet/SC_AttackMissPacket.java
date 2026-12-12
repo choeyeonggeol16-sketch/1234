@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.config.CIOConfig;
@@ -21,7 +21,7 @@ public final class SC_AttackMissPacket {
 
 	public static boolean send(
 			CUserSocket client,
-			L1Character attacker,
+			CCreature attacker,
 			int targetId) {
 
 		return send(
@@ -33,7 +33,7 @@ public final class SC_AttackMissPacket {
 
 	public static boolean send(
 			CUserSocket client,
-			L1Character attacker,
+			CCreature attacker,
 			int targetId,
 			int actId) {
 
@@ -80,7 +80,7 @@ public final class SC_AttackMissPacket {
 	}
 
 	public static void broadcast(
-			L1Character attacker,
+			CCreature attacker,
 			int targetId) {
 
 		broadcast(
@@ -89,7 +89,7 @@ public final class SC_AttackMissPacket {
 				1);
 	}
 
-	public static void broadcast(L1Character attacker, int targetId, int actId) {
+	public static void broadcast(CCreature attacker, int targetId, int actId) {
         if (attacker == null) return;
         final int attackerId = attacker.getId();
         final int heading = attacker.getHeading();

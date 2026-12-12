@@ -11,23 +11,23 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentSkipListMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1FurnitureInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CFurniture;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CMerchant;
-import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.templates.CNPCClassConst;
 
 /** Secondary keys for registered NPCs. Name and template may both change while spawned. */
 final class CWorldNpcIndex {
     /** Shared registration state. The key is immutable; refs is index-monitor owned. */
     private static final class Keys {
         final String name;
-        final L1Npc template;
+        final CNPCClassConst template;
         final int templateId;
         int refs;
 
-        Keys(String name, L1Npc template, int templateId) {
+        Keys(String name, CNPCClassConst template, int templateId) {
             this.name = name;
             this.template = template;
             this.templateId = templateId;
@@ -43,37 +43,37 @@ final class CWorldNpcIndex {
         }
     }
 
-    private final L1IntRegistry<L1NpcInstance> byId = new L1IntRegistry<>();
-    private final L1IntRegistry<CMerchant> shopsById = new L1IntRegistry<>();
-    private final L1IntRegistry<L1CompanionInstance> companionsById = new L1IntRegistry<>();
-    private final L1IntRegistry<L1SummonInstance> summonsById = new L1IntRegistry<>();
+    private final CIntRegistry<CNPC> byId = new CIntRegistry<>();
+    private final CIntRegistry<CMerchant> shopsById = new CIntRegistry<>();
+    private final CIntRegistry<CCompanion> companionsById = new CIntRegistry<>();
+    private final CIntRegistry<CSummon> summonsById = new CIntRegistry<>();
     // Only live summon registrations. Keys are character IDs, values are
     // generation-qualified world IDs; neither one retains a disconnected PC.
     private final TIntObjectHashMap<long[]> m_mapSummonSID = new TIntObjectHashMap<>();
     private static final long[] NO_SUMMONS = new long[0];
-    final Collection<L1NpcInstance> all = Collections.unmodifiableCollection(byId.values());
+    final Collection<CNPC> all = Collections.unmodifiableCollection(byId.values());
     final Collection<CMerchant> allShops = Collections.unmodifiableCollection(shopsById.values());
-    final Collection<L1CompanionInstance> allCompanions = Collections.unmodifiableCollection(companionsById.values());
-    final Collection<L1SummonInstance> allSummons = Collections.unmodifiableCollection(summonsById.values());
+    final Collection<CCompanion> allCompanions = Collections.unmodifiableCollection(companionsById.values());
+    final Collection<CSummon> allSummons = Collections.unmodifiableCollection(summonsById.values());
     final CWorldFurniture furniture = new CWorldFurniture();
-    private final IdentityHashMap<L1NpcInstance, Keys> registrations = new IdentityHashMap<>();
+    private final IdentityHashMap<CNPC, Keys> registrations = new IdentityHashMap<>();
     // Only live registration tuples are retained; identical spawn keys share one record.
     private final HashMap<Keys, Keys> sharedKeys = new HashMap<>();
-    private final L1IntRegistry<Bucket> templates = new L1IntRegistry<>();
+    private final CIntRegistry<Bucket> templates = new CIntRegistry<>();
     private final Map<String, Bucket> names = new ConcurrentSkipListMap<>(String.CASE_INSENSITIVE_ORDER);
     private final Map<String, Bucket> shops = new ConcurrentSkipListMap<>(String.CASE_INSENSITIVE_ORDER);
 
-    void add(L1NpcInstance npc, long summonSID) {
+    void add(CNPC npc, long summonSID) {
         final int id = npc.getId();
         byId.put(id, npc);
         synchronized (this) {
             update(npc, registrations.get(npc));
-            if (npc instanceof L1FurnitureInstance placed) furniture.install(placed);
-            if (npc instanceof L1SummonInstance summon) ReserveSummon(summon.GetSummonerId(), summonSID);
+            if (npc instanceof CFurniture placed) furniture.install(placed);
+            if (npc instanceof CSummon summon) ReserveSummon(summon.GetSummonerId(), summonSID);
         }
-        if (npc instanceof L1SummonInstance summon) summonsById.put(id, summon);
+        if (npc instanceof CSummon summon) summonsById.put(id, summon);
         else if (npc instanceof CMerchant shop) shopsById.put(id, shop);
-        else if (npc instanceof L1CompanionInstance companion) companionsById.put(id, companion);
+        else if (npc instanceof CCompanion companion) companionsById.put(id, companion);
     }
 
     boolean containsCompanion(int id) {
@@ -121,23 +121,23 @@ final class CWorldNpcIndex {
         return ids == null ? NO_SUMMONS : ids.clone();
     }
 
-    synchronized void changed(L1NpcInstance npc) {
+    synchronized void changed(CNPC npc) {
         final Keys previous = registrations.get(npc);
         if (previous != null) update(npc, previous);
     }
 
-    synchronized void templateChanged(L1Npc template, int previousId) {
+    synchronized void templateChanged(CNPCClassConst template, int previousId) {
         final Bucket previous = templates.get(previousId);
         if (previous == null) return;
         // Several prototype objects may share a number. Rekey only this prototype's actors.
-        for (L1NpcInstance npc : previous.snapshot()) {
+        for (CNPC npc : previous.snapshot()) {
             if (npc.getNpcTemplate() == template) update(npc, registrations.get(npc));
         }
     }
 
-    private void update(L1NpcInstance npc, Keys previous) {
+    private void update(CNPC npc, Keys previous) {
         final String name = npc.getName();
-        final L1Npc template = npc.getNpcTemplate();
+        final CNPCClassConst template = npc.getNpcTemplate();
         final int templateId = template == null ? 0 : template.get_npcId();
         final boolean nameChanged = previous == null || !sameName(previous.name, name);
         final boolean idChanged = previous == null || (previous.template == null) != (template == null)
@@ -169,20 +169,20 @@ final class CWorldNpcIndex {
         if (previous != null) release(previous);
     }
 
-    void remove(L1NpcInstance npc) {
+    void remove(CNPC npc) {
         final int id = npc.getId();
         byId.remove(id, npc);
         removeKeys(npc);
-        if (npc instanceof L1SummonInstance summon) summonsById.remove(id, summon);
+        if (npc instanceof CSummon summon) summonsById.remove(id, summon);
         else if (npc instanceof CMerchant shop) shopsById.remove(id, shop);
-        else if (npc instanceof L1CompanionInstance companion) companionsById.remove(id, companion);
+        else if (npc instanceof CCompanion companion) companionsById.remove(id, companion);
     }
 
-    private synchronized void removeKeys(L1NpcInstance npc) {
+    private synchronized void removeKeys(CNPC npc) {
         final Keys keys = registrations.remove(npc);
         if (keys == null) return;
-        if (npc instanceof L1SummonInstance summon) DeleteSummonedNpc(summon.GetSummonerId(), npc.getId());
-        if (npc instanceof L1FurnitureInstance placed) furniture.remove(placed);
+        if (npc instanceof CSummon summon) DeleteSummonedNpc(summon.GetSummonerId(), npc.getId());
+        if (npc instanceof CFurniture placed) furniture.remove(placed);
         if (keys.template != null) removeTemplate(keys.templateId, npc);
         if (keys.name != null) {
             remove(names, keys.name, npc);
@@ -195,7 +195,7 @@ final class CWorldNpcIndex {
         if (--key.refs == 0) sharedKeys.remove(key, key);
     }
 
-    private void removeTemplate(int id, L1NpcInstance npc) {
+    private void removeTemplate(int id, CNPC npc) {
         final Bucket bucket = templates.get(id);
         if (bucket != null && bucket.remove(npc)) templates.remove(id, bucket);
     }
@@ -204,23 +204,23 @@ final class CWorldNpcIndex {
         return left == right || left != null && left.equalsIgnoreCase(right);
     }
 
-    private static <K> void add(Map<K, Bucket> index, K key, L1NpcInstance npc) {
+    private static <K> void add(Map<K, Bucket> index, K key, CNPC npc) {
         final Bucket bucket = index.get(key);
         if (bucket == null) index.put(key, new Bucket(npc));
         else bucket.add(npc);
     }
 
-    private static <K> void remove(Map<K, Bucket> index, K key, L1NpcInstance npc) {
+    private static <K> void remove(Map<K, Bucket> index, K key, CNPC npc) {
         final Bucket bucket = index.get(key);
         if (bucket != null && bucket.remove(npc)) index.remove(key);
     }
 
-    L1NpcInstance find(int templateId) {
+    CNPC find(int templateId) {
         final Bucket bucket = templates.get(templateId);
         return bucket == null ? null : bucket.first;
     }
 
-    L1NpcInstance find(String name) {
+    CNPC find(String name) {
         final Bucket bucket = names.get(name);
         return bucket == null ? null : bucket.first;
     }
@@ -230,7 +230,7 @@ final class CWorldNpcIndex {
         return bucket == null ? null : (CMerchant) bucket.first;
     }
 
-    List<L1NpcInstance> findAll(int templateId) {
+    List<CNPC> findAll(int templateId) {
         final Bucket bucket = templates.get(templateId);
         return bucket == null ? List.of() : bucket.snapshot();
     }
@@ -238,12 +238,12 @@ final class CWorldNpcIndex {
     private static final class Bucket {
         // One NPC needs no backing array. Multiple NPCs use a sorted dense array.
         // Mutations retain the old bucket monitor; find() still reads a volatile first.
-        private volatile L1NpcInstance first;
-        private L1NpcInstance[] sorted;
+        private volatile CNPC first;
+        private CNPC[] sorted;
         private int size = 1;
-        private List<L1NpcInstance> cached;
+        private List<CNPC> cached;
 
-        Bucket(L1NpcInstance npc) { first = npc; }
+        Bucket(CNPC npc) { first = npc; }
 
         private int search(int id) {
             int low = 0, high = size - 1;
@@ -257,7 +257,7 @@ final class CWorldNpcIndex {
             return ~low;
         }
 
-        synchronized void add(L1NpcInstance npc) {
+        synchronized void add(CNPC npc) {
             final int id = npc.getId();
             if (sorted == null) {
                 if (size == 0) {
@@ -266,8 +266,8 @@ final class CWorldNpcIndex {
                 } else {
                     final int cmp = Integer.compareUnsigned(first.getId(), id);
                     if (cmp == 0) return; // TreeSet comparator identity
-                    sorted = cmp < 0 ? new L1NpcInstance[]{first, npc}
-                            : new L1NpcInstance[]{npc, first};
+                    sorted = cmp < 0 ? new CNPC[]{first, npc}
+                            : new CNPC[]{npc, first};
                     size = 2;
                     first = sorted[0];
                 }
@@ -287,7 +287,7 @@ final class CWorldNpcIndex {
             cached = null;
         }
 
-        synchronized boolean remove(L1NpcInstance npc) {
+        synchronized boolean remove(CNPC npc) {
             final int id = npc.getId();
             if (sorted == null) {
                 if (size == 0) return true;
@@ -311,7 +311,7 @@ final class CWorldNpcIndex {
             return false;
         }
 
-        synchronized List<L1NpcInstance> snapshot() {
+        synchronized List<CNPC> snapshot() {
             if (cached == null) cached = sorted != null
                     ? List.copyOf(Arrays.asList(sorted).subList(0, size))
                     : first == null ? List.of() : List.of(first);

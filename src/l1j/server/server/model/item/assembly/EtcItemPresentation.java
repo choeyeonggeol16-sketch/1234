@@ -10,16 +10,16 @@ import java.util.regex.Pattern;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.Config;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.combat.attack.L1WeaponAttrEnchantHelper;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.combat.attack.CWeaponAttrEnchantHelper;
 import l1j.server.server.model.character.effect.PcClanBuffEffects;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.model.item.cooking.CookingRegistry;
 import l1j.server.server.model.item.function.CashScrollPotionEffects;
 import l1j.server.server.model.item.function.SpellBookItems;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.ItemPresentOutStream;
 
 /** Renders ETC item metadata and the effects shared with consumable handlers. */
@@ -93,7 +93,7 @@ final class EtcItemPresentation {
         return rules != null && rules[Phase.BRIEF.ordinal()] != null;
     }
 
-    static void writeBrief(L1ItemInstance item, ItemPresentOutStream out) {
+    static void writeBrief(CItem item, ItemPresentOutStream out) {
         final int itemId = item.getItemId();
         final int classType = classType(item._cha);
         final Rule[][] rules = DEFINITIONS.get(itemId);
@@ -106,19 +106,19 @@ final class EtcItemPresentation {
         }
     }
 
-    static void writeFull(L1ItemInstance item, L1PcInstance viewer, ItemPresentOutStream out) {
+    static void writeFull(CItem item, User viewer, ItemPresentOutStream out) {
         write(item, viewer, out, false, false);
     }
 
-    static void writeCompact(L1ItemInstance item, L1PcInstance viewer, ItemPresentOutStream out) {
+    static void writeCompact(CItem item, User viewer, ItemPresentOutStream out) {
         write(item, viewer, out, true, false);
     }
 
-    static void writeDollIcon(L1ItemInstance item, L1PcInstance viewer, ItemPresentOutStream out) {
+    static void writeDollIcon(CItem item, User viewer, ItemPresentOutStream out) {
         write(item, viewer, out, false, true);
     }
 
-    private static void write(L1ItemInstance item, L1PcInstance viewer, ItemPresentOutStream out, boolean compact, boolean dollIcon) {
+    private static void write(CItem item, User viewer, ItemPresentOutStream out, boolean compact, boolean dollIcon) {
         writeBase(item, out);
         writeOptions(item, classType(viewer), DEFINITIONS.get(item.getItemId()), out, compact, dollIcon);
         if (item.isUndeadDmg()) {
@@ -129,9 +129,9 @@ final class EtcItemPresentation {
         out.writeD(item.getItem().isTradable() ? 7 : 6);
     }
 
-    private static void writeOptions(L1ItemInstance item, int classType, Rule[][] rules,
+    private static void writeOptions(CItem item, int classType, Rule[][] rules,
                                      ItemPresentOutStream out, boolean numericOnly, boolean dollIcon) {
-        final L1Item template = item.getItem();
+        final CItemConstInfo template = item.getItem();
         final int itemId = template.getItemId();
         int bookMetadata = writeRules(rules, Phase.BEFORE_DOLL, itemId, classType, out, numericOnly);
         DollOptionPresentation.write(out, itemId, !numericOnly, dollIcon);
@@ -148,11 +148,11 @@ final class EtcItemPresentation {
                 && template.getMinLevel() != 0) out.writeUseLevel(template.getMinLevel());
         out.writeNativeOption(35, template.getDmgModifier());
         out.writeNativeOption(24, template.getHitModifier());
-        out.writeNativeOption(109, L1WeaponAttrEnchantHelper.arrowElementalBonus(itemId));
+        out.writeNativeOption(109, CWeaponAttrEnchantHelper.arrowElementalBonus(itemId));
     }
 
-    static void writeBase(L1ItemInstance item, ItemPresentOutStream out) {
-        final L1Item template = item.getItem();
+    static void writeBase(CItem item, ItemPresentOutStream out) {
+        final CItemConstInfo template = item.getItem();
         switch (template.getType()) {
             case 2 -> out.writeLightRange(template.getLightRange());
             case 7 -> out.writeFoodVolume(template.getFoodVolume());
@@ -163,7 +163,7 @@ final class EtcItemPresentation {
         out.writeD(item.getWeight());
     }
 
-    private static int classType(L1PcInstance viewer) {
+    private static int classType(User viewer) {
         return viewer == null ? -1 : viewer.getType();
     }
 

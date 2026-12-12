@@ -1,6 +1,6 @@
 package l1j.server.server.model.npc.ai;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.character.animation.EActionCodes;
 
 /**
@@ -11,7 +11,7 @@ public final class ActionSpriteMapper {
     private ActionSpriteMapper() {
     }
 
-    public static EActionCodes forAttack(final L1NpcInstance npc) {
+    public static EActionCodes forAttack(final CNPC npc) {
         if (npc == null || npc.getNpcTemplate() == null) {
             return EActionCodes.attack;
         }

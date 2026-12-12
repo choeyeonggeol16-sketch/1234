@@ -5,8 +5,8 @@ import java.nio.ByteOrder;
 
 import l1j.server.Config;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter;
@@ -22,7 +22,7 @@ public final class SC_NewChat {
         private final byte[] textBytes, targetBytes, senderBytes;
         private final int frameLength;
 
-        private ChatData(L1PcInstance sender, int type, int chatType, String text, String target) {
+        private ChatData(User sender, int type, int chatType, String text, String target) {
             this.type = type;
             this.chatType = chatType;
             textBytes = ProtoBroadcastFields.encode(text);
@@ -37,7 +37,7 @@ public final class SC_NewChat {
             frameLength = frameLength();
         }
 
-        public boolean send(L1PcInstance receiver) {
+        public boolean send(User receiver) {
             return sendFrame(receiver, this);
         }
 
@@ -61,17 +61,17 @@ public final class SC_NewChat {
     }
 
     // One data snapshot per broadcast, not one packet per recipient.
-    public static ChatData prepare(L1PcInstance sender, int type, int chatType,
+    public static ChatData prepare(User sender, int type, int chatType,
                                    String text, String target) {
         return new ChatData(sender, type, chatType, text, target);
     }
 
-    public static boolean send(L1PcInstance receiver, L1PcInstance sender, int type,
+    public static boolean send(User receiver, User sender, int type,
                                int chatType, String text, String target) {
         return receiver != null && prepare(sender, type, chatType, text, target).send(receiver);
     }
 
-	private static byte[] resolveSenderNameBytes(L1PcInstance pc, int chatType) {
+	private static byte[] resolveSenderNameBytes(User pc, int chatType) {
 		String nameStr;
 
 		if (pc.isGm() && chatType == 3) {
@@ -88,7 +88,7 @@ public final class SC_NewChat {
 		} else if (Config.클랜이름) {
 			String clanName = pc.getClanname();
 			boolean hasClan = pc.getClanid() != 0;
-			final L1Clan clan = hasClan ? pc.getClan() : null;
+			final CPledge clan = hasClan ? pc.getClan() : null;
 			boolean hasCastle = clan != null && clan.getCastleId() != 0;
 
 			if (chatType == 3) {
@@ -119,7 +119,7 @@ public final class SC_NewChat {
 		return ProtoBroadcastFields.encode(nameStr);
 	}
 
-    private static boolean sendFrame(L1PcInstance receiver, ChatData data) {
+    private static boolean sendFrame(User receiver, ChatData data) {
         if (receiver == null || data.frameLength == 0) return false;
         final CUserSocket connection = receiver.getNetConnection();
         if (connection == null || !connection.isClientConnected()) return false;
@@ -137,7 +137,7 @@ public final class SC_NewChat {
         }
     }
 
-    public static void broadcastAll(L1PcInstance sender, int type, int chatType,
+    public static void broadcastAll(User sender, int type, int chatType,
                                     String text, String targetName) {
         CSharedBroadcast.sendWrittenAll(nativeWriter(prepare(sender, type, chatType, text, targetName)));
     }

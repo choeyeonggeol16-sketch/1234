@@ -1,8 +1,8 @@
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
 /** weapon break. **/
@@ -13,8 +13,8 @@ public class WpBrk extends TargetedRaidBossSkill{
     }
 
     @Override
-    protected void processAction(L1NpcInstance own, L1PcInstance pc){
-        L1ItemInstance weapon = pc.getWeapon();
+    protected void processAction(CNPC own, User pc){
+        CItem weapon = pc.getWeapon();
         if(weapon != null && pc.getInventory().receiveDamage(weapon, 5) != null){
             SC_ServerMessage.send(pc, 268, weapon.getLogName());
         }

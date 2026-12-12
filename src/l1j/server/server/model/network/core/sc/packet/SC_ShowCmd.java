@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -17,23 +17,23 @@ public final class SC_ShowCmd {
         return ProtoBroadcastFields.encode(text);
     }
 
-    public static boolean sendPk(L1PcInstance pc, byte[] killer, byte[] victim) {
+    public static boolean sendPk(User pc, byte[] killer, byte[] victim) {
         return send(pc, PK, killer, victim, 0, 0);
     }
 
-    public static boolean sendMovie(L1PcInstance pc, String url, int sec) {
+    public static boolean sendMovie(User pc, String url, int sec) {
         return send(pc, MOVIE, encode(url), EMPTY, sec, 0);
     }
 
-    public static boolean sendText(L1PcInstance pc, String message) {
+    public static boolean sendText(User pc, String message) {
         return send(pc, TEXT, encode(message), EMPTY, 0, 0);
     }
 
-    public static boolean sendProto8(L1PcInstance pc, int opcode) {
+    public static boolean sendProto8(User pc, int opcode) {
         return send(pc, PROTO8, EMPTY, EMPTY, 0, opcode);
     }
 
-    public static boolean sendProtoA(L1PcInstance pc, int opcode) {
+    public static boolean sendProtoA(User pc, int opcode) {
         return send(pc, PROTOA, EMPTY, EMPTY, 0, opcode);
     }
 
@@ -66,7 +66,7 @@ public final class SC_ShowCmd {
     }
 
 
-    private static boolean send(L1PcInstance pc, int mode, byte[] a, byte[] b, int sec, int opcode) {
+    private static boolean send(User pc, int mode, byte[] a, byte[] b, int sec, int opcode) {
         if (pc == null) return false;
         final CUserSocket connection = pc.getNetConnection();
         if (connection == null || !connection.isConnected() || !connection.isClientConnected()) return false;

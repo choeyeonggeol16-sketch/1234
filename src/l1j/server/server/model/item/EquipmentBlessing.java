@@ -1,8 +1,8 @@
 package l1j.server.server.model.item;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 
 /** Blessing and quality values used by equipment effects and item tooltips. */
 public final class EquipmentBlessing {
@@ -38,7 +38,7 @@ public final class EquipmentBlessing {
         return ARMOR_OPTIONS.get(level);
     }
 
-    public static boolean applyArmor(L1PcInstance pc, L1ItemInstance item, int sign) {
+    public static boolean applyArmor(User pc, CItem item, int sign) {
         final int quality = item.get_bless_level2();
         if (quality > 0) ItemStat.MAX_HP.apply(pc, sign * quality);
         final ArmorOption option = armorOption(item.get_bless_level());
@@ -48,7 +48,7 @@ public final class EquipmentBlessing {
         return stat == ItemStat.SP || stat == ItemStat.MR;
     }
 
-    public static void collectArmorTooltipModifiers(L1ItemInstance item, int[] modifiers) {
+    public static void collectArmorTooltipModifiers(CItem item, int[] modifiers) {
         modifiers[ItemStat.MAX_HP.ordinal()] += Math.max(0, item.get_bless_level2());
         final ArmorOption option = armorOption(item.get_bless_level());
         if (option != null) modifiers[option.stat().ordinal()] += option.amount();
@@ -58,11 +58,11 @@ public final class EquipmentBlessing {
         return type == 7 || type == 16 || type == 17;
     }
 
-    public static int weaponSp(L1ItemInstance weapon) {
+    public static int weaponSp(CItem weapon) {
         return grantsWeaponSp(weapon.getItem().getType()) ? weapon.get_bless_level() : 0;
     }
 
-    public static int weaponDamage(L1ItemInstance weapon) {
+    public static int weaponDamage(CItem weapon) {
         return grantsWeaponSp(weapon.getItem().getType()) ? 0 : weapon.get_bless_level();
     }
 

@@ -1,6 +1,6 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.CReplyChecker;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -19,7 +19,7 @@ public final class CS_Duel {
             return;
         }
 
-        final L1PcInstance pc =
+        final User pc =
                 client.getActiveChar();
 
         if (pc == null
@@ -28,7 +28,7 @@ public final class CS_Duel {
             return;
         }
 
-        final L1PcInstance target =
+        final User target =
                 FaceToFace.faceToFace(pc);
 
         if (target == null) {

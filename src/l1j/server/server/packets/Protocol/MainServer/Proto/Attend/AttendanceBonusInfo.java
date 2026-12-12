@@ -6,9 +6,9 @@ import l1j.server.server.datatables.CObjectDB;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 /**
  * 출석 보상 아이템 정보 (0x0224의 반복 요소 내부)
@@ -21,7 +21,7 @@ public class AttendanceBonusInfo {
     public static AttendanceBonusInfo newInstance(ResultSet rs) throws SQLException{
         int itemId = rs.getInt("item_id");
         int count = rs.getInt("count");
-        L1Item item = CObjectDB.GetItem(itemId);
+        CItemConstInfo item = CObjectDB.GetItem(itemId);
         if(item == null){
             System.out.println(String.format("아이템 아이디를 찾을 수 없습니다. [%d]", itemId));
             return null;
@@ -37,7 +37,7 @@ public class AttendanceBonusInfo {
         bInfo._itemBless = item.getBless();
         bInfo._itemDesc = item.getNameId();
 
-        L1ItemInstance inst = new L1ItemInstance();
+        CItem inst = new CItem();
         inst.setItem(item);
         bInfo._itemExtraDesc = inst.getStatusBytes();
         bInfo._itemAttr = 0x17;
@@ -47,7 +47,7 @@ public class AttendanceBonusInfo {
     public static AttendanceBonusInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
         int itemId = rs.getInt("item_id");
         int count = rs.getInt("count");
-        L1Item item = CObjectDB.GetItem(itemId);
+        CItemConstInfo item = CObjectDB.GetItem(itemId);
         if(item == null){
             System.out.println(String.format("아이템 아이디를 찾을 수 없습니다. [%d]", itemId));
             return null;
@@ -63,7 +63,7 @@ public class AttendanceBonusInfo {
         bInfo._itemBless = item.getBless();
         bInfo._itemDesc = item.getNameId();
 
-        L1ItemInstance inst = new L1ItemInstance();
+        CItem inst = new CItem();
         inst.setItem(item);
         bInfo._itemExtraDesc = inst.getStatusBytes();
         bInfo._itemAttr = 0x17;

@@ -7,11 +7,11 @@ import l1j.server.Config;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
@@ -24,7 +24,7 @@ public class RindFly extends RaidBossSkill{
     }
 
     @Override
-    public void action(L1NpcInstance own, ArrayList<L1PcInstance> pcs) {
+    public void action(CNPC own, ArrayList<User> pcs) {
         if(own == null || pcs == null || pcs.size() <= 0 || own.isParalyzed())
             return;
 
@@ -45,7 +45,7 @@ public class RindFly extends RaidBossSkill{
     }
 
     @Override
-    public void actionNoDelay(L1NpcInstance own, ArrayList<L1PcInstance> pcs) {
+    public void actionNoDelay(CNPC own, ArrayList<User> pcs) {
         if(own == null || pcs == null || pcs.size() <= 0)
             return;
 
@@ -64,11 +64,11 @@ public class RindFly extends RaidBossSkill{
     }
 
     /** Both entrypoints keep their own paralysis and cast lifetime policy. */
-    private void flyAndStrike(L1NpcInstance own, ArrayList<L1PcInstance> pcs, int size) throws Exception {
-        L1PcInstance pc = null;
+    private void flyAndStrike(CNPC own, ArrayList<User> pcs, int size) throws Exception {
+        User pc = null;
         if(_actid >= 0){
             own.allTargetClear();
-            own.setHiddenStatus(L1MonsterInstance.HIDDEN_STATUS_FLY);
+            own.setHiddenStatus(CMonster.HIDDEN_STATUS_FLY);
             SC_DoActionGFX.broadcast(own, getSafeActId());
             own.setStatus(_actid);
             SC_WorldPutObject.broadcastNpc(own);
@@ -101,13 +101,13 @@ public class RindFly extends RaidBossSkill{
         sleepAction(own, _actid);
     }
 
-    static boolean land(L1NpcInstance boss, List<L1PcInstance> players) {
+    static boolean land(CNPC boss, List<User> players) {
         final CWorld world = CWorld.getInstance();
         final int radius = Config.PC_RECOGNIZE_RANGE;
-        final List<L1PcInstance> previous = world.borrowVisiblePlayerFast(boss, radius < 0 ? 22 : radius);
+        final List<User> previous = world.borrowVisiblePlayerFast(boss, radius < 0 ? 22 : radius);
         try {
             if (!landAtTarget(boss, players)) return false;
-            for (L1PcInstance viewer : previous) {
+            for (User viewer : previous) {
                 if (viewer.knownsObject(boss) && !viewer.canSeeObject(boss))
                     viewer.getCreatureController().ReconcileSight(boss, false);
             }
@@ -117,23 +117,23 @@ public class RindFly extends RaidBossSkill{
         }
     }
 
-    private static boolean landAtTarget(L1NpcInstance boss, List<L1PcInstance> players) {
+    private static boolean landAtTarget(CNPC boss, List<User> players) {
         final CWorld world = CWorld.getInstance();
         final TileOccupancyNpc occupancy = TileOccupancyNpc.getInstance();
         synchronized (boss) {
             if (boss.isDead() || boss.isDestroyed() || world.findObject(boss.getId()) != boss) return false;
-            final L1Map terrain = boss.getMap();
+            final CMap terrain = boss.getMap();
             final short mapId = boss.getMapId();
-            if (terrain == null || boss.getClusterMapId() != mapId || L1WorldMap.getInstance().findMap(mapId) != terrain)
+            if (terrain == null || boss.getClusterMapId() != mapId || CWorldMap.getInstance().findMap(mapId) != terrain)
                 return false;
             final int oldX = boss.getX(), oldY = boss.getY();
             // A flying NPC is ignored by collision readers. Reveal it before claiming a tile.
             // The two landing packets still serialize the flight action, then the normal action.
             final int previousHidden = boss.getHiddenStatus();
-            boss.setHiddenStatus(L1MonsterInstance.HIDDEN_STATUS_NONE);
+            boss.setHiddenStatus(CMonster.HIDDEN_STATUS_NONE);
             for (int attempt = 0; attempt < 51; attempt++) {
                 if (players.isEmpty()) break;
-                final L1PcInstance player = players.get(GameRandom.nextInt(players.size()));
+                final User player = players.get(GameRandom.nextInt(players.size()));
                 if (player == null || player.getMap() != terrain) continue;
                 final int x = player.getX(), y = player.getY();
                 if (!occupancy.claimLandingTile(boss, player, terrain, x, y)) continue;
@@ -156,7 +156,7 @@ public class RindFly extends RaidBossSkill{
         }
     }
 
-    private void processAction(L1NpcInstance own, L1PcInstance pc){
+    private void processAction(CNPC own, User pc){
         pc.receiveDamage(own, calcDamage(own, pc));
         SC_DoActionGFX.send(pc.getNetConnection(), pc.getId(), ActionCodes.ACTION_Damage);
         SC_DoActionGFX.broadcast(pc, ActionCodes.ACTION_Damage);

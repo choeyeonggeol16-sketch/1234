@@ -1,9 +1,9 @@
 package l1j.server.server.model.character.skill;
 
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public final class TrueTargetManager {
 
@@ -23,8 +23,8 @@ public final class TrueTargetManager {
      * 자기 자신도 정상 처리.
      */
     public static void apply(
-            final L1PcInstance caster,
-            final L1Character newTarget,
+            final User caster,
+            final CCreature newTarget,
             final int durationMs) {
 
         if (caster == null || newTarget == null) {
@@ -38,7 +38,7 @@ public final class TrueTargetManager {
         // 같은 타겟 재지정
         // =====================================================
         if (oldTargetId == newTargetId) {
-            newTarget.setSkillEffect(L1SkillId.TRUE_TARGET, durationMs);
+            newTarget.setSkillEffect(CSkillId.TRUE_TARGET, durationMs);
             return;
         }
 
@@ -51,14 +51,14 @@ public final class TrueTargetManager {
                     CWorld.getInstance()
                             .findObject(oldTargetId);
 
-            if (oldObj instanceof L1Character) {
+            if (oldObj instanceof CCreature) {
 
-                final L1Character oldTarget =
-                        (L1Character) oldObj;
+                final CCreature oldTarget =
+                        (CCreature) oldObj;
 
-                oldTarget.removeSkillEffect(L1SkillId.TRUE_TARGET);
+                oldTarget.removeSkillEffect(CSkillId.TRUE_TARGET);
 
-                if (oldTarget instanceof L1PcInstance targetPc) {
+                if (oldTarget instanceof User targetPc) {
                 	targetPc.setTrueTarget(0);
                 }
             }
@@ -70,14 +70,14 @@ public final class TrueTargetManager {
         caster.setTrueTargetId(newTargetId);
 
         // 새 효과 적용
-        newTarget.setSkillEffect( L1SkillId.TRUE_TARGET, durationMs);
+        newTarget.setSkillEffect( CSkillId.TRUE_TARGET, durationMs);
     }
 
     /**
      * 캐스터의 현재 트루타겟 완전 해제.
      */
     public static void clear(
-            final L1PcInstance caster) {
+            final User caster) {
 
         if (caster == null) {
             return;
@@ -95,15 +95,15 @@ public final class TrueTargetManager {
                 CWorld.getInstance()
                         .findObject(targetId);
 
-        if (!(obj instanceof L1Character)) {
+        if (!(obj instanceof CCreature)) {
             return;
         }
 
-        final L1Character target = (L1Character) obj;
+        final CCreature target = (CCreature) obj;
 
-        target.removeSkillEffect(L1SkillId.TRUE_TARGET);
+        target.removeSkillEffect(CSkillId.TRUE_TARGET);
 
-        if (target instanceof L1PcInstance targetPc) {
+        if (target instanceof User targetPc) {
         	targetPc.setTrueTarget(0);
         }
     }

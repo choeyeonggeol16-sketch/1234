@@ -10,8 +10,8 @@ import java.util.List;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.model.inventory.CInventory;
 
 public final class CPackageWareHouse extends Warehouse {
@@ -46,22 +46,22 @@ public final class CPackageWareHouse extends Warehouse {
     }
 
     /** Read detached items only; no warehouse/world mutation or JDBC writes. */
-    public static java.util.List<L1ItemInstance> readDetachedSnapshot(ResultSet rows) throws SQLException {
+    public static java.util.List<CItem> readDetachedSnapshot(ResultSet rows) throws SQLException {
         return readWarehouseRows(rows, PACKAGE_ROWS);
     }
 
     @Override
-    public synchronized void insertItem(L1ItemInstance item) {
+    public synchronized void insertItem(CItem item) {
         submitWarehouseInsert(PACKAGE_ROWS, item);
     }
 
     @Override
-    public synchronized void updateItem(L1ItemInstance item) {
+    public synchronized void updateItem(CItem item) {
         submitWarehouseUpdate(PACKAGE_ROWS, item);
     }
 
     @Override
-    public synchronized void deleteItem(L1ItemInstance item) {
+    public synchronized void deleteItem(CItem item) {
         if (item == null || GetByServerID(item.getId()) != item)
             throw new IllegalArgumentException("Package item no longer owned");
         submitWarehouseDelete(PACKAGE_ROWS, item);
@@ -79,7 +79,7 @@ public final class CPackageWareHouse extends Warehouse {
     }
 
     private static void present(List<String> accounts, int itemId, int enchant, int count) throws SQLException {
-        L1Item template = CObjectDB.GetItem(itemId);
+        CItemConstInfo template = CObjectDB.GetItem(itemId);
         if (template == null || count <= 0 || count > CInventory.MAX_AMOUNT)
             throw new IllegalArgumentException("Invalid package item or count");
         final String sql = "INSERT INTO character_package_warehouse "

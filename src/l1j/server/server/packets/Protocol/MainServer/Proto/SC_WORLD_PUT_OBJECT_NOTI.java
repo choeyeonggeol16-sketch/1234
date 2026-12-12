@@ -3,17 +3,17 @@ package l1j.server.server.packets.Protocol.MainServer.Proto;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.datatables.NpcMarkTable;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1FieldObjectInstance;
-import l1j.server.server.model.Instance.L1MerchantInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SignboardInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.npc.dialog.L1NpcTalkData;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CFieldObject;
+import l1j.server.server.model.Instance.CShopKeeper;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSignboard;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
@@ -74,39 +74,39 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
 
     // ────────────── 표시용 헬퍼 ──────────────
 
-    private static int get_presentation_npc_emblem(L1NpcInstance npc){
+    private static int get_presentation_npc_emblem(CNPC npc){
         if (npc.getNpcId() == 6200008) {
-            final L1Clan owner = CWorld.getInstance().findCastleOwner(4);
+            final CPledge owner = CWorld.getInstance().findCastleOwner(4);
             if (owner != null) return owner.getEmblemId();
         }
         return 0;
     }
 
-    private static String get_presentation_npc_title(L1NpcInstance npc){
-        if((npc instanceof L1FieldObjectInstance)){
-            L1NpcTalkData talkdata = NPCTalkDataTable.getInstance().getTemplate(npc.getNpcTemplate().get_npcId());
+    private static String get_presentation_npc_title(CNPC npc){
+        if((npc instanceof CFieldObject)){
+            CNpcTalkData talkdata = NPCTalkDataTable.getInstance().getTemplate(npc.getNpcTemplate().get_npcId());
             return talkdata != null ? talkdata.getNormalAction() : "";
         }
-        if ((npc instanceof L1SignboardInstance))
+        if ((npc instanceof CSignboard))
             return npc.getNameId();
         if ((npc.getTitle() != null) && (!npc.getTitle().isEmpty()))
             return npc.getTitle();
         return null;
     }
 
-    private static String get_presentation_npc_desc(L1NpcInstance npc){
+    private static String get_presentation_npc_desc(CNPC npc){
         if(npc.getNpcId() == 6200008){
-            String clan_name = ((L1MerchantInstance) npc).getClanname();
+            String clan_name = ((CShopKeeper) npc).getClanname();
             return GameUtils.isNullOrEmpty(clan_name) ? null : clan_name;
         }
-        else if((npc instanceof L1SignboardInstance))
+        else if((npc instanceof CSignboard))
             return null;
         else if((npc.getNameId() != null) && (!npc.getNameId().isEmpty()))
             return npc.getNameId();
         return null;
     }
 
-    private static int get_presentation_npc_action(L1NpcInstance npc){
+    private static int get_presentation_npc_action(CNPC npc){
         int npcid = npc.getNpcId();
         int sprid = npc.getCurrentSpriteId();
         if(npc.getShopName() != null)
@@ -165,7 +165,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
     }
 
     /** 원본 메서드명(오타 포함) 유지 — 호출부 호환용 */
-    public static SC_WORLD_PUT_OBJECT_NOTI new_namechat_isntance(L1NpcInstance npc, String name, boolean is_ghost){
+    public static SC_WORLD_PUT_OBJECT_NOTI new_namechat_isntance(CNPC npc, String name, boolean is_ghost){
         SC_WORLD_PUT_OBJECT_NOTI noti = new SC_WORLD_PUT_OBJECT_NOTI();
         noti.set_point(npc.getLongLocationReverse());
         noti.set_objectnumber(npc.getId());
@@ -231,10 +231,10 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         return noti;
     }
 
-    public static SC_WORLD_PUT_OBJECT_NOTI newInstance(L1NpcInstance npc){
+    public static SC_WORLD_PUT_OBJECT_NOTI newInstance(CNPC npc){
         SC_WORLD_PUT_OBJECT_NOTI noti = new SC_WORLD_PUT_OBJECT_NOTI();
-        boolean is_companion = npc instanceof L1CompanionInstance;
-        L1CompanionInstance companion_instance = is_companion ? (L1CompanionInstance)npc : null;
+        boolean is_companion = npc instanceof CCompanion;
+        CCompanion companion_instance = is_companion ? (CCompanion)npc : null;
 
         noti.set_point(npc.getLongLocationReverse());
         noti.set_objectnumber(npc.getId());
@@ -284,7 +284,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
             companion.set_move_delay_reduce(companion_instance.get_movedelay_reduce());
             companion.set_pvp_dmg_ratio(companion_instance.get_pvp_dmg_ratio());
             noti.set_companion(companion);
-        } else if (npc instanceof L1MonsterInstance && npc.getNpcTemplate().get_npc_class_id() > 0) {
+        } else if (npc instanceof CMonster && npc.getNpcTemplate().get_npc_class_id() > 0) {
             noti.set_npc_class_id(npc.getNpcTemplate().get_npc_class_id());
         }
         return noti;
@@ -293,7 +293,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
     /**
      * 마법인형 전용 팩토리
      */
-    public static SC_WORLD_PUT_OBJECT_NOTI newInstance(L1DollInstance doll){
+    public static SC_WORLD_PUT_OBJECT_NOTI newInstance(CMagicDoll doll){
         SC_WORLD_PUT_OBJECT_NOTI noti = new SC_WORLD_PUT_OBJECT_NOTI();
         if (doll == null) return noti;
 
@@ -347,7 +347,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
     * 서먼(소환수) 전용 팩토리
     * 주인 본인에게는 HP/MP 게이지(hitratio/manaratio) 노출, 타인에게는 미노출
     */
-   public static SC_WORLD_PUT_OBJECT_NOTI newInstance(L1SummonInstance summon, L1PcInstance viewer){
+   public static SC_WORLD_PUT_OBJECT_NOTI newInstance(CSummon summon, User viewer){
        SC_WORLD_PUT_OBJECT_NOTI noti = new SC_WORLD_PUT_OBJECT_NOTI();
        if (summon == null) return noti;
 
@@ -661,7 +661,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
     }
 
     public static boolean sendFields(
-            L1PcInstance recipient, long _bit, int _point, int _objectnumber, int _objectsprite, int _action,
+            User recipient, long _bit, int _point, int _objectnumber, int _objectsprite, int _action,
             int _direction, int _lightRadius, int _objectcount, int _alignment, String _desc, String _title, int _speeddata,
             int _emotion, int _drunken, boolean _isghost, boolean _isparalyzed, boolean _isuser, boolean _isinvisible,
             boolean _ispoisoned, int _emblemid, String _pledgename, String _mastername, int _altitude, int _hitratio,
@@ -875,11 +875,11 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                         notiWire_npc_class_id, notiWire_companion);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient, EffectTriggerInstance trigger) {
+    public static boolean sendNewInstance(User protoRecipient, EffectTriggerInstance trigger) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), trigger);
     }
 
-    public static boolean sendNew_namechat_isntance(CUserSocket protoRecipient, L1NpcInstance npc, String name, boolean is_ghost) {
+    public static boolean sendNew_namechat_isntance(CUserSocket protoRecipient, CNPC npc, String name, boolean is_ghost) {
         long notiWire_bit = 0;
                 int notiWire_point = 0;
                 int notiWire_objectnumber = 0;
@@ -963,7 +963,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                         notiWire_npc_class_id, notiWire_companion);
     }
 
-    public static boolean sendNew_namechat_isntance(L1PcInstance protoRecipient, L1NpcInstance npc, String name, boolean is_ghost) {
+    public static boolean sendNew_namechat_isntance(User protoRecipient, CNPC npc, String name, boolean is_ghost) {
         return sendNew_namechat_isntance(protoRecipient == null ? null : protoRecipient.getNetConnection(), npc, name, is_ghost);
     }
 
@@ -1053,23 +1053,23 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                         notiWire_npc_class_id, notiWire_companion);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient, DogFightInstance dogfight) {
+    public static boolean sendNewInstance(User protoRecipient, DogFightInstance dogfight) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), dogfight);
     }
 
-    public static boolean sendNewInstance(CUserSocket protoRecipient, L1NpcInstance npc) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient, CNPC npc) {
         return writeNpcForSend(protoRecipient, npc, null);
     }
 
     /** Freeze the current presentation once for all viewers of a rename. */
-    public static CAsyncSendConstBuffer openNpcBroadcast(L1NpcInstance npc) {
+    public static CAsyncSendConstBuffer openNpcBroadcast(CNPC npc) {
         try (ProtoWriter writer = ProtoWriter.borrow()) {
             writeNpcForSend(null, npc, writer);
             return CSharedBroadcast.openOwnedRaw(writer.finishWithTrailer(ProtoMsg.SC_WORLD_PUT_OBJECT_NOTI));
         }
     }
 
-    private static boolean writeNpcForSend(CUserSocket protoRecipient, L1NpcInstance npc, ProtoWriter supplied) {
+    private static boolean writeNpcForSend(CUserSocket protoRecipient, CNPC npc, ProtoWriter supplied) {
         long notiWire_bit = 0;
                 int notiWire_point = 0;
                 int notiWire_objectnumber = 0;
@@ -1115,8 +1115,8 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                 int companionPvpRatio = 0;
 
 
-                boolean is_companion = npc instanceof L1CompanionInstance;
-                L1CompanionInstance companion_instance = is_companion ? (L1CompanionInstance)npc : null;
+                boolean is_companion = npc instanceof CCompanion;
+                CCompanion companion_instance = is_companion ? (CCompanion)npc : null;
 
                 { notiWire_bit |= 1L; notiWire_point = (npc.getLongLocationReverse()); }
                 { notiWire_bit |= 2L; notiWire_objectnumber = (npc.getId()); }
@@ -1164,7 +1164,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                     companionAttackDelay = companion_instance.get_attackdelay_reduce();
                     companionMoveDelay = companion_instance.get_movedelay_reduce();
                     companionPvpRatio = companion_instance.get_pvp_dmg_ratio();
-                } else if (npc instanceof L1MonsterInstance && npc.getNpcTemplate().get_npc_class_id() > 0) {
+                } else if (npc instanceof CMonster && npc.getNpcTemplate().get_npc_class_id() > 0) {
                     notiWire_bit |= 274877906944L;
                     notiWire_npc_class_id = npc.getNpcTemplate().get_npc_class_id();
                 }
@@ -1196,11 +1196,11 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         }
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient, L1NpcInstance npc) {
+    public static boolean sendNewInstance(User protoRecipient, CNPC npc) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), npc);
     }
 
-    public static boolean sendNewInstance(CUserSocket protoRecipient, L1DollInstance doll) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient, CMagicDoll doll) {
         long notiWire_bit = 0;
                 int notiWire_point = 0;
                 int notiWire_objectnumber = 0;
@@ -1313,11 +1313,11 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                         notiWire_npc_class_id, notiWire_companion);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient, L1DollInstance doll) {
+    public static boolean sendNewInstance(User protoRecipient, CMagicDoll doll) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), doll);
     }
 
-    public static boolean sendNewInstance(CUserSocket protoRecipient, L1SummonInstance summon, L1PcInstance viewer) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient, CSummon summon, User viewer) {
         long notiWire_bit = 0;
                int notiWire_point = 0;
                int notiWire_objectnumber = 0;
@@ -1453,7 +1453,7 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
                        notiWire_npc_class_id, notiWire_companion);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient, L1SummonInstance summon, L1PcInstance viewer) {
+    public static boolean sendNewInstance(User protoRecipient, CSummon summon, User viewer) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), summon, viewer);
     }
 
@@ -1461,11 +1461,11 @@ public final class SC_WORLD_PUT_OBJECT_NOTI extends ProtoPacket {
         return sendCtor(protoRecipient);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient) {
+    public static boolean sendNewInstance(User protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 }

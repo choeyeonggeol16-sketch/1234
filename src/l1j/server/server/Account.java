@@ -12,9 +12,9 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.item.tam.L1Tam;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.tam.CTam;
 import l1j.server.server.model.item.Card.CTransformCardDB;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
@@ -494,7 +494,7 @@ public class Account {
 		executeUpdate("UPDATE accounts SET BUFF_PCROOM_Time=? WHERE login = ?", _Buff_PC방);
 	}
 
-    public boolean requestGamePassword(CUserSocket client, L1PcInstance pc, int expected, int password) {
+    public boolean requestGamePassword(CUserSocket client, User pc, int expected, int password) {
         final int session = pc.getSessionStamp();
         if (!pc.isItemTransferSession(client, session) || client.getAccount() != this) return false;
         synchronized (this) {
@@ -512,7 +512,7 @@ public class Account {
         }
     }
 
-    private void persistGamePassword(CUserSocket client, L1PcInstance pc, int session, int expected, int password) {
+    private void persistGamePassword(CUserSocket client, User pc, int session, int expected, int password) {
         boolean committed = false;
         boolean requiresReload = false;
         try {
@@ -569,15 +569,15 @@ public class Account {
         hero21 = value;
     }
 
-    private transient volatile L1Tam _tamHandler;
+    private transient volatile CTam _tamHandler;
 
-    public L1Tam getTamHandler() {
-        L1Tam handler = _tamHandler;
+    public CTam getTamHandler() {
+        CTam handler = _tamHandler;
         if (handler != null) return handler;
         synchronized (this) {
             handler = _tamHandler;
             if (handler == null) {
-                handler = new L1Tam(this);
+                handler = new CTam(this);
                 _tamHandler = handler;
             }
         }
@@ -605,7 +605,7 @@ public class Account {
 	}
 	
 	public void invalidateTamCache() {
-		L1Tam h = _tamHandler;
+		CTam h = _tamHandler;
 		if (h != null) h.invalidateCache();
 	}
 
@@ -837,20 +837,20 @@ public class Account {
         return _blessOfAin;
     }
 
-    public synchronized void addBlessOfAin(int i, L1PcInstance pc) {
+    public synchronized void addBlessOfAin(int i, User pc) {
         replaceBlessOfAin((long) _blessOfAin + i);
         // One authoritative gauge notification, including the transition to 0.
         SC_REST_EXP_INFO_NOTI.send(pc);
 
         if (pc == null) return;
 		
-		if (pc.hasSkillEffect(L1SkillId.EXP_BUFF)) {
-			int skillTime = pc.getSkillEffectTimeSec(L1SkillId.EXP_BUFF);
+		if (pc.hasSkillEffect(CSkillId.EXP_BUFF)) {
+			int skillTime = pc.getSkillEffectTimeSec(CSkillId.EXP_BUFF);
 			if (_blessOfAin < 10000) {
-				SC_InventoryIcon.iconNewUnLimit(pc, L1SkillId.EXP_BUFF + 1, 5087, true); 
+				SC_InventoryIcon.iconNewUnLimit(pc, CSkillId.EXP_BUFF + 1, 5087, true);
 			} else {
-				SC_InventoryIcon.icoEnd(pc, L1SkillId.EXP_BUFF + 1);
-				SC_InventoryIcon.icoNew(pc, L1SkillId.EXP_BUFF, 5087, skillTime, true);
+				SC_InventoryIcon.icoEnd(pc, CSkillId.EXP_BUFF + 1);
+				SC_InventoryIcon.icoNew(pc, CSkillId.EXP_BUFF, 5087, skillTime, true);
 			}
 		}
 	}

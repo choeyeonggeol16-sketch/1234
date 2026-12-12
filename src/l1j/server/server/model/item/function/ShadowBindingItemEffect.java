@@ -1,19 +1,19 @@
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
 import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.L1EffectInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.world.effect.L1EffectSpawn;
+import l1j.server.server.model.Instance.CEffect;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
@@ -29,14 +29,14 @@ final class ShadowBindingItemEffect {
 
     private ShadowBindingItemEffect() {}
 
-    public static void 쉐도우(L1PcInstance pc, int targetId, L1ItemInstance item) {
+    public static void 쉐도우(User pc, int targetId, CItem item) {
         SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
         SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
         CWorldObject target = CWorld.getInstance().findObject(targetId);
         if ((pc.getType() == 4 && pc.getLevel() >= 80) || pc.isGm()) {
             if (target != null) {
-                if (target instanceof L1PcInstance) {
-                    L1PcInstance member = (L1PcInstance)target;
+                if (target instanceof User) {
+                    User member = (User)target;
                     if (pc.getId() == member.getId()) {
                         SC_SystemMessage.send(pc, "\\aH자기 자신에게는 사용할 수 없습니다");
                         return;
@@ -48,12 +48,12 @@ final class ShadowBindingItemEffect {
                         SC_SystemMessage.send(pc, "\\fY거리가 멀어서 사용할 수 없습니다.");
                         return;
                     }
-                    if (pc.hasSkillEffect(L1SkillId.쉐도우대기)) {
-                        int n = pc.getSkillEffectTimeSec(L1SkillId.쉐도우대기);
+                    if (pc.hasSkillEffect(CSkillId.쉐도우대기)) {
+                        int n = pc.getSkillEffectTimeSec(CSkillId.쉐도우대기);
                         SC_SystemMessage.send(pc, "\\fY쉐도우스탭 대기시간 : " + n + "초 후에 사용가능합니다.");
                         return;
                     }
-                    if (!CCreatureSkillMod.CanUseItem(pc) || pc.hasSkillEffect(L1SkillId.STATUS_FREEZE)) {
+                    if (!CCreatureSkillMod.CanUseItem(pc) || pc.hasSkillEffect(CSkillId.STATUS_FREEZE)) {
                         return;
                     }
                     if (pc.getSafetyZone() && (!(pc.getMapId() == 9 || pc.getMapId() == 1 || pc.getMapId() == 2))) {
@@ -81,7 +81,7 @@ final class ShadowBindingItemEffect {
                     int 양렙차 = 기본확률 + (렙차 * Config.쉐도우양);
                     int 음렙차 = 기본확률 + (렙차 * Config.쉐도우음);
                     pc.TeleportToLocation(member.getX(), member.getY(), member.getMapId(), pc.getHeading(), 169, false, false);
-                    pc.setSkillEffect(L1SkillId.쉐도우대기, Config.쉐도우대기 * 1000);
+                    pc.setSkillEffect(CSkillId.쉐도우대기, Config.쉐도우대기 * 1000);
                     pc.setCurrentMp(pc.getCurrentMp() - 15);
                     SC_EffectLocation.send(pc, pc.getX(), pc.getY(), 2235);
                     SC_EffectLocation.broadcast(pc, pc.getX(), pc.getY(), 2235);
@@ -91,12 +91,12 @@ final class ShadowBindingItemEffect {
                                 양렙차 = 100;
                             }
                             int 요정 = (int)((double)Config.쉐도우제약 * Config.리버레이션절감);
-                            if (member.hasSkillEffect(L1SkillId.리버레이션)) {
+                            if (member.hasSkillEffect(CSkillId.리버레이션)) {
                                 member.setSkillEffect(STATUS_FREEZE, 요정);
-                                L1EffectSpawn.getInstance().spawnEffect(771162, 요정, member.getX(), member.getY(), member.getMapId());
+                                CEffectSpawn.getInstance().spawnEffect(771162, 요정, member.getX(), member.getY(), member.getMapId());
                             } else {
                                 member.setSkillEffect(STATUS_FREEZE, Config.쉐도우제약);
-                                L1EffectSpawn.getInstance().spawnEffect(771162, Config.쉐도우제약, member.getX(), member.getY(), member.getMapId());
+                                CEffectSpawn.getInstance().spawnEffect(771162, Config.쉐도우제약, member.getX(), member.getY(), member.getMapId());
                             }
                             SC_Paralysis.send(member, SC_Paralysis.TYPE_BIND, true);
                         } else {
@@ -111,12 +111,12 @@ final class ShadowBindingItemEffect {
                                 음렙차 = 30;
                             }
                             int 요정 = (int)((double)Config.쉐도우제약 * Config.리버레이션절감);
-                            if (member.hasSkillEffect(L1SkillId.리버레이션)) {
+                            if (member.hasSkillEffect(CSkillId.리버레이션)) {
                                 member.setSkillEffect(STATUS_FREEZE, 요정);
-                                L1EffectSpawn.getInstance().spawnEffect(771162, 요정, member.getX(), member.getY(), member.getMapId());
+                                CEffectSpawn.getInstance().spawnEffect(771162, 요정, member.getX(), member.getY(), member.getMapId());
                             } else {
                                 member.setSkillEffect(STATUS_FREEZE, Config.쉐도우제약);
-                                L1EffectSpawn.getInstance().spawnEffect(771162, Config.쉐도우제약, member.getX(), member.getY(), member.getMapId());
+                                CEffectSpawn.getInstance().spawnEffect(771162, Config.쉐도우제약, member.getX(), member.getY(), member.getMapId());
                             }
                             SC_Paralysis.send(member, SC_Paralysis.TYPE_BIND, true);
                         } else {
@@ -127,8 +127,8 @@ final class ShadowBindingItemEffect {
                         }
                     }
                 }
-                if (target instanceof L1NpcInstance) {
-                    L1NpcInstance member1 = (L1NpcInstance)target;
+                if (target instanceof CNPC) {
+                    CNPC member1 = (CNPC)target;
                     int diffLocX1 = Math.abs(pc.getX() - member1.getX());
                     int diffLocY1 = Math.abs(pc.getY() - member1.getY());
                     if (diffLocX1 > 5 || diffLocY1 > 5) {
@@ -144,12 +144,12 @@ final class ShadowBindingItemEffect {
                         SC_SystemMessage.send(pc, "사용조건(다크엘프): 이도류, 크로우 중 착용");
                         return;
                     }
-                    if (pc.hasSkillEffect(L1SkillId.쉐도우대기)) {
-                        int n = pc.getSkillEffectTimeSec(L1SkillId.쉐도우대기);
+                    if (pc.hasSkillEffect(CSkillId.쉐도우대기)) {
+                        int n = pc.getSkillEffectTimeSec(CSkillId.쉐도우대기);
                         SC_SystemMessage.send(pc, "\\fY쉐도우스탭 대기시간 : " + n + "초 후에 사용가능합니다.");
                         return;
                     }
-                    if (!CCreatureSkillMod.CanUseItem(pc) || pc.hasSkillEffect(L1SkillId.STATUS_FREEZE)) {
+                    if (!CCreatureSkillMod.CanUseItem(pc) || pc.hasSkillEffect(CSkillId.STATUS_FREEZE)) {
                         return;
                     }
                     if (pc.isInvisble()) {
@@ -173,14 +173,14 @@ final class ShadowBindingItemEffect {
                     SC_SkillSound.send(member1, member1.getId(), 12531);
                     SC_SkillSound.broadcast(member1, member1.getId(), 12531);
                     pc.setCurrentMp(pc.getCurrentMp() - 15);
-                    pc.setSkillEffect(L1SkillId.쉐도우대기, Config.쉐도우대기 * 1000);
+                    pc.setSkillEffect(CSkillId.쉐도우대기, Config.쉐도우대기 * 1000);
                     int qq = Config.쉐도우몬스터;
                     int 랜덤1 = GameRandom.nextInt(100) + 1;
                     if (랜덤1 <= qq) {
                         member1.setSkillEffect(STATUS_FREEZE, Config.쉐도우제약);
                         SC_Paralysis.send(member1, SC_Paralysis.TYPE_BIND, true);
                         @SuppressWarnings("unused")
-                        L1EffectInstance eff12 = L1EffectSpawn.getInstance().spawnEffect(771162, Config.쉐도우제약, member1.getX(), member1.getY(), member1.getMapId());
+                        CEffect eff12 = CEffectSpawn.getInstance().spawnEffect(771162, Config.쉐도우제약, member1.getX(), member1.getY(), member1.getMapId());
                     } else {
                     }
                     if (pc.isGm()) {

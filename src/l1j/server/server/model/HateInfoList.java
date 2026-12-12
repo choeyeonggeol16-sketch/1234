@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.CYieldLock;
 import l1j.server.server.model.item.drop.CLootPlayer;
 
@@ -17,7 +17,7 @@ public final class HateInfoList {
 
     // The AI/EXP lane and drop lane have independent membership and counters.
     // One stable CYieldLock protects both; AI pruning never removes drop rights.
-    private L1Character[] keys;
+    private CCreature[] keys;
     private long[] values;
     private volatile int size;
     // First contributor is inline; promote to the legacy hash layout only when
@@ -71,11 +71,11 @@ public final class HateInfoList {
     }
 
     private void resize(int capacity) {
-        final L1Character[] newKeys = new L1Character[capacity];
+        final CCreature[] newKeys = new CCreature[capacity];
         final long[] newValues = new long[capacity];
         if (keys != null) {
             for (int i = 0; i < keys.length; i++) {
-                final L1Character key = keys[i];
+                final CCreature key = keys[i];
                 if (key != null) {
                     final int slot = find(newKeys, key);
                     newKeys[slot] = key;
@@ -87,13 +87,13 @@ public final class HateInfoList {
         values = newValues;
     }
 
-    public void AddHateInfo(L1Character cha, int hate) {
+    public void AddHateInfo(CCreature cha, int hate) {
         AddHateInfo(cha, hate, 0, true);
     }
 
     // HateInfoList::AddHateInfo: two independent signed int counters.
     // Repeated updates allocate neither entries nor boxed values.
-    public void AddHateInfo(L1Character cha, int firstValue, int secondValue,
+    public void AddHateInfo(CCreature cha, int firstValue, int secondValue,
             boolean accumulate) {
         if (cha == null) return;
         final CYieldLock guard = writeLock();
@@ -105,7 +105,7 @@ public final class HateInfoList {
 
     /** Publish the original two contribution updates under one acquisition.
      * AI/EXP hate can be removed/reinserted independently of the drop lane. */
-    public void AddCombatContribution(L1Character cha, int hate, int damage) {
+    public void AddCombatContribution(CCreature cha, int hate, int damage) {
         if (cha == null) return;
         final CYieldLock guard = writeLock();
         guard.lock();
@@ -114,7 +114,7 @@ public final class HateInfoList {
             // Awareness still drives AI targets. With neither hate nor damage
             // the entry cannot affect loot routing or pickup rights.
             if (hate != 0 || damage != 0)
-                addDropLocked(cha instanceof L1PcInstance pc ? pc.lootPlayer() : cha, hate, damage);
+                addDropLocked(cha instanceof User pc ? pc.lootPlayer() : cha, hate, damage);
         } finally { guard.unlock(); }
     }
 
@@ -172,7 +172,7 @@ public final class HateInfoList {
         dropSize++;
     }
 
-    private void addHateInfoInternal(L1Character cha, int firstValue, int secondValue,
+    private void addHateInfoInternal(CCreature cha, int firstValue, int secondValue,
             boolean accumulate) {
         if (keys == null) resize(4);
         int slot = find(keys, cha);
@@ -193,7 +193,7 @@ public final class HateInfoList {
         size++;
     }
 
-    public boolean ContainsCreature(L1Character cha) {
+    public boolean ContainsCreature(CCreature cha) {
         final CYieldLock guard = lock;
         if (guard == null || size == 0) return false;
         guard.lock();
@@ -218,7 +218,7 @@ public final class HateInfoList {
         size--;
     }
 
-    public void RemoveByCreature(L1Character cha) {
+    public void RemoveByCreature(CCreature cha) {
         final CYieldLock guard = lock;
         if (guard == null || size == 0) return;
         guard.lock();
@@ -266,7 +266,7 @@ public final class HateInfoList {
             if (dropSize == 0) return Snapshot.EMPTY;
             if (dropKeys == null) {
                 final Object actor = captureDropActor(dropActor);
-                if (actor instanceof L1Character character) return new SingleSnapshot(character, dropPair);
+                if (actor instanceof CCreature character) return new SingleSnapshot(character, dropPair);
                 return new DropSnapshot(new Object[] { actor }, new long[] { dropPair });
             }
             final Object[] actors = new Object[dropSize];
@@ -293,7 +293,7 @@ public final class HateInfoList {
     // shifted into it. Run before ranking so every surviving entry is visited once.
     private void purgeDead() {
         for (int i = 0; keys != null && i < keys.length && size != 0;) {
-            final L1Character target = keys[i];
+            final CCreature target = keys[i];
             if (target != null && (target.isDead() || target.getCurrentHp() <= 0)) {
                 removeAt(i);
             } else {
@@ -302,7 +302,7 @@ public final class HateInfoList {
         }
     }
 
-    private L1Character getExtreme(int mode, boolean maximum) {
+    private CCreature getExtreme(int mode, boolean maximum) {
         final CYieldLock guard = lock;
         if (guard == null || size == 0) return null;
         guard.lock();
@@ -314,12 +314,12 @@ public final class HateInfoList {
 
     // Common live-target case: one traversal. If deletion shifts slots, retain
     // the old post-purge tie order by selecting over the final table layout.
-    private L1Character selectExtreme(int mode, boolean maximum, boolean prune) {
+    private CCreature selectExtreme(int mode, boolean maximum, boolean prune) {
         if (size == 0) return null;
-        L1Character result = null;
+        CCreature result = null;
         int best = 0;
         for (int i = 0; i < keys.length; i++) {
-            final L1Character target = keys[i];
+            final CCreature target = keys[i];
             if (target == null) continue;
             if (prune && (target.isDead() || target.getCurrentHp() <= 0)) {
                 purgeDead();
@@ -334,11 +334,11 @@ public final class HateInfoList {
         return result;
     }
 
-    public L1Character GetMaxElement(int mode) { return getExtreme(mode, true); }
-    public L1Character GetMaxElement() { return GetMaxElement(0); }
-    public L1Character GetMinElement(int mode) { return getExtreme(mode, false); }
+    public CCreature GetMaxElement(int mode) { return getExtreme(mode, true); }
+    public CCreature GetMaxElement() { return GetMaxElement(0); }
+    public CCreature GetMinElement(int mode) { return getExtreme(mode, false); }
 
-    public L1Character GetClosest(L1Character origin) {
+    public CCreature GetClosest(CCreature origin) {
         final CYieldLock guard = lock;
         if (guard == null || size == 0) return null;
         guard.lock();
@@ -347,12 +347,12 @@ public final class HateInfoList {
             return selectClosest(origin, true);
         } finally { guard.unlock(); }
     }
-    private L1Character selectClosest(L1Character origin, boolean prune) {
+    private CCreature selectClosest(CCreature origin, boolean prune) {
         if (size == 0) return null;
-        L1Character result = null;
+        CCreature result = null;
         long best = Long.MAX_VALUE;
         final int mapId = origin.getMapId(), x = origin.getX(), y = origin.getY();
-        for (L1Character target : keys) {
+        for (CCreature target : keys) {
             if (target == null) continue;
             if (prune && (target.isDead() || target.getCurrentHp() <= 0)) {
                 purgeDead();
@@ -367,7 +367,7 @@ public final class HateInfoList {
     }
 
     // Cold ranking path: sort signed metric + slot index, not boxed Map.Entry objects.
-    public L1Character GetNthElement(int mode, int index, boolean ascending) {
+    public CCreature GetNthElement(int mode, int index, boolean ascending) {
         if ((mode != 0 && mode != 1) || index < 0 || size == 0) return null;
         final Snapshot snapshot;
         final CYieldLock guard = lock;
@@ -386,9 +386,9 @@ public final class HateInfoList {
         return snapshot.GetCreature(second(ranks[ascending ? nth : n - 1 - nth]));
     }
 
-    public int GetHateValue(L1Character cha) { return GetHateValue(cha, 0); }
+    public int GetHateValue(CCreature cha) { return GetHateValue(cha, 0); }
 
-    public int GetHateValue(L1Character cha, int mode) {
+    public int GetHateValue(CCreature cha, int mode) {
         final CYieldLock guard = lock;
         if (guard == null || size == 0) return 0;
         guard.lock();
@@ -400,7 +400,7 @@ public final class HateInfoList {
     }
 
     /** Absence must remain distinct from zero or negative hate. */
-    public boolean ContainsNonPositiveHate(L1Character creature) {
+    public boolean ContainsNonPositiveHate(CCreature creature) {
         final CYieldLock guard = lock;
         if (guard == null || size == 0) return false;
         guard.lock();
@@ -410,7 +410,7 @@ public final class HateInfoList {
             return keys[slot] != null && first(values[slot]) <= 0;
         } finally { guard.unlock(); }
     }
-    public void EnsureHateInfo(L1Character creature) {
+    public void EnsureHateInfo(CCreature creature) {
         if (creature == null) return;
         final CYieldLock guard = writeLock();
         guard.lock();
@@ -428,14 +428,14 @@ public final class HateInfoList {
             size++;
         } finally { guard.unlock(); }
     }
-    public void CopyCreaturesTo(ArrayList<L1Character> out) {
+    public void CopyCreaturesTo(ArrayList<CCreature> out) {
         out.clear();
         final CYieldLock guard = lock;
         if (guard == null || size == 0) return;
         guard.lock();
         try {
             out.ensureCapacity(size);
-            if (size != 0) for (L1Character key : keys) if (key != null) out.add(key);
+            if (size != 0) for (CCreature key : keys) if (key != null) out.add(key);
         } finally { guard.unlock(); }
     }
     public Snapshot CopySnapshot() {
@@ -453,7 +453,7 @@ public final class HateInfoList {
             while (keys[slot] == null) slot++;
             return new SingleSnapshot(keys[slot], values[slot]);
         }
-        L1Character[] actors = new L1Character[size];
+        CCreature[] actors = new CCreature[size];
         long[] pairs = new long[size];
         int n = 0;
         for (int i = 0; i < keys.length; i++) {
@@ -463,16 +463,16 @@ public final class HateInfoList {
     }
 
     public static sealed abstract class Snapshot {
-        private static final Snapshot EMPTY = new ArraySnapshot(new L1Character[0], new long[0]);
+        private static final Snapshot EMPTY = new ArraySnapshot(new CCreature[0], new long[0]);
 
         private Snapshot() {}
 
-        public static Snapshot Single(L1Character actor, int hate, int temp) {
+        public static Snapshot Single(CCreature actor, int hate, int temp) {
             return new SingleSnapshot(actor, pack(hate, temp));
         }
 
         public abstract int GetCount();
-        public abstract L1Character GetCreature(int index);
+        public abstract CCreature GetCreature(int index);
 
         /** A drop row may contain the retired player's coordinates and ID in place of the actor. */
         public Object GetDropActor(int index) { return GetCreature(index); }
@@ -484,17 +484,17 @@ public final class HateInfoList {
     }
 
     private static final class SingleSnapshot extends Snapshot {
-        private final L1Character actor;
+        private final CCreature actor;
         private final long pair;
 
-        private SingleSnapshot(L1Character actor, long pair) {
+        private SingleSnapshot(CCreature actor, long pair) {
             this.actor = actor;
             this.pair = pair;
         }
 
         @Override public int GetCount() { return 1; }
 
-        @Override public L1Character GetCreature(int index) {
+        @Override public CCreature GetCreature(int index) {
             checkIndex(index);
             return actor;
         }
@@ -512,16 +512,16 @@ public final class HateInfoList {
     }
 
     private static final class ArraySnapshot extends Snapshot {
-        private final L1Character[] actors;
+        private final CCreature[] actors;
         private final long[] pairs;
 
-        private ArraySnapshot(L1Character[] actors, long[] pairs) {
+        private ArraySnapshot(CCreature[] actors, long[] pairs) {
             this.actors = actors;
             this.pairs = pairs;
         }
 
         @Override public int GetCount() { return actors.length; }
-        @Override public L1Character GetCreature(int index) { return actors[index]; }
+        @Override public CCreature GetCreature(int index) { return actors[index]; }
         @Override long getPair(int index) { return pairs[index]; }
     }
 
@@ -535,8 +535,8 @@ public final class HateInfoList {
         }
 
         @Override public int GetCount() { return actors.length; }
-        @Override public L1Character GetCreature(int index) {
-            return actors[index] instanceof L1Character actor ? actor : null;
+        @Override public CCreature GetCreature(int index) {
+            return actors[index] instanceof CCreature actor ? actor : null;
         }
         @Override public Object GetDropActor(int index) { return actors[index]; }
         @Override long getPair(int index) { return pairs[index]; }

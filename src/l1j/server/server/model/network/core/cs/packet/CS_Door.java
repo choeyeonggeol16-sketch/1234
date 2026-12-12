@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.item.treasure.L1TreasureChest;
+import l1j.server.server.model.item.treasure.CTreasureChest;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.world.door.CDoor;
 
@@ -15,7 +15,7 @@ public final class CS_Door {
         final var target = CWorld.getInstance().findObject(objectId);
         if (target instanceof CDoor door) {
             door.DoDoorAction(player, x, y);
-        } else if (target instanceof L1TreasureChest chest && chest.getMap() == player.getMap()
+        } else if (target instanceof CTreasureChest chest && chest.getMap() == player.getMap()
                 && Math.abs((long) chest.getX() - player.getX()) <= 1
                 && Math.abs((long) chest.getY() - player.getY()) <= 1 && player.canSeeObject(chest)) {
             chest.open(player);

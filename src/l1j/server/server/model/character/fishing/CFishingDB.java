@@ -9,7 +9,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.shared.GameRandom;
 
 /** Existing L1 rod policies and reward distributions. */
@@ -215,7 +215,7 @@ public final class CFishingDB {
         return null;
     }
 
-    public static boolean hasCharge(L1ItemInstance item) {
+    public static boolean hasCharge(CItem item) {
         RodSpec spec = getRod(item.getItemId());
         return spec != null && (!spec.requiresCharge() || item.getChargeCount() > 0);
     }

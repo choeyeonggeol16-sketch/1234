@@ -5,7 +5,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.CParty;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.world.instance.CInstantZone;
@@ -23,7 +23,7 @@ public final class BossRaidSystem {
         return INSTANCE;
     }
 
-    public void startBossRaid(L1PcInstance pc) {
+    public void startBossRaid(User pc) {
         final CParty party = pc.getParty();
         if (party == null || !party.isLeader(pc)) return;
 

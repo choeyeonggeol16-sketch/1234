@@ -7,8 +7,8 @@ import java.util.logging.Logger;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.world.instance.dungeon.tower.DominanceDataLoader;
@@ -20,26 +20,26 @@ public final class CDominanceSpawn {
 
     private CDominanceSpawn() {}
 
-    static boolean HasLiveBoss(int npcId, L1Map map) {
+    static boolean HasLiveBoss(int npcId, CMap map) {
         synchronized (lock(npcId)) {
-            for (L1NpcInstance known : CWorld.getInstance().getNpcsByTemplateId(npcId)) {
+            for (CNPC known : CWorld.getInstance().getNpcsByTemplateId(npcId)) {
                 if (known.getMap() == map && !known.isDead() && !known.isDestroyed()) return true;
             }
             return false;
         }
     }
 
-    public static boolean IsConfiguredBoss(L1NpcInstance npc) {
+    public static boolean IsConfiguredBoss(CNPC npc) {
         return DominanceDataLoader.IsScheduledBoss(npc.getNpcId(), npc.getMapId());
     }
 
-    public static boolean EnterConfiguredOrRegular(L1NpcInstance npc) {
+    public static boolean EnterConfiguredOrRegular(CNPC npc) {
         if (IsConfiguredBoss(npc)) return EnterBoss(npc);
         CWorld.getInstance().storeAndEnterWorld(npc);
         return true;
     }
 
-    public static void Resurrect(L1NpcInstance npc, Runnable revive) {
+    public static void Resurrect(CNPC npc, Runnable revive) {
         synchronized (lock(npc.getNpcId())) {
             if (!HasLiveBoss(npc.getNpcId(), npc.getMap())) revive.run();
         }
@@ -47,7 +47,7 @@ public final class CDominanceSpawn {
 
     private static Object lock(int id) { return LOCKS[id & (LOCKS.length - 1)]; }
 
-    static boolean EnterBoss(L1NpcInstance npc) {
+    static boolean EnterBoss(CNPC npc) {
         final int id = npc.getNpcId();
         synchronized (lock(id)) {
             if (HasLiveBoss(id, npc.getMap())) return false;
@@ -59,7 +59,7 @@ public final class CDominanceSpawn {
         }
     }
 
-    static L1NpcInstance Publish(int npcId, int x, int y, L1Map map, int heading, int action, boolean boss) {
+    static CNPC Publish(int npcId, int x, int y, CMap map, int heading, int action, boolean boss) {
         final var npc = CObjectDB.CreateNPC(npcId);
         if (npc == null) throw new IllegalStateException("Missing Dominance NPC: " + npcId);
         final CWorld world = CWorld.getInstance();
@@ -101,7 +101,7 @@ public final class CDominanceSpawn {
                 CSharedBroadcast.sendRecipientBestEffort(visual, pc);
             }
             npc.refreshLight();
-            npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE);
+            npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
         } catch (RuntimeException failure) {
             LOG.log(Level.WARNING, "Dominance NPC appearance failed: " + npcId, failure);
         }

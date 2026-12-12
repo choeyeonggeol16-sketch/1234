@@ -2,8 +2,8 @@ package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
 
@@ -34,7 +34,7 @@ public class RaidBossCombo {
 		return _nameId;
 	}
 	
-	public void action(L1NpcInstance own, ArrayList<L1PcInstance> pcs){
+	public void action(CNPC own, ArrayList<User> pcs){
 		if(_combos == null)
 			return;
 		

@@ -6,9 +6,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -17,16 +17,16 @@ import l1j.server.server.model.world.CWorldWork;
 /** A field map keeps its return obligation even after its event registration retires. */
 final class CFieldReturn {
     private static final Logger LOG = Logger.getLogger(CFieldReturn.class.getName());
-    private static final ConcurrentHashMap<L1Map, CFieldReturn> PENDING = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<CMap, CFieldReturn> PENDING = new ConcurrentHashMap<>();
     private static volatile boolean stopped;
 
-    private final L1Map source;
+    private final CMap source;
     private final AtomicInteger inFlight = new AtomicInteger();
     private volatile long requests;
 
-    private CFieldReturn(L1Map source) { this.source = source; }
+    private CFieldReturn(CMap source) { this.source = source; }
 
-    static void Request(L1Map source) {
+    static void Request(CMap source) {
         if (source == null || stopped || fieldOpen(source)) return;
         final CFieldReturn closure = PENDING.compute(source, (map, existing) -> {
             if (stopped || fieldOpen(map)) return null;
@@ -40,7 +40,7 @@ final class CFieldReturn {
         }
     }
 
-    static void Reopen(L1Map map) {
+    static void Reopen(CMap map) {
         if (map != null) PENDING.remove(map);
     }
 
@@ -54,8 +54,8 @@ final class CFieldReturn {
         PENDING.clear();
     }
 
-    private static boolean fieldOpen(L1Map map) {
-        return L1WorldMap.getInstance().findMap(map.getId()) == map
+    private static boolean fieldOpen(CMap map) {
+        return CWorldMap.getInstance().findMap(map.getId()) == map
                 && CEventManager.getInstance().IsFieldOpen(map.getId());
     }
 
@@ -78,7 +78,7 @@ final class CFieldReturn {
         boolean remaining = false;
         try {
             if (!active()) return;
-            for (L1PcInstance pc : CWorld.getInstance().getVisiblePlayers(source)) {
+            for (User pc : CWorld.getInstance().getVisiblePlayers(source)) {
                 final CUserSocket session = pc.getNetConnection();
                 if (pc.getMap() == source && session != null && session.isCurrentCharacter(pc)) {
                     remaining = true;
@@ -95,7 +95,7 @@ final class CFieldReturn {
         }
     }
 
-    private void evacuate(L1PcInstance pc, CUserSocket session, int stamp, int movement) {
+    private void evacuate(User pc, CUserSocket session, int stamp, int movement) {
         inFlight.incrementAndGet();
         CIOThreadCallback.getInstance().completeSession(session, () -> {
             if (!active() || pc.getMap() != source || pc.getNetConnection() != session

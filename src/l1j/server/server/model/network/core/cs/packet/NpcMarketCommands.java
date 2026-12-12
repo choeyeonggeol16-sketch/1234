@@ -5,8 +5,8 @@ import java.util.List;
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
 import l1j.server.server.model.shop.ShopTable;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.core.sc.packet.SC_ClassShop;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
@@ -16,14 +16,14 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_ShopBuyList;
 import l1j.server.server.model.network.core.sc.packet.SC_ShopSellList;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.shop.L1AssessedItem;
+import l1j.server.server.model.shop.CAssessedItem;
 import l1j.server.server.model.shop.CBuySell;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_PERSONAL_SHOP_ITEM_LIST_NOTI;
 
 final class NpcMarketCommands {
     private NpcMarketCommands() {}
 
-	static boolean isNpcSellOnly(L1NpcInstance npc) {
+	static boolean isNpcSellOnly(CNPC npc) {
 		int npcId = npc.getNpcTemplate().get_npcId();
 		String npcName = npc.getNpcTemplate().get_name();
 		if (npcId == 70027 || "에덴상단".equals(npcName)) {
@@ -33,8 +33,8 @@ final class NpcMarketCommands {
 	}
 
     /** True stops the packet; ordinary shop listing keeps legacy fallthrough. */
-    static boolean buy(L1PcInstance pc, CWorldObject obj, int objid) {
-		int npcid = ((L1NpcInstance) obj).getNpcTemplate().get_npcId();
+    static boolean buy(User pc, CWorldObject obj, int objid) {
+		int npcid = ((CNPC) obj).getNpcTemplate().get_npcId();
 		if (npcid == 7320055) {
 			SC_SystemMessage.send(pc, "이 상점은 이용할 수 없습니다.");
 			return true;
@@ -44,10 +44,10 @@ final class NpcMarketCommands {
 			return true;
 		}
 		if(npcid == DogFightSettings.CASTER_NPC_ID){
-			DogFightHistory.getInstance().on_show_ticket_view(pc, (L1NpcInstance)obj);
+			DogFightHistory.getInstance().on_show_ticket_view(pc, (CNPC)obj);
 			return true;
 		}
-		L1NpcInstance npc = (L1NpcInstance) obj;
+		CNPC npc = (CNPC) obj;
 		if (isNpcSellOnly(npc)) {
 			return true;
 		}
@@ -85,9 +85,9 @@ final class NpcMarketCommands {
     }
 
 
-    static void sell(L1PcInstance pc, CWorldObject obj, int objid) {
+    static void sell(User pc, CWorldObject obj, int objid) {
         String htmlid = null;
-				int npcid = ((L1NpcInstance) obj).getNpcTemplate().get_npcId();
+				int npcid = ((CNPC) obj).getNpcTemplate().get_npcId();
 				if (npcid == 7320055) {
 					SC_SystemMessage.send(pc, "이 상점은 이용할 수 없습니다.");
 					return;
@@ -117,19 +117,19 @@ final class NpcMarketCommands {
 					}
 				} else {
 					if(npcid == DogFightSettings.CASTER_NPC_ID){
-						DogFightHistory.getInstance().on_show_sells_view(pc, (L1NpcInstance) obj);
+						DogFightHistory.getInstance().on_show_sells_view(pc, (CNPC) obj);
 						return;
 					}
 					
 					if (npcid == 70041 || npcid == 70042 || npcid == 70035) {
-						if (obj instanceof L1NpcInstance) {
-							L1NpcInstance npc = (L1NpcInstance) obj;
+						if (obj instanceof CNPC) {
+							CNPC npc = (CNPC) obj;
 							CBuySell shop = ShopTable.getInstance().get(npc.getNpcId());
 							if (shop == null) {
 								SC_NoSell.send(pc, npc);
 								return;
 							}
-							List<L1AssessedItem> assessedItems = shop.assessItems(pc.getInventory());
+							List<CAssessedItem> assessedItems = shop.assessItems(pc.getInventory());
 							if (assessedItems.isEmpty()) {
 								SC_NoSell.send(pc, npc);
 								return;

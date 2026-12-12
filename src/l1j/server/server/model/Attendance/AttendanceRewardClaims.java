@@ -4,8 +4,8 @@ import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceBonusType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceGroupType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.UserAttendanceDataExtend;
@@ -24,7 +24,7 @@ public final class AttendanceRewardClaims {
 
     private AttendanceRewardClaims() {}
 
-    public static void claim(L1PcInstance pc, int index, AttendanceGroupType type, boolean sendAck) {
+    public static void claim(User pc, int index, AttendanceGroupType type, boolean sendAck) {
         if (pc == null || type == null || index < 0) return;
         AttendanceScheduler.getInstance().settle(pc);
         final var data = pc.getAttendanceData();
@@ -44,7 +44,7 @@ public final class AttendanceRewardClaims {
             return;
         }
 
-        try (var tx = L1InventoryTransaction.begin(pc, CacheD.accountOrderKey(account))) {
+        try (var tx = CInventoryTransaction.begin(pc, CacheD.accountOrderKey(account))) {
             if (reward.get_bonuses().isEmpty()) {
                 pc.sendPackets(RETRY);
                 return;
@@ -74,7 +74,7 @@ public final class AttendanceRewardClaims {
         }
     }
 
-    private static void publish(L1PcInstance pc, SC_ATTENDANCE_USER_DATA_EXTEND data,
+    private static void publish(User pc, SC_ATTENDANCE_USER_DATA_EXTEND data,
                                 AttendanceGroupType type, int index) {
         synchronized (data) {
             if (pc.getAttendanceData() != data || !AttendanceLoadManager.accepts(data.generation())) return;

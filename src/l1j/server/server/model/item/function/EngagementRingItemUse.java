@@ -5,9 +5,9 @@ import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDur
 import static l1j.server.server.model.item.function.PotionEffects.useFruit;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1CastleLocation;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -18,15 +18,15 @@ final class EngagementRingItemUse {
     private EngagementRingItemUse() {}
 
     static ItemActionResult handleEngagementRing(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         {
-            L1PcInstance partner = null;
+            User partner = null;
             boolean partner_stat = false;
 
             int chargeCount = item.getChargeCount();
             if (pc.getPartnerId() != 0) {
-                partner = (L1PcInstance) CWorld.getInstance().findObject(pc.getPartnerId());
+                partner = (User) CWorld.getInstance().findObject(pc.getPartnerId());
                 if (chargeCount > 0) {
                     if (partner != null && partner.getPartnerId() != 0 && pc.getPartnerId() == partner.getId()
                             && partner.getPartnerId() == pc.getId()) {
@@ -42,7 +42,7 @@ final class EngagementRingItemUse {
             }
 
             if (partner_stat) {
-                boolean castle_area = L1CastleLocation.checkInAllWarArea(
+                boolean castle_area = CCastleLocation.checkInAllWarArea(
 
                         partner.getX(), partner.getY(), partner.getMapId());
                 if (castle_area == true || partner.isDead() || partner.getMapId() == 603

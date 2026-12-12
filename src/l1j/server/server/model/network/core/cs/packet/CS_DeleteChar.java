@@ -13,14 +13,14 @@ import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.storage.CUserDb;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.core.sc.packet.SC_CommonNews;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.storage.cached.CUser;
-import l1j.server.server.templates.L1CharName;
+import l1j.server.server.templates.CCharName;
 
 public final class CS_DeleteChar {
     private static final Logger LOG = Logger.getLogger(CS_DeleteChar.class.getName());
@@ -37,7 +37,7 @@ public final class CS_DeleteChar {
                 !client.isConnected() || client.getAccount() == null) return;
         final String account = client.getAccountName();
         if (account == null || account.isEmpty()) return;
-        final L1CharName known = CUserDb.getInstance().GetCharName(name);
+        final CCharName known = CUserDb.getInstance().GetCharName(name);
         if (known == null) {
             SC_CommonNews.send(client, "존재하지 않는 캐릭터 입니다.");
             return;
@@ -84,9 +84,9 @@ public final class CS_DeleteChar {
     }
 
     private static int performDelete(String account, String name) throws Exception {
-        final L1PcInstance pc = CUserDb.getInstance().GetUser(name);
+        final User pc = CUserDb.getInstance().GetUser(name);
         if (pc == null || !account.equals(pc.getAccountName())) return ERROR_MISSING;
-        if (CWorld.getInstance().findObject(pc.getId()) instanceof L1PcInstance) return ERROR_ONLINE;
+        if (CWorld.getInstance().findObject(pc.getId()) instanceof User) return ERROR_ONLINE;
         if (pc.getLevel() >= 1 && Config.DELETE_CHARACTER_AFTER_7DAYS) {
             int type = pc.getType();
             if (type < 32) {

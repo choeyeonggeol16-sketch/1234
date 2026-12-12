@@ -85,7 +85,7 @@ public final class CWorldAgitTimer {
     private void installHouses(HouseTable houses) {
         for (Deadline entry : taxes.valueCollection()) pending.remove(entry);
         taxes.clear();
-        for (L1House house : houses.getHouseTableList()) {
+        for (CHouse house : houses.getHouseTableList()) {
             replace(Kind.TAX, house.getHouseId(), house, house.isOnSale() ? null : house.getTaxDeadline());
         }
     }
@@ -93,21 +93,21 @@ public final class CWorldAgitTimer {
     private void installAuctions(AuctionBoardTable boards) {
         for (Deadline entry : auctions.valueCollection()) pending.remove(entry);
         auctions.clear();
-        for (L1AuctionBoard board : boards.getAuctionBoardTableList()) {
+        for (CAuctionBoardData board : boards.getAuctionBoardTableList()) {
             replace(Kind.AUCTION, board.getHouseId(), board, board.getDeadline());
         }
     }
 
     private synchronized void refreshHouse(int id) {
         if (!running) return;
-        final L1House house = HouseTable.getInstance().getHouseTable(id);
+        final CHouse house = HouseTable.getInstance().getHouseTable(id);
         replace(Kind.TAX, id, house, house == null || house.isOnSale() ? null : house.getTaxDeadline());
         arm();
     }
 
     private synchronized void refreshAuction(int id) {
         if (!running) return;
-        final L1AuctionBoard board = AuctionBoardTable.getInstance().getAuctionBoardTable(id);
+        final CAuctionBoardData board = AuctionBoardTable.getInstance().getAuctionBoardTable(id);
         replace(Kind.AUCTION, id, board, board == null ? null : board.getDeadline());
         arm();
     }
@@ -211,9 +211,9 @@ public final class CWorldAgitTimer {
             if (!running || entries(entry.kind()).get(entry.id()) != entry) return;
         }
         if (entry.kind() == Kind.AUCTION) {
-            L1AuctionTransaction.expire((L1AuctionBoard) entry.row(), entry.savedDeadline());
+            CAuctionTransaction.expire((CAuctionBoardData) entry.row(), entry.savedDeadline());
         } else {
-            L1AuctionTransaction.foreclose((L1House) entry.row(), entry.savedDeadline());
+            CAuctionTransaction.foreclose((CHouse) entry.row(), entry.savedDeadline());
         }
     }
 }

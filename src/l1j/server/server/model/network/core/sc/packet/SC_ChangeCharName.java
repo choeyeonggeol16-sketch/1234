@@ -6,7 +6,7 @@ import java.util.logging.Logger;
 import l1j.server.server.BadNamesList;
 import l1j.server.server.Opcodes;
 import l1j.server.server.storage.CUserDb;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -23,7 +23,7 @@ public final class SC_ChangeCharName {
 
 	private SC_ChangeCharName() { }
 
-	public static boolean sendStart(L1PcInstance pc) {
+	public static boolean sendStart(User pc) {
 		return pc != null && send(pc.getNetConnection(), 2, false);
 	}
 
@@ -56,7 +56,7 @@ public final class SC_ChangeCharName {
 		}
 	}
 
-    public static void requestChange(L1PcInstance pc, String sourceName, String destinationName) {
+    public static void requestChange(User pc, String sourceName, String destinationName) {
         final CUserSocket client = pc.getNetConnection();
         if (client == null) return;
         final Runnable failed = () -> {

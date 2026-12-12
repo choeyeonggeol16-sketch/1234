@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -56,7 +56,7 @@ public final class SC_UseArrowSkill {
 
 	public static boolean send(
 			CUserSocket client,
-			L1Character cha,
+			CCreature cha,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -98,7 +98,7 @@ public final class SC_UseArrowSkill {
 	}
 
 	public static boolean sendAndBroadcast(
-			L1PcInstance pc,
+			User pc,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -114,7 +114,7 @@ public final class SC_UseArrowSkill {
 	}
 
 	/** Send one projectile using the caller's captured attack geometry. */
-	public static boolean sendAndBroadcast(L1PcInstance pc,
+	public static boolean sendAndBroadcast(User pc,
 			int ox, int oy, int oh, int actId, int targetObj, int spellGfx,
 			int x, int y, boolean isHit) {
 		if (pc == null) return false;
@@ -132,7 +132,7 @@ public final class SC_UseArrowSkill {
 }
 
 	public static void broadcast(
-			L1Character cha,
+			CCreature cha,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -158,7 +158,7 @@ public final class SC_UseArrowSkill {
 }
 
 	public static void broadcast(
-			L1Character anchor,
+			CCreature anchor,
 			int attackerId,
 			int ox,
 			int oy,

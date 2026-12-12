@@ -2,9 +2,9 @@ package l1j.server.server.packets.Protocol.MainServer.Pledge.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.datatables.IncreaseEinhasadMap;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -20,11 +20,11 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
         35, 35, 35, 35, 35, 35, 35, 35, 35, 35, 35, 35
     };
 
-    public static double calcDecreaseCharacterEinhasad(L1PcInstance pc, double descrease) {
+    public static double calcDecreaseCharacterEinhasad(User pc, double descrease) {
         return calcDecreaseCharacterEinhasad(pc, descrease, pc.getAccount().getBlessOfAin());
     }
 
-    public static double calcDecreaseCharacterEinhasad(L1PcInstance pc, double descrease, int blessingBefore) {
+    public static double calcDecreaseCharacterEinhasad(User pc, double descrease, int blessingBefore) {
         double dec = Math.max(0.0, descrease);
         double effect = Math.max(0.0, Math.min(1.0, calcEinhasadEffectToDouble(pc)));
         if (effect > 0D) {
@@ -40,12 +40,12 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
         return Math.max(0.0, dec);
     }
 
-    public static double calcEinhasadEffectToDouble(L1PcInstance pc) {
+    public static double calcEinhasadEffectToDouble(User pc) {
         double effect = calcEinhasadEffect(pc);
         return effect <= 0 ? effect : effect * 0.01D;
     }
 
-    public static int calcEinhasadEffect(L1PcInstance pc) {
+    public static int calcEinhasadEffect(User pc) {
         int effect = 0;
         int level = pc.getLevel();
         if (level >= 80) {
@@ -103,14 +103,14 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
          .bool(5, _blessOfBloodPledge);
     }
 
-    public static void send(L1PcInstance pc) {
+    public static void send(User pc) {
         if (pc == null || pc.getAccount() == null || pc.isNoPlayerCK())
             return;
 
         int hasad = displayedGauge(pc.getAccount().getBlessOfAin());
 
         int ration = 0;
-        if (pc.hasSkillEffect(L1SkillId.DRAGON_TOPAZ))
+        if (pc.hasSkillEffect(CSkillId.DRAGON_TOPAZ))
             ration += 81;
         if (pc.PC방_버프)
             ration += 40;
@@ -123,7 +123,7 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
             case 1: ration += 100;             break;
         }
 
-        L1Clan c = pc.getClan();
+        CPledge c = pc.getClan();
         boolean bless = pc.getClanBuffMap() >= 0 && c != null && c.getEinhasadBlessBuff() != 0;
 
         SC_REST_EXP_INFO_NOTI.sendConstructed(pc, hasad, ration * 100, extra, calcEinhasadEffect(pc), bless);
@@ -136,7 +136,7 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
     }
 
     public static boolean sendFields(
-            L1PcInstance recipient, int _restGauge, int _defaultRation, int _extraExpRatio, int _reduceEfficiency,
+            User recipient, int _restGauge, int _defaultRation, int _extraExpRatio, int _reduceEfficiency,
             boolean _blessOfBloodPledge) {
         return sendFields(
                 recipient == null ? null : recipient.getNetConnection(), _restGauge, _defaultRation, _extraExpRatio,
@@ -186,7 +186,7 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
             boolean blessOfBloodPledge) { return sendCtor(protoRecipient, restGauge, defaultRation, extraExpRatio, reduceEfficiency, blessOfBloodPledge); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int restGauge, int defaultRation, int extraExpRatio, int reduceEfficiency,
+            User protoRecipient, int restGauge, int defaultRation, int extraExpRatio, int reduceEfficiency,
             boolean blessOfBloodPledge) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), restGauge, defaultRation, extraExpRatio, reduceEfficiency, blessOfBloodPledge); }
 
 }

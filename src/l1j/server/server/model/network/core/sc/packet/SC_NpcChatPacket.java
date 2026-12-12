@@ -3,9 +3,9 @@ package l1j.server.server.model.network.core.sc.packet;
 import java.util.List;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -13,7 +13,7 @@ import l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWir
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CIOBufferPool;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
 public final class SC_NpcChatPacket {
 
@@ -22,9 +22,9 @@ public final class SC_NpcChatPacket {
 
 	private SC_NpcChatPacket() {}
 
-    private static String formatNpcChat(L1NpcInstance npc, String chat, int type) {
+    private static String formatNpcChat(CNPC npc, String chat, int type) {
         if (npc == null || chat == null) return null;
-        final L1Npc template = npc.getNpcTemplate();
+        final CNPCClassConst template = npc.getNpcTemplate();
         final int id = template == null ? 0 : template.get_npcId();
         switch (type) {
         case 0:
@@ -42,7 +42,7 @@ public final class SC_NpcChatPacket {
 
 
     
-    private static boolean sendFormatted(L1PcInstance pc, int npcId, int color, String text) {
+    private static boolean sendFormatted(User pc, int npcId, int color, String text) {
         if (pc == null || text == null) return false;
         final CUserSocket connection = pc.getNetConnection();
         if (connection == null || !connection.isConnected() || !connection.isClientConnected()) return false;
@@ -64,24 +64,24 @@ public final class SC_NpcChatPacket {
         }
     }
 
-    public static boolean sendCharacter(L1PcInstance pc, L1Character cha, String chat) {
+    public static boolean sendCharacter(User pc, CCreature cha, String chat) {
         if (cha == null) return false;
         return sendFormatted(pc, cha.getId(), 0, chat == null ? "" : chat);
     }
 
-    public static void broadcastCharacter(L1Character source, L1Character cha, String chat) {
+    public static void broadcastCharacter(CCreature source, CCreature cha, String chat) {
         if (source == null || cha == null) return;
         final NativeWireWriter writer = nativeTextWriter(cha.getId(), 0, chat == null ? "" : chat);
         if (writer != null) CSharedBroadcast.sendWrittenRecipientsBestEffort(
                 CWorld.getInstance().getVisiblePlayer(source), writer);
     }
 
-    public static void broadcastNpcFast(L1Character source, L1NpcInstance npc, String chat, int type) {
+    public static void broadcastNpcFast(CCreature source, CNPC npc, String chat, int type) {
         if (source == null) return;
         final NativeWireWriter writer = nativeNpcWriter(npc, chat, type);
         if (writer == null) return;
         final CWorld world = CWorld.getInstance();
-        final List<L1PcInstance> visible = world.borrowVisiblePlayerFast(source);
+        final List<User> visible = world.borrowVisiblePlayerFast(source);
         try {
             CSharedBroadcast.sendWrittenRecipientsBestEffort(visible, writer);
         } finally {
@@ -93,7 +93,7 @@ public final class SC_NpcChatPacket {
     /** Preformat an NPC's message once for identical multi-recipient dialogue.
      * Reuses precisely the normal sendNpc() formatter, object ID and color.
      */
-    public static NativeWireWriter nativeNpcWriter(L1NpcInstance npc, String chat, int type) {
+    public static NativeWireWriter nativeNpcWriter(CNPC npc, String chat, int type) {
         final String formatted = formatNpcChat(npc, chat, type);
         return formatted == null ? null
                 : nativeTextWriter(npc.getId(), type == 4 ? NPC_CHAT_NOMAL_4 : type, formatted);
@@ -117,20 +117,20 @@ public final class SC_NpcChatPacket {
     }
 
 
-    public static boolean sendNpc(L1PcInstance pc, L1NpcInstance npc, String chat, int type) {
+    public static boolean sendNpc(User pc, CNPC npc, String chat, int type) {
         if (npc == null) return false;
         return sendFormatted(pc, npc.getId(), type == 4 ? NPC_CHAT_NOMAL_4 : type,
                 formatNpcChat(npc, chat, type));
     }
 
-    public static void broadcastNpc(L1Character source, L1NpcInstance npc, String chat, int type) {
+    public static void broadcastNpc(CCreature source, CNPC npc, String chat, int type) {
         if (source == null) return;
         final NativeWireWriter writer = nativeNpcWriter(npc, chat, type);
         if (writer != null) CSharedBroadcast.sendWrittenRecipientsBestEffort(
                 CWorld.getInstance().getVisiblePlayer(source), writer);
     }
 
-    public static void broadcastNpcWide(L1Character source, L1NpcInstance npc, String chat, int type) {
+    public static void broadcastNpcWide(CCreature source, CNPC npc, String chat, int type) {
         if (source == null) return;
         final NativeWireWriter writer = nativeNpcWriter(npc, chat, type);
         if (writer != null) CSharedBroadcast.sendWrittenRecipientsBestEffort(

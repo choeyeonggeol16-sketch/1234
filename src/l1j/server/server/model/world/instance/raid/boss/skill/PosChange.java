@@ -2,8 +2,8 @@ package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.shared.GameRandom;
 /** 유저들의 위치를 바꾼다. **/
@@ -14,14 +14,14 @@ public class PosChange extends TargetedRaidBossSkill{
     }
 
     @Override
-    public void action(L1NpcInstance own, ArrayList<L1PcInstance> pcs) {
+    public void action(CNPC own, ArrayList<User> pcs) {
         if(own == null || pcs == null || pcs.size() <= 0 || own.isParalyzed())
             return;
 
         if(!own.tryBeginCast())
             return;
 
-        L1PcInstance 	pc		= null;
+        User 	pc		= null;
         int 			size 	= pcs.size();
         try{
             own.setParalyzed(true);
@@ -52,7 +52,7 @@ public class PosChange extends TargetedRaidBossSkill{
     }
 
     @Override
-    protected void processAction(L1NpcInstance own, L1PcInstance pc){
+    protected void processAction(CNPC own, User pc){
         // [TEST] S_OnlyEffect 임시 주석 처리
         /*if(_effectId > 0){
             S_OnlyEffect oe = new S_OnlyEffect(pc.getId(), _effectId);

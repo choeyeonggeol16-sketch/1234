@@ -3,13 +3,13 @@ package l1j.server.server.model.character.combat.arena.games;
 import java.util.HashMap;
 
 import l1j.server.server.model.world.instance.CInstanceWork;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.combat.arena.CombatInformation;
 import l1j.server.server.model.character.combat.arena.CombatObserver;
 import l1j.server.server.model.character.combat.statistics.shared.UserKda;
 import l1j.server.server.model.item.reward.AbstractReward;
-import l1j.server.server.model.world.instance.shared.GameL1TowerInstance;
+import l1j.server.server.model.world.instance.shared.CInstanceTower;
 import l1j.server.server.shared.EStatus;
 import l1j.server.server.shared.builder.TowerBuilder;
 import l1j.server.server.shared.listener.DamageListener;
@@ -28,7 +28,7 @@ public class BattleTowerObserver extends CombatObserver{
 		return new BattleTowerObserver();
 	}
 	
-	protected GameL1TowerInstance[] _towers;
+	protected CInstanceTower[] _towers;
 	protected BattleTowerObserver(){
 		super();
 	}
@@ -44,7 +44,7 @@ public class BattleTowerObserver extends CombatObserver{
 	protected void is_live_and_quit(int team_id){
 		try{
 			_lock.lock();
-			GameL1TowerInstance tower = _towers[team_id];
+			CInstanceTower tower = _towers[team_id];
 			boolean is_live = is_live_team(team_id);
 			if((tower == null || tower.isDead() || !is_live) && !is_disposing()){
 				set_status(EStatus.DISPOSING);
@@ -62,7 +62,7 @@ public class BattleTowerObserver extends CombatObserver{
 		}
 	}
 	
-	public void on_kill(L1PcInstance attacker, L1PcInstance receiver){
+	public void on_kill(User attacker, User receiver){
 		if(attacker == null || !attacker.is_combat_field() || receiver == null || !receiver.is_combat_field())
 			return;
 		
@@ -72,7 +72,7 @@ public class BattleTowerObserver extends CombatObserver{
 			deather_team_id = recordKillLocked(attacker, receiver);
 			if (deather_team_id < 0) return;
 			
-			GameL1TowerInstance tower = _towers[deather_team_id];
+			CInstanceTower tower = _towers[deather_team_id];
 			if(tower == null || tower.isDead())
 				return;
 			
@@ -87,20 +87,20 @@ public class BattleTowerObserver extends CombatObserver{
 		dispose_tower();
 		BattleTowerInformation t_info = (BattleTowerInformation)_combat_info;
 		HashMap<Integer, TowerBuilder> builders = t_info.get_t_builders();
-		_towers = new GameL1TowerInstance[builders.size()];
+		_towers = new CInstanceTower[builders.size()];
 		for(Integer team_id : builders.keySet()){
 			TowerBuilder builder = builders.get(team_id);
-			GameL1TowerInstance tower = builder.set_map_id(_copyMapId).build();
+			CInstanceTower tower = builder.set_map_id(_copyMapId).build();
 			_towers[team_id] = tower;
 			
-			tower.add_damage_listeners(new DamageListener<GameL1TowerInstance>(){
+			tower.add_damage_listeners(new DamageListener<CInstanceTower>(){
 				@Override
-				public boolean is_filter(L1Character attacker, GameL1TowerInstance receiver, int damage) {
+				public boolean is_filter(CCreature attacker, CInstanceTower receiver, int damage) {
 					UserKda attacker_kda = _user_kda_dictionary.get(attacker.getId());
 					return attacker_kda != null && attacker_kda.get_team_id() != team_id;
 				}
 				@Override
-				public Object on_damage(L1Character attacker, GameL1TowerInstance receiver, int damage) {
+				public Object on_damage(CCreature attacker, CInstanceTower receiver, int damage) {
 					UserKda attacker_kda = _user_kda_dictionary.get(attacker.getId());
 					
 					int rate_to_damage = (int) (damage * TOWER_DAMAGE_RATE);
@@ -114,7 +114,7 @@ public class BattleTowerObserver extends CombatObserver{
 					return BattleTowerObserver.this;
 				}
 				@Override
-				public Object on_daed(L1Character attacker, GameL1TowerInstance deather) {
+				public Object on_daed(CCreature attacker, CInstanceTower deather) {
 					UserKda attacker_kda = _user_kda_dictionary.get(attacker.getId());
 					attacker_kda.add_kill(TOWER_KILL_POINT);
 					is_live_and_quit(team_id);
@@ -129,7 +129,7 @@ public class BattleTowerObserver extends CombatObserver{
 		if(_towers != null){
 			int size = _towers.length;
 			for(int i=size - 1; i>=0; --i){
-				GameL1TowerInstance tower = _towers[i];
+				CInstanceTower tower = _towers[i];
 				if(tower != null){
 					tower.deleteMe();
 					_towers[i] = null;

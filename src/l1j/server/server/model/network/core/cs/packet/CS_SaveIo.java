@@ -4,7 +4,7 @@ import java.sql.SQLException;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.CharacterConfigTable;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.storage.CacheD;
 
@@ -27,7 +27,7 @@ public final class CS_SaveIo {
             return;
         }
 
-        final L1PcInstance pc =
+        final User pc =
                 client.getActiveChar();
 
         if (pc == null) {

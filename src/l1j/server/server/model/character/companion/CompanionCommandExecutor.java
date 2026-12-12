@@ -3,8 +3,8 @@ package l1j.server.server.model.character.companion;
 import java.util.ArrayList;
 
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.companion.basic.buff.CompanionBuffInfo;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
@@ -72,13 +72,13 @@ public class CompanionCommandExecutor implements Command{
 		}
 	}
 	
-	private L1CompanionInstance find_companion(CommandArgs args, String name) throws CommandArgsIndexException{
-		L1PcInstance pc = CWorld.getInstance().getPlayer(name);
+	private CCompanion find_companion(CommandArgs args, String name) throws CommandArgsIndexException{
+		User pc = CWorld.getInstance().getPlayer(name);
 		if(pc == null){
 			args.notify(String.format("%s님을 찾을 수 없습니다.", name));
 			return null;
 		}
-		L1CompanionInstance companion = pc.get_companion();
+		CCompanion companion = pc.get_companion();
 		if(companion == null){
 			args.notify(String.format("%s님이 펫을 소환하고 있지 않습니다.", name));
 			return null;
@@ -94,7 +94,7 @@ public class CompanionCommandExecutor implements Command{
 				args.notify(String.format("레벨 범위가 벗어났습니다. 1~%d", CompanionSettings.COMPANION_MAX_LEVEL));
 				return;
 			}
-			L1CompanionInstance companion = find_companion(args, name);
+			CCompanion companion = find_companion(args, name);
 			if(companion == null)
 				return;
 			
@@ -110,7 +110,7 @@ public class CompanionCommandExecutor implements Command{
 		try{
 			String name = args.nextString();
 			int count = args.nextInt();
-			L1CompanionInstance companion = find_companion(args, name);
+			CCompanion companion = find_companion(args, name);
 			if(companion == null)
 				return;
 			
@@ -126,7 +126,7 @@ public class CompanionCommandExecutor implements Command{
 	private void do_oblivion(CommandArgs args){
 		try{
 			String name = args.nextString();
-			L1CompanionInstance companion = find_companion(args, name);
+			CCompanion companion = find_companion(args, name);
 			if(companion == null)
 				return;
 			
@@ -143,7 +143,7 @@ public class CompanionCommandExecutor implements Command{
 	private void do_stats_initialized(CommandArgs args){
 		try{
 			String name = args.nextString();
-			L1CompanionInstance companion = find_companion(args, name);
+			CCompanion companion = find_companion(args, name);
 			if(companion == null)
 				return;
 			
@@ -157,7 +157,7 @@ public class CompanionCommandExecutor implements Command{
 	private void do_restore_exp(CommandArgs args){
 		try{
 			String name = args.nextString();
-			L1CompanionInstance companion = find_companion(args, name);
+			CCompanion companion = find_companion(args, name);
 			if(companion == null)
 				return;
 			
@@ -169,7 +169,7 @@ public class CompanionCommandExecutor implements Command{
 	}
 	
 	private void do_traning_initialized(CommandArgs args){
-		final L1PcInstance caller = args.getOwner();
+		final User caller = args.getOwner();
 		final int session = caller == null ? 0 : caller.getSessionStamp();
 		CompanionRegenerator.getInstance().do_traning_initialized(success -> {
 			if (caller != null && !caller.isLogoutStarted() && caller.getSessionStamp() == session) {
@@ -182,7 +182,7 @@ public class CompanionCommandExecutor implements Command{
 	private void do_enchant_skill(CommandArgs args){
 		try{
 			String name = args.nextString();
-			L1CompanionInstance companion = find_companion(args, name);
+			CCompanion companion = find_companion(args, name);
 			if(companion == null)
 				return;
 			
@@ -227,7 +227,7 @@ public class CompanionCommandExecutor implements Command{
 			}
 			case 5:{
 				CompanionSkillInfo.do_load();
-				for(L1CompanionInstance companion : CWorld.getInstance().getAllCompanions()){
+				for(CCompanion companion : CWorld.getInstance().getAllCompanions()){
 					if(companion == null)
 						continue;
 					
@@ -249,7 +249,7 @@ public class CompanionCommandExecutor implements Command{
 			}
 			case 8:{
 				CompanionStatEffect.do_load();
-				for(L1CompanionInstance companion : CWorld.getInstance().getAllCompanions()){
+				for(CCompanion companion : CWorld.getInstance().getAllCompanions()){
 					if(companion == null)
 						continue;
 					

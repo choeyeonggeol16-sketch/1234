@@ -1,13 +1,13 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -18,14 +18,14 @@ final class AdenaCurrencyConversionReceipt {
     private AdenaCurrencyConversionReceipt() {}
     private static final Logger LOG = Logger.getLogger("l1j.server.server.model.item.function.EconomyRewardItems");
 
-    public static void convertAdena(L1PcInstance pc, L1ItemInstance bank) {
+    public static void convertAdena(User pc, CItem bank) {
         if (pc == null || bank == null
                 || pc.getInventory().GetByServerID(bank.getId()) != bank) return;
         final int id = bank.getItemId();
         if (id != 400253 && id != 875640445) return;
         final int cost = id == 400253 ? 100_000_000 : 10_000_000;
         final int reward = id == 400253 ? 400254 : 600254;
-        final L1ItemInstance adena = pc.getInventory().GetFirstItemByClassID(L1ItemId.ADENA);
+        final CItem adena = pc.getInventory().GetFirstItemByClassID(CItemId.ADENA);
         if (adena == null || adena.getCount() < cost
                 || pc.getInventory().GetByServerID(adena.getId()) != adena) {
             SC_SystemMessage.send(pc, id == 400253
@@ -38,7 +38,7 @@ final class AdenaCurrencyConversionReceipt {
             SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "봉인된 아데나로는 수표전환이 불가합니다.");
             return;
         }
-        try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc,
+        try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(adena, cost)) return;
             if (tx.grant(reward, 1) == null) {

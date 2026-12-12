@@ -13,11 +13,11 @@ import l1j.server.server.utils.CommonUtil;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 import static l1j.server.server.model.item.function.EnchantBoxRollTables.*;
@@ -26,7 +26,7 @@ import static l1j.server.server.model.item.function.ClassGiftBundleTable.*;
 final class RandomEnchantBoxTransactions {
     private RandomEnchantBoxTransactions() {}
 
-    static void useRandomEnchantBox(L1PcInstance pc, L1ItemInstance box) {
+    static void useRandomEnchantBox(User pc, CItem box) {
         if (pc == null || box == null || pc.getInventory().GetByServerID(box.getId()) != box) return;
         final int[] rewards;
         final int[] enchants;
@@ -47,23 +47,23 @@ final class RandomEnchantBoxTransactions {
         default:
             return;
         }
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, box.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, box.getId())) {
             if (!tx.debit(box, 1)) return;
             final int itemId = rewards[GameRandom.nextInt(rewards.length)];
             final int enchant = enchants[GameRandom.nextInt(enchants.length)];
-            final L1Item template = CObjectDB.LoadItem().getTemplate(itemId);
+            final CItemConstInfo template = CObjectDB.LoadItem().getTemplate(itemId);
             if (template == null) {
                 SC_SystemMessage.send(pc, "상자 보상 아이템 설정을 확인해 주세요.");
                 return;
             }
             // Build the reward with its enchant before granting, so a stack
             // merge cannot be performed using a different enchant level.
-            final L1ItemInstance rewardImage = new L1ItemInstance(template, 1);
+            final CItem rewardImage = new CItem(template, 1);
             rewardImage.setId(IdFactory.getInstance().nextId());
             rewardImage.setBless(template.getBless());
             rewardImage.setIdentified(true);
             rewardImage.setEnchantLevel(enchant);
-            final L1ItemInstance reward = tx.grant(rewardImage);
+            final CItem reward = tx.grant(rewardImage);
             if (reward == null) {
                 SC_SystemMessage.send(pc, "보상을 소지할 수 없습니다.");
                 return;

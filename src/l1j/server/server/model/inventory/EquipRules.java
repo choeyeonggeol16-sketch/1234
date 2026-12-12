@@ -3,11 +3,11 @@ package l1j.server.server.model.inventory;
 import l1j.server.server.model.character.transform.CTransform;
 import java.util.List;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.ItemCondition;
 import l1j.server.server.model.quest.CQuestSystem;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 public final class EquipRules {
 
@@ -15,14 +15,14 @@ public final class EquipRules {
 
 
     /** Shared class eligibility gate for item use and preset equipment. */
-    public static boolean canUseByClass(L1PcInstance pc, L1Item item) {
+    public static boolean canUseByClass(User pc, CItemConstInfo item) {
         return ItemCondition.canEquipByClass(pc, item);
     }
 
     // =========================
     // ARMOR RULES
     // =========================
-    public static EquipResult canEquipArmor(L1PcInstance pc, CUserInventory inv, L1ItemInstance armor) {
+    public static EquipResult canEquipArmor(User pc, CUserInventory inv, CItem armor) {
         if (pc == null || inv == null || armor == null || armor.getItem() == null)
             return EquipResult.fail(null);
         final CUserEquipment slot = pc.getEquipment();
@@ -33,18 +33,18 @@ public final class EquipRules {
     /** Preflight against the full future equipment set, not the current set.
      * Called before a preset unequips a single piece of gear.
      */
-    public static boolean canEquipPreset(L1PcInstance pc, CUserInventory inv,
-            L1ItemInstance[] planned, int count) {
+    public static boolean canEquipPreset(User pc, CUserInventory inv,
+            CItem[] planned, int count) {
         if (pc == null || inv == null || planned == null || count < 0 || count > planned.length)
             return false;
         int weapons = 0;
-        L1ItemInstance primary = null, secondary = null;
+        CItem primary = null, secondary = null;
         boolean shield = false, guarder = false;
         final int sprite = pc.getCurrentSpriteId();
         for (int i = 0; i < count; i++) {
-            final L1ItemInstance item = planned[i];
+            final CItem item = planned[i];
             if (item == null) return false;
-            final L1Item template = item.getItem();
+            final CItemConstInfo template = item.getItem();
             if (!canUseByClass(pc, template)) return false;
             // The preset preflight has always ignored nonpositive bounds.
             if (ItemCondition.levelRejection(pc.getLevel(), Math.max(0, template.getMinLevel()),
@@ -75,10 +75,10 @@ public final class EquipRules {
         return true;
     }
 
-    private static EquipResult checkArmor(L1PcInstance pc, CUserInventory inv,
-            L1ItemInstance armor, List<L1ItemInstance> worn,
-            L1ItemInstance[] planned, int plannedCount,
-            int weaponCount, L1ItemInstance primaryWeapon) {
+    private static EquipResult checkArmor(User pc, CUserInventory inv,
+            CItem armor, List<CItem> worn,
+            CItem[] planned, int plannedCount,
+            int weaponCount, CItem primaryWeapon) {
         final int type = armor.getItem().getType();
         final EquipmentTraits traits = EquipmentTraits.forItem(armor.getItemId());
         if (traits.has(EquipmentTraits.Flag.EXCLUSIVE_ABILITY)) {
@@ -88,7 +88,7 @@ public final class EquipRules {
                     return EquipResult.fail(EquipFail.text("이미 착용중인 아이템입니다."));
             } else {
                 for (int i = 0; i < plannedCount; i++) {
-                    final L1ItemInstance other = planned[i];
+                    final CItem other = planned[i];
                     if (other != armor && EquipmentTraits.forItem(other.getItemId()).ability() == ability)
                         return EquipResult.fail(EquipFail.text("이미 착용중인 아이템입니다."));
                 }
@@ -102,7 +102,7 @@ public final class EquipRules {
         boolean sameEarringName = false, shield = false, guarder = false;
         final int limit = planned != null ? plannedCount : worn.size();
         for (int i = 0; i < limit; i++) {
-            final L1ItemInstance other = planned != null ? planned[i] : worn.get(i);
+            final CItem other = planned != null ? planned[i] : worn.get(i);
             if (other == null || other == armor || other.getItem() == null
                     || (planned == null && !other.isEquipped())) continue;
             if (other.getItem().getType2() != 2) continue;
@@ -151,7 +151,7 @@ public final class EquipRules {
     // =========================
     // WEAPON RULES
     // =========================
-    public static EquipResult canEquipWeaponBasic(L1PcInstance pc, CUserInventory inv, L1ItemInstance weapon) {
+    public static EquipResult canEquipWeaponBasic(User pc, CUserInventory inv, CItem weapon) {
         if (pc == null || inv == null || weapon == null || weapon.getItem() == null) return EquipResult.fail(null);
 
         if (!CTransform.CanUseItem(pc.getCurrentSpriteId(), weapon.getItem())) {
@@ -167,7 +167,7 @@ public final class EquipRules {
     }
 
     // 슬레이어 + 한손도끼 조건일 때 “2번째 무기” 가능 여부
-    public static EquipResult canEquipAsSecondWeaponSlayer(L1PcInstance pc, CUserInventory inv, L1ItemInstance current, L1ItemInstance next) {
+    public static EquipResult canEquipAsSecondWeaponSlayer(User pc, CUserInventory inv, CItem current, CItem next) {
         if (pc == null || inv == null || current == null || next == null) return EquipResult.fail(null);
 
         final CUserEquipment slot = pc.getEquipment();

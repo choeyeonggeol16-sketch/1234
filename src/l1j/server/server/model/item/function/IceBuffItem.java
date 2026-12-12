@@ -3,10 +3,10 @@ import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 
 import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 
@@ -15,7 +15,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
  * 빙수 / 통합버프 아이템 처리.
  * 별도 Controller 없음.
  * 별도 1초 카운트 없음.
- * 기존 L1SkillTimer -> L1SkillStop 종료처리 사용.
+ * 기존 L1SkillTimer -> CSkillStop 종료처리 사용.
  */
 public final class IceBuffItem {
 
@@ -33,7 +33,7 @@ public final class IceBuffItem {
 	/**
 	 * @return 해당 클래스에서 처리한 아이템이면 true
 	 */
-	public static boolean use(L1PcInstance pc, L1ItemInstance item) {
+	public static boolean use(User pc, CItem item) {
 		if (pc == null || item == null) {
 			return false;
 		}
@@ -101,8 +101,8 @@ private static final int[] ALL_BUFF_SKILLS = {
 
 	
 	static void useAllBuff(
-			L1PcInstance pc,
-			L1ItemInstance item) {
+			User pc,
+			CItem item) {
 
 		if (pc.getWeapon() == null) {
 			pc.sendPackets("무기를 착용하고 사용 가능 합니다.");
@@ -114,7 +114,7 @@ private static final int[] ALL_BUFF_SKILLS = {
 		clearIceBuff(pc);
 		clearCashScrollBuff(pc);
 
-		removeEffect(pc, L1SkillId.God_buff);
+		removeEffect(pc, CSkillId.God_buff);
 
 		final int targetId = pc.getId();
 		final int targetX = pc.getX();
@@ -124,7 +124,7 @@ private static final int[] ALL_BUFF_SKILLS = {
 
 		try {
 			for (int i = 0; i < ALL_BUFF_SKILLS.length; i++) {
-				L1SkillUse.cast(
+				CSkillUse.cast(
 						pc,
 						ALL_BUFF_SKILLS[i],
 						targetId,
@@ -132,7 +132,7 @@ private static final int[] ALL_BUFF_SKILLS = {
 						targetY,
 						null,
 						0,
-						L1SkillUse.TYPE_GMBUFF);
+						CSkillUse.TYPE_GMBUFF);
 			}
 
 			final int iceSkillId;
@@ -141,39 +141,39 @@ private static final int[] ALL_BUFF_SKILLS = {
 
 				applyDexIce(pc, ALL_TIME_MS);
 
-				pc.applySkillModifierFromOwner(L1SkillId.STATUS_CASHSCROLL5, 0);
+				pc.applySkillModifierFromOwner(CSkillId.STATUS_CASHSCROLL5, 0);
 
 				pc.setSkillEffect(
-						L1SkillId.STATUS_CASHSCROLL5,
+						CSkillId.STATUS_CASHSCROLL5,
 						ALL_TIME_MS);
 
-				iceSkillId = L1SkillId.민첩빙수;
+				iceSkillId = CSkillId.민첩빙수;
 
 			} else if (pc.isWizard()) {
 
 				applyIntIce(pc, ALL_TIME_MS);
 
-				pc.applySkillModifierFromOwner(L1SkillId.STATUS_CASHSCROLL4, 0);
+				pc.applySkillModifierFromOwner(CSkillId.STATUS_CASHSCROLL4, 0);
 
 				pc.setSkillEffect(
-						L1SkillId.STATUS_CASHSCROLL4,
+						CSkillId.STATUS_CASHSCROLL4,
 						ALL_TIME_MS);
 
 				SC_SPMR.send(pc);
 
-				iceSkillId = L1SkillId.지식빙수;
+				iceSkillId = CSkillId.지식빙수;
 
 			} else {
 
 				applyStrIce(pc, ALL_TIME_MS);
 
-				pc.applySkillModifierFromOwner(L1SkillId.STATUS_CASHSCROLL6, 0);
+				pc.applySkillModifierFromOwner(CSkillId.STATUS_CASHSCROLL6, 0);
 
 				pc.setSkillEffect(
-						L1SkillId.STATUS_CASHSCROLL6,
+						CSkillId.STATUS_CASHSCROLL6,
 						ALL_TIME_MS);
 
-				iceSkillId = L1SkillId.완력빙수;
+				iceSkillId = CSkillId.완력빙수;
 			}
 
 			final long ss = SC_SkillSound.pack(
@@ -188,7 +188,7 @@ private static final int[] ALL_BUFF_SKILLS = {
 			 */
 			final int weaponSkill = bowWeapon ? 149 : 48;
 
-			L1SkillUse.cast(
+			CSkillUse.cast(
 					pc,
 					weaponSkill,
 					targetId,
@@ -196,7 +196,7 @@ private static final int[] ALL_BUFF_SKILLS = {
 					targetY,
 					null,
 					0,
-					L1SkillUse.TYPE_GMBUFF);
+					CSkillUse.TYPE_GMBUFF);
 
 			pc.curePoison();
 
@@ -213,8 +213,8 @@ private static final int[] ALL_BUFF_SKILLS = {
 private static final int ICE_TIME_MS = 600 * 1000;
 
 	static void useStrIce(
-			L1PcInstance pc,
-			L1ItemInstance item) {
+			User pc,
+			CItem item) {
 
 		ItemReceiptOperations.UseDurableConsume(pc, item, () -> {
 			clearIceBuff(pc);
@@ -225,8 +225,8 @@ private static final int ICE_TIME_MS = 600 * 1000;
 
 
 	static void useDexIce(
-			L1PcInstance pc,
-			L1ItemInstance item) {
+			User pc,
+			CItem item) {
 
 		ItemReceiptOperations.UseDurableConsume(pc, item, () -> {
 			clearIceBuff(pc);
@@ -237,8 +237,8 @@ private static final int ICE_TIME_MS = 600 * 1000;
 
 
 	static void useIntIce(
-			L1PcInstance pc,
-			L1ItemInstance item) {
+			User pc,
+			CItem item) {
 
 		ItemReceiptOperations.UseDurableConsume(pc, item, () -> {
 			clearIceBuff(pc);
@@ -251,13 +251,13 @@ private static final int ICE_TIME_MS = 600 * 1000;
 
 
 static void applyStrIce(
-			L1PcInstance pc,
+			User pc,
 			int timeMillis) {
 
-		pc.applySkillModifierFromOwner(L1SkillId.완력빙수, 0);
+		pc.applySkillModifierFromOwner(CSkillId.완력빙수, 0);
 
 		pc.setSkillEffect(
-				L1SkillId.완력빙수,
+				CSkillId.완력빙수,
 				timeMillis);
 
 		SC_OwnCharStatus.send(pc);
@@ -273,13 +273,13 @@ static void applyStrIce(
 
 
 	static void applyDexIce(
-			L1PcInstance pc,
+			User pc,
 			int timeMillis) {
 
-		pc.applySkillModifierFromOwner(L1SkillId.민첩빙수, 0);
+		pc.applySkillModifierFromOwner(CSkillId.민첩빙수, 0);
 
 		pc.setSkillEffect(
-				L1SkillId.민첩빙수,
+				CSkillId.민첩빙수,
 				timeMillis);
 
 		SC_OwnCharStatus.send(pc);
@@ -297,13 +297,13 @@ static void applyStrIce(
 
 
 	static void applyIntIce(
-			L1PcInstance pc,
+			User pc,
 			int timeMillis) {
 
-		pc.applySkillModifierFromOwner(L1SkillId.지식빙수, 2);
+		pc.applySkillModifierFromOwner(CSkillId.지식빙수, 2);
 
 		pc.setSkillEffect(
-				L1SkillId.지식빙수,
+				CSkillId.지식빙수,
 				timeMillis);
 
 		SC_SPMR.send(pc);
@@ -322,55 +322,55 @@ static void applyStrIce(
 
 
 	static void clearIceBuff(
-			L1PcInstance pc) {
+			User pc) {
 
 		removeEffect(
 				pc,
-				L1SkillId.완력빙수);
+				CSkillId.완력빙수);
 
 		removeEffect(
 				pc,
-				L1SkillId.민첩빙수);
+				CSkillId.민첩빙수);
 
 		removeEffect(
 				pc,
-				L1SkillId.지식빙수);
+				CSkillId.지식빙수);
 	}
 
 
 
 	static void clearCashScrollBuff(
-			L1PcInstance pc) {
+			User pc) {
 
 		removeEffect(
 				pc,
-				L1SkillId.STATUS_CASHSCROLL);
+				CSkillId.STATUS_CASHSCROLL);
 
 		removeEffect(
 				pc,
-				L1SkillId.STATUS_CASHSCROLL2);
+				CSkillId.STATUS_CASHSCROLL2);
 
 		removeEffect(
 				pc,
-				L1SkillId.STATUS_CASHSCROLL3);
+				CSkillId.STATUS_CASHSCROLL3);
 
 		removeEffect(
 				pc,
-				L1SkillId.STATUS_CASHSCROLL4);
+				CSkillId.STATUS_CASHSCROLL4);
 
 		removeEffect(
 				pc,
-				L1SkillId.STATUS_CASHSCROLL5);
+				CSkillId.STATUS_CASHSCROLL5);
 
 		removeEffect(
 				pc,
-				L1SkillId.STATUS_CASHSCROLL6);
+				CSkillId.STATUS_CASHSCROLL6);
 	}
 
 
 
 	static void removeEffect(
-			L1PcInstance pc,
+			User pc,
 			int skillId) {
 
 		if (pc.hasSkillEffect(skillId)) {

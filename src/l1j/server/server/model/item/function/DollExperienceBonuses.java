@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.Exp.ExpBonusState;
 
 import static l1j.server.server.model.item.function.DollTickBonuses.calcHpTick;
@@ -15,37 +15,37 @@ final class DollExperienceBonuses {
 // ========== DOLL_ADD ==========
 	    // +0.10 group
 	    putAll(DOLL_ADD, 0.10,
-	            L1DollInstance.DOLLTYPE_SNOWMAN_A,
-	            L1DollInstance.DOLLTYPE_SNOWMAN_B,
-	            L1DollInstance.DOLLTYPE_SNOWMAN_C,
-	            L1DollInstance.DOLLTYPE_자이언트,
-	            L1DollInstance.DOLL_mummy,
-	            L1DollInstance.DOLLTYPE_축자이언트,
-	            L1DollInstance.DOLLTYPE_축머미);
+	            CMagicDoll.DOLLTYPE_SNOWMAN_A,
+	            CMagicDoll.DOLLTYPE_SNOWMAN_B,
+	            CMagicDoll.DOLLTYPE_SNOWMAN_C,
+	            CMagicDoll.DOLLTYPE_자이언트,
+	            CMagicDoll.DOLL_mummy,
+	            CMagicDoll.DOLLTYPE_축자이언트,
+	            CMagicDoll.DOLLTYPE_축머미);
 
-	    DOLL_ADD.put(L1DollInstance.jindeathknight, 0.07);
+	    DOLL_ADD.put(CMagicDoll.jindeathknight, 0.07);
 	    putAll(DOLL_ADD, 0.20,
-	            L1DollInstance.DOLLTYPE_DEATHNIGHT,
-	            L1DollInstance.DOLLTYPE_축데스);
+	            CMagicDoll.DOLLTYPE_DEATHNIGHT,
+	            CMagicDoll.DOLLTYPE_축데스);
 
 	    putAll(DOLL_ADD, 0.03,
-	            L1DollInstance.DOLLTYPE_인어,
-	            L1DollInstance.DOLLTYPE_COBO);
+	            CMagicDoll.DOLLTYPE_인어,
+	            CMagicDoll.DOLLTYPE_COBO);
 
-	    DOLL_ADD.put(L1DollInstance.ruler1, 0.30);
-	    DOLL_ADD.put(L1DollInstance.ruler5, 0.15);
-	    putAll(DOLL_ADD, 0.10, L1DollInstance.ruler2, L1DollInstance.ruler6);
-	    putAll(DOLL_ADD, 0.05, L1DollInstance.ruler3, L1DollInstance.ruler7);
-	    putAll(DOLL_ADD, 0.02, L1DollInstance.ruler4, L1DollInstance.ruler8);
+	    DOLL_ADD.put(CMagicDoll.ruler1, 0.30);
+	    DOLL_ADD.put(CMagicDoll.ruler5, 0.15);
+	    putAll(DOLL_ADD, 0.10, CMagicDoll.ruler2, CMagicDoll.ruler6);
+	    putAll(DOLL_ADD, 0.05, CMagicDoll.ruler3, CMagicDoll.ruler7);
+	    putAll(DOLL_ADD, 0.02, CMagicDoll.ruler4, CMagicDoll.ruler8);
 
-	    DOLL_ADD.put(L1DollInstance.Antaras, 0.25);
+	    DOLL_ADD.put(CMagicDoll.Antaras, 0.25);
 
         
     }
 static void putAll(IntDoubleMap map, double v, int... keys) {
 		for (int k : keys) map.put(k, v);
 	}
-    public static void onDollSpawned(L1PcInstance pc, L1DollInstance doll) {
+    public static void onDollSpawned(User pc, CMagicDoll doll) {
         if (pc == null || doll == null) return;
 		ExpBonusState st = pc.expBonusState();
         // 중복 적용 방지
@@ -69,7 +69,7 @@ static void putAll(IntDoubleMap map, double v, int... keys) {
         }
     }
 
-    public static void onDollRemoved(L1PcInstance pc, L1DollInstance doll) {
+    public static void onDollRemoved(User pc, CMagicDoll doll) {
         if (pc == null || doll == null) return;
         
     	ExpBonusState st = pc.expBonusState();
@@ -92,7 +92,7 @@ static void putAll(IntDoubleMap map, double v, int... keys) {
         }
     }
 
- 	static double calcDollAdd(L1DollInstance doll) {
+    static double calcDollAdd(CMagicDoll doll) {
  		return DOLL_ADD.getOrZero(doll.getDollType());
  	}
 }

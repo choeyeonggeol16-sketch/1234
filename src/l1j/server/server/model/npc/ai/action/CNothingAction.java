@@ -1,6 +1,6 @@
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 
 /**
  * 수행할 일이 없는 상태 action.
@@ -16,14 +16,14 @@ public final class CNothingAction {
     /**
      * action 진입.
      */
-    public static void set(final L1NpcInstance creature) {
+    public static void set(final CNPC creature) {
         if (creature == null) {
             return;
         }
 
-        CCreatureController.set(
+        CNpcController.set(
                 creature,
-                CCreatureController.ACTION_NOTHING);
+                CNpcController.ACTION_NOTHING);
 
         onStart(creature);
     }
@@ -32,7 +32,7 @@ public final class CNothingAction {
      * action 시작 시 한 번만 호출된다.
      * 현재는 별도 시작 상태가 없어 no-op이다.
      */
-    public static void onStart(final L1NpcInstance creature) {
+    public static void onStart(final CNPC creature) {
         if (creature == null) {
             return;
         }
@@ -42,12 +42,12 @@ public final class CNothingAction {
      * 한 번의 no-work tick.
      * STOP을 반환해 현재 AI 실행을 종료한다.
      */
-    public static byte onTick(final L1NpcInstance creature) {
+    public static byte onTick(final CNPC creature) {
         if (creature == null) {
-            return CCreatureController.RESULT_INVALID;
+            return CNpcController.RESULT_INVALID;
         }
 
-        return CCreatureController.RESULT_STOP;
+        return CNpcController.RESULT_STOP;
     }
 
     /**
@@ -56,7 +56,7 @@ public final class CNothingAction {
      * 외부 wake/event가 들어오면 Controller가 다시 THINK로 전환한다.
      */
     public static void onEnd(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final byte result) {
 
         if (creature == null) {
@@ -64,16 +64,16 @@ public final class CNothingAction {
         }
 
         switch (result) {
-        case CCreatureController.RESULT_STOP:
+        case CNpcController.RESULT_STOP:
             return;
 
-        case CCreatureController.RESULT_INVALID:
-            CCreatureController.think(creature);
+        case CNpcController.RESULT_INVALID:
+            CNpcController.think(creature);
             return;
 
-        case CCreatureController.RESULT_RUNNING:
-        case CCreatureController.RESULT_DONE:
-        case CCreatureController.RESULT_BLOCKED:
+        case CNpcController.RESULT_RUNNING:
+        case CNpcController.RESULT_DONE:
+        case CNpcController.RESULT_BLOCKED:
         default:
             return;
         }

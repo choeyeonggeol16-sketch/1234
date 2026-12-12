@@ -5,10 +5,10 @@ import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.CSetting;
-import l1j.server.server.model.L1TownLocation;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.CTownLocation;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.rank.business.RankBusiness;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
@@ -18,7 +18,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 final class CraftingSupportAndTravelItems {
     private CraftingSupportAndTravelItems() {}
-    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId, L1ItemInstance l1iteminstance1) {
+    static void use(CUserSocket client, User pc, CItem itemInstance, int itemId, CItem otherItemInstance) {
         switch (itemId) {
 		case 820018:
 			SC_NPCTalkReturn.send(pc, pc.getId(), "pureelixir");// 액션창
@@ -27,7 +27,7 @@ final class CraftingSupportAndTravelItems {
 
 		case 30106: {// 숨겨진 계곡 마을 귀환 부적
 			final CSetting settings = CSetting.getInstance();
-			final long point = L1TownLocation.getTownRestartPoint(L1TownLocation.TOWNID_HIDDEN_VALLEY);
+			final long point = CTownLocation.getTownRestartPoint(CTownLocation.TOWNID_HIDDEN_VALLEY);
 			pc.TeleportToLocation(settings.GetRestartX(point), settings.GetRestartY(point),
 					settings.GetRestartMap(point), pc.getHeading(), 169, true, pc.getAutoHunt());
 		}
@@ -41,10 +41,10 @@ final class CraftingSupportAndTravelItems {
 			break;
 
 		case 410094: { // 마력의 숨결: consume scroll + selected sealed rune atomically
-			if (l1iteminstance1 == null || l1iteminstance1 == l1iteminstance
-					|| pc.getInventory().GetByServerID(l1iteminstance1.getId()) != l1iteminstance1)
+			if (otherItemInstance == null || otherItemInstance == itemInstance
+					|| pc.getInventory().GetByServerID(otherItemInstance.getId()) != otherItemInstance)
 				return;
-			final int rewardId = switch (l1iteminstance1.getItemId()) {
+			final int rewardId = switch (otherItemInstance.getItemId()) {
 				case 410114 -> 22232;
 				case 410115 -> 22233;
 				case 410116 -> 22234;
@@ -69,19 +69,19 @@ final class CraftingSupportAndTravelItems {
 				SC_ServerMessage.send(pc, 79);
 				return;
 			}
-			final String unsealedName = l1iteminstance1.getItem().getName();
-			ItemReceiptOperations.UseDurableTwoInput(pc, l1iteminstance, l1iteminstance1, rewardId,
+			final String unsealedName = otherItemInstance.getItem().getName();
+			ItemReceiptOperations.UseDurableTwoInput(pc, itemInstance, otherItemInstance, rewardId,
 					() -> SC_SystemMessage.send(pc, unsealedName + "의 봉인이 해제 되었습니다."));
 			break;
 		}
 
 		case 210082: { // 균열의 핵: selected material and core must both commit
-			if (l1iteminstance1 == null || l1iteminstance1 == l1iteminstance
-					|| pc.getInventory().GetByServerID(l1iteminstance1.getId()) != l1iteminstance1) {
+			if (otherItemInstance == null || otherItemInstance == itemInstance
+					|| pc.getInventory().GetByServerID(otherItemInstance.getId()) != otherItemInstance) {
 				SC_ServerMessage.send(pc, 79);
 				break;
 			}
-			final int resultId = switch (l1iteminstance1.getItemId()) {
+			final int resultId = switch (otherItemInstance.getItemId()) {
 				case 210075 -> 210076;
 				case 210079 -> 210080;
 				case 500208 -> 500202;
@@ -92,7 +92,7 @@ final class CraftingSupportAndTravelItems {
 				SC_ServerMessage.send(pc, 79);
 				break;
 			}
-			ItemReceiptOperations.UseDurableTwoInput(pc, l1iteminstance, l1iteminstance1, resultId, null);
+			ItemReceiptOperations.UseDurableTwoInput(pc, itemInstance, otherItemInstance, resultId, null);
 			break;
 		}
 

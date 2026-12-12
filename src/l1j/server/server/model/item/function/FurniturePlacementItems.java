@@ -10,13 +10,13 @@ import java.util.Collection;
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.FurnitureSpawnTable;
-import l1j.server.server.model.world.residence.L1HouseLocation;
+import l1j.server.server.model.world.residence.CHouseLocation;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1FurnitureInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SupportInstance;
+import l1j.server.server.model.Instance.CFurniture;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSupport;
 
 
 
@@ -24,7 +24,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 import l1j.server.server.types.Point;
 
 
@@ -64,14 +64,14 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 public final class FurniturePlacementItems {
     private FurniturePlacementItems() {}
 
-	public static void useFurnitureItem(L1PcInstance pc, int itemId, int itemObjectId) {
-		if (!L1HouseLocation.isInHouse(pc.getX(), pc.getY(), pc.getMapId())) {
+	public static void useFurnitureItem(User pc, int itemId, int itemObjectId) {
+		if (!CHouseLocation.isInHouse(pc.getX(), pc.getY(), pc.getMapId())) {
 			SC_ServerMessage.send(pc, 563); // \f1 여기에서는 사용할 수 없습니다.
 			return;
 		}
 
 		var placements = CWorld.getInstance().findFurnitureByItem(itemObjectId);
-		L1FurnitureInstance furniture;
+		CFurniture furniture;
 		if (placements.isEmpty()) {
 			if (pc.getHeading() != 0 && pc.getHeading() != 2) {
 				return;
@@ -135,10 +135,10 @@ public final class FurniturePlacementItems {
 			}
 
 			try {
-				L1Npc l1npc = CObjectDB.GetNPC(npcId);
-				if (l1npc != null) {
+				CNPCClassConst npcTemplate = CObjectDB.GetNPC(npcId);
+				if (npcTemplate != null) {
 					try {
-						furniture = (L1FurnitureInstance) CObjectDB.DirectNPCConstructor(l1npc).get();
+						furniture = (CFurniture) CObjectDB.DirectNPCConstructor(npcTemplate).get();
 						furniture.setId(IdFactory.getInstance().nextId());
 						furniture.setMap(pc.getMapId());
 						if (pc.getHeading() == 0) {

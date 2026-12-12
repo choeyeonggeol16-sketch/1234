@@ -1,9 +1,9 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.npc.dialog.L1NpcTalkData;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.npc.dialog.L1NpcHtml;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.npc.dialog.CNpcHtml;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -11,42 +11,42 @@ import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 public final class SC_NPCTalkReturn {
 
     // Direct async I/O path: no packet object or defensive String[] clone.
-    public static boolean send(L1PcInstance pc, int objId, String htmlId) {
+    public static boolean send(User pc, int objId, String htmlId) {
         return send(pc, objId, htmlId, (String[]) null);
     }
 
-    public static boolean send(L1PcInstance pc, int objId, String htmlId, String[] data) {
+    public static boolean send(User pc, int objId, String htmlId, String[] data) {
         return sendRaw(pc, objId, htmlId, data, null, Opcodes.S_HYPERTEXT, false);
     }
 
-    public static boolean send(L1PcInstance pc, int objId, String htmlId, String[] data, int opcode) {
+    public static boolean send(User pc, int objId, String htmlId, String[] data, int opcode) {
         return sendRaw(pc, objId, htmlId, data, null, opcode, true);
     }
 
-    public static boolean sendList(L1PcInstance pc, int objId, String htmlId, java.util.List<String> data) {
+    public static boolean sendList(User pc, int objId, String htmlId, java.util.List<String> data) {
         return sendRaw(pc, objId, htmlId, null, data, Opcodes.S_HYPERTEXT, false);
     }
 
-    public static boolean send(L1PcInstance pc, int objId, L1NpcHtml html) {
+    public static boolean send(User pc, int objId, CNpcHtml html) {
         return send(pc, objId, html == null ? "" : html.getName(), html == null ? null : html.getArgs());
     }
 
-    public static boolean send(L1PcInstance pc, int objId, L1NpcHtml html, String[] data) {
+    public static boolean send(User pc, int objId, CNpcHtml html, String[] data) {
         return send(pc, objId, html == null ? "" : html.getName(), data);
     }
 
-    public static boolean send(L1PcInstance pc, L1NpcTalkData npc, int objId, int action) {
+    public static boolean send(User pc, CNpcTalkData npc, int objId, int action) {
         return send(pc, npc, objId, action, null);
     }
 
-    public static boolean send(L1PcInstance pc, L1NpcTalkData npc, int objId, int action, String[] data) {
-        if (npc == null) throw new IllegalArgumentException("L1NpcTalkData is null");
+    public static boolean send(User pc, CNpcTalkData npc, int objId, int action, String[] data) {
+        if (npc == null) throw new IllegalArgumentException("CNpcTalkData is null");
         if (action == 1) return send(pc, objId, npc.getNormalAction(), data);
         if (action == 2) return send(pc, objId, npc.getCaoticAction(), data);
         throw new IllegalArgumentException("Invalid action type: " + action);
     }
 
-    private static boolean sendRaw(L1PcInstance pc, int objId, String htmlId, String[] array,
+    private static boolean sendRaw(User pc, int objId, String htmlId, String[] array,
                                    java.util.List<String> list, int opcode, boolean mode2) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();

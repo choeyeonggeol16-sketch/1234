@@ -4,15 +4,15 @@ import l1j.server.server.Opcodes;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CUserEquipment;
 
 public final class SC_OwnCharAttrDef {
     private SC_OwnCharAttrDef() {}
 
-    public static boolean send(L1PcInstance pc) {
+    public static boolean send(User pc) {
         if (CUserEquipment.deferPresetUi(pc, CUserEquipment.PRESET_UI_DEFENSE)) return true;
-        if (pc != null && pc.ParamChanged(L1PcInstance.PCB_DEFENSE)) return true;
+        if (pc != null && pc.ParamChanged(User.PCB_DEFENSE)) return true;
         int ac = 0, fire = 0, water = 0, wind = 0, earth = 0, dg = 0, er = 0;
         if (pc != null) {
             try { if (true) ac = pc.getAc(); } catch (Throwable ignored) {}

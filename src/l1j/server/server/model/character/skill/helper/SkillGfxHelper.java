@@ -2,16 +2,16 @@ package l1j.server.server.model.character.skill.helper;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1MerchantInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.Instance.L1SupportInstance;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.model.character.skill.L1SkillUse.FailReason;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CShopKeeper;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.CSupport;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.character.skill.CSkillUse.FailReason;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
@@ -22,7 +22,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_Sound;
 import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 public final class SkillGfxHelper {
 
     private SkillGfxHelper() {}
@@ -38,13 +38,13 @@ public final class SkillGfxHelper {
     private static final int EMPIRE_EFFECT = 17569;
     private static final int BONE_BREAK_EFFECT = 11771;
 
-    public static void sendSingleAttackCast(final L1SkillUse su, final L1Character target, final int finalDmg) {
+    public static void sendSingleAttackCast(final CSkillUse su, final CCreature target, final int finalDmg) {
         if (su == null || su.exSkill() == null || target == null) return;
 
-        final L1PcInstance player = su.hdPlayer();
+        final User player = su.hdPlayer();
         if (player == null) return;
 
-        final L1Skills skill = su.exSkill();
+        final CSkillData skill = su.exSkill();
         if (!"attack".equals(skill.getTarget())) return;
         if (skill.getArea() != 0) return;
 
@@ -61,7 +61,7 @@ public final class SkillGfxHelper {
 
         // The target owner sends the damage action after damage is accepted.
         SC_UseAttackSkill.sendAndBroadcast(player, targetId, castgfx, tx, ty, actionId, MISS_FLAG);
-        if (su.hdSkillId() == L1SkillId.CONE_OF_COLD) {
+        if (su.hdSkillId() == CSkillId.CONE_OF_COLD) {
             final int impact = castgfx == CONE_VIOLET_PROJECTILE ? CONE_VIOLET_IMPACT : CONE_IMPACT;
             sendVisualImpact(player, target, impact);
         }
@@ -69,13 +69,13 @@ public final class SkillGfxHelper {
 
     public static void sendGrfx(
             final boolean isSkillAction,
-            final L1Skills skill,
+            final CSkillData skill,
             final int skillId,
-            final L1Character user,
-            final L1PcInstance player,
-            final L1Character target,
+            final CCreature user,
+            final User player,
+            final CCreature target,
             final int targetListSize,
-            final L1Character[] targetsArr,
+            final CCreature[] targetsArr,
             final int targetX,
             final int targetY,
             final int getBuffIconDuration,
@@ -91,10 +91,10 @@ public final class SkillGfxHelper {
         if (failReason == FailReason.SAFE_ZONE_MELEE_MISS && player != null) {
             player.send_action(actionId);
             final int effect = switch (skillId) {
-                case L1SkillId.DESPERADO -> desperadoEffect(player, castgfx);
-                case L1SkillId.SHOCK_STUN -> SHOCK_STUN_EFFECT;
-                case L1SkillId.EMPIRE -> EMPIRE_EFFECT;
-                case L1SkillId.BONE_BREAK -> BONE_BREAK_EFFECT;
+                case CSkillId.DESPERADO -> desperadoEffect(player, castgfx);
+                case CSkillId.SHOCK_STUN -> SHOCK_STUN_EFFECT;
+                case CSkillId.EMPIRE -> EMPIRE_EFFECT;
+                case CSkillId.BONE_BREAK -> BONE_BREAK_EFFECT;
                 default -> castgfx;
             };
             sendVisualImpact(player, target, effect);
@@ -103,9 +103,9 @@ public final class SkillGfxHelper {
         if (castgfx == 0) return;
 
         // UNCANNY_DODGE
-        if (skillId == L1SkillId.UNCANNY_DODGE) {
-            if (!(target instanceof L1PcInstance)) return;
-            final L1PcInstance pc = (L1PcInstance) target;
+        if (skillId == CSkillId.UNCANNY_DODGE) {
+            if (!(target instanceof User)) return;
+            final User pc = (User) target;
             if (pc.getAc() <= -100) castgfx = 11766;
         } else {
             if (castgfx != skill.getCastGfx()) return;
@@ -134,14 +134,14 @@ public final class SkillGfxHelper {
         // =========================================================
         // 1) PC 시전자
         // =========================================================
-        if (user instanceof L1PcInstance) {
+        if (user instanceof User) {
             if (player == null) return;
 
             // FIRE_WALL / LIFE_STREAM
-            if (skillId == L1SkillId.FIRE_WALL || skillId == L1SkillId.LIFE_STREAM) {
-                final L1PcInstance pc = (L1PcInstance) user;
+            if (skillId == CSkillId.FIRE_WALL || skillId == CSkillId.LIFE_STREAM) {
+                final User pc = (User) user;
 
-                if (skillId == L1SkillId.FIRE_WALL) {
+                if (skillId == CSkillId.FIRE_WALL) {
                     if (!(targetX == 0 && targetY == 0) && !(targetX == pc.getX() && targetY == pc.getY())) {
                         pc.setHeading(pc.targetDirection(targetX, targetY));
                         final int heading = pc.getHeading();
@@ -161,11 +161,11 @@ public final class SkillGfxHelper {
                 sendEffectToTarget(target, EMPIRE_EFFECT);
                 return;
             }
-            if (skillId == L1SkillId.SHOCK_STUN) {
+            if (skillId == CSkillId.SHOCK_STUN) {
                 sendStunSoundToTarget(target, arrSize, false);
                 return;
             }
-            if (skillId == L1SkillId.DESPERADO && arrSize == 0) {
+            if (skillId == CSkillId.DESPERADO && arrSize == 0) {
                 return;
             }
             if (SkillUseHelper.isGroupedStunSkill(skillId)) {
@@ -174,13 +174,13 @@ public final class SkillGfxHelper {
             }
 
             // LIGHT 사운드
-            if (skillId == L1SkillId.LIGHT && target instanceof L1PcInstance) {
-                SC_Sound.send(((L1PcInstance) target), 145);
+            if (skillId == CSkillId.LIGHT && target instanceof User) {
+                SC_Sound.send(((User) target), 145);
             }
 
             // SOUL_OF_FLAME 버프아이콘/사운드
-            if (skillId == L1SkillId.SOUL_OF_FLAME && target instanceof L1PcInstance) {
-                final L1PcInstance pc = (L1PcInstance) target;
+            if (skillId == CSkillId.SOUL_OF_FLAME && target instanceof User) {
+                final User pc = (User) target;
                 SC_PacketBox.send(pc, SC_PacketBox.BUFFICON, 11778, getBuffIconDuration);
                 final long ss = SC_SkillSound.pack(pc.getId(), 11778, 19);
                 SC_SkillSound.broadcastFastPacked(pc, ss);
@@ -188,8 +188,8 @@ public final class SkillGfxHelper {
             }
 
             // UNCANNY_DODGE 사운드
-            if (skillId == L1SkillId.UNCANNY_DODGE && target instanceof L1PcInstance) {
-                final L1PcInstance pc = (L1PcInstance) target;
+            if (skillId == CSkillId.UNCANNY_DODGE && target instanceof User) {
+                final User pc = (User) target;
                 final int snd = (pc.getAc() <= -100) ? 11766 : 11765;
                 final long ss = SC_SkillSound.pack(pc.getId(), snd, 19);
                 SC_SkillSound.sendPacked(pc, ss);
@@ -212,14 +212,14 @@ public final class SkillGfxHelper {
             // =========================================================
             // 공격계열
             // =========================================================
-            if (isAttackTarget && skillId != L1SkillId.TURN_UNDEAD) {
+            if (isAttackTarget && skillId != CSkillId.TURN_UNDEAD) {
 
                 // PVP 금지 / 논피브이피: 미스 패킷만
                 if (isPcSummonPet(calcType, target)) {
                     if (AreaBasedRule.blocksHostileSkill(player, target)) {
 
                         SC_UseAttackSkill.sendAndBroadcast(player, 0, castgfx, fx, fy, actionId, MISS_FLAG);
-                        if (skillId == L1SkillId.CONE_OF_COLD && arrSize > 0 && targetsArr[0] == target) {
+                        if (skillId == CSkillId.CONE_OF_COLD && arrSize > 0 && targetsArr[0] == target) {
                             sendVisualImpact(player, target, CONE_IMPACT);
                         }
                         return;
@@ -230,7 +230,7 @@ public final class SkillGfxHelper {
                 if (hasArea) {
                     if (arrSize > 0) {
                         SC_RangeSkill.sendAndBroadcastFast(player, targetsArr, arrSize, castgfx, actionId,
-                                SC_RangeSkill.TYPE_DIR, skillId == L1SkillId.FIREBALL);
+                                SC_RangeSkill.TYPE_DIR, skillId == CSkillId.FIREBALL);
                     } else {
                         SC_UseAttackSkill.sendAndBroadcast(player, 0, castgfx, fx, fy, actionId, MISS_FLAG);
                     }
@@ -246,7 +246,7 @@ public final class SkillGfxHelper {
             // =========================================================
             // none 타겟 공격
             // =========================================================
-            if (isNoneTarget && skill.getType() == L1Skills.TYPE_ATTACK) {
+            if (isNoneTarget && skill.getType() == CSkillData.TYPE_ATTACK) {
                 if (arrSize > 0) {
                 	SC_RangeSkill.sendAndBroadcastFast(player, targetsArr, arrSize, castgfx, actionId, SC_RangeSkill.TYPE_NODIR);
                 } else {
@@ -258,20 +258,20 @@ public final class SkillGfxHelper {
             // =========================================================
             // 그 외(버프/디버프/일반)
             // =========================================================
-            if (skillId != L1SkillId.TELEPORT && skillId != L1SkillId.MASS_TELEPORT && skillId != L1SkillId.TELEPORT_TO_MATHER) {
+            if (skillId != CSkillId.TELEPORT && skillId != CSkillId.MASS_TELEPORT && skillId != CSkillId.TELEPORT_TO_MATHER) {
 
-                if (isSkillAction && skillId != L1SkillId.DESPERADO) {
+                if (isSkillAction && skillId != CSkillId.DESPERADO) {
                     SC_DoActionGFX.send(player.getNetConnection(), player.getId(), skill.getActionId());
                     SC_DoActionGFX.broadcast(player, skill.getActionId());
                 }
 
-                if (skillId == L1SkillId.COUNTER_MAGIC) {
+                if (skillId == CSkillId.COUNTER_MAGIC) {
                     sendSkillSoundToSelfAndWorld(player, targetId, castgfx);
 
-                } else if (skillId == L1SkillId.TRUE_TARGET) {
+                } else if (skillId == CSkillId.TRUE_TARGET) {
                     return;
          
-                } else if (skillId == L1SkillId.ARMOR_BRAKE) {
+                } else if (skillId == CSkillId.ARMOR_BRAKE) {
                     int sndGfx = castgfx;
                     if (player.isPassive(PassiveID.ARMOR_BREAK_DESTINY.toInt())) sndGfx = 17226;
 
@@ -284,22 +284,22 @@ public final class SkillGfxHelper {
                         SC_SkillSound.sendPacked(player, snd);
                     }
 
-                } else if (skillId == L1SkillId.THUNDER_GRAB) {
+                } else if (skillId == CSkillId.THUNDER_GRAB) {
                     int eff = castgfx;
                     if (player.isPassive(PassiveID.THUNDER_GRAP_BRAVE.toInt())) eff = 17229;
                     player.send_effect(eff);
 
-                } else if (skillId == L1SkillId.DOUBLE_BRAKE) {
+                } else if (skillId == CSkillId.DOUBLE_BRAKE) {
                     int eff = castgfx;
                     if (player.isPassive(PassiveID.DOUBLE_BREAK_DESTINY.toInt())) eff = 17224;
                     player.send_effect(eff);
 
-                } else if (skillId == L1SkillId.COUNTER_BARRIER) {
+                } else if (skillId == CSkillId.COUNTER_BARRIER) {
                     int eff = castgfx;
                     if (player.isPassive(PassiveID.COUNTER_BARRIER_VETERAN.toInt())) eff = 17219;
                     player.send_effect(eff);
 
-                } else if (skillId == L1SkillId.DESPERADO) {
+                } else if (skillId == CSkillId.DESPERADO) {
                     if (target != null) target.send_effect(desperadoEffect(player, castgfx));
 
                 } else {
@@ -313,22 +313,22 @@ public final class SkillGfxHelper {
         // =========================================================
         // 2) NPC 시전자
         // =========================================================
-        if (user instanceof L1NpcInstance) {
+        if (user instanceof CNPC) {
 
             if (target == null
                     && !(isAttackTarget && hasArea)
-                    && !(isNoneTarget && skill.getType() == L1Skills.TYPE_ATTACK)) {
+                    && !(isNoneTarget && skill.getType() == CSkillData.TYPE_ATTACK)) {
                 return;
             }
 
             final int targetId = (target != null ? target.getId() : 0);
 
-            if (skillId == L1SkillId.NPC_MURYAN_HOLD) {
+            if (skillId == CSkillId.NPC_MURYAN_HOLD) {
                 SC_DoActionGFX.broadcast(user, actionId);
                 return;
             }
 
-            if (user instanceof L1MerchantInstance) {
+            if (user instanceof CShopKeeper) {
                 if (SkillUseHelper.shouldHideCancellationEffect(skillId, target)) return;
                 SC_SkillSound.broadcastFast(user, targetId, castgfx);
                 return;
@@ -338,14 +338,14 @@ public final class SkillGfxHelper {
                 return;
             }
 
-            if (isAttackTarget && skillId != L1SkillId.TURN_UNDEAD) {
+            if (isAttackTarget && skillId != CSkillId.TURN_UNDEAD) {
                 if (!hasArea) {
                     if (skillId == 20030 && target != null) target.send_effect(castgfx);
                     SC_UseAttackSkill.broadcast(user, targetId, castgfx, fx, fy, actionId, MISS_FLAG);
                 } else {
                     if (arrSize > 0) {
                         SC_RangeSkill.broadcastFast(user, targetsArr, arrSize, castgfx, actionId,
-                                SC_RangeSkill.TYPE_DIR, skillId == L1SkillId.FIREBALL);
+                                SC_RangeSkill.TYPE_DIR, skillId == CSkillId.FIREBALL);
                     } else {
                         SC_UseAttackSkill.broadcast(user, 0, castgfx, fx, fy, actionId, MISS_FLAG);
                     }
@@ -353,7 +353,7 @@ public final class SkillGfxHelper {
                 return;
             }
 
-            if (isNoneTarget && skill.getType() == L1Skills.TYPE_ATTACK) {
+            if (isNoneTarget && skill.getType() == CSkillData.TYPE_ATTACK) {
                 if (arrSize > 0) {
                     SC_RangeSkill.broadcastFast(user, targetsArr, arrSize, castgfx, actionId, SC_RangeSkill.TYPE_NODIR);
                 } else {
@@ -362,13 +362,13 @@ public final class SkillGfxHelper {
                 return;
             }
 
-            if (skillId != L1SkillId.TELEPORT && skillId != L1SkillId.MASS_TELEPORT && skillId != L1SkillId.TELEPORT_TO_MATHER) {
+            if (skillId != CSkillId.TELEPORT && skillId != CSkillId.MASS_TELEPORT && skillId != CSkillId.TELEPORT_TO_MATHER) {
                 SC_DoActionGFX.broadcast(user, skill.getActionId());
 
-                if (skillId == L1SkillId.NPC_DISEASE || skillId == L1SkillId.NPC_STRIKER_GALE
-                        || skillId == L1SkillId.OMAN_CANCELLATION || skillId == L1SkillId.ANTA_MESSAGE_1 || skillId == L1SkillId.ANTA_CANCELLATION
-                        || skillId == L1SkillId.PAP_PREDICATE7 || skillId == L1SkillId.PAP_PREDICATE11 || skillId == L1SkillId.PAP_PREDICATE12
-                        || skillId == L1SkillId.BLACKELDER_DEATH_HELL || skillId == L1SkillId.PHOENIX_CANCELLATION) {
+                if (skillId == CSkillId.NPC_DISEASE || skillId == CSkillId.NPC_STRIKER_GALE
+                        || skillId == CSkillId.OMAN_CANCELLATION || skillId == CSkillId.ANTA_MESSAGE_1 || skillId == CSkillId.ANTA_CANCELLATION
+                        || skillId == CSkillId.PAP_PREDICATE7 || skillId == CSkillId.PAP_PREDICATE11 || skillId == CSkillId.PAP_PREDICATE12
+                        || skillId == CSkillId.BLACKELDER_DEATH_HELL || skillId == CSkillId.PHOENIX_CANCELLATION) {
                     return;
                 } else {
                     if (SkillUseHelper.shouldHideCancellationEffect(skillId, target)) return;
@@ -381,68 +381,68 @@ public final class SkillGfxHelper {
     // ===== 내부 유틸 =====
 
 
-    private static void sendEffectToTarget(final L1Character target, final int gfx) {
+    private static void sendEffectToTarget(final CCreature target, final int gfx) {
         if (target == null) return;
-        if (target instanceof L1PcInstance) ((L1PcInstance) target).send_effect(gfx);
+        if (target instanceof User) ((User) target).send_effect(gfx);
         else target.send_effect(gfx);
     }
 
-    private static void sendStunSoundToTarget(final L1Character target, final int targetListSize, final boolean sendFailMsg280IfPc) {
+    private static void sendStunSoundToTarget(final CCreature target, final int targetListSize, final boolean sendFailMsg280IfPc) {
         if (target == null) return;
 
-        if (target instanceof L1PcInstance pc) {
+        if (target instanceof User pc) {
             final long ss = SC_SkillSound.pack(pc.getId(), SHOCK_STUN_EFFECT);
             SC_SkillSound.sendPacked(pc, ss);
             SC_SkillSound.broadcastFastPacked(pc, ss);
             if (sendFailMsg280IfPc && targetListSize == 0) {
                 SC_ServerMessage.send(pc, 280);
             }
-        } else if (target instanceof L1NpcInstance) {
+        } else if (target instanceof CNPC) {
             SC_SkillSound.broadcastFast(target, target.getId(), SHOCK_STUN_EFFECT);
         }
     }
 
-    private static void sendVisualImpact(L1PcInstance caster, L1Character target, int effectId) {
+    private static void sendVisualImpact(User caster, CCreature target, int effectId) {
         if (target == null || target.getMap() != caster.getMap() || target.isDead()) return;
-        if (target instanceof L1PcInstance pc
+        if (target instanceof User pc
                 && (pc.isInvisble() || pc.isGmInvis() || pc.isGhost() || pc.get_teleport())) return;
         SC_OnlyEffect.send(target, target.getId(), effectId);
         SC_OnlyEffect.broadcastFast(target, target.getId(), effectId);
     }
 
-    private static int desperadoEffect(L1PcInstance caster, int castGfx) {
+    private static int desperadoEffect(User caster, int castGfx) {
         return caster.isPassive(PassiveID.DESPERADO_ABSOLUTE.toInt()) ? 17233 : castGfx;
     }
 
-    private static void sendSkillSoundToSelfAndWorld(final L1PcInstance player, final int targetId, final int gfx) {
+    private static void sendSkillSoundToSelfAndWorld(final User player, final int targetId, final int gfx) {
         if (player == null) return;
         final long ss = SC_SkillSound.pack(targetId, gfx);
         SC_SkillSound.sendPacked(player, ss);
         SC_SkillSound.broadcastFastPacked(player, ss);
     }
 
-    private static boolean isPcSummonPet(final int calcType, final L1Character cha) {
+    private static boolean isPcSummonPet(final int calcType, final CCreature cha) {
         if (cha == null) return false;
 
         if (calcType == PC_PC) return true;
         if (calcType != PC_NPC) return false;
 
-        if (cha instanceof L1SummonInstance pet) {
+        if (cha instanceof CSummon pet) {
             return pet.isExsistMaster();
         }
-        return (cha instanceof L1CompanionInstance)
-                || (cha instanceof L1SupportInstance);
+        return (cha instanceof CCompanion)
+                || (cha instanceof CSupport);
     }
 
     private static int applyCritCastGfx(final int skillId, final int castgfx, final boolean crit) {
         if (!crit) return castgfx;
 
         switch (skillId) {
-        case L1SkillId.CALL_LIGHTNING: return 11737;
-        case L1SkillId.SUNBURST:       return 11760;
-        case L1SkillId.CONE_OF_COLD:   return CONE_VIOLET_PROJECTILE;
-        case L1SkillId.DISINTEGRATE:   return 11748;
-        case L1SkillId.ERUPTION:       return 11754;
+        case CSkillId.CALL_LIGHTNING: return 11737;
+        case CSkillId.SUNBURST:       return 11760;
+        case CSkillId.CONE_OF_COLD:   return CONE_VIOLET_PROJECTILE;
+        case CSkillId.DISINTEGRATE:   return 11748;
+        case CSkillId.ERUPTION:       return 11754;
         default:                       return castgfx;
         }
     }

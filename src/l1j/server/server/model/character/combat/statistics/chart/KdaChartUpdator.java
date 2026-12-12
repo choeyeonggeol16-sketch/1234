@@ -9,7 +9,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathInfo;
@@ -73,7 +73,7 @@ public class KdaChartUpdator {
 		}
 	}
 	
-	public void onLoginUser(L1PcInstance pc){
+	public void onLoginUser(User pc){
 		if(_pck != null)
 			SC_ChartRank.send(pc, _pck);
 	}
@@ -99,12 +99,12 @@ public class KdaChartUpdator {
 //				}
 				
 				if(_pck != null){
-                    Collection<L1PcInstance> cols=CWorld.getInstance().getAllPlayers();
+                    Collection<User> cols=CWorld.getInstance().getAllPlayers();
                     final l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter wire=SC_ChartRank.nativeWriter(_pck);
                     if(wire!=null){
                         try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                                 wire,Integer.MIN_VALUE,Integer.MAX_VALUE)){
-                            for(L1PcInstance pc:cols){
+                            for(User pc:cols){
                                 if (pc == null) continue;
                                 final var info = pc.getKillDeathInfo();
                                 if (info == null || !info.isChartView()) continue;

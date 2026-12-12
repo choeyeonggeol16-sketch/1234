@@ -1,6 +1,6 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class CS_ReturnSummon {
@@ -14,7 +14,7 @@ public final class CS_ReturnSummon {
             return;
         }
 
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
 
         // A late/unsolicited client ACK must not reuse an old teleport destination.
         if (pc == null || !client.isCurrentCharacter(pc) || !pc.get_teleport()) {

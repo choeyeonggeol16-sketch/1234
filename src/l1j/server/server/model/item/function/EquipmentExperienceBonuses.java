@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.Exp.ExpBonusState;
 
 import l1j.server.server.model.item.function.ItemBonusPrimitiveMaps.IntDoubleMap;
@@ -32,7 +32,7 @@ private static final int[] INS_IDS = { 900020, 900093, 900094, 900095, 900099 };
 	    
     }
 
- 	public static void onEquipChanged(L1PcInstance pc, L1ItemInstance item, boolean equipped) {
+    public static void onEquipChanged(User pc, CItem item, boolean equipped) {
  		if (pc == null || item == null) return;
  		ExpBonusState st = pc.expBonusState();
 
@@ -61,7 +61,7 @@ private static final int[] INS_IDS = { 900020, 900093, 900094, 900095, 900099 };
  	}
 
 
- 	public static void onEnchantChanged(L1PcInstance pc, L1ItemInstance item) {
+    public static void onEnchantChanged(User pc, CItem item) {
  		if (pc == null || item == null) return;
  		if (!item.isEquipped()) return;
 
@@ -69,7 +69,7 @@ private static final int[] INS_IDS = { 900020, 900093, 900094, 900095, 900099 };
  		onEquipChanged(pc, item, true);
  	}
 
- 	static double calcArkaDeltaIfAny(L1ItemInstance item) {
+    static double calcArkaDeltaIfAny(CItem item) {
  		final int id = item.getItemId();
 
  		double fixed = ARKA_FIXED.getOrZero(id);
@@ -104,7 +104,7 @@ private static final int[] INS_IDS = { 900020, 900093, 900094, 900095, 900099 };
  		return 0.0;
  	}
 
-    static int tooltipPercent(L1ItemInstance item) {
+    static int tooltipPercent(CItem item) {
         double bonus = calcArkaDeltaIfAny(item);
         for (int i = 0; i < INS_IDS.length; i++) {
             if (INS_IDS[i] == item.getItemId()) {
@@ -115,7 +115,7 @@ private static final int[] INS_IDS = { 900020, 900093, 900094, 900095, 900099 };
         return (int) Math.round(bonus * 100);
     }
 
- 	static void applyInsigniaIfMatch(ExpBonusState st, L1ItemInstance item) {
+    static void applyInsigniaIfMatch(ExpBonusState st, CItem item) {
  		final int id = item.getItemId();
  		final int ench = item.getEnchantLevel();
 
@@ -136,7 +136,7 @@ private static final int[] INS_IDS = { 900020, 900093, 900094, 900095, 900099 };
  	}
 
 
- 	static void resetInsigniaIfMatch(ExpBonusState st, L1ItemInstance item) {
+    static void resetInsigniaIfMatch(ExpBonusState st, CItem item) {
  		final int id = item.getItemId();
 
  		for (int i = 0; i < INS_IDS.length; i++) {

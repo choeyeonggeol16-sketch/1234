@@ -1,6 +1,6 @@
 package l1j.server.server.model.item.Exp;
 
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 
 public final class ExpBonusState {
 
@@ -37,34 +37,34 @@ public final class ExpBonusState {
     /** Map a lifetime change to an experience flag without allocating bonus state. */
     public static int activeSkillBit(int skillId) {
         return switch (skillId) {
-            case L1SkillId.DRAGON_SET -> DRAGON_SET;
-            case L1SkillId.HUNTER_BLESS -> HUNTER_BLESS;
-            case L1SkillId.HUNTER_BLESS3 -> HUNTER_BLESS3;
-            case L1SkillId.TOGO_BUFF -> TOGO_BUFF;
-            case L1SkillId.COMA_B -> COMA_B;
-            case L1SkillId.EXP_POTION -> EXP_POTION;
-            case L1SkillId.Tam_Fruit5 -> TAM_FRUIT_5;
-            case L1SkillId.EXP_BUFF -> EXP_BUFF;
-            case L1SkillId.레벨업보너스 -> LEVEL_UP_BONUS;
-            case L1SkillId.COMBO_BUFF -> COMBO_BUFF;
-            case L1SkillId.경험치10 -> EXP_BONUS_10;
-            case L1SkillId.경험치보너스20 -> EXP_BONUS_20;
-            case L1SkillId.COOKING_1_7_N -> COOKING_1_7_N;
-            case L1SkillId.COOKING_1_7_S -> COOKING_1_7_S;
-            case L1SkillId.COOKING_1_15_N -> COOKING_1_15_N;
-            case L1SkillId.COOKING_1_15_S -> COOKING_1_15_S;
-            case L1SkillId.BUFF_특별한성장축복 -> SPECIAL_GROWTH_BLESSING;
-            case L1SkillId.COOKING_1_23_N -> COOKING_1_23_N;
-            case L1SkillId.COOKING_1_23_S -> COOKING_1_23_S;
-            case L1SkillId.수련자의닭고기스프 -> TRAINING_CHICKEN_SOUP;
-            case L1SkillId.COOK_GROW -> COOK_GROW;
-            case L1SkillId.COOK_GROW_1 -> COOK_GROW_1;
-            case L1SkillId.천하장사버프 -> COOK_POWER;
-            case L1SkillId.miso1 -> MISO_SOUP;
-            case L1SkillId.메티스정성스프 -> METIS_SOUP;
-            case L1SkillId.EMERALD_YES -> EMERALD_YES;
-            case L1SkillId.DRAGON_PUPLE -> DRAGON_PUPLE;
-            case L1SkillId.DRAGON_TOPAZ -> DRAGON_TOPAZ;
+            case CSkillId.DRAGON_SET -> DRAGON_SET;
+            case CSkillId.HUNTER_BLESS -> HUNTER_BLESS;
+            case CSkillId.HUNTER_BLESS3 -> HUNTER_BLESS3;
+            case CSkillId.TOGO_BUFF -> TOGO_BUFF;
+            case CSkillId.COMA_B -> COMA_B;
+            case CSkillId.EXP_POTION -> EXP_POTION;
+            case CSkillId.Tam_Fruit5 -> TAM_FRUIT_5;
+            case CSkillId.EXP_BUFF -> EXP_BUFF;
+            case CSkillId.레벨업보너스 -> LEVEL_UP_BONUS;
+            case CSkillId.COMBO_BUFF -> COMBO_BUFF;
+            case CSkillId.경험치10 -> EXP_BONUS_10;
+            case CSkillId.경험치보너스20 -> EXP_BONUS_20;
+            case CSkillId.COOKING_1_7_N -> COOKING_1_7_N;
+            case CSkillId.COOKING_1_7_S -> COOKING_1_7_S;
+            case CSkillId.COOKING_1_15_N -> COOKING_1_15_N;
+            case CSkillId.COOKING_1_15_S -> COOKING_1_15_S;
+            case CSkillId.BUFF_특별한성장축복 -> SPECIAL_GROWTH_BLESSING;
+            case CSkillId.COOKING_1_23_N -> COOKING_1_23_N;
+            case CSkillId.COOKING_1_23_S -> COOKING_1_23_S;
+            case CSkillId.수련자의닭고기스프 -> TRAINING_CHICKEN_SOUP;
+            case CSkillId.COOK_GROW -> COOK_GROW;
+            case CSkillId.COOK_GROW_1 -> COOK_GROW_1;
+            case CSkillId.천하장사버프 -> COOK_POWER;
+            case CSkillId.miso1 -> MISO_SOUP;
+            case CSkillId.메티스정성스프 -> METIS_SOUP;
+            case CSkillId.EMERALD_YES -> EMERALD_YES;
+            case CSkillId.DRAGON_PUPLE -> DRAGON_PUPLE;
+            case CSkillId.DRAGON_TOPAZ -> DRAGON_TOPAZ;
             default -> 0;
         };
     }

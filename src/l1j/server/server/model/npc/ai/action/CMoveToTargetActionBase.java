@@ -1,14 +1,14 @@
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.CCreature;
 
 final class CMoveToTargetActionBase {
     private CMoveToTargetActionBase() {
     }
 
-    static int computeDistance(final L1NpcInstance creature,
-                               final L1Character target) {
+    static int computeDistance(final CNPC creature,
+                               final CCreature target) {
         final int ranged = Math.max(1, creature.getAttackRange());
         final int currentDistance = creature.getTileLineDistance(target);
         return currentDistance <= ranged

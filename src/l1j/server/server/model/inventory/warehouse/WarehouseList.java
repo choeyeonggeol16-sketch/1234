@@ -30,7 +30,7 @@ public abstract class WarehouseList {
 
     /** Release item objects for inactive pledges without replacing their shared
      * identity. No cache shell is allocated by logout/cleanup. */
-    void unloadOfflineClanWhenIdle(l1j.server.server.model.L1Clan clan, ClanWarehouse expected) {
+    void unloadOfflineClanWhenIdle(l1j.server.server.model.CPledge clan, ClanWarehouse expected) {
         final String name = clan.getClanName();
         synchronized (expected) {
             if (warehouses.get(name) != expected || expected.isRetired()

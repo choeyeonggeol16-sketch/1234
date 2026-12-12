@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.instance.dungeon.time.progress.AccountTimeProgress;
 import l1j.server.server.model.world.instance.dungeon.time.progress.CharacterTimeProgress;
 import l1j.server.server.model.world.instance.dungeon.time.progress.DungeonTimeProgress;
@@ -32,7 +32,7 @@ public class DungeonTimeProgressLoader {
     public static boolean tryPinGeneration() { return RESET.readLock().tryLock(); }
     public static void unpinGeneration() { RESET.readLock().unlock(); }
 
-    public static void load(L1PcInstance pc) {
+    public static void load(User pc) {
         applySnapshot(pc, readSnapshot(pc.getId(), pc.getAccountName()));
     }
 
@@ -127,7 +127,7 @@ public class DungeonTimeProgressLoader {
         return rows;
     }
 
-    public static void applySnapshot(L1PcInstance pc, List<DungeonTimeProgress<?>> rows) {
+    public static void applySnapshot(User pc, List<DungeonTimeProgress<?>> rows) {
         if (rows == null) return;
         for (int i = 0, n = rows.size(); i < n; i++) {
             final DungeonTimeProgress<?> progress = rows.get(i);
@@ -139,7 +139,7 @@ public class DungeonTimeProgressLoader {
         }
     }
 
-    public static void delete(L1PcInstance pc) {
+    public static void delete(User pc) {
         if (pc == null) return;
         final int charId = pc.getId();
         final String account = pc.getAccountName();
@@ -166,7 +166,7 @@ public class DungeonTimeProgressLoader {
         });
     }
 
-    public static void delete(L1PcInstance pc, int timerId, boolean isAccount) {
+    public static void delete(User pc, int timerId, boolean isAccount) {
         if (pc == null) return;
         final int charId = pc.getId();
         final String account = pc.getAccountName();
@@ -186,7 +186,7 @@ public class DungeonTimeProgressLoader {
         });
     }
 
-    public static void update(L1PcInstance pc) {
+    public static void update(User pc) {
         if (pc == null) return;
         final long epoch = generation;
         final Collection<DungeonTimeProgress<?>> chars = pc.get_character_progresses();

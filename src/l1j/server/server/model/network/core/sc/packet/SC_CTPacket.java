@@ -14,7 +14,7 @@ import l1j.server.server.model.item.collection.CollectionSpell;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 public final class SC_CTPacket {
 
@@ -91,7 +91,7 @@ public final class SC_CTPacket {
 		}
 
 		// One display ID per list. No inventory or world object owns this preview.
-		L1Item template = CObjectDB.GetItem(40005);
+		CItemConstInfo template = CObjectDB.GetItem(40005);
 		int dummyId = template == null ? 0 : IdFactory.getInstance().nextId();
 		int dummyType2 = template == null ? 0 : template.getType2();
 

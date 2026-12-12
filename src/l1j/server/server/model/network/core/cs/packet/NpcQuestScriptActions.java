@@ -12,10 +12,10 @@ import java.util.logging.Logger;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -41,7 +41,7 @@ public final class NpcQuestScriptActions {
     private record Rule(String command, Operation operation, int questId, int[] steps,
             int nextFirst, int nextLast, ScriptStep[] checks, ItemCheck[] itemChecks,
             ItemAmount[] costs, ItemAmount reward, String success, String failure, Message message) {
-        boolean permitted(L1PcInstance pc, int step) {
+        boolean permitted(User pc, int step) {
             if (steps.length != 0 && Arrays.binarySearch(steps, step) < 0) return false;
             for (ScriptStep check : checks) {
                 if (pc.getQuest().get_step(check.questId()) != check.expectedStep()) return false;
@@ -75,8 +75,8 @@ public final class NpcQuestScriptActions {
         return current;
     }
 
-    static boolean handle(L1PcInstance pc, CWorldObject object, int objectId, String command, int templateId) {
-        if (!(object instanceof L1NpcInstance npc) || npc.getId() != objectId || npc.getNpcId() != templateId)
+    static boolean handle(User pc, CWorldObject object, int objectId, String command, int templateId) {
+        if (!(object instanceof CNPC npc) || npc.getId() != objectId || npc.getNpcId() != templateId)
             return false;
         final Rule[] rules = table().get(templateId);
         if (rules == null) return false;
@@ -100,9 +100,9 @@ public final class NpcQuestScriptActions {
         return false;
     }
 
-    private static void receipt(L1PcInstance pc, L1NpcInstance npc, Rule rule, int expectedStep) {
+    private static void receipt(User pc, CNPC npc, Rule rule, int expectedStep) {
         final int objectId = npc.getId();
-        try (var tx = L1InventoryTransaction.begin(pc, rule.questId())) {
+        try (var tx = CInventoryTransaction.begin(pc, rule.questId())) {
             if (pc.getQuest().get_step(rule.questId()) != expectedStep || !rule.permitted(pc, expectedStep)) {
                 reply(pc, objectId, rule.failure());
                 return;
@@ -117,7 +117,7 @@ public final class NpcQuestScriptActions {
                 }
                 return;
             }
-            final L1ItemInstance reward = rule.reward() == null ? null
+            final CItem reward = rule.reward() == null ? null
                     : tx.grant(rule.reward().id(), rule.reward().count());
             if (rule.reward() != null && reward == null) {
                 switch (rule.operation()) {
@@ -142,7 +142,7 @@ public final class NpcQuestScriptActions {
         }
     }
 
-    private static void failedReceipt(L1PcInstance pc, int objectId, Rule rule, boolean persistence) {
+    private static void failedReceipt(User pc, int objectId, Rule rule, boolean persistence) {
         switch (rule.operation()) {
             case GRANT -> {
                 SC_SystemMessage.send(pc, persistence ? "퀘스트 아이템 지급이 확정되지 않았습니다."
@@ -161,7 +161,7 @@ public final class NpcQuestScriptActions {
         reply(pc, objectId, rule.failure());
     }
 
-    private static void reply(L1PcInstance pc, int objectId, String page) {
+    private static void reply(User pc, int objectId, String page) {
         if (page != null) SC_NPCTalkReturn.send(pc, objectId, page);
     }
 

@@ -1,13 +1,13 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 
 /** ID-to-HTML mapping for item-triggered quest and NPC dialogue, with original keys retained. */
 final class QuestDialogueItems {
     private QuestDialogueItems() {}
 
-    static void send(L1PcInstance pc, int itemId) {
+    static void send(User pc, int itemId) {
         final String html = switch (itemId) {
             case 41146 -> "ei001";
             case 41209 -> "ei002";

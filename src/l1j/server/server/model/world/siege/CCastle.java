@@ -19,23 +19,23 @@ import l1j.server.server.model.world.instance.CInstanceWork;
 import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.world.door.CDoorDB;
-import l1j.server.server.model.Instance.L1CrownInstance;
+import l1j.server.server.model.Instance.CCrown;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.L1FieldObjectInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1TowerInstance;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1Location;
+import l1j.server.server.model.Instance.CFieldObject;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CTower;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.L1WarSpawn;
+import l1j.server.server.model.CWarSpawn;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.gametime.CGameTime;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.thread.CServerTimer;
@@ -76,10 +76,10 @@ public final class CCastle extends War {
     private boolean warned;
     private boolean endRequested;
 
-    record Capture(L1Clan oldDefense, L1Clan winner, L1CrownInstance crown,
+    record Capture(CPledge oldDefense, CPledge winner, CCrown crown,
                    CastleSiegeSchedule round, CastleSiegeSchedule defenseTime, int taxRate) {}
 
-    CCastle(L1Clan defense, int id, CastleSiegeTable.Entry entry) {
+    CCastle(CPledge defense, int id, CastleSiegeTable.Entry entry) {
         super(WAR_TYPE.CASTLE, id);
         _castleId = entry.castleId();
         _castleName = entry.name();
@@ -139,15 +139,15 @@ public final class CCastle extends War {
         return now >= current.startMillis && now < current.endMillis;
     }
 
-    boolean hasGuardianTowerNear(L1PcInstance pc) {
+    boolean hasGuardianTowerNear(User pc) {
         if (pc.isGmInvis() || pc.isGhost() || pc.isDead() || pc.isLogoutStarted()) return false;
         for (CWorldObject object : CWorld.getInstance().getClusterGrid().queryNearby(pc, GUARDIAN_TOWER_REVEAL_RANGE)) {
-            if (!(object instanceof L1TowerInstance tower) || tower.isDestroyed() || tower.isDead()
+            if (!(object instanceof CTower tower) || tower.isDestroyed() || tower.isDead()
                     || tower.getCurrentHp() <= 0 || tower.getMap() != pc.getMap()) continue;
             if (tower.isSubTower()) {
-                if (_castleId == L1CastleLocation.ADEN_CASTLE_ID
-                        && L1CastleLocation.checkInWarArea(_castleId, tower)) return true;
-            } else if (L1CastleLocation.getCastleId(tower.getX(), tower.getY(), tower.getMapId()) == _castleId) {
+                if (_castleId == CCastleLocation.ADEN_CASTLE_ID
+                        && CCastleLocation.checkInWarArea(_castleId, tower)) return true;
+            } else if (CCastleLocation.getCastleId(tower.getX(), tower.getY(), tower.getMapId()) == _castleId) {
                 return true;
             }
         }
@@ -192,7 +192,7 @@ public final class CCastle extends War {
         }
     }
 
-    void replaceIdleDefense(L1Clan clan) {
+    void replaceIdleDefense(CPledge clan) {
         _warLock.lock();
         try {
             if (IsUnderSiege() || disposed) throw new IllegalStateException("Active castle assignment");
@@ -205,7 +205,7 @@ public final class CCastle extends War {
 
     boolean capturePending() { return capture != null; }
 
-    Capture reserveCapture(L1Clan winner, L1CrownInstance crown) {
+    Capture reserveCapture(CPledge winner, CCrown crown) {
         _warLock.lock();
         try {
             final CWorld world = CWorld.getInstance();
@@ -258,21 +258,21 @@ public final class CCastle extends War {
         }
     }
 
-    private void applyCaptureEffects(L1Clan nextDefense) {
+    private void applyCaptureEffects(CPledge nextDefense) {
         cancelEvacuationRetry();
         try {
-            final L1Location loc = createGetBackLocation();
+            final CLocation loc = createGetBackLocation();
             // Keep random landing assignment and notifications in the existing fan-out order.
-            final Set<L1PcInstance> areaPlayers = Collections.newSetFromMap(new IdentityHashMap<>());
+            final Set<User> areaPlayers = Collections.newSetFromMap(new IdentityHashMap<>());
             forEachAreaPlayer(areaPlayers::add);
             try (var shared = new CAsyncSendConstBuffer(
                          SC_ServerMessage.nativeWriter(643), Integer.MIN_VALUE, Integer.MAX_VALUE);
                  var ownerShared = new CAsyncSendConstBuffer(
                          SC_CastleMaster.nativeWriter(_castleId, nextDefense.getLeaderId()),
                          Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-                for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
+                for (User pc : CWorld.getInstance().getAllPlayers()) {
                     if (pc == null) continue;
-                    L1Clan clan = pc.getClan();
+                    CPledge clan = pc.getClan();
                     if (clan == null || clan.getCastleId() != _castleId) {
                         if (areaPlayers.contains(pc)) evacuateAfterCapture(pc, loc, false);
                         offLordBuff(pc);
@@ -305,23 +305,23 @@ public final class CCastle extends War {
         }
     }
 
-    private synchronized void retryEvacuation(L1Clan expectedDefense, L1Location loc) {
+    private synchronized void retryEvacuation(CPledge expectedDefense, CLocation loc) {
         if (!IsUnderSiege() || _defense != expectedDefense) return;
         evacuationRetry = null;
         forEachAreaPlayer(pc -> evacuateAfterCapture(pc, loc, true));
     }
 
-    private void evacuateAfterCapture(L1PcInstance pc, L1Location loc, boolean retry) {
+    private void evacuateAfterCapture(User pc, CLocation loc, boolean retry) {
         final int session = pc.getSessionStamp();
-        final L1Map terrain = pc.getMap();
+        final CMap terrain = pc.getMap();
         final CWorld world = CWorld.getInstance();
         synchronized (pc) {
             if (pc.getSessionStamp() != session || pc.getMap() != terrain || !pc.isPublishedIn(terrain)
                     || world.findObject(pc.getId()) != pc || pc.isLogoutStarted() || pc.isGm()
-                    || !L1CastleLocation.checkInWarArea(_castleId, pc)) return;
-            L1Clan clan = pc.getClan();
+                    || !CCastleLocation.checkInWarArea(_castleId, pc)) return;
+            CPledge clan = pc.getClan();
             if (clan != null && clan.getCastleId() == _castleId) return;
-            final L1Location destination = loc.randomLocation(15, true);
+            final CLocation destination = loc.randomLocation(15, true);
             if (retry) {
                 pc.TeleportToLocation(destination.getX(), destination.getY(), destination.getMapId(),
                         pc.getHeading(), 169, true, true);
@@ -505,27 +505,27 @@ public final class CCastle extends War {
         }
     }
 
-    private void teleport(L1PcInstance pc, int x, int y, int mid) {
-        boolean effect = CCreatureSkillMod.CanAct(pc) && !pc.hasSkillEffect(L1SkillId.DESPERADO)
-                && !pc.hasSkillEffect(L1SkillId.SHOCK_STUN);
+    private void teleport(User pc, int x, int y, int mid) {
+        boolean effect = CCreatureSkillMod.CanAct(pc) && !pc.hasSkillEffect(CSkillId.DESPERADO)
+                && !pc.hasSkillEffect(CSkillId.SHOCK_STUN);
         pc.TeleportToLocation(x, y, mid, pc.getHeading(), 169, effect, false);
     }
 
-    public CCastle proclaim(L1Clan clan) {
+    public CCastle proclaim(CPledge clan) {
         if (!registerAttacker(clan)) return null;
         byte[] stream = createInjury(clan, SC_SIEGE_INJURY_TIME_NOIT.SiegeKind.ATTACK);
         clan.onlinePlayers().forEach(member -> {
-            if (stream != null && L1CastleLocation.checkInWarArea(_castleId, member)) Proto.sendRaw(member, stream);
+            if (stream != null && CCastleLocation.checkInWarArea(_castleId, member)) Proto.sendRaw(member, stream);
             onLordBuff(member);
         });
         return this;
     }
 
-    public CCastle proclaim(L1PcInstance pc) {
+    public CCastle proclaim(User pc) {
         if (!IsUnderSiege())
             return null;
 
-        L1Clan clan = pc.getRedKnightClanId() > 0
+        CPledge clan = pc.getRedKnightClanId() > 0
                 ? ClanTable.getInstance().getRedKnight(_castleId) : pc.getClan();
         if (!registerAttacker(clan)) {
             if (War.isOffenseClan(clan)) pc.sendPackets("전쟁: 이미 전쟁 중");
@@ -534,18 +534,18 @@ public final class CCastle extends War {
 
         byte[] stream = createInjury(clan, SC_SIEGE_INJURY_TIME_NOIT.SiegeKind.ATTACK);
         clan.onlinePlayers().forEach(member -> {
-            if (L1CastleLocation.checkInWarArea(_castleId, member)) {
+            if (CCastleLocation.checkInWarArea(_castleId, member)) {
                 if (stream != null) Proto.sendRaw(member, stream);
                 onLordBuff(member);
-                final L1Location loc = createGetBackLocation();
-                L1Location nloc = loc.randomLocation(15, true);
+                final CLocation loc = createGetBackLocation();
+                CLocation nloc = loc.randomLocation(15, true);
                 teleport(member, nloc.getX(), nloc.getY(), nloc.getMapId());
             }
         });
         return this;
     }
 
-    private boolean registerAttacker(L1Clan clan) {
+    private boolean registerAttacker(CPledge clan) {
         if (clan == null) return false;
         War previous = clan.getCurrentWar();
         if (previous != null && previous.getOffenseClan(clan.getClanId()) != null) return false;
@@ -558,7 +558,7 @@ public final class CCastle extends War {
     }
 
     /** 수성/공성측별 injury 패킷 — clan null 가드는 기존 유지 */
-    public byte[] createInjury(L1Clan clan, SC_SIEGE_INJURY_TIME_NOIT.SiegeKind kind) {
+    public byte[] createInjury(CPledge clan, SC_SIEGE_INJURY_TIME_NOIT.SiegeKind kind) {
         if (clan == null) {
             _log.warning("[CCastle] createInjury — clan is null. (castle: "
                     + getCastleId() + ", kind: " + kind + ")");
@@ -578,16 +578,16 @@ public final class CCastle extends War {
         return SC_SIEGE_INJURY_TIME_NOIT.encodeFields(SC_SIEGE_INJURY_TIME_NOIT.SiegeKind.ATTACK, 0, null);
     }
 
-    public void onLordBuff(L1PcInstance pc) {
-        pc.setSkillEffect(L1SkillId.주군의버프, 3600000);
+    public void onLordBuff(User pc) {
+        pc.setSkillEffect(CSkillId.주군의버프, 3600000);
         SC_PacketBox.send(pc, SC_PacketBox.NONE_TIME_ICON, 1, 490);
     }
 
-    public void offLordBuff(L1PcInstance pc) {
-        L1Clan clan = pc.getClan();
+    public void offLordBuff(User pc) {
+        CPledge clan = pc.getClan();
         if (clan != null && clan.getCurrentWar() instanceof CCastle otherSiege
                 && otherSiege != this && otherSiege.IsUnderSiege()) return;
-        pc.removeSkillEffect(L1SkillId.주군의버프);
+        pc.removeSkillEffect(CSkillId.주군의버프);
         SC_PacketBox.send(pc, SC_PacketBox.NONE_TIME_ICON, 0, 490);
     }
 
@@ -601,12 +601,12 @@ public final class CCastle extends War {
             _warLock.unlock();
         }
 
-        L1Location loc = createGetBackLocation();
+        CLocation loc = createGetBackLocation();
         forEachAreaPlayer(pc -> {
             try {
-                L1Clan clan = pc.getClan();
+                CPledge clan = pc.getClan();
                 if (!pc.isGm() && (clan == null || clan.getCastleId() != _castleId)) {
-                    L1Location destination = loc.randomLocation(15, true);
+                    CLocation destination = loc.randomLocation(15, true);
                     teleport(pc, destination.getX(), destination.getY(), destination.getMapId());
                 }
             } catch (Exception failure) {
@@ -615,22 +615,22 @@ public final class CCastle extends War {
         });
     }
 
-    private void forEachAreaPlayer(Consumer<L1PcInstance> action) {
+    private void forEachAreaPlayer(Consumer<User> action) {
         CWorld world = CWorld.getInstance();
-        int outer = L1CastleLocation.getCastleByMapId(_castleId);
-        int inner = L1CastleLocation.getCastleInnerMapId(_castleId);
-        for (L1PcInstance pc : world.getVisiblePlayers(outer)) {
-            if (L1CastleLocation.checkInWarArea(_castleId, pc)) action.accept(pc);
+        int outer = CCastleLocation.getCastleByMapId(_castleId);
+        int inner = CCastleLocation.getCastleInnerMapId(_castleId);
+        for (User pc : world.getVisiblePlayers(outer)) {
+            if (CCastleLocation.checkInWarArea(_castleId, pc)) action.accept(pc);
         }
         if (inner != 0 && inner != outer) {
-            for (L1PcInstance pc : world.getVisiblePlayers(inner)) {
-                if (L1CastleLocation.checkInWarArea(_castleId, pc)) action.accept(pc);
+            for (User pc : world.getVisiblePlayers(inner)) {
+                if (CCastleLocation.checkInWarArea(_castleId, pc)) action.accept(pc);
             }
         }
     }
 
     private void spawnTower() {
-        L1WarSpawn wsp = new L1WarSpawn();
+        CWarSpawn wsp = new CWarSpawn();
         wsp.SpawnTower(_castleId);
     }
 
@@ -643,45 +643,45 @@ public final class CCastle extends War {
 
     private void spawns() {
         if (installedFlags == null) installedFlags = new BitSet();
-        if (!new L1WarSpawn().spawnFlags(_castleId, installedFlags)) return;
+        if (!new CWarSpawn().spawnFlags(_castleId, installedFlags)) return;
         spawnDoor();
         installedFlags = null;
     }
 
     private void deleteTower() {
         deleteTowers(fieldObjects());
-        int innerMap = L1CastleLocation.getCastleInnerMapId(_castleId);
+        int innerMap = CCastleLocation.getCastleInnerMapId(_castleId);
         if (innerMap != 0) deleteTowers(CWorld.getInstance().getMapObjects(innerMap));
     }
 
     private void deleteTowers(Iterable<CWorldObject> objects) {
         for (CWorldObject object : objects) {
-            if (object instanceof L1TowerInstance tower && L1CastleLocation.checkInWarArea(_castleId, tower)) {
+            if (object instanceof CTower tower && CCastleLocation.checkInWarArea(_castleId, tower)) {
                 tower.deleteMe();
             }
         }
     }
 
     private List<CWorldObject> fieldObjects() {
-        int[] area = L1CastleLocation.getWarArea(_castleId);
-        var terrain = L1WorldMap.getInstance().findMap(area[4]);
+        int[] area = CCastleLocation.getWarArea(_castleId);
+        var terrain = CWorldMap.getInstance().findMap(area[4]);
         List<CWorldObject> objects = new ArrayList<>();
         CWorld.getInstance().getClusterGrid().queryRectangle(terrain, area[0], area[2], area[1], area[3], objects);
         return objects;
     }
 
-    public L1Location createGetBackLocation() {
-        int[] arr = L1CastleLocation.getGetBackLoc(_castleId);
-        return new L1Location(arr[0], arr[1], arr[2]);
+    public CLocation createGetBackLocation() {
+        int[] arr = CCastleLocation.getGetBackLoc(_castleId);
+        return new CLocation(arr[0], arr[1], arr[2]);
     }
 
     private static final int[] SECURITY_MAP_IDS = {52, 248, 249, 250, 251};
 
-    static void forEachSecurityEvacuee(int defenderId, Consumer<L1PcInstance> evacuate) {
+    static void forEachSecurityEvacuee(int defenderId, Consumer<User> evacuate) {
         CWorld world = CWorld.getInstance();
         for (int id : SECURITY_MAP_IDS) {
-            var terrain = L1WorldMap.getInstance().findMap(id);
-            for (L1PcInstance pc : world.getVisiblePlayers(terrain)) {
+            var terrain = CWorldMap.getInstance().findMap(id);
+            for (User pc : world.getVisiblePlayers(terrain)) {
                 if (pc.getMap() == terrain && pc.isPublishedIn(terrain) && world.findObject(pc.getId()) == pc
                         && !pc.isLogoutStarted() && !pc.isGm() && (defenderId <= 0 || pc.getClanid() != defenderId))
                     evacuate.accept(pc);
@@ -703,7 +703,7 @@ public final class CCastle extends War {
 
     private void openCastleSecurity() {
         if (_castleId >= 1 && _castleId <= 4) {
-            int[] loc = L1CastleLocation.getGetBackLoc(_castleId);
+            int[] loc = CCastleLocation.getGetBackLoc(_castleId);
             forEachSecurityEvacuee(_defenseId, pc -> teleport(pc, loc[0], loc[1], loc[2]));
         }
         setCastleSecurity(0);
@@ -718,7 +718,7 @@ public final class CCastle extends War {
                      Integer.MIN_VALUE, Integer.MAX_VALUE);
              var roster = new CAsyncSendConstBuffer(
                      SC_WarStartMessage.nativeWriter(names), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
+            for (User pc : CWorld.getInstance().getAllPlayers()) {
                 if (pc == null) continue;
                 CSharedBroadcast.sendRecipientBestEffort(icon, pc);
                 CSharedBroadcast.sendRecipientBestEffort(roster, pc);
@@ -727,16 +727,16 @@ public final class CCastle extends War {
     }
 
     private void prepareDefenders() {
-        L1Clan defense = _defense;
+        CPledge defense = _defense;
         if (defense == null) {
             _log.info("무소유 성 공성 개시 — 방어측 처리 스킵. castle: " + _castleName);
             return;
         }
         byte[] injury = createInjury(defense, SC_SIEGE_INJURY_TIME_NOIT.SiegeKind.DEFENCE);
-        int[] loc = L1CastleLocation.getGetBackLoc(_castleId);
+        int[] loc = CCastleLocation.getGetBackLoc(_castleId);
         forEachAreaPlayer(pc -> {
             try {
-                L1Clan clan = pc.getClan();
+                CPledge clan = pc.getClan();
                 if (clan == null) return;
                 if (clan.getCastleId() == _castleId) {
                     CCastleSiegeManager.updateSiegeZone(pc);
@@ -755,7 +755,7 @@ public final class CCastle extends War {
         if (disposed || _state != CastleSiegeState.CLOSING) return;
         try {
             cancelEvacuationRetry();
-            for (L1PcInstance pc : CWorld.getInstance().getVisiblePlayers(L1CastleLocation.getCastleByMapId(_castleId))) {
+            for (User pc : CWorld.getInstance().getVisiblePlayers(CCastleLocation.getCastleByMapId(_castleId))) {
                 try {
                     CCastleSiegeManager.updateSiegeZone(pc);
                     offLordBuff(pc);
@@ -764,11 +764,11 @@ public final class CCastle extends War {
                 }
             }
             for (CWorldObject obj : fieldObjects()) {
-                if (!(obj instanceof L1FieldObjectInstance || obj instanceof L1CrownInstance
-                        || obj instanceof L1TowerInstance)) continue;
-                L1NpcInstance npc = (L1NpcInstance) obj;
+                if (!(obj instanceof CFieldObject || obj instanceof CCrown
+                        || obj instanceof CTower)) continue;
+                CNPC npc = (CNPC) obj;
                 try {
-                    if (L1CastleLocation.checkInWarArea(_castleId, npc)) npc.deleteMe();
+                    if (CCastleLocation.checkInWarArea(_castleId, npc)) npc.deleteMe();
                 } catch (RuntimeException failure) {
                     _log.log(Level.WARNING, "Siege cleanup failed for object " + obj.getId(), failure);
                 }
@@ -784,8 +784,8 @@ public final class CCastle extends War {
     }
 
     private void endDeclarations() {
-        final L1Clan defense;
-        final List<L1Clan> offenses;
+        final CPledge defense;
+        final List<CPledge> offenses;
         _warLock.lock();
         try {
             defense = _defense;
@@ -794,7 +794,7 @@ public final class CCastle extends War {
             _warLock.unlock();
         }
         if (defense != null) {
-            for (L1Clan clan : offenses) broadcastEndWar(defense, clan);
+            for (CPledge clan : offenses) broadcastEndWar(defense, clan);
         }
     }
 }

@@ -1,9 +1,9 @@
 package l1j.server.server.model.inventory.warehouse;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CTrade;
 import l1j.server.server.model.item.ItemTime;
@@ -26,7 +26,7 @@ public final class CWareHouseRequest {
         };
     }
 
-    public static void Request(CUserSocket client, L1PcInstance pc, int objectId, int kind, int size, long first, byte[] rest) {
+    public static void Request(CUserSocket client, User pc, int objectId, int kind, int size, long first, byte[] rest) {
         if (size == 0) {
             client.CloseWarehouseView(pc, objectId, kind);
             return;
@@ -51,7 +51,7 @@ public final class CWareHouseRequest {
 
         final WarehouseManager manager = WarehouseManager.getInstance();
         final boolean clan = kind == 4 || kind == 5;
-        final L1Clan membership = clan ? pc.getClan() : null;
+        final CPledge membership = clan ? pc.getClan() : null;
         if (clan && membership == null) {
             if (kind == 4) SC_ServerMessage.send(pc, 208);
             return;
@@ -150,12 +150,12 @@ public final class CWareHouseRequest {
         }
     }
 
-    private static boolean canMoveItems(L1PcInstance pc) {
+    private static boolean canMoveItems(User pc) {
         final CTrade trade = pc.GetTrade();
         return (trade == null || !trade.IsStarted()) && !CTrade.HasPendingTradeBlocker(pc);
     }
 
-    private static void RequestItems(CUserSocket client, L1PcInstance pc, int kind, int size, long first,
+    private static void RequestItems(CUserSocket client, User pc, int kind, int size, long first,
             byte[] rest, Warehouse warehouse) {
         final boolean deposit = CWareHouseDeposit.IsDeposit(kind);
         final int feeItem = deposit ? 0 : CWareHouseWithdraw.FeeItem(kind);
@@ -165,7 +165,7 @@ public final class CWareHouseRequest {
         if (size == 1) {
             final int id = CS_Result.param1(first, rest, 0);
             if (!deposit && !client.IsListedWarehouseItem(id)) return;
-            final L1ItemInstance item = deposit ? inventory.GetByServerID(id) : warehouse.GetByServerID(id);
+            final CItem item = deposit ? inventory.GetByServerID(id) : warehouse.GetByServerID(id);
             final int count = selectedCount(item, (int) CS_Result.param2D(first, rest, 0));
             if (count == 0) return;
             if (!deposit && !CWareHouseWithdraw.CheckFee(pc, kind, size, feeItem, feeEach)) return;
@@ -185,7 +185,7 @@ public final class CWareHouseRequest {
             for (int earlier = 0; earlier < i; earlier++) {
                 if (ids[earlier] == id) return;
             }
-            final L1ItemInstance item = deposit ? inventory.GetByServerID(id) : warehouse.GetByServerID(id);
+            final CItem item = deposit ? inventory.GetByServerID(id) : warehouse.GetByServerID(id);
             final int count = selectedCount(item, (int) CS_Result.param2D(first, rest, i));
             if (count == 0) return;
             if (deposit && !CWareHouseDeposit.CanDeposit(pc, kind, warehouse, item, count, now)) return;
@@ -204,7 +204,7 @@ public final class CWareHouseRequest {
             CWareHouseWithdraw.Request(pc, warehouse, ids, counts, feeItem, feeEach, deadlines);
     }
 
-    private static int selectedCount(L1ItemInstance item, int requested) {
+    private static int selectedCount(CItem item, int requested) {
         if (item == null || item.getItem() == null) return 0;
         final int available = item.getCount();
         if (requested <= 0 || requested > available || available > CInventory.MAX_AMOUNT

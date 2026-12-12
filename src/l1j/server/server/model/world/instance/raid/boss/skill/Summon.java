@@ -2,11 +2,11 @@ package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.utils.L1SpawnUtil;
+import l1j.server.server.utils.CSpawnUtil;
 
 public class Summon extends RaidBossSkill{
     @Override
@@ -16,7 +16,7 @@ public class Summon extends RaidBossSkill{
 
 
     @Override
-    public void action(L1NpcInstance own, ArrayList<L1PcInstance> pcs) {
+    public void action(CNPC own, ArrayList<User> pcs) {
         if(own == null || own.isParalyzed())
             return;
 
@@ -36,7 +36,7 @@ public class Summon extends RaidBossSkill{
     }
 
     @Override
-    public void actionNoDelay(L1NpcInstance own, ArrayList<L1PcInstance> pcs) {
+    public void actionNoDelay(CNPC own, ArrayList<User> pcs) {
         if(own == null)
             return;
 
@@ -52,7 +52,7 @@ public class Summon extends RaidBossSkill{
         }
     }
 
-    private void executeEffect(L1NpcInstance own) throws Exception {
+    private void executeEffect(CNPC own) throws Exception {
         if(_actid >= 0)
             SC_DoActionGFX.broadcast(own, getSafeActId());
 
@@ -63,7 +63,7 @@ public class Summon extends RaidBossSkill{
             num = GameRandom.nextIntOrFixed(_dmgMin, _dmgMax);
 
         for(int i=0; i<num; i++)
-            L1SpawnUtil.spawn2(own.getX(), own.getY(), own.getMapId(), _effectId, _range, 0, 0);
+            CSpawnUtil.spawn2(own.getX(), own.getY(), own.getMapId(), _effectId, _range, 0, 0);
         sleepAction(own, _actid);
     }
 }

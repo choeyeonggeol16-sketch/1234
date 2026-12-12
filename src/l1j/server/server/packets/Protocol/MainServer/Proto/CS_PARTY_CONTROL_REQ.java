@@ -2,7 +2,7 @@ package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.model.CReplyChecker;
@@ -82,11 +82,11 @@ public final class CS_PARTY_CONTROL_REQ {
         ePartyControlType type = ePartyControlType.fromInt(controlTypeVal);
         if (type == null) return;	// 알 수 없는 enum값
 
-        L1PcInstance pc = client.getActiveChar();
+        User pc = client.getActiveChar();
         if (pc == null) return;
 
         // 이름 필드 누락 대비 — getPlayer(null) 방지
-        L1PcInstance target = targetUserName == null ? null : CWorld.getInstance().getPlayer(targetUserName);
+        User target = targetUserName == null ? null : CWorld.getInstance().getPlayer(targetUserName);
 
         try {
             switch (type) {

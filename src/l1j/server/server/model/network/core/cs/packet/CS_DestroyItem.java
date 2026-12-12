@@ -6,6 +6,6 @@ public final class CS_DestroyItem {
     private CS_DestroyItem() {}
 
     public static void handle(CUserSocket client, int length, int objectId, int count, int[] pairs) {
-        User.OnDestroyItemPacket(client, length, objectId, count, pairs);
+        CUserPacketHandler.OnDestroyItemPacket(client, length, objectId, count, pairs);
     }
 }

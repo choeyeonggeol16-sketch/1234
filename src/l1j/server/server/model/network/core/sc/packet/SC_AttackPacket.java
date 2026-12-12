@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.config.CIOConfig;
@@ -28,7 +28,7 @@ public final class SC_AttackPacket {
 
 	public static boolean send(
 			CUserSocket client,
-			L1Character cha,
+			CCreature cha,
 			int objId,
 			int type) {
 
@@ -51,7 +51,7 @@ public final class SC_AttackPacket {
 
 	public static boolean send(
 			CUserSocket client,
-			L1Character cha,
+			CCreature cha,
 			int objId,
 			int type,
 			int attackType) {
@@ -75,7 +75,7 @@ public final class SC_AttackPacket {
 
 	public static boolean send(
 			CUserSocket client,
-			L1Character cha,
+			CCreature cha,
 			int objId,
 			int type,
 			int attackType,
@@ -99,7 +99,7 @@ public final class SC_AttackPacket {
 	}
 
 	public static void broadcast(
-			L1Character cha,
+			CCreature cha,
 			int objId,
 			int type) {
 
@@ -117,7 +117,7 @@ public final class SC_AttackPacket {
 	}
 
 	public static void broadcast(
-			L1Character cha,
+			CCreature cha,
 			int objId,
 			int type,
 			int attackType) {
@@ -136,7 +136,7 @@ public final class SC_AttackPacket {
 	}
 
 	public static void broadcast(
-			L1Character cha,
+			CCreature cha,
 			int objId,
 			int type,
 			int attackType,
@@ -156,16 +156,16 @@ public final class SC_AttackPacket {
 	}
 
     /** Preserve the melee swing; the target owner publishes any accepted impact. */
-    public static void sendAndBroadcastSwing(CUserSocket client, L1Character cha, int objId, int type, int attackType) {
+    public static void sendAndBroadcastSwing(CUserSocket client, CCreature cha, int objId, int type, int attackType) {
         send0(client, MODE_2, cha.getId(), objId, type, cha.getHeading(), attackType, 0, true);
         broadcast0(cha, MODE_2, objId, type, attackType, 0, true);
     }
 
-    private static void broadcast0(L1Character cha, int mode, int objId, int type, int attackType, int gfx) {
+    private static void broadcast0(CCreature cha, int mode, int objId, int type, int attackType, int gfx) {
         broadcast0(cha, mode, objId, type, attackType, gfx, false);
     }
 
-    private static void broadcast0(L1Character cha, int mode, int objId, int type, int attackType,
+    private static void broadcast0(CCreature cha, int mode, int objId, int type, int attackType,
             int gfx, boolean swingOnly) {
         final int chaId=cha.getId();
         final int heading=cha.getHeading();

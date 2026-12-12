@@ -1,12 +1,12 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.datatables.ResolventTable;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1EtcItem;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.templates.CEtcItem;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 /** Domain-specific item handler; original transaction ordering preserved. */
@@ -15,7 +15,7 @@ final class OrdinaryResolventItems {
 
     /** Dragon-ball dissolution uses the existing shared settlement path. */
     static void useDragonResolvent(
-            L1PcInstance pc, L1ItemInstance target, L1ItemInstance solvent) {
+            User pc, CItem target, CItem solvent) {
         if (!ResolventPairRules.validResolventPair(pc, target, solvent, 442455)) return;
         if (target.getItemId() < 4000138 || target.getItemId() > 4000144) return;
         final int count = ResolventTable.getInstance().getCrystalCount(target.getItemId());
@@ -27,7 +27,7 @@ final class OrdinaryResolventItems {
     }
 
     static void useResolvent(
-            L1PcInstance pc, L1ItemInstance target, L1ItemInstance solvent) {
+            User pc, CItem target, CItem solvent) {
         if (!ResolventPairRules.validResolventPair(pc, target, solvent, 41245)) return;
         if (target.getItem().getType2() == 1 || target.getItem().getType2() == 2) {
             if (target.getEnchantLevel() != 0 || target.isEquipped()
@@ -47,7 +47,7 @@ final class OrdinaryResolventItems {
     }
 
     static void useResolventRoll(
-            L1PcInstance pc, L1ItemInstance target, L1ItemInstance solvent,
+            User pc, CItem target, CItem solvent,
             int base, int roll) {
         if (roll < 1 || roll > 100 || base <= 0) {
             SC_ServerMessage.send(pc, 1161);
@@ -78,7 +78,7 @@ final class OrdinaryResolventItems {
     }
 
     static void useResolventCount(
-            L1PcInstance pc, L1ItemInstance target, L1ItemInstance solvent, int base) {
+            User pc, CItem target, CItem solvent, int base) {
         if (!ResolventPairRules.validResolventPair(pc, target, solvent, 41245)) return;
         if (base <= 0) {
             SC_ServerMessage.send(pc, 1161);

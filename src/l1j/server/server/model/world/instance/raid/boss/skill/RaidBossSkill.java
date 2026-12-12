@@ -3,11 +3,11 @@ package l1j.server.server.model.world.instance.raid.boss.skill;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import java.util.ArrayList;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.animation.EActionCodes;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
 import l1j.server.server.shared.GameRandom;
@@ -59,7 +59,7 @@ public abstract class RaidBossSkill{
 		return 19;
 	}
 
-	public void sleepAction(L1NpcInstance own, int actionId) throws Exception{
+	public void sleepAction(CNPC own, int actionId) throws Exception{
 		EActionCodes code = EActionCodes.fromInt(actionId);
 		if(code == null){
 			Thread.sleep(500);
@@ -71,10 +71,10 @@ public abstract class RaidBossSkill{
 	public void sleep(long l) throws Exception{
 		Thread.sleep(l);
 	}
-	public abstract void action(L1NpcInstance own, ArrayList<L1PcInstance> pcs);
-	public abstract void actionNoDelay(L1NpcInstance own, ArrayList<L1PcInstance> pcs);
+	public abstract void action(CNPC own, ArrayList<User> pcs);
+	public abstract void actionNoDelay(CNPC own, ArrayList<User> pcs);
 	
-	protected boolean isRange(L1NpcInstance own, L1PcInstance pc){
+	protected boolean isRange(CNPC own, User pc){
 		if(own.getMapId() != pc.getMapId())
 			return false;
 		
@@ -98,13 +98,13 @@ public abstract class RaidBossSkill{
 		return (left <= x && top <= y && right >= x && bottom >= y); 
 	}
 	
-	protected boolean isInFront(L1Character own, L1Character tar){
+	protected boolean isInFront(CCreature own, CCreature tar){
 		if(!GameUtils.isWideAroundDirection(own, tar))
 			return false;
 		return isDistance(own.getX(), own.getY(), tar.getX(), tar.getY());
 	}
 	
-	protected boolean isLine(L1Character own, L1Character tar){
+	protected boolean isLine(CCreature own, CCreature tar){
 		return own.glanceCheck(tar.getX(), tar.getY());
 	}
 	
@@ -112,21 +112,21 @@ public abstract class RaidBossSkill{
 		return GameUtils.getDistance(ox, oy, tx, ty) <= _range;
 	}
 	
-	protected int calcDamageForValakas(L1Character attacker, L1PcInstance pc){
-		if(pc.hasSkillEffect(L1SkillId.IMMUNE_TO_HARM) && GameRandom.nextInt(100) <= RaidLoadManager.MRS_BS_VALA_IMMUNEBLADE){
+	protected int calcDamageForValakas(CCreature attacker, User pc){
+		if(pc.hasSkillEffect(CSkillId.IMMUNE_TO_HARM) && GameRandom.nextInt(100) <= RaidLoadManager.MRS_BS_VALA_IMMUNEBLADE){
 			SC_OnlyEffect.send(pc, pc.getId(), 15961);
             SC_OnlyEffect.broadcastFast(pc, pc.getId(), 15961);
-			pc.removeSkillEffect(L1SkillId.IMMUNE_TO_HARM);
+			pc.removeSkillEffect(CSkillId.IMMUNE_TO_HARM);
 		}
 		
 		return GameUtils.calcDamage(attacker, pc, _dmgMin, _dmgMax, _isMagic, true, true);
 	}
 	
-	protected int calcDamage(L1Character attacker, L1PcInstance pc){
+	protected int calcDamage(CCreature attacker, User pc){
 		return GameUtils.calcDamage(attacker, pc, _dmgMin, _dmgMax, _isMagic, true, false);
 	}
 	
-	protected boolean isSkillSet(L1NpcInstance own, L1PcInstance pc){
+	protected boolean isSkillSet(CNPC own, User pc){
 		if(pc == null || pc.isDead() || !isRange(own, pc))
 			return false;
 		
@@ -144,13 +144,13 @@ public abstract class RaidBossSkill{
 		return true;
 	}
 	
-	public boolean isAbsoluteBarrier(L1PcInstance pc){
-		return pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER);
+	public boolean isAbsoluteBarrier(User pc){
+		return pc.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER);
 	}
 	
-	public boolean setAbsoluteBarrierDestroy(L1PcInstance pc){
+	public boolean setAbsoluteBarrierDestroy(User pc){
 		if(GameRandom.nextInt(100) <= RaidLoadManager.MRS_BS_VALA_ABSOLUTEBLADE){
-			pc.removeSkillEffect(L1SkillId.ABSOLUTE_BARRIER);
+			pc.removeSkillEffect(CSkillId.ABSOLUTE_BARRIER);
 			SC_OnlyEffect.send(pc, pc.getId(), 15835);
             SC_OnlyEffect.broadcast(pc, pc.getId(), 15835);
 			return true;

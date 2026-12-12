@@ -22,17 +22,17 @@ import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.L1UbPattern;
-import l1j.server.server.model.L1UbSpawn;
+import l1j.server.server.model.CUltimateBattlePattern;
+import l1j.server.server.model.CUltimateBattleSpawn;
 import l1j.server.server.model.item.CDefinitionScript;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
 public class UBSpawnTable {
 	private static Logger _log = Logger.getLogger(UBSpawnTable.class.getName());
 
 	private static volatile UBSpawnTable _instance;
 
-	private final HashMap<Integer, L1UbSpawn> _spawnTable = new HashMap<>();
+	private final HashMap<Integer, CUltimateBattleSpawn> _spawnTable = new HashMap<>();
     private final HashMap<Integer, Integer> maxPatterns = new HashMap<>();
 
 	public static UBSpawnTable getInstance() {
@@ -54,8 +54,8 @@ public class UBSpawnTable {
 	private void loadSpawnTable() {
 
 		try (var rs = CDefinitionScript.open("spawnlist_ub")) {
-			L1Npc npcTemp = null;
-			L1UbSpawn spawnDat = null;
+			CNPCClassConst npcTemp = null;
+			CUltimateBattleSpawn spawnDat = null;
 			while (rs.next()) {
                 maxPatterns.merge(rs.getInt("ub_id"), rs.getInt("pattern"), Math::max);
 				npcTemp = CObjectDB.GetNPC(rs.getInt(6));
@@ -63,7 +63,7 @@ public class UBSpawnTable {
 					continue;
 				}
 
-				spawnDat = new L1UbSpawn();
+				spawnDat = new CUltimateBattleSpawn();
 				spawnDat.setId(rs.getInt(1));
 				spawnDat.setUbId(rs.getInt(2));
 				spawnDat.setPattern(rs.getInt(3));
@@ -82,7 +82,7 @@ public class UBSpawnTable {
 		_log.config("UBmonster 배치 리스트 " + _spawnTable.size() + "건 로드");
 	}
 
-	public L1UbSpawn getSpawn(int spawnId) {
+	public CUltimateBattleSpawn getSpawn(int spawnId) {
 		return _spawnTable.get(spawnId);
 	}
 
@@ -94,9 +94,9 @@ public class UBSpawnTable {
         return getInstance().maxPatterns.getOrDefault(ubId, 0);
     }
 
-	public L1UbPattern getPattern(int ubId, int patternNumer) {
-		L1UbPattern pattern = new L1UbPattern();
-		for (L1UbSpawn spawn : _spawnTable.values()) {
+	public CUltimateBattlePattern getPattern(int ubId, int patternNumer) {
+		CUltimateBattlePattern pattern = new CUltimateBattlePattern();
+		for (CUltimateBattleSpawn spawn : _spawnTable.values()) {
 			if (spawn.getUbId() == ubId && spawn.getPattern() == patternNumer) {
 				pattern.addSpawn(spawn.getGroup(), spawn);
 			}

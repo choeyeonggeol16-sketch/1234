@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -41,10 +41,10 @@ public static boolean send(CUserSocket client, int targetId, boolean active) {
         }
     }
 
-    public static boolean send(L1PcInstance pc, int targetId, boolean active) {
+    public static boolean send(User pc, int targetId, boolean active) {
         return pc != null && send(pc.getNetConnection(), targetId, active);
     }
-    public static void broadcastFast(l1j.server.server.model.L1Character anchor, int targetId, boolean active) {
+    public static void broadcastFast(l1j.server.server.model.CCreature anchor, int targetId, boolean active) {
         if (anchor == null) return;
         CSharedBroadcast.sendFormatted(anchor, CSharedBroadcast.FORMAT_TRUETARGETNEW, Opcodes.S_EVENT, targetId, (active ? 1 : 0), 0, 0, true, -1, null);
     }

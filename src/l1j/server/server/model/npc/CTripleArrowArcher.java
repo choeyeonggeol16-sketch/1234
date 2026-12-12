@@ -2,19 +2,19 @@ package l1j.server.server.model.npc;
 
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.item.ItemScript;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.npc.ai.action.dMoveTo;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
-public final class CTripleArrowArcher extends L1MonsterInstance {
+public final class CTripleArrowArcher extends CMonster {
     private static final long serialVersionUID = 1L;
     private static final int DARK_ARCHER = 8500118;
     private static final int FORGOTTEN_ISLAND_DARK_ELF = 707019;
@@ -32,7 +32,7 @@ public final class CTripleArrowArcher extends L1MonsterInstance {
     private int volleyRange;
     private int volleyLeverage;
 
-    public CTripleArrowArcher(L1Npc template) {
+    public CTripleArrowArcher(CNPCClassConst template) {
         super(template);
     }
 
@@ -82,7 +82,7 @@ public final class CTripleArrowArcher extends L1MonsterInstance {
         });
     }
 
-    public boolean beginTripleArrow(L1Character target, int range, int leverage) {
+    public boolean beginTripleArrow(CCreature target, int range, int leverage) {
         if (shotsRemaining != 0 || !canFireAt(target, range)) {
             return false;
         }
@@ -92,9 +92,9 @@ public final class CTripleArrowArcher extends L1MonsterInstance {
         }
         volleyNpcId = getNpcId();
         volleyGeneration = npcActionGeneration();
-        volleySourceLife = L1PcInstance.focusWaveLifeOf(this);
+        volleySourceLife = User.focusWaveLifeOf(this);
         volleyTargetId = targetId;
-        volleyTargetLife = L1PcInstance.focusWaveLifeOf(target);
+        volleyTargetLife = User.focusWaveLifeOf(target);
         volleyTargetSession = sessionOf(target);
         volleyRange = range;
         volleyLeverage = leverage;
@@ -107,12 +107,12 @@ public final class CTripleArrowArcher extends L1MonsterInstance {
     @Override
     public void onTarget() {
         if (shotsRemaining > 0) {
-            final L1Character target = getTarget();
+            final CCreature target = getTarget();
             if (volleyNpcId == getNpcId() && volleyGeneration == npcActionGeneration()
-                    && volleySourceLife == L1PcInstance.focusWaveLifeOf(this)
+                    && volleySourceLife == User.focusWaveLifeOf(this)
                     && canFireAt(target, volleyRange)
                     && volleyTargetId == CWorld.getInstance().smartIdOf(target)
-                    && volleyTargetLife == L1PcInstance.focusWaveLifeOf(target)
+                    && volleyTargetLife == User.focusWaveLifeOf(target)
                     && volleyTargetSession == sessionOf(target)) {
                 fireArrow(target);
                 return;
@@ -122,20 +122,20 @@ public final class CTripleArrowArcher extends L1MonsterInstance {
         super.onTarget();
     }
 
-    private boolean canFireAt(L1Character target, int range) {
+    private boolean canFireAt(CCreature target, int range) {
         if (target == null || target != getTarget() || isDead() || isDestroyed() || getCurrentHp() <= 0
                 || target.isDead() || target.getCurrentHp() <= 0 || dMoveTo.isReturningHome(this)
                 || !CCreatureSkillMod.CanActNpc(this) || !canSeeCombatTarget(target)) {
             return false;
         }
-        if (target instanceof L1PcInstance pc
+        if (target instanceof User pc
                 && (pc.isGhost() || pc.isGmInvis() || pc.isLogoutStarted() || pc.get_teleport())) {
             return false;
         }
-        if (target instanceof L1NpcInstance npc && npc.isDestroyed()) {
+        if (target instanceof CNPC npc && npc.isDestroyed()) {
             return false;
         }
-        final L1Map terrain = getMap();
+        final CMap terrain = getMap();
         final long origin = publishedTileOn(terrain);
         final long destination = target.publishedTileOn(terrain);
         if (origin == CWorldObject.NO_PUBLISHED_TILE || destination == CWorldObject.NO_PUBLISHED_TILE) {
@@ -148,11 +148,11 @@ public final class CTripleArrowArcher extends L1MonsterInstance {
         return distance >= 2 && distance <= range && glanceCheck(x, y);
     }
 
-    private static int sessionOf(L1Character target) {
-        return target instanceof L1PcInstance pc ? pc.getSessionStamp() : 0;
+    private static int sessionOf(CCreature target) {
+        return target instanceof User pc ? pc.getSessionStamp() : 0;
     }
 
-    private void fireArrow(L1Character target) {
+    private void fireArrow(CCreature target) {
         final int configuredGfx = getArrowGfxId();
         --shotsRemaining;
         CAttackAction.attackNpcTripleArrowShot(this, target, volleyLeverage, EActionCodes.alt_attack_bow.toInt(),

@@ -16,21 +16,21 @@ import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
 import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanBuffTable.ClanBuff;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1ChatParty;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.rank.L1ClanRanking;
-import l1j.server.server.model.rank.L1ClanRanking.RankData;
-import l1j.server.server.model.L1ExcludingList;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CChatParty;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.rank.CPledgeRanking;
+import l1j.server.server.model.rank.CPledgeRanking.RankData;
+import l1j.server.server.model.CExcludingList;
 import l1j.server.server.model.character.post.PostUtil;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.broadcast.CPledgeMemberService;
@@ -50,7 +50,7 @@ import l1j.server.server.logd.CLogD;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SLOT_CHANGE;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.L1CharName;
+import l1j.server.server.templates.CCharName;
 import l1j.server.server.utils.StatContext;
 
 public final class CS_Craft {
@@ -75,7 +75,7 @@ public final class CS_Craft {
 			return;
 		}
 
-		final L1PcInstance pc = client.getActiveChar();
+		final User pc = client.getActiveChar();
 
 		if (type != PACKET_NEW_STAT && pc == null) {
 			return;
@@ -129,14 +129,14 @@ public final class CS_Craft {
 		}
 	}
 
-	private static void handleClanBuffChange(L1PcInstance pc) {
+	private static void handleClanBuffChange(User pc) {
         if (pc == null || pc.getClan() == null) return;
-        final L1Clan clan = pc.getClan();
+        final CPledge clan = pc.getClan();
         synchronized (clan) {
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, clan.getClanId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, clan.getClanId())) {
             final ClanBuffImage before = new ClanBuffImage(clan), after = new ClanBuffImage(clan);
             if (!tx.debit(40308, 300000)) return;
-            L1Clan draft = new L1Clan();
+            CPledge draft = new CPledge();
             draft.setBuffFirst(before.first); draft.setBuffSecond(before.second); draft.setBuffThird(before.third);
             after.selection = 0;
             after.first = ClanBuffTable.getRandomBuff(draft); draft.setBuffFirst(after.first);
@@ -154,9 +154,9 @@ public final class CS_Craft {
         }
     }
 
-	private static void handleClanBuffChoice(L1PcInstance pc, int buffNum, int buffCheck) {
+	private static void handleClanBuffChoice(User pc, int buffNum, int buffCheck) {
         if (pc == null || pc.getClan() == null || buffCheck < 1 || buffCheck > 3) return;
-        final L1Clan clan = pc.getClan();
+        final CPledge clan = pc.getClan();
         synchronized (clan) {
         final ClanBuff buff = ClanBuffTable.getBuffList(buffNum);
         if (buff == null) return;
@@ -167,7 +167,7 @@ public final class CS_Craft {
             SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
             return;
         }
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, clan.getClanId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, clan.getClanId())) {
             final ClanBuffImage before = new ClanBuffImage(clan), after = new ClanBuffImage(clan);
             int fee = buffCheck == 1 ? 0 : buffCheck == 2 ? 1000 : 500000;
             if (fee > 0 && !tx.debit(40308, fee)) return;
@@ -188,7 +188,7 @@ public final class CS_Craft {
         }
     }
 
-	private static void handleEquipSwap(L1PcInstance pc, int equipType, int slot) {
+	private static void handleEquipSwap(User pc, int equipType, int slot) {
 		if (pc == null || (slot != 0 && slot != 1)
                 || (equipType != 16 && equipType != 8)) return;
         if (pc.getTradeID() != 0 || pc.isTradeResolving()) return;
@@ -211,15 +211,15 @@ public final class CS_Craft {
         }
 	}
 
-	private static void handleClanBuff(L1PcInstance pc, int buffId) {
+	private static void handleClanBuff(User pc, int buffId) {
         if (pc == null || pc.getClan() == null || buffId < 0 || buffId >= 4) return;
-        final L1Clan clan = pc.getClan();
+        final CPledge clan = pc.getClan();
         synchronized (clan) {
         if (clan.hasPendingBlessingExpiry() || pc.getClan() != clan) return;
         if (!pc.isGm() && !pc.isCrown() && pc.getClanRank() != 9 && pc.getClanRank() != 3) {
             SC_ServerMessage.send(pc, 4648); return;
         }
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, clan.getClanId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, clan.getClanId())) {
             final ClanBuffImage before = new ClanBuffImage(clan), after = new ClanBuffImage(clan);
             if (before.bless != 0 && before.times[before.bless - 1] == 0) return;
             final int fee = before.times[buffId] > 0 ? 10000000 : 300000000;
@@ -230,13 +230,13 @@ public final class CS_Craft {
             stageClanBuff(tx, clan, before, after, true);
             tx.commit(() -> {
                 final long generation = after.installBlessing(clan);
-                for (L1PcInstance member : clan.getOnlineClanMember()) {
+                for (User member : clan.getOnlineClanMember()) {
                     if (member == null) continue;
                     final int stamp = member.getSessionStamp();
                     l1j.server.server.model.network.thread.CIOThreadCallback.getInstance()
                             .completeWarehouseMove(member, stamp, () -> {
                         if (member.getClan() != clan) return;
-                        final L1Clan.Blessing current = clan.getBlessing();
+                        final CPledge.Blessing current = clan.getBlessing();
                         if (current.number() != after.bless || current.generation() != generation) return;
                         for (int previous = 1; previous <= 4; previous++) {
                             if (!member.hasSkillEffect(504 + previous)) continue;
@@ -245,8 +245,8 @@ public final class CS_Craft {
                         }
                         SC_Pledge.sendBless(member, clan, after.bless);
                         if (current.time() > 0)
-                            L1SkillUse.cast(member, buffId + 505, member.getId(), member.getX(), member.getY(),
-                                    null, current.time(), L1SkillUse.TYPE_GMBUFF);
+                            CSkillUse.cast(member, buffId + 505, member.getId(), member.getX(), member.getY(),
+                                    null, current.time(), CSkillUse.TYPE_GMBUFF);
                     }, failure -> { if (failure != null) _log.fine("Clan member buff notification expired"); });
                 }
             });
@@ -260,18 +260,18 @@ public final class CS_Craft {
     private static final class ClanBuffImage {
         int selection, first, second, third, bless, points;
         final int[] times;
-        ClanBuffImage(L1Clan clan) {
+        ClanBuffImage(CPledge clan) {
             selection = clan.getEinhasadBlessBuff(); first = clan.getBuffFirst();
             second = clan.getBuffSecond(); third = clan.getBuffThird();
             bless = clan.getBless(); points = clan.getBlessCount(); times = clan.getBuffTime();
         }
-        void install(L1Clan clan) {
+        void install(CPledge clan) {
             synchronized (clan) {
                 clan.setEinhasadBlessBuff(selection); clan.setBuffFirst(first);
                 clan.setBuffSecond(second); clan.setBuffThird(third);
             }
         }
-        long installBlessing(L1Clan clan) {
+        long installBlessing(CPledge clan) {
             synchronized (clan) {
                 install(clan);
                 // Re-selecting the active stance must not restart it after a delayed commit.
@@ -283,7 +283,7 @@ public final class CS_Craft {
         }
     }
 
-    private static void stageClanBuff(L1InventoryTransaction tx, L1Clan clan,
+    private static void stageClanBuff(CInventoryTransaction tx, CPledge clan,
             ClanBuffImage before, ClanBuffImage after, boolean blessing) {
         final int clanId = clan.getClanId();
         tx.requireTables("clan_data");
@@ -315,12 +315,12 @@ public final class CS_Craft {
         });
     }
 
-	private static void handleItemSeal(L1PcInstance pc, int sealItemObjId) {
+	private static void handleItemSeal(User pc, int sealItemObjId) {
 		try {
 			// Refuse before touching the target or charging the fee.  Inventory
 			// update/save gates run too late to undo a direct setBless call.
 			if (pc == null || pc.isItemTransferBusy() || pc.getTradeID() != 0) return;
-			final L1ItemInstance targetItem = pc.getInventory().GetByServerID(sealItemObjId);
+			final CItem targetItem = pc.getInventory().GetByServerID(sealItemObjId);
 
 			if (targetItem == null || targetItem.getItem().getType2() == 0) {
 				SC_ServerMessage.send(pc, 79);
@@ -352,7 +352,7 @@ public final class CS_Craft {
 				}
 
                 final int newBless = bless;
-                try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc,
+                try (CInventoryTransaction tx = CInventoryTransaction.begin(pc,
                         CacheD.accountOrderKey("seal:" + pc.getId()))) {
                     if (!tx.debit(40308, sealFee)) return;
                     tx.change(targetItem, prepared -> prepared.setBless(newBless));
@@ -370,29 +370,29 @@ public final class CS_Craft {
 		}
 	}
 
-	private static void handleClanRanking(L1PcInstance pc) {
-		final RankData[] allDatas = L1ClanRanking.getInstance().getRankerDatas();
+	private static void handleClanRanking(User pc) {
+		final RankData[] allDatas = CPledgeRanking.getInstance().getRankerDatas();
 		SC_RankingClan.send(pc, allDatas);
 	}
 
-	private static void handleNewStat(L1PcInstance pc, CUserSocket client, StatContext ctx) {
+	private static void handleNewStat(User pc, CUserSocket client, StatContext ctx) {
 		if (pc == null || ctx == null || !ctx.resolve(pc)) {
 			return;
 		}
 		SC_CHAR_STAT.sendCreate(client, client, ctx);
 	}
 
-    private static void handleExclude(L1PcInstance pc, int type, int subType, String charName) {
+    private static void handleExclude(User pc, int type, int subType, String charName) {
         if (pc == null) return;
         if (type == 0) {
-            final L1ExcludingList list = pc.getBlockList();
-            for (int category = L1ExcludingList.CHAT; category <= L1ExcludingList.LETTER; category++) {
+            final CExcludingList list = pc.getBlockList();
+            for (int category = CExcludingList.CHAT; category <= CExcludingList.LETTER; category++) {
                 SC_PacketBox.send(pc, SC_PacketBox.SHOW_LIST_EXCLUDE,
                         list == null ? null : list.getExcludeList(category), category);
             }
             return;
         }
-        if ((subType != L1ExcludingList.CHAT && subType != L1ExcludingList.LETTER)
+        if ((subType != CExcludingList.CHAT && subType != CExcludingList.LETTER)
                 || charName == null || charName.isEmpty()) return;
         if (charName.equalsIgnoreCase(pc.getName())) {
             SC_SystemMessage.send(pc, "자기 자신은 차단할 수 없습니다.");
@@ -400,17 +400,17 @@ public final class CS_Craft {
         }
 
         final CUserDb names = CUserDb.getInstance();
-        final L1CharName exact = names.GetCharName(charName);
-        final L1CharName target = exact == null ? names.getUniqueCharNameIgnoringCase(charName) : exact;
+        final CCharName exact = names.GetCharName(charName);
+        final CCharName target = exact == null ? names.getUniqueCharNameIgnoringCase(charName) : exact;
         if (target == null && pc.getBlockList() == null) return;
-        final L1ExcludingList list = pc.blockListForUpdate();
+        final CExcludingList list = pc.blockListForUpdate();
         synchronized (list) {
             final var existing = list.find(subType, target == null ? 0 : target.getId(), charName);
             if (existing == null && (target == null || target.getId() == pc.getId()
-                    || list.size(subType) >= L1ExcludingList.WIRE_LIMIT)) return;
+                    || list.size(subType) >= CExcludingList.WIRE_LIMIT)) return;
             if (!list.beginChange()) return;
             final boolean add = existing == null;
-            final var entry = add ? new L1ExcludingList.Entry(subType, target.getId(), target.getName()) : existing;
+            final var entry = add ? new CExcludingList.Entry(subType, target.getId(), target.getName()) : existing;
             final var legacy = !add && entry.id() > 0 ? list.findLegacy(subType, charName) : null;
             final int stamp = pc.getSessionStamp(), ownerId = pc.getId();
             final var actor = new java.lang.ref.WeakReference<>(pc);
@@ -419,7 +419,7 @@ public final class CS_Craft {
                 CacheD.getInstance().submitDbJobRetryOrdered(ownerId, PostUtil.mailboxOrderKey(ownerId), () -> {
                     writeExclude(ownerId, entry, legacy, add);
                     synchronized (list) {
-                        final L1PcInstance owner = actor.get();
+                        final User owner = actor.get();
                         if (owner != null) {
                             if (add) owner.AddBlockList(list, entry);
                             else owner.DeleteBlockList(list, entry, legacy);
@@ -430,7 +430,7 @@ public final class CS_Craft {
                     if (session == null) return;
                     try {
                         l1j.server.server.model.network.thread.CIOThreadCallback.getInstance().completeSession(session, () -> {
-                            final L1PcInstance recipient = session.getActiveChar();
+                            final User recipient = session.getActiveChar();
                             if (recipient == null || recipient.getId() != ownerId
                                     || recipient.getSessionStamp() != stamp || recipient.getBlockList() != list) return;
                             SC_PacketBox.send(recipient, add ? SC_PacketBox.ADD_EXCLUDE : SC_PacketBox.REM_EXCLUDE,
@@ -447,7 +447,7 @@ public final class CS_Craft {
         }
     }
 
-	private static void handleChat(L1PcInstance pc, CUserSocket client, int chatType, String message, String targetName) {
+	private static void handleChat(User pc, CUserSocket client, int chatType, String message, String targetName) {
 		try {
 			if (pc == null) {
 				return;
@@ -470,7 +470,7 @@ public final class CS_Craft {
 		}
 	}
 
-	private static void chatWhisper(L1PcInstance whisperFrom, int chatType, String text, String targetName) {
+	private static void chatWhisper(User whisperFrom, int chatType, String text, String targetName) {
 		if (!whisperFrom.isGm() && Config.보라채팅1 && whisperFrom.GetGuiltyRemainingTime() > 0) {
 			SC_SystemMessage.send(whisperFrom, "현재 상태에서는 귓속말을 할 수 없습니다.");
 			return;
@@ -480,7 +480,7 @@ public final class CS_Craft {
 			return;
 		}
 
-		if (whisperFrom.hasSkillEffect(L1SkillId.STATUS_CHAT_PROHIBITED)) {
+		if (whisperFrom.hasSkillEffect(CSkillId.STATUS_CHAT_PROHIBITED)) {
 			SC_ServerMessage.send(whisperFrom, 242);
 			return;
 		}
@@ -490,7 +490,7 @@ public final class CS_Craft {
 			return;
 		}
 
-		final L1PcInstance whisperTo = CWorld.getInstance().getPlayer(targetName);
+		final User whisperTo = CWorld.getInstance().getPlayer(targetName);
 
 		if (whisperTo == null) {
 			SC_ServerMessage.send(whisperFrom, 73, targetName);
@@ -501,7 +501,7 @@ public final class CS_Craft {
 			return;
 		}
 
-		if (whisperTo.IsInBlockList(L1ExcludingList.CHAT, whisperFrom.getId(), whisperFrom.getName())) {
+		if (whisperTo.IsInBlockList(CExcludingList.CHAT, whisperFrom.getId(), whisperFrom.getName())) {
 			SC_ServerMessage.send(whisperFrom, 117, whisperTo.getName());
 			return;
 		}
@@ -517,7 +517,7 @@ public final class CS_Craft {
 		CLogD.getInstance().addWhisper(whisperFrom, whisperTo, text);
 	}
 
-	private static void processChatMessage(L1PcInstance pc, int chatType, String chatText) {
+	private static void processChatMessage(User pc, int chatType, String chatText) {
 		if (chatText == null) {
 			return;
 		}
@@ -566,11 +566,11 @@ public final class CS_Craft {
 			final CSharedBroadcast.NativeWireWriter chatBytes = SC_NewChat.nativeWriter(sChatPacket);
 			try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
 			        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-				if (!pc.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
+				if (!pc.IsInBlockList(CExcludingList.CHAT, pc.getId(), pc.getName())) {
 					CSharedBroadcast.sendRecipientBestEffort(chatShared, pc);
 				}
 
-				for (L1PcInstance listener : CWorld.getInstance().getVisiblePlayerFast(pc)) {
+				for (User listener : CWorld.getInstance().getVisiblePlayerFast(pc)) {
 					if (canReceiveLocalChat(listener, pc)) {
 						CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
 					}
@@ -598,7 +598,7 @@ public final class CS_Craft {
 
 		case 4: {
 			if (pc.getClanid() != 0) {
-				final L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+				final CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
 				if (clan != null) {
 					final SC_NewChat.ChatData packet = SC_NewChat.prepare(pc, 4, chatType, chatText, "");
 					CLogD.getInstance().addChat(ChatType.Clan, pc, chatText);
@@ -622,8 +622,8 @@ public final class CS_Craft {
 				final CSharedBroadcast.NativeWireWriter chatBytes = SC_NewChat.nativeWriter(packet);
 				try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
 				        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-					for (L1PcInstance listener : party.getList()) {
-						if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
+					for (User listener : party.getList()) {
+						if (!listener.IsInBlockList(CExcludingList.CHAT, pc.getId(), pc.getName())) {
 							CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
 						}
 					}
@@ -638,10 +638,10 @@ public final class CS_Craft {
 
 		case 13: {
 			if (pc.getClanid() != 0) {
-				final L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+				final CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
 				final int rank = pc.getClanRank();
 
-				if (clan != null && (rank == L1Clan.군주 || rank == L1Clan.수호)) {
+				if (clan != null && (rank == CPledge.군주 || rank == CPledge.수호)) {
 					final SC_NewChat.ChatData packet = SC_NewChat.prepare(pc, 4, chatType, chatText, "");
 					CLogD.getInstance().addChat(ChatType.Alliance, pc, chatText);
 
@@ -656,7 +656,7 @@ public final class CS_Craft {
 		}
 
 		case 14: {
-			final L1ChatParty party = pc.getChatParty();
+			final CChatParty party = pc.getChatParty();
 			if (party != null) {
 				final SC_NewChat.ChatData packet = SC_NewChat.prepare(pc, 4, chatType, chatText, "");
 				CLogD.getInstance().addChat(ChatType.Party, pc, chatText);
@@ -664,8 +664,8 @@ public final class CS_Craft {
 				final CSharedBroadcast.NativeWireWriter chatBytes = SC_NewChat.nativeWriter(packet);
 				try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
 				        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-					for (L1PcInstance listener : party.getMembers()) {
-						if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
+					for (User listener : party.getMembers()) {
+						if (!listener.IsInBlockList(CExcludingList.CHAT, pc.getId(), pc.getName())) {
 							CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
 						}
 					}
@@ -676,7 +676,7 @@ public final class CS_Craft {
 
 		case 17:
 			if (pc.getClanid() != 0) {
-				final L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+				final CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
 				if (clan != null && pc.isCrown() && pc.getId() == clan.getLeaderId()) {
 					final SC_NewChat.ChatData packet = SC_NewChat.prepare(pc, 4, chatType, chatText, "");
 					CLogD.getInstance().addChat(ChatType.Guardian, pc, chatText);
@@ -696,12 +696,12 @@ public final class CS_Craft {
 		}
 	}
 
-	private static boolean canReceiveLocalChat(L1PcInstance listener, L1PcInstance speaker) {
+	private static boolean canReceiveLocalChat(User listener, User speaker) {
 		return (listener.getMapId() != 5554 || listener.isGm() || speaker.isGm())
-				&& !listener.IsInBlockList(L1ExcludingList.CHAT, speaker.getId(), speaker.getName());
+				&& !listener.IsInBlockList(CExcludingList.CHAT, speaker.getId(), speaker.getName());
 	}
 
-	private static void echoDoppelgangerChat(L1PcInstance speaker, String message, int chatType) {
+	private static void echoDoppelgangerChat(User speaker, String message, int chatType) {
 		final CWorld world = CWorld.getInstance();
 		final int radius = chatType == CHAT_SHOUT ? 20 : -1;
 		final var known = speaker.borrowKnownObjects();
@@ -727,7 +727,7 @@ public final class CS_Craft {
 		}
 	}
 
-	private static boolean handleClientCommand(L1PcInstance pc, String tcmd) {
+	private static boolean handleClientCommand(User pc, String tcmd) {
         if ("무인상점".equals(tcmd)) {
             CS_CharSelect.RequestOfflinePrivateStore(pc);
             return true;
@@ -747,7 +747,7 @@ public final class CS_Craft {
 		return true;
 	}
 
-	private static void chatWorld(L1PcInstance pc, int chatType, String text) {
+	private static void chatWorld(User pc, int chatType, String text) {
 		try {
 			if (pc.isGm() || pc.getAccessLevel() == 1) {
 				sendGmWorld(pc, chatType, text);
@@ -777,8 +777,8 @@ public final class CS_Craft {
 
 				final String senderName = pc.getName();
 				try (var chatShared = new CAsyncSendConstBuffer(chatWire, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-					for (L1PcInstance listener : CWorld.getInstance().getAllPlayers()) {
-						if (listener == null || listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), senderName)) continue;
+					for (User listener : CWorld.getInstance().getAllPlayers()) {
+						if (listener == null || listener.IsInBlockList(CExcludingList.CHAT, pc.getId(), senderName)) continue;
 						if (chatType == 12 ? listener.isShowTradeChat() : listener.isShowWorldChat())
 							CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
 					}
@@ -793,7 +793,7 @@ public final class CS_Craft {
 		}
 	}
 
-	private static void sendGmWorld(L1PcInstance pc, int chatType, String text) {
+	private static void sendGmWorld(User pc, int chatType, String text) {
 		if (chatType == 3) {
 			SC_SystemMessage.broadcast(text);
 			SC_PacketBox.broadcastGreen("\\f= " + text);
@@ -808,7 +808,7 @@ public final class CS_Craft {
 		}
 	}
 
-    private static void writeExclude(int ownerId, L1ExcludingList.Entry entry, L1ExcludingList.Entry legacy,
+    private static void writeExclude(int ownerId, CExcludingList.Entry entry, CExcludingList.Entry legacy,
             boolean add) {
         String sql = add
                 ? "INSERT INTO character_exclude (char_id,type,exclude_id,exclude_name) VALUES (?,?,?,?) "

@@ -1,22 +1,22 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.utils.ItemPresentOutStream;
 
 public final class SC_TradeAddItem {
-    public static boolean send(L1PcInstance pc, L1ItemInstance item, int count, int type) {
+    public static boolean send(User pc, CItem item, int count, int type) {
         return pc != null && send(pc.getNetConnection(), item, item == null ? "" : item.getNumberedViewName(count), count, type);
     }
 
     private SC_TradeAddItem() {}
 
-    public static boolean send(CUserSocket client, L1ItemInstance item, String name, int count, int type) {
+    public static boolean send(CUserSocket client, CItem item, String name, int count, int type) {
         if (client == null || !client.isConnected()) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
@@ -51,11 +51,11 @@ public final class SC_TradeAddItem {
         }
     }
 
-    public static boolean send(L1PcInstance pc, L1ItemInstance item, String name, int count, int type) {
+    public static boolean send(User pc, CItem item, String name, int count, int type) {
         return pc != null && send(pc.getNetConnection(), item, name, count, type);
     }
 
-    public static boolean send(CUserSocket client, L1ItemInstance item, int count, int type) {
+    public static boolean send(CUserSocket client, CItem item, int count, int type) {
         return send(client, item, item == null ? "" : item.getNumberedViewName(count), count, type);
     }
 }

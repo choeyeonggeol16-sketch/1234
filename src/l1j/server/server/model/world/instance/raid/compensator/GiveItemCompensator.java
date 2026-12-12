@@ -1,6 +1,6 @@
 package l1j.server.server.model.world.instance.raid.compensator;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public class GiveItemCompensator implements CompensatorElement{
 	private int _itemid;
@@ -16,7 +16,7 @@ public class GiveItemCompensator implements CompensatorElement{
 		if(_itemid < 0 || _count < 0)
 			return;
 		
-		L1PcInstance pc = (L1PcInstance)obj;
+		User pc = (User)obj;
 		pc.getInventory().CreateOrAddItem(_itemid, _count, 0);
 	}
 }

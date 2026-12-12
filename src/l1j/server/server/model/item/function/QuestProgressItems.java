@@ -5,9 +5,9 @@ import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -21,8 +21,8 @@ final class QuestProgressItems {
     private QuestProgressItems() {}
 
     static ItemActionResult handleMarkReward(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         if (pc == null || item == null || item.getItemId() != 700022
                 || pc.getInventory().GetByServerID(item.getId()) != item) return ItemActionResult.COMPLETE;
         final int before = pc.getMark_count();
@@ -38,7 +38,7 @@ final class QuestProgressItems {
             CacheD.getInstance().saveCharacter(new CharacterSnapshot(pc));
             if (item.getRecordingColumns() != 0)
                 pc.getInventory().saveItem(item, CUserInventory.COL_SAVE_ALL);
-            try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, item.getId())) {
+            try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, item.getId())) {
                 if (!tx.debit(item, 1)) return ItemActionResult.COMPLETE;
                 tx.requireTables("characters");
                 tx.sql(con -> {

@@ -3,16 +3,16 @@ package l1j.server.server.model.network.core.cs.packet;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.network.core.sc.packet.SC_CloseList;
 import l1j.server.server.model.character.transform.CTransform;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
 final class NpcPlayerMenuHandler {
     private NpcPlayerMenuHandler() {}
 
-    static void handle(L1PcInstance requester, L1PcInstance target, String command) {
+    static void handle(User requester, User target, String command) {
         // The existing player-backed UI always emits its own object ID.
         // GM commands use the separate, already authorized local route.
         if (requester != target) return;
@@ -60,7 +60,7 @@ final class NpcPlayerMenuHandler {
 	private static final int[] summoncha_list = new int[] { 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
 			14, 36, 36, 50 };// 카리
 	
-	private static void summonMonster(L1PcInstance pc, String s) {
+	private static void summonMonster(User pc, String s) {
 		int summonid = 0;
 		int levelrange = 0;
 		int summoncost = 0;
@@ -83,7 +83,7 @@ final class NpcPlayerMenuHandler {
 		int petcost = 0;
 		Object[] petlist = pc.getPetList().values().toArray();
 		for (Object pet : petlist) {
-			petcost += ((L1NpcInstance) pet).getPetcost();
+			petcost += ((CNPC) pet).getPetcost();
 		}
 		if ((summonid == 810850 || summonid == 810849 || summonid == 810848) && petcost != 0) {
 			SC_CloseList.send(pc, pc.getId());
@@ -113,11 +113,11 @@ final class NpcPlayerMenuHandler {
 			summoncount = 2;
 		}
 
-        L1Npc npcTemp = CObjectDB.LoadNPC().getTemplate(summonid);
+        CNPCClassConst npcTemp = CObjectDB.LoadNPC().getTemplate(summonid);
 		if (npcTemp == null) return;
-		L1SummonInstance summon = null;
+		CSummon summon = null;
 		for (int cnt = 0; cnt < summoncount; cnt++) {
-			summon = new L1SummonInstance(npcTemp, pc);
+			summon = new CSummon(npcTemp, pc);
 			if (summonid == 810850 || summonid == 810849 || summonid == 810848) {
 				summon.setPetcost(pc.GetTotalStatCha() + 7);
 			} else {

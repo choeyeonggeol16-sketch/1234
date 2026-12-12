@@ -2,8 +2,8 @@ package l1j.server.server.model.world.instance.raid.compensator;
 
 import l1j.server.server.datatables.CObjectDB;
 
-import l1j.server.server.model.L1Location;
-import l1j.server.server.model.inventory.L1GroundInventory;
+import l1j.server.server.model.CLocation;
+import l1j.server.server.model.inventory.CGroundInventory;
 import l1j.server.server.shared.GameRandom;
 
 public class ItemCompensator implements CompensatorElement{
@@ -43,8 +43,8 @@ public class ItemCompensator implements CompensatorElement{
                 System.out.println("레이드 보상 아이템을 찾을 수 없습니다. ID " + _itemid);
                 return;
             }
-            var location = new L1Location(x + GameRandom.nextInt(3) * xi, y + GameRandom.nextInt(3) * yi, mid);
-            L1GroundInventory.dropRaidReward(location, template, _count);
+            var location = new CLocation(x + GameRandom.nextInt(3) * xi, y + GameRandom.nextInt(3) * yi, mid);
+            CGroundInventory.dropRaidReward(location, template, _count);
 		}catch(Exception e){
 			e.printStackTrace();
 		}

@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.post.CPost.Header;
 import l1j.server.server.model.network.buffer.Assemble;
 
@@ -14,7 +14,7 @@ public final class SC_LetterList {
 
     private SC_LetterList() {}
 
-    public static boolean sendList(L1PcInstance pc, int type, List<Header> headers) {
+    public static boolean sendList(User pc, int type, List<Header> headers) {
         long bytes = 36L;
         long capacity = bytes;
         for (Header item : headers) {
@@ -36,7 +36,7 @@ public final class SC_LetterList {
         });
     }
 
-    public static boolean sendWritten(L1PcInstance pc, int writeType, int id, int type, String name, String title) {
+    public static boolean sendWritten(User pc, int writeType, int id, int type, String name, String title) {
         final String sender = name == null ? "" : name;
         final String subject = title == null ? "" : title;
         return send(pc, 38L + encodedLimit(sender, false) + wideWriteCapacity(subject), buffer -> {
@@ -48,7 +48,7 @@ public final class SC_LetterList {
         });
     }
 
-    public static boolean sendRead(L1PcInstance pc, int type, int id, String content) {
+    public static boolean sendRead(User pc, int type, int id, String content) {
         final String body = content == null ? "" : content;
         return send(pc, 37L + wideWriteCapacity(body), buffer -> {
             buffer.writeC(type);
@@ -57,7 +57,7 @@ public final class SC_LetterList {
         });
     }
 
-    public static boolean sendState(L1PcInstance pc, int type, int id, boolean value) {
+    public static boolean sendState(User pc, int type, int id, boolean value) {
         return send(pc, 39L, buffer -> {
             buffer.writeC(type);
             buffer.writeD(id);
@@ -72,7 +72,7 @@ public final class SC_LetterList {
     // Assemble.writeSS reserves twice the MS949 byte count before writing compact pairs.
     private static long wideWriteCapacity(String text) { return 4L * text.length() + 2L; }
 
-    private static boolean send(L1PcInstance pc, long capacity, Consumer<Assemble> write) {
+    private static boolean send(User pc, long capacity, Consumer<Assemble> write) {
         final var client = pc == null ? null : pc.getNetConnection();
         if (client == null || !client.isConnected() || !client.isClientConnected()) return false;
         if (capacity > Integer.MAX_VALUE) throw new IllegalStateException("Mail packet too large: " + capacity);

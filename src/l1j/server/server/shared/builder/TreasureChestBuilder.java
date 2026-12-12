@@ -2,7 +2,7 @@ package l1j.server.server.shared.builder;
 
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.item.treasure.L1TreasureChest;
+import l1j.server.server.model.item.treasure.CTreasureChest;
 import l1j.server.server.model.item.treasure.TreasureChestAttackFilter;
 import l1j.server.server.model.item.treasure.TreasureChestCompensator;
 import l1j.server.server.model.item.treasure.TreasureChestOpenFilter;
@@ -48,8 +48,8 @@ public class TreasureChestBuilder {
 		return this;
 	}
 	
-	public L1TreasureChest build(int x, int y, int h, short mapId){
-		L1TreasureChest chest = new L1TreasureChest(
+	public CTreasureChest build(int x, int y, int h, short mapId){
+		CTreasureChest chest = new CTreasureChest(
 				IdFactory.getInstance().nextId(), _name, _gfx, x, y, h, mapId, _ofilter, _afilter, _compensator);
 		CWorld.getInstance().storeAndEnterWorld(chest);
 		_ofilter 		= null;

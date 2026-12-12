@@ -3,12 +3,12 @@ package l1j.server.server.model.item.function;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import static l1j.server.server.model.item.function.WeaponTransformationTables.*;
 
@@ -16,8 +16,8 @@ import static l1j.server.server.model.item.function.WeaponTransformationTables.*
 final class WeaponTransformationReceipt {
     private WeaponTransformationReceipt() {}
 
-    static void useWeaponTransformation(L1PcInstance pc, L1ItemInstance scroll,
-            L1ItemInstance weapon) {
+    static void useWeaponTransformation(User pc, CItem scroll,
+            CItem weapon) {
         if (pc == null || scroll == null || weapon == null || scroll == weapon
                 || pc.getInventory().GetByServerID(scroll.getId()) != scroll
                 || pc.getInventory().GetByServerID(weapon.getId()) != weapon) return;
@@ -44,23 +44,23 @@ final class WeaponTransformationReceipt {
             SC_ServerMessage.send(pc, 79);
             return;
         }
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, scroll.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, scroll.getId())) {
             if (!tx.debit(scroll, 1) || !tx.debit(weapon, 1)) {
                 SC_ServerMessage.send(pc, 79);
                 return;
             }
             final int resultId = rewards[GameRandom.nextInt(rewards.length)];
-            final L1Item template = CObjectDB.LoadItem().getTemplate(resultId);
+            final CItemConstInfo template = CObjectDB.LoadItem().getTemplate(resultId);
             if (template == null) {
                 SC_SystemMessage.send(pc, "무기 변환 결과 아이템 설정을 확인해 주세요.");
                 return;
             }
-            final L1ItemInstance image = new L1ItemInstance(template, 1);
+            final CItem image = new CItem(template, 1);
             image.setId(IdFactory.getInstance().nextId());
             image.setBless(template.getBless());
             image.setIdentified(true);
             image.setEnchantLevel(weapon.getEnchantLevel());
-            final L1ItemInstance reward = tx.grant(image);
+            final CItem reward = tx.grant(image);
             if (reward == null) {
                 SC_SystemMessage.send(pc, "변환된 무기를 소지할 수 없습니다.");
                 return;

@@ -1,25 +1,25 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import java.util.ArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 /** Dedicated item-use handler extracted from a mixed domain. */
 final class PureShirtSoapExchange {
     private PureShirtSoapExchange() {}
 
     private static final Logger LOG = Logger.getLogger(PureShirtSoapExchange.class.getName());
-    public static void exchangePureShirt(L1PcInstance pc, L1ItemInstance soap, L1ItemInstance shirt) {
+    public static void exchangePureShirt(User pc, CItem soap, CItem shirt) {
         if (pc == null || soap == null || shirt == null || soap == shirt
                 || soap.getItemId() != 30116
                 || pc.getInventory().GetByServerID(soap.getId()) != soap
@@ -40,10 +40,10 @@ final class PureShirtSoapExchange {
             return;
         }
         final int enchant = shirt.getEnchantLevel();
-        try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc,
+        try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(soap, 1) || !tx.debit(shirt, 1)) return;
-            final L1ItemInstance reward = tx.grant(rewardId, 1);
+            final CItem reward = tx.grant(rewardId, 1);
             if (reward == null) {
                 SC_ServerMessage.send(pc, 82);
                 return;

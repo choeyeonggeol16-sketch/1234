@@ -3,13 +3,13 @@ package l1j.server.server.model.item.function;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 
 import l1j.server.Config;
-import l1j.server.server.model.L1Location;
+import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -21,13 +21,13 @@ import l1j.server.server.packets.Protocol.MainServer.PlaySupport.ClientAutomatio
 /** Bookmark mass teleport nearby clan-member fanout. */
 final class TeleportClanBookmarkTravel {
     private TeleportClanBookmarkTravel() {}
-    static void teleportClanMembersAroundBookmarkMass(L1PcInstance pc,
+    static void teleportClanMembersAroundBookmarkMass(User pc,
                                                              int bx, int by, short mapId,
-                                                             L1Map map) {
+                                                             CMap map) {
         final int clanId = pc.getClanid();
         if (clanId == 0) return;
 
-        for (L1PcInstance m : CWorld.getInstance().getVisiblePlayer(pc, 3)) {
+        for (User m : CWorld.getInstance().getVisiblePlayer(pc, 3)) {
             if (m == null) continue;
             if (m.getClanid() != clanId) continue;
             if (m.getId() == pc.getId()) continue;

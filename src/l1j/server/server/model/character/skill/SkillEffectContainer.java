@@ -1,10 +1,10 @@
 package l1j.server.server.model.character.skill;
 
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.combat.CCreatureTrigger;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
 import l1j.server.server.model.item.Exp.ExpBonusState;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicLongFieldUpdater;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import static l1j.server.server.model.character.skill.L1SkillId.*;
+import static l1j.server.server.model.character.skill.CSkillId.*;
 
 /**
  * Character-owned skill effect lifetime state.
@@ -34,7 +34,7 @@ public final class SkillEffectContainer {
     private static final AtomicLongFieldUpdater<SkillEffectContainer> WARDS =
             AtomicLongFieldUpdater.newUpdater(SkillEffectContainer.class, "wards");
 
-	private final L1Character owner;
+	private final CCreature owner;
 
 	private int[] skillIds = new int[INITIAL_CAPACITY];
 	private int[] remainingSeconds = new int[INITIAL_CAPACITY];
@@ -66,11 +66,11 @@ public final class SkillEffectContainer {
 	 */
 	private volatile int revision;
 
-	public SkillEffectContainer(L1Character owner) {
+	public SkillEffectContainer(CCreature owner) {
 		this(owner, 0);
 	}
 
-	public SkillEffectContainer(L1Character owner, int previousHeartbeatGeneration) {
+	public SkillEffectContainer(CCreature owner, int previousHeartbeatGeneration) {
 		this.owner = owner;
 		this.heartbeatGeneration = previousHeartbeatGeneration;
 	}
@@ -188,138 +188,138 @@ public final class SkillEffectContainer {
             return active & ~restrictionBit(skillId);
         }
 
-        public static boolean CanAct(L1Character creature) {
+        public static boolean CanAct(CCreature creature) {
             return !creature.hasIndexedSkillEffect(PLAYER_ACTION) && !IsParalyzedOrAsleep(creature);
         }
 
-        public static boolean CanAttack(L1Character creature) {
+        public static boolean CanAttack(CCreature creature) {
             return CanAct(creature);
         }
 
-        public static boolean CanContinueAutoAttack(L1PcInstance player) {
+        public static boolean CanContinueAutoAttack(User player) {
             return !player.is_non_action() && !player.hasIndexedSkillEffect(PLAYER_STUN);
         }
 
-        public static boolean CanMove(L1Character creature) {
+        public static boolean CanMove(CCreature creature) {
             return !IsParalyzedOrAsleep(creature) && CanMoveBySkill(creature);
         }
 
-        public static boolean CanMoveBySkill(L1Character creature) {
+        public static boolean CanMoveBySkill(CCreature creature) {
             return !creature.hasIndexedSkillEffect(MOVEMENT);
         }
 
-        public static boolean CanActNpc(L1Character creature) {
+        public static boolean CanActNpc(CCreature creature) {
             return !IsParalyzedOrAsleep(creature) && !IsFrozen(creature);
         }
 
-        public static boolean CanMoveNpc(L1Character creature) {
+        public static boolean CanMoveNpc(CCreature creature) {
             return !creature.hasIndexedSkillEffect(NPC_MOVEMENT);
         }
 
-        public static boolean CanSpell(L1Character creature) {
+        public static boolean CanSpell(CCreature creature) {
             return !IsParalyzedOrAsleep(creature) && !creature.hasIndexedSkillEffect(CAST);
         }
 
-        public static boolean CanSpellNpcAction(L1Character creature) {
+        public static boolean CanSpellNpcAction(CCreature creature) {
             return !HasSilence(creature);
         }
 
-        public static boolean CanUseItem(L1Character creature) {
+        public static boolean CanUseItem(CCreature creature) {
             return CanAct(creature);
         }
 
-        public static boolean CanChat(L1Character creature) {
+        public static boolean CanChat(CCreature creature) {
             return !creature.hasIndexedSkillEffect(SPELL_SILENCE | CONFUSION_BIT)
                     && !creature.hasSkillEffect(STATUS_CHAT_PROHIBITED);
         }
 
-        public static boolean CanReactBySkill(L1Character creature) {
+        public static boolean CanReactBySkill(CCreature creature) {
             return !creature.hasIndexedSkillEffect(REACTION);
         }
 
-        public static CItemTriggerSkills GetItemTriggerSkills(L1PcInstance owner) {
+        public static CItemTriggerSkills GetItemTriggerSkills(User owner) {
             return owner.getEquipment().getItemTriggerSkills();
         }
 
-        public static boolean CanGetDamageHP(L1Character creature) {
+        public static boolean CanGetDamageHP(CCreature creature) {
             return !creature.hasIndexedSkillEffect(FREEZE_PROTECTION);
         }
 
-        public static boolean CanGetDamageFromCompanion(L1Character creature) {
+        public static boolean CanGetDamageFromCompanion(CCreature creature) {
             return !creature.hasIndexedSkillEffect(ABSOLUTE_BARRIER_BIT | SKILL_FREEZE);
         }
 
-        public static boolean CanVisionTeleport(L1Character creature) {
+        public static boolean CanVisionTeleport(CCreature creature) {
             return !creature.hasIndexedSkillEffect(
                     STOPPED_TELEPORT | DESPERADO_BIT | SHADOW_BINDING_BIT)
                     && !creature.hasSkillEffect(버닝샷);
         }
 
-        public static boolean CanRecoverPosition(L1Character creature) {
+        public static boolean CanRecoverPosition(CCreature creature) {
             return !creature.hasIndexedSkillEffect(STOPPED_TELEPORT | DESPERADO_BIT | STATUS_FREEZE_BIT);
         }
 
-        public static boolean CanUseBlazeStun(L1Character creature) {
+        public static boolean CanUseBlazeStun(CCreature creature) {
             return !creature.hasIndexedSkillEffect(SHOCK_STUN_BIT | EMPIRE_BIT | EARTH_BIND_BIT | BONE_BREAK_BIT);
         }
 
-        public static boolean CanReceiveCrownStun(L1Character creature) {
+        public static boolean CanReceiveCrownStun(CCreature creature) {
             return !creature.hasIndexedSkillEffect(SHOCK_STUN_BIT | EMPIRE_BIT | SKILL_FREEZE);
         }
 
-        public static boolean HasShadowBinding(L1Character creature) {
+        public static boolean HasShadowBinding(CCreature creature) {
             return creature.hasIndexedSkillEffect(SHADOW_BINDING_BIT);
         }
 
-        public static boolean HasTeleportItemRestriction(L1Character creature) {
+        public static boolean HasTeleportItemRestriction(CCreature creature) {
             return creature.hasIndexedSkillEffect(TELEPORT_ITEM);
         }
 
-        public static boolean HasInnTeleportRestriction(L1Character creature) {
+        public static boolean HasInnTeleportRestriction(CCreature creature) {
             return creature.hasIndexedSkillEffect(TELEPORT_ITEM | FOG_OF_SLEEPING_BIT);
         }
 
-        public static boolean HasSpellbookTeleportRestriction(L1Character creature) {
+        public static boolean HasSpellbookTeleportRestriction(CCreature creature) {
             return creature.hasIndexedSkillEffect(SPELLBOOK_TELEPORT);
         }
 
-        public static boolean IsParalyzedOrAsleep(L1Character creature) {
+        public static boolean IsParalyzedOrAsleep(CCreature creature) {
             return creature.isParalyzed() || creature.isSleeped();
         }
 
-        public static boolean IsAsleep(L1Character creature) {
+        public static boolean IsAsleep(CCreature creature) {
             return creature.hasIndexedSkillEffect(SLEEP);
         }
 
-        public static boolean IsFrozen(L1Character creature) {
+        public static boolean IsFrozen(CCreature creature) {
             return creature.hasIndexedSkillEffect(STATUS_FREEZE_BIT);
         }
 
-        public static boolean HasNpcControl(L1Character creature) {
+        public static boolean HasNpcControl(CCreature creature) {
             return creature.hasIndexedSkillEffect(NPC_CONTROL);
         }
 
-        public static boolean HasSpellSilence(L1Character creature) {
+        public static boolean HasSpellSilence(CCreature creature) {
             return creature.hasIndexedSkillEffect(SPELL_SILENCE);
         }
 
-        public static boolean HasSilence(L1Character creature) {
+        public static boolean HasSilence(CCreature creature) {
             return creature.hasIndexedSkillEffect(SILENCE_BIT);
         }
 
-        public static boolean HasConfusion(L1Character creature) {
+        public static boolean HasConfusion(CCreature creature) {
             return creature.hasIndexedSkillEffect(CONFUSION_BIT);
         }
 
-        public static boolean HasStun(L1Character creature, int endingSkill) {
+        public static boolean HasStun(CCreature creature, int endingSkill) {
             return creature.hasIndexedStunExcept(endingSkill);
         }
 
-        public static boolean HasSkillFreeze(L1Character creature, int endingSkill) {
+        public static boolean HasSkillFreeze(CCreature creature, int endingSkill) {
             return creature.hasIndexedSkillEffect(SKILL_FREEZE & ~restrictionBit(endingSkill));
         }
 
-        public static boolean HasOtherSleep(L1Character creature, int endingSkill) {
+        public static boolean HasOtherSleep(CCreature creature, int endingSkill) {
             return creature.hasIndexedSkillEffect(SLEEP & ~restrictionBit(endingSkill));
         }
 
@@ -474,7 +474,7 @@ public final class SkillEffectContainer {
 		final boolean changed = state.potentialMagic != magic || state.potentialEvasion != evasion;
 		state.potentialMagic = magic;
 		state.potentialEvasion = evasion;
-		applySkillModifier(L1SkillId.포텐셜, ((long) mp << 32) | Integer.toUnsignedLong(hp), changed);
+		applySkillModifier(CSkillId.포텐셜, ((long) mp << 32) | Integer.toUnsignedLong(hp), changed);
 	}
 
 	public boolean removeSkillModifier(int skillId, boolean notify) {
@@ -491,7 +491,7 @@ public final class SkillEffectContainer {
 		if (state == null) return -1;
 		int index = state.find(skillId);
 		if (index < 0) return -1;
-		if (skillId == L1SkillId.포텐셜) state.potentialMagic = state.potentialEvasion = 0;
+		if (skillId == CSkillId.포텐셜) state.potentialMagic = state.potentialEvasion = 0;
 		int last = --state.count * 2;
 		if (state.count == 0) {
 			// A character with no migrated modifiers must not retain the
@@ -514,7 +514,7 @@ public final class SkillEffectContainer {
 			final int changed = owner.setPumpedSkillModifiers(0, 0, 0, 0, 0, 0, 0, 0L, 0L, 0);
 			final boolean specialChanged = owner.ApplySkillCombatModifiers(0, 0L, 0, 0);
 			boolean carryChanged = false;
-			if (owner instanceof L1PcInstance pc) {
+			if (owner instanceof User pc) {
 				carryChanged = pc.setPumpedCarryArmorAndAccuracy(0);
 				pc.setPumpedRegenAndWeaponRates(0);
 				pc.SetRangedSkillCombatBonuses(0L);
@@ -538,7 +538,7 @@ public final class SkillEffectContainer {
 		final boolean specialChanged = owner.ApplySkillCombatModifiers(pvp, state.specialResistance,
 				state.specialPenalty, state.specialPierce);
 		boolean carryChanged = false;
-		if (owner instanceof L1PcInstance pc) {
+		if (owner instanceof User pc) {
 			final long carryArmorAndAccuracy = ((long) state.baseMagicHit << 32)
                     | ((state.armorReduction & 0xffffL) << 16) | (state.carryLimit & 0xffffL);
 			carryChanged = pc.setPumpedCarryArmorAndAccuracy(carryArmorAndAccuracy);
@@ -834,7 +834,7 @@ public final class SkillEffectContainer {
 
 		if (removed) {
 			if (stop) {
-				final var pc = owner instanceof L1PcInstance player ? player : null;
+				final var pc = owner instanceof User player ? player : null;
 				final var session = pc == null ? null : pc.BeginParamChange();
 				try { stopSkillAndRetire(skillId); }
 				finally { if (pc != null) pc.EndParamChange(session); }
@@ -856,7 +856,7 @@ public final class SkillEffectContainer {
         receivedAura = null;
 		beginWrite();
 		try {
-			if (owner instanceof L1PcInstance pc) {
+			if (owner instanceof User pc) {
 				pc.setLastImmuneLevel(0, 0);
 				pc.clearFocusWaveFromOwner();
 			}
@@ -963,7 +963,7 @@ public final class SkillEffectContainer {
 					 */
 					long elapsedTicks = ((now - due) / 1000L) + 1L;
 
-					if (skillIds[i] == L1SkillId.EXP_POTION
+					if (skillIds[i] == CSkillId.EXP_POTION
 							&& owner.getMap() != null
 							&& AreaBasedRule.isRawSafetyTile(owner)) {
 
@@ -1011,7 +1011,7 @@ public final class SkillEffectContainer {
 		 */
 		final int expiryRevision = expiredCount == 0 ? 0 : revision;
 		final boolean invisibilityExpired = expiredCount != 0 && stopExpiredSkills(expiredCount);
-		if (invisibilityExpired && owner instanceof L1PcInstance pc
+		if (invisibilityExpired && owner instanceof User pc
 				&& !pc.isInvisble()) {
 			NpcEventFactory.onPlayerVisibilityRestored(pc);
 		}
@@ -1045,7 +1045,7 @@ public final class SkillEffectContainer {
 	}
 
 	private boolean stopExpiredSkills(int expiredCount) {
-		final var pc = owner instanceof L1PcInstance player ? player : null;
+		final var pc = owner instanceof User player ? player : null;
 		final var session = pc == null ? null : pc.BeginParamChange();
 		boolean invisibilityExpired = false;
 		try {
@@ -1054,7 +1054,7 @@ public final class SkillEffectContainer {
 				// An earlier stop handler may have reapplied this same skill.
 				// Never remove the newly installed lifetime with an old expiry.
 				if (contains(expiredId)) continue;
-				if (expiredId == L1SkillId.INVISIBILITY || expiredId == L1SkillId.BLIND_HIDING)
+				if (expiredId == CSkillId.INVISIBILITY || expiredId == CSkillId.BLIND_HIDING)
 					invisibilityExpired = true;
 				try {
 					stopSkillAndRetire(expiredId);
@@ -1069,7 +1069,7 @@ public final class SkillEffectContainer {
 	}
 
 	private void stopSkillAndRetire(int id) {
-		try { L1SkillStop.stopSkill(owner, id); }
+		try { CSkillStop.stopSkill(owner, id); }
 		finally { retireModifierIfInactive(id); }
 	}
 
@@ -1105,7 +1105,7 @@ public final class SkillEffectContainer {
         if (wardShift >= 0) setWard(wardShift, 0);
 		if (skillId == ARMOR_BRAKE) armorBreakSource = 0L;
         if (skillId == BERSERKERS) supportBerserkers = false;
-		if (skillId == L1SkillId.IMMUNE_TO_HARM && owner instanceof L1PcInstance pc) pc.setLastImmuneLevel(0, 0);
+		if (skillId == CSkillId.IMMUNE_TO_HARM && owner instanceof User pc) pc.setLastImmuneLevel(0, 0);
 		activeSkillMask = CCreatureSkillMod.PumpEnd(
 				CCreatureTrigger.PumpEnd(activeSkillMask, skillId), skillId) & ~((long) experienceSkillBit(skillId));
         activeNpcStuns &= ~CCreatureSkillMod.npcStunBit(skillId);
@@ -1127,7 +1127,7 @@ public final class SkillEffectContainer {
 	}
 
 	private int experienceSkillBit(int skillId) {
-		return owner instanceof L1PcInstance ? ExpBonusState.activeSkillBit(skillId) : 0;
+		return owner instanceof User ? ExpBonusState.activeSkillBit(skillId) : 0;
 	}
 
 	private void invalidateHeartbeat() {

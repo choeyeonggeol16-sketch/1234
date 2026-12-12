@@ -1,10 +1,10 @@
 package l1j.server.server.model.character.skill;
 
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -31,9 +31,9 @@ public final class TomahawkBleedService {
      *   총 데미지를 랜덤 tick 수에 균등 분배
      */
     public void start(
-            final L1SkillUse su,
-            final L1PcInstance caster,
-            final L1Character target) {
+            final CSkillUse su,
+            final User caster,
+            final CCreature target) {
 
         if (su == null || caster == null || target == null) {
             return;
@@ -51,7 +51,7 @@ public final class TomahawkBleedService {
     }
 
     /** Already on the recipient controller; no extra worker or per-tick allocation. */
-    void startResolvedFromOwner(final L1Character target, final int attackerId,
+    void startResolvedFromOwner(final CCreature target, final int attackerId,
             final int attackerLevel, final int ticks) {
         if (target == null || attackerLevel <= 0 || ticks < 2 || ticks > 6) return;
         final int totalBleed = Math.max(1, attackerLevel * 2);
@@ -59,7 +59,7 @@ public final class TomahawkBleedService {
         final int remainder = totalBleed % ticks;
         // The generation must be started by the victim's execution owner.
         final long token = target.beginTomahawkState();
-        if (target instanceof L1PcInstance pc) sendIconOn(pc);
+        if (target instanceof User pc) sendIconOn(pc);
         CIOThreadCallback.getInstance().markTomahawkActive(
                 target, attackerId, target.getMapId(), ticks,
                 baseDamage, remainder, token);
@@ -76,15 +76,15 @@ public final class TomahawkBleedService {
         final CWorldObject obj =
                 CWorld.getInstance().findObject(targetId);
 
-        if (obj instanceof L1Character) {
-            cancel((L1Character) obj);
+        if (obj instanceof CCreature) {
+            cancel((CCreature) obj);
         }
     }
 
     /**
      * 객체를 이미 가진 곳에서 world lookup 없이 취소.
      */
-    public void cancel(final L1Character target) {
+    public void cancel(final CCreature target) {
         if (target == null) {
             return;
         }
@@ -93,8 +93,8 @@ public final class TomahawkBleedService {
             return;
         }
 
-        if (target instanceof L1PcInstance) {
-            sendIconOff((L1PcInstance) target);
+        if (target instanceof User) {
+            sendIconOff((User) target);
         }
     }
 
@@ -104,7 +104,7 @@ public final class TomahawkBleedService {
      *         false 종료
      */
     public boolean processWheelTick(
-            final L1Character target,
+            final CCreature target,
             final int attackerId,
             final int mapId,
             final int tickIndex,
@@ -145,13 +145,13 @@ public final class TomahawkBleedService {
             return false;
         }
 
-        L1PcInstance attacker = null;
+        User attacker = null;
         if (attackerId != 0) {
             final CWorldObject ao =
                     CWorld.getInstance().findObject(attackerId);
 
-            if (ao instanceof L1PcInstance) {
-                attacker = (L1PcInstance) ao;
+            if (ao instanceof User) {
+                attacker = (User) ao;
             }
         }
 
@@ -179,7 +179,7 @@ public final class TomahawkBleedService {
     }
 
     private static void finish(
-            final L1Character target,
+            final CCreature target,
             final long token) {
 
         if (target == null) {
@@ -194,24 +194,24 @@ public final class TomahawkBleedService {
             return;
         }
 
-        if (target instanceof L1PcInstance) {
-            sendIconOff((L1PcInstance) target);
+        if (target instanceof User) {
+            sendIconOff((User) target);
         }
     }
 
-    private static void sendIconOn(final L1PcInstance pc) {
+    private static void sendIconOn(final User pc) {
         SC_NewCreateItem.sendTypeCk(pc, SC_NewCreateItem.버프창, true);
         SC_ServerMessage.send(pc, 3992);
     }
 
-    private static void sendIconOff(final L1PcInstance pc) {
+    private static void sendIconOff(final User pc) {
         SC_NewCreateItem.sendTypeCk(pc, SC_NewCreateItem.버프창, false);
         SC_ServerMessage.send(pc, 3993);
     }
 
     private static void applyBleed(
-            final L1PcInstance caster,
-            final L1Character target,
+            final User caster,
+            final CCreature target,
             int dmg,
             final boolean showMotion) {
 
@@ -219,9 +219,9 @@ public final class TomahawkBleedService {
             return;
         }
 
-        if (target instanceof L1PcInstance) {
-            final L1PcInstance targetPc =
-                    (L1PcInstance) target;
+        if (target instanceof User) {
+            final User targetPc =
+                    (User) target;
 
             dmg -= targetPc.getDamageReductionByArmor();
 
@@ -238,7 +238,7 @@ public final class TomahawkBleedService {
             return;
         }
 
-        if (target instanceof L1NpcInstance npc) {
+        if (target instanceof CNPC npc) {
             if (showMotion) npc.receiveDamageWithMotion(caster, dmg);
             else npc.receiveDamage(caster, dmg);
             return;
@@ -250,11 +250,11 @@ public final class TomahawkBleedService {
         } catch (Throwable ignore) {
         }
     }
-	public static boolean isTomaHowk(L1Character body){
-		return body.hasSkillEffect(L1SkillId.EARTH_BIND) ||
-				body.hasSkillEffect(L1SkillId.ICE_LANCE) ||
-				body.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER) ||
-				body.hasSkillEffect(L1SkillId.MOB_BASILL)||
-				body.hasSkillEffect(L1SkillId.MOB_COCA);
+	public static boolean isTomaHowk(CCreature body){
+		return body.hasSkillEffect(CSkillId.EARTH_BIND) ||
+				body.hasSkillEffect(CSkillId.ICE_LANCE) ||
+				body.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER) ||
+				body.hasSkillEffect(CSkillId.MOB_BASILL)||
+				body.hasSkillEffect(CSkillId.MOB_COCA);
 	}
 }

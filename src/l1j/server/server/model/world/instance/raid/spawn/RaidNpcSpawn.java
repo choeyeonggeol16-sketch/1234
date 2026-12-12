@@ -7,13 +7,13 @@ import java.sql.ResultSet;
 import java.util.ArrayList;
 
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Location;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
 public class RaidNpcSpawn {
 	public static final String TB_NAME 		= "mjraid_spawns";
@@ -36,7 +36,7 @@ public class RaidNpcSpawn {
 	protected int 			_right;			// 스폰 영역(right)
 	protected int 			_bottom;		// 스폰 영역(bottom)
 	protected int 			_heading;		// 스폰시 헤딩
-	protected L1Location	_loc;
+	protected CLocation	_loc;
 	public RaidNpcSpawn(){
 	}
 	
@@ -58,7 +58,7 @@ public class RaidNpcSpawn {
 		_heading	= heading;
 	}
 	
-	public boolean isInArea(L1PcInstance pc){
+	public boolean isInArea(User pc){
 		int cx = Math.abs(pc.getX() - _left);
 		int cy = Math.abs(pc.getY() - _top);
 		return (cx <= 18 && cy <= 18);
@@ -117,7 +117,7 @@ public class RaidNpcSpawn {
 			column		= "heading";
 			_heading	= rs.getInt(column);
 			
-			_loc		= new L1Location(_left, _top, 4);
+			_loc		= new CLocation(_left, _top, 4);
 		}catch(Exception e){
 			StringBuilder sb = new StringBuilder();
 			sb.append("RaidNpcSpawn at setInformation()...invalid column! ").append(column);
@@ -136,27 +136,27 @@ public class RaidNpcSpawn {
 	}
 	
 	/** normal spawn 1. (left, top) point spawn. **/
-	public L1NpcInstance spawn(int mapId){
+	public CNPC spawn(int mapId){
 		return spawnNpc(mapId, _left, _top);
 	}
 	
-	public L1NpcInstance spawn(int mapId, int x, int y){
+	public CNPC spawn(int mapId, int x, int y){
 		return spawnNpc(mapId, x, y);
 	}
 	
 	/** for random spawn **/
-	public L1NpcInstance spawnRandom(int mapId){
+	public CNPC spawnRandom(int mapId){
 		return spawnNpc(mapId, GameRandom.nextIntOrFixed(_left, _right), GameRandom.nextIntOrFixed(_top, _bottom));
 	}
 	
-	public L1NpcInstance spawnRandomBoss(int mapId){
+	public CNPC spawnRandomBoss(int mapId){
 		return spawnBoss(mapId, GameRandom.nextIntOrFixed(_left, _right), GameRandom.nextIntOrFixed(_top, _bottom));
 	}
 	
 	/** for rectangle spawn. this is random spawn. **/
-	public ArrayList<L1NpcInstance> spawnRectangle(int mapId){
-		ArrayList<L1NpcInstance> list = null;
-		list = new ArrayList<L1NpcInstance>(_numOfSpawn);
+	public ArrayList<CNPC> spawnRectangle(int mapId){
+		ArrayList<CNPC> list = null;
+		list = new ArrayList<CNPC>(_numOfSpawn);
 		for(int i=0; i<_numOfSpawn; i++)
 			list.add(spawnRandom(mapId));
 		
@@ -164,9 +164,9 @@ public class RaidNpcSpawn {
 	}
 	
 	/** for rectangle spawn. this is random spawn. **/
-	public ArrayList<L1NpcInstance> spawnRectangleBoss(int mapId){
-		ArrayList<L1NpcInstance> list = null;
-		list = new ArrayList<L1NpcInstance>(_numOfSpawn);
+	public ArrayList<CNPC> spawnRectangleBoss(int mapId){
+		ArrayList<CNPC> list = null;
+		list = new ArrayList<CNPC>(_numOfSpawn);
 		for(int i=0; i<_numOfSpawn; i++)
 			list.add(spawnRandomBoss(mapId));
 		
@@ -174,20 +174,20 @@ public class RaidNpcSpawn {
 	}
 	
 	/** for rectangle spawn. this is random spawn. and set Explosion **/
-	public ArrayList<L1NpcInstance> spawnRectangleBossAndExplosion(int mapId, long l){
-		ArrayList<L1NpcInstance> list = null;
-		list = new ArrayList<L1NpcInstance>(_numOfSpawn);
+	public ArrayList<CNPC> spawnRectangleBossAndExplosion(int mapId, long l){
+		ArrayList<CNPC> list = null;
+		list = new ArrayList<CNPC>(_numOfSpawn);
 		for(int i=0; i<_numOfSpawn; i++){
-			L1NpcInstance npc = spawnRandomBoss(mapId);
+			CNPC npc = spawnRandomBoss(mapId);
 			list.add(npc);
 			npc.startExplosionTime(l);
 		}
 		return list;
 	}
 	
-	public ArrayList<L1NpcInstance> spawnRectLine(int[] npcs, int mapId){
+	public ArrayList<CNPC> spawnRectLine(int[] npcs, int mapId){
 		int length 						= _right - _left;
-		ArrayList<L1NpcInstance> list 	= new ArrayList<L1NpcInstance>(length * 4);
+		ArrayList<CNPC> list 	= new ArrayList<CNPC>(length * 4);
 		for(int i=0; i<length; i++){
 			list.add(spawnNpcNonPass(npcs[GameRandom.nextInt(npcs.length)], mapId, _left + i, _top));
 			list.add(spawnNpcNonPass(npcs[GameRandom.nextInt(npcs.length)], mapId, _right, _top + i));
@@ -197,7 +197,7 @@ public class RaidNpcSpawn {
 		return list;
 	}
 	
-	public ArrayList<L1NpcInstance> spawnCircleNonPass(int mapId){
+	public ArrayList<CNPC> spawnCircleNonPass(int mapId){
 		double radX	= (_right - _left) / 2;	// radius x
 		double radY	= (_bottom - _top) / 2;	// radius y
 		double cx	= radX + _left;			// center x
@@ -205,7 +205,7 @@ public class RaidNpcSpawn {
 		int add 	= 360 / _numOfSpawn;
 		int rx		= 0;
 		int ry		= 0;
-		ArrayList<L1NpcInstance> list = new ArrayList<L1NpcInstance>(add);
+		ArrayList<CNPC> list = new ArrayList<CNPC>(add);
 		for(int i=1; i<=360; i+=add){
 			rx		= (int)(cx + (Math.cos(i) * radX));
 			ry		= (int)(cy + (Math.sin(i) * radY));
@@ -215,7 +215,7 @@ public class RaidNpcSpawn {
 	}
 	
 	/** for circle spawn **/
-	public ArrayList<L1NpcInstance> spawnCircle(int mapId){
+	public ArrayList<CNPC> spawnCircle(int mapId){
 		double radX	= (_right - _left) / 2;	// radius x
 		double radY	= (_bottom - _top) / 2;	// radius y
 		double cx	= radX + _left;			// center x
@@ -223,7 +223,7 @@ public class RaidNpcSpawn {
 		int add 	= 360 / _numOfSpawn;
 		int rx		= 0;
 		int ry		= 0;
-		ArrayList<L1NpcInstance> list = new ArrayList<L1NpcInstance>(add);
+		ArrayList<CNPC> list = new ArrayList<CNPC>(add);
 		for(int i=1; i<=360; i+=add){
 			rx		= (int)(cx + (Math.cos(i) * radX));
 			ry		= (int)(cy + (Math.sin(i) * radY));
@@ -232,7 +232,7 @@ public class RaidNpcSpawn {
 		return list;
 	}
 	
-    private void initializeRaidPosition(L1NpcInstance npc, int mapId, int x, int y) {
+    private void initializeRaidPosition(CNPC npc, int mapId, int x, int y) {
         npc.setId(IdFactory.getInstance().nextId());
         npc.setMap((short)mapId);
         npc.forwardPosition(0);
@@ -243,12 +243,12 @@ public class RaidNpcSpawn {
         npc.setHeading(_heading);
     }
 
-	public L1NpcInstance spawnBoss(int mapId){
+	public CNPC spawnBoss(int mapId){
 		return spawnBoss(mapId, _left, _top);
 	}
 	
-	public L1NpcInstance spawnBoss(int mapId, int x, int y){
-		L1NpcInstance npc = null;
+	public CNPC spawnBoss(int mapId, int x, int y){
+		CNPC npc = null;
 		try{
             npc = CObjectDB.LoadNPC().newNpcInstance(_npcid);
 			if(npc == null)
@@ -265,8 +265,8 @@ public class RaidNpcSpawn {
 		return npc;
 	}
 	
-	protected L1NpcInstance spawnNpcNonPass(int mapId, int x, int y){
-		L1NpcInstance npc = null;
+	protected CNPC spawnNpcNonPass(int mapId, int x, int y){
+		CNPC npc = null;
 		try{
             npc = CObjectDB.LoadNPC().newNpcInstance(_npcid);
 			if(npc == null)
@@ -283,8 +283,8 @@ public class RaidNpcSpawn {
 		return npc;
 	}
 	
-	protected L1NpcInstance spawnNpcNonPass(int npcid, int mapId, int x, int y){
-		L1NpcInstance npc = null;
+	protected CNPC spawnNpcNonPass(int npcid, int mapId, int x, int y){
+		CNPC npc = null;
 		try{
             npc = CObjectDB.LoadNPC().newNpcInstance(npcid);
 			if(npc == null)
@@ -301,8 +301,8 @@ public class RaidNpcSpawn {
 		return npc;
 	}
 	
-	protected L1NpcInstance spawnNpc(int mapId, int x, int y){
-		L1NpcInstance npc = null;
+	protected CNPC spawnNpc(int mapId, int x, int y){
+		CNPC npc = null;
 		try{
             npc = CObjectDB.LoadNPC().newNpcInstance(_npcid);
 			if(npc == null)
@@ -318,12 +318,12 @@ public class RaidNpcSpawn {
 		return npc;
 	}
 	
-	public L1NpcInstance spawnNpcForDummy(int mapId){
+	public CNPC spawnNpcForDummy(int mapId){
 		return spawnNpcForDummy(mapId, _left, _top);
 	}
 	
-	public L1NpcInstance spawnNpcForDummy(int mapId, int x, int y){
-		L1NpcInstance npc = null;
+	public CNPC spawnNpcForDummy(int mapId, int x, int y){
+		CNPC npc = null;
 		try{
             npc = CObjectDB.LoadNPC().newNpcInstance(_npcid);
 			if(npc == null)
@@ -336,17 +336,17 @@ public class RaidNpcSpawn {
 		return npc;
 	}
 	
-	public void manualNpc(L1NpcInstance npc){
+	public void manualNpc(CNPC npc){
 		npc.setLightSize(npc.getNpcTemplate().getLightSize());
 		npc.refreshLight();
 		CWorld.getInstance().storeAndEnterWorld(npc);
 	}
 	
-	public ArrayList<L1NpcInstance> spawnForArray(int npcid, int mapId, int[][] posArray){
-		ArrayList<L1NpcInstance> npcs 	= new ArrayList<L1NpcInstance>(posArray.length / 2);
-		L1NpcInstance npc 				= null;
+	public ArrayList<CNPC> spawnForArray(int npcid, int mapId, int[][] posArray){
+		ArrayList<CNPC> npcs 	= new ArrayList<CNPC>(posArray.length / 2);
+		CNPC npc 				= null;
 		try{
-            L1Npc npcTemp = CObjectDB.LoadNPC().getTemplate(npcid);
+            CNPCClassConst npcTemp = CObjectDB.LoadNPC().getTemplate(npcid);
 			if(npcTemp == null)
 				return null;
 			
@@ -355,7 +355,7 @@ public class RaidNpcSpawn {
 			for(int i=0; i<posArray.length; i++){
 				x = posArray[i][0];
 				y = posArray[i][1];
-				npc = new L1NpcInstance(npcTemp);
+				npc = new CNPC(npcTemp);
 				initializeRaidPosition(npc, mapId, x, y);
 				npc.setLightSize(npc.getNpcTemplate().getLightSize());
 				npc.refreshLight();

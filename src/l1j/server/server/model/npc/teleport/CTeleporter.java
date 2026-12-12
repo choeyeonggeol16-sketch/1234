@@ -1,7 +1,7 @@
 package l1j.server.server.model.npc.teleport;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 
 import l1j.server.server.model.quest.CQuestSystem;
 
@@ -11,34 +11,34 @@ import java.util.HashMap;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
-import l1j.server.server.model.npc.dialog.L1NpcTalkData;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.npc.dialog.L1NpcHtml;
+import l1j.server.server.model.npc.dialog.CNpcHtml;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
-public class CTeleporter extends L1NpcInstance {
+public class CTeleporter extends CNPC {
 
 	private static final long serialVersionUID = 1L;
 	private static final long TELEPORT_DELAY_NANOS = 900_000_000_000L;
 	private volatile long teleportDelayedUntil;
 	
-	public CTeleporter(L1Npc template) {
+	public CTeleporter(CNPCClassConst template) {
 		super(template);
 	}
 
 	@Override
-	public void onAction(L1PcInstance player) {
+	public void onAction(User player) {
 		CAttackAction.hitAndSwing(player, this);
 	}
 
 	@Override
-	public void onTalkAction(L1PcInstance player) {
+	public void onTalkAction(User player) {
         if (player == null || this == null)
             return;
 		int objid = getId();
-		L1NpcTalkData talking = NPCTalkDataTable.getInstance().getTemplate(
+		CNpcTalkData talking = NPCTalkDataTable.getInstance().getTemplate(
 				getNpcTemplate().get_npcId());
 		int npcid = getNpcTemplate().get_npcId();
 		CQuestSystem quest = player.getQuest();
@@ -362,13 +362,13 @@ public class CTeleporter extends L1NpcInstance {
 	}
 	
 	@Override
-	public void onFinalAction(L1PcInstance player, String action) {
+	public void onFinalAction(User player, String action) {
         if (player == null)
             return;
 		int objid = getId();
-		L1NpcTalkData talking = NPCTalkDataTable.getInstance().getTemplate(getNpcTemplate().get_npcId());
+		CNpcTalkData talking = NPCTalkDataTable.getInstance().getTemplate(getNpcTemplate().get_npcId());
 		if (action.equalsIgnoreCase("teleportURL")) {
-			L1NpcHtml html = new L1NpcHtml(talking.getTeleportURL());
+			CNpcHtml html = new CNpcHtml(talking.getTeleportURL());
 			String[] price = null;
 			int npcid = getNpcTemplate().get_npcId();
 			price = _teleportPrice.get(npcid);
@@ -401,7 +401,7 @@ public class CTeleporter extends L1NpcInstance {
 		}
 	}
 
-	private void doFinalAction(L1PcInstance player, String action) {
+	private void doFinalAction(User player, String action) {
         if (player == null) {
             return;
         }
@@ -431,7 +431,7 @@ public class CTeleporter extends L1NpcInstance {
 				//  뮤탄트안트단젼(군주 Lv30 퀘스트)
 				if (action.equalsIgnoreCase("teleport mutant-dungen_la")) {
 					// 3 매스 이내의 Pc
-					for (L1PcInstance otherPc : CWorld.getInstance()
+					for (User otherPc : CWorld.getInstance()
 							.getVisiblePlayer(player, 3)) {
 						if (otherPc.getClanid() == player.getClanid()
 								&& otherPc.getId() != player.getId()) {
@@ -445,12 +445,12 @@ public class CTeleporter extends L1NpcInstance {
 				else if (action.equalsIgnoreCase("teleport mage-quest-dungen_la")) {
 					player.TeleportToLocation(32791, 32788, 201, 5, 169, true, false);
 				} else if (action.equalsIgnoreCase("teleport 29_la")) { // Lambda
-					L1PcInstance kni = null;
-					L1PcInstance elf = null;
-					L1PcInstance wiz = null;
+					User kni = null;
+					User elf = null;
+					User wiz = null;
 					// 3 매스 이내의 Pc
 					CQuestSystem quest = null;
-					for (L1PcInstance otherPc : CWorld.getInstance()
+					for (User otherPc : CWorld.getInstance()
 							.getVisiblePlayer(player, 3)) {
 						quest = otherPc.getQuest();
 						if (otherPc.isKnight() // 나이트

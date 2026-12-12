@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -19,7 +19,7 @@ public final class SC_WarStartMessage {
 
     public static String[] snapshot() {
         final String[] names = CASTLE_NAMES.clone();
-        for (L1Clan clan : CWorld.getInstance().getAllClans()) {
+        for (CPledge clan : CWorld.getInstance().getAllClans()) {
             final int index = clan.getCastleId() - 1;
             if (index >= 0 && index < names.length) names[index] = clan.getClanName();
         }
@@ -54,7 +54,7 @@ public final class SC_WarStartMessage {
         return (int) reserve;
     }
 
-    public static boolean send(L1PcInstance pc, String[] clanNames) {
+    public static boolean send(User pc, String[] clanNames) {
         if (pc == null || clanNames == null || clanNames.length != CASTLE_NAMES.length) return false;
         final CUserSocket conn = pc.getNetConnection();
         if (conn == null || !conn.isConnected() || !conn.isClientConnected()) return false;

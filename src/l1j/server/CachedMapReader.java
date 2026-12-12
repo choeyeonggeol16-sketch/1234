@@ -22,8 +22,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import l1j.server.server.datatables.MapsTable;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1V1Map;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CTileMap;
 import l1j.server.server.utils.FileUtil;
 
 /**
@@ -110,7 +110,7 @@ public class CachedMapReader extends MapReader {
         }
     }
 
-    private L1V1Map cacheMap(final int mapId) throws IOException {
+    private CTileMap cacheMap(final int mapId) throws IOException {
         ensureCacheDir();
 
         final File src = textFile(mapId);
@@ -118,7 +118,7 @@ public class CachedMapReader extends MapReader {
             throw new FileNotFoundException("Map txt not found: " + src.getPath());
         }
         final long srcMtime = src.lastModified();
-        final L1V1Map map = (L1V1Map) TEXT.read(mapId);
+        final CTileMap map = (CTileMap) TEXT.read(mapId);
         if (isGludioTerrain(mapId) && !hasGludioEntry(map)) {
             throw new IOException("Gludio source map " + mapId
                     + " has no traversable entry near (32801,32862): " + src.getPath());
@@ -162,7 +162,7 @@ public class CachedMapReader extends MapReader {
         return map;
     }
 
-    private L1V1Map rebuildCache(final int mapId) throws IOException {
+    private CTileMap rebuildCache(final int mapId) throws IOException {
         final File f = cacheFile(mapId);
         if (f.exists()) f.delete();
         final File tmp = cacheTempFile(mapId);
@@ -174,7 +174,7 @@ public class CachedMapReader extends MapReader {
         return mapId == 730 || mapId == 731;
     }
 
-    private static boolean hasGludioEntry(L1Map map) {
+    private static boolean hasGludioEntry(CMap map) {
         for (int dy = -5; dy <= 5; dy++) {
             for (int dx = -5; dx <= 5; dx++) {
                 final int x = 32801 + dx;
@@ -186,7 +186,7 @@ public class CachedMapReader extends MapReader {
     }
 
     @Override
-    public L1Map read(final int mapId) throws IOException {
+    public CMap read(final int mapId) throws IOException {
         if (mapId == RETIRED_CLAN_PASSAGE_MAP) {
             throw new FileNotFoundException("Retired clan passage map: " + mapId);
         }
@@ -230,7 +230,7 @@ public class CachedMapReader extends MapReader {
             if (allZero) throw new IOException("Map cache has zero-only terrain " + mapId);
 
             final MapsTable mt = MapsTable.getInstance();
-            final L1V1Map cached = new L1V1Map(id, flat, width, height, xLoc, yLoc,
+            final CTileMap cached = new CTileMap(id, flat, width, height, xLoc, yLoc,
                     mt.isUnderwater(mapId), mt.isMarkable(mapId), mt.isTeleportable(mapId),
                     mt.isEscapable(mapId), mt.isUseResurrection(mapId), mt.isUsePainwand(mapId),
                     mt.isEnabledDeathPenalty(mapId), mt.isTakePets(mapId), mt.isRecallPets(mapId),
@@ -246,10 +246,10 @@ public class CachedMapReader extends MapReader {
     }
 
     @Override
-    public Map<Integer, L1Map> read() throws IOException {
+    public Map<Integer, CMap> read() throws IOException {
         final ArrayList<Integer> ids = listMapIds();
         final int n = ids.size();
-        final Map<Integer, L1Map> maps = new HashMap<>(Math.max(16, (int) (n / 0.75f) + 1));
+        final Map<Integer, CMap> maps = new HashMap<>(Math.max(16, (int) (n / 0.75f) + 1));
 
         if (n == 0) return maps;
 
@@ -272,7 +272,7 @@ public class CachedMapReader extends MapReader {
         }
 
         final ExecutorService es = Executors.newFixedThreadPool(threads);
-        final CompletionService<Map.Entry<Integer, L1Map>> cs = new ExecutorCompletionService<>(es);
+        final CompletionService<Map.Entry<Integer, CMap>> cs = new ExecutorCompletionService<>(es);
 
         try {
             for (int id : ids) {
@@ -291,7 +291,7 @@ public class CachedMapReader extends MapReader {
 
             for (int i = 0; i < n; i++) {
                 try {
-                    Map.Entry<Integer, L1Map> e = cs.take().get();
+                    Map.Entry<Integer, CMap> e = cs.take().get();
                     if (e != null) {
                         maps.put(e.getKey(), e.getValue());
                     }

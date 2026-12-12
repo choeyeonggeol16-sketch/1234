@@ -11,7 +11,7 @@ import l1j.server.server.model.character.combat.arena.dogfight.instance.IFighter
 import l1j.server.server.model.character.combat.arena.dogfight.instance.IFighterGameEndedHandler;
 import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.world.instance.CInstanceWork;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.MessengerInstance;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
@@ -34,7 +34,7 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 		return new DogFightGame();
 	}
 	
-	private L1NpcInstance m_caster;
+	private CNPC m_caster;
 	private MessengerInstance m_messenger;
 	private int m_ready_remain_seconds;
 	private CServerTimer countdownTimer;
@@ -54,7 +54,7 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 		m_fighters = new HashMap<Integer, ArrayList<DogFightInstance>>();
 		m_down_fighters = new HashMap<Integer, ArrayList<DogFightInstance>>();
 		m_caster = CWorld.getInstance().findNpc(DogFightSettings.CASTER_NPC_ID);
-		L1NpcInstance messenger = CWorld.getInstance().findNpc(DogFightSettings.MESSENGER_NPC_ID);
+		CNPC messenger = CWorld.getInstance().findNpc(DogFightSettings.MESSENGER_NPC_ID);
 		if(messenger != null && messenger instanceof MessengerInstance)
 			m_messenger = (MessengerInstance)messenger;
 		m_fighter_dead_lock = new Object();
@@ -96,7 +96,7 @@ public class DogFightGame implements IFighterDeadNotifyHandler{
 		return DogFightHistory.getInstance().get_leader(i);
 	}
 	
-	public L1NpcInstance get_caster(){
+	public CNPC get_caster(){
 		return m_caster;
 	}
 	public boolean is_run(){

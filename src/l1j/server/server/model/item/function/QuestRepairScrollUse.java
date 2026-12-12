@@ -1,10 +1,10 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
@@ -24,16 +24,16 @@ final class QuestRepairScrollUse {
     private QuestRepairScrollUse() {}
 
     static ItemActionResult handleCombineMapFragments(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
-        L1ItemInstance targetItem = use.targetItem();
+        User pc = use.player();
+        CItem item = use.item();
+        CItem targetItem = use.targetItem();
         {
             if (targetItem == null || targetItem.getItem().getType2() == 0
                     || targetItem.get_durability() <= 0) {
                 SC_ServerMessage.send(pc, 79);
                 return ItemActionResult.STOP;
             }
-            final L1ItemInstance repairTarget = targetItem;
+            final CItem repairTarget = targetItem;
             final boolean equippedArmor = repairTarget.getItem().getType2() == 2
                     && repairTarget.isEquipped();
             UseDurableRepair(pc, item, repairTarget, () -> {

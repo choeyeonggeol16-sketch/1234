@@ -2,7 +2,7 @@ package l1j.server.server.model.character.effect.action;
 
 import java.util.Random;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.character.effect.action.realize.OnChaseThread;
 import l1j.server.server.model.character.effect.action.realize.OnEffectThread;
 import l1j.server.server.model.character.effect.action.realize.OnRadiationThread;
@@ -148,7 +148,7 @@ public class EffectModel{
         return steps > 0 && steps <= 512 && (long) steps * _delay <= 60000L;
     }
 
-    public boolean runEffect(L1NpcInstance npc){
+    public boolean runEffect(CNPC npc){
         if (npc == null || !isSafe()) return false;
 		int tmpType = _type;
 		if(_type == ET_RANDOM)

@@ -2,31 +2,31 @@
 package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1CompanionInstance;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CCompanion;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.Instance.L1SupportInstance;
-import l1j.server.server.model.Instance.L1TowerInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.model.character.skill.L1SkillUse.FailReason;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.CSupport;
+import l1j.server.server.model.Instance.CTower;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.character.skill.CSkillUse.FailReason;
+import l1j.server.server.templates.CNPCClassConst;
 
 public enum TargetRules {
     INSTANCE;
 
-    public boolean isTargetCalc(L1SkillUse su, L1Character cha) {
+    public boolean isTargetCalc(CSkillUse su, CCreature cha) {
         if (su == null || cha == null) return false;
 
         final int skillId = su.hdSkillId();
         final String tgt = (su.exSkill() != null ? su.exSkill().getTarget() : null);
 
-        if ("attack".equals(tgt) && skillId != L1SkillId.TURN_UNDEAD) {
+        if ("attack".equals(tgt) && skillId != CSkillId.TURN_UNDEAD) {
             if (isPcSummonPet(su, cha)) {
-                final L1PcInstance p = su.hdPlayer();
+                final User p = su.hdPlayer();
                 if (p != null) {
                     if (AreaBasedRule.blocksHostileSkill(p, cha)) {
                         return false;
@@ -35,44 +35,44 @@ public enum TargetRules {
             }
         }
 
-        if (skillId == L1SkillId.FOG_OF_SLEEPING) {
-            final L1Character u = su.hdUser();
+        if (skillId == CSkillId.FOG_OF_SLEEPING) {
+            final CCreature u = su.hdUser();
             if (u != null && u.getId() == cha.getId()) return false;
         }
 
         final int userId = (su.hdUser() != null ? su.hdUser().getId() : 0);
 
-        if (cha instanceof L1CompanionInstance) {
-            if (userId == ((L1CompanionInstance) cha).get_master_id()) return false;
+        if (cha instanceof CCompanion) {
+            if (userId == ((CCompanion) cha).get_master_id()) return false;
         }
 
-        if (skillId == L1SkillId.MASS_TELEPORT) {
+        if (skillId == CSkillId.MASS_TELEPORT) {
             return (su.hdUser() != null && userId == cha.getId());
         }
 
         return true;
     }
 
-    public boolean isTargetFailure(L1SkillUse su, L1Character cha) {
+    public boolean isTargetFailure(CSkillUse su, CCreature cha) {
         if (su == null || cha == null) return true;
 
         final int sid = su.hdSkillId();
 
         // TU는 "언데드 몬스터"만 허용. 몬스터 아니면 전부 실패 처리.
-        if (sid == L1SkillId.TURN_UNDEAD) {
-            if (!(cha instanceof L1MonsterInstance)) {        	
+        if (sid == CSkillId.TURN_UNDEAD) {
+            if (!(cha instanceof CMonster)) {
             	su.fail(FailReason.INVALID_TARGET);
             	return true;
             }
         }
 
-        if (cha instanceof L1TowerInstance || cha instanceof CDoor) {
+        if (cha instanceof CTower || cha instanceof CDoor) {
             return true;
         }
 
-        if (cha instanceof L1PcInstance) {
+        if (cha instanceof User) {
             if (su.hdCalcType() == su.tfCalcTypePcPc() && su.hdPlayer() != null && su.hdPlayer().checkNonPvP(su.hdPlayer(), cha)) {
-                final L1PcInstance pc = (L1PcInstance) cha;
+                final User pc = (User) cha;
 
                 if (su.hdPlayer().getId() == pc.getId()) return false;
                 if (pc.getClanid() != 0 && su.hdPlayer().getClanid() == pc.getClanid()) return false;
@@ -82,19 +82,19 @@ public enum TargetRules {
             return false;
         }
 
-        if (!(cha instanceof L1MonsterInstance)) {
+        if (!(cha instanceof CMonster)) {
             return false; 
         }
 
-        final L1MonsterInstance mon = (L1MonsterInstance) cha;
-        final L1Npc tpl = mon.getNpcTemplate();
+        final CMonster mon = (CMonster) cha;
+        final CNPCClassConst tpl = mon.getNpcTemplate();
         if (tpl == null) return false;
 
         final boolean isTU = tpl.get_IsTU();
         final boolean isErase = tpl.get_IsErase();
         final int undeadType = tpl.get_undead();
 
-        if (sid == L1SkillId.TURN_UNDEAD) {
+        if (sid == CSkillId.TURN_UNDEAD) {
             if (undeadType == 0 || undeadType == 2) {
                 su.fail(FailReason.INVALID_TARGET); 
                 return true;
@@ -106,23 +106,23 @@ public enum TargetRules {
             return false;
         }
 
-        if (sid == L1SkillId.ERASE_MAGIC || sid == L1SkillId.SLOW || sid == L1SkillId.MOB_SLOW_1
-                || sid == L1SkillId.MOB_SLOW_18 || sid == L1SkillId.MANA_DRAIN || sid == L1SkillId.WIND_SHACKLE) {
+        if (sid == CSkillId.ERASE_MAGIC || sid == CSkillId.SLOW || sid == CSkillId.MOB_SLOW_1
+                || sid == CSkillId.MOB_SLOW_18 || sid == CSkillId.MANA_DRAIN || sid == CSkillId.WIND_SHACKLE) {
             return !isErase;
         }
 
         return false;
     }
 
-    public boolean isPcSummonPet(L1SkillUse su, L1Character cha) {
+    public boolean isPcSummonPet(CSkillUse su, CCreature cha) {
         if (su == null || cha == null) return false;
 
         if (su.hdCalcType() == su.tfCalcTypePcPc()) return true;
         if (su.hdCalcType() != su.tfCalcTypePcNpc()) return false;
 
-        if (cha instanceof L1SummonInstance) {
-            return ((L1SummonInstance) cha).isExsistMaster();
+        if (cha instanceof CSummon) {
+            return ((CSummon) cha).isExsistMaster();
         }
-        return (cha instanceof L1CompanionInstance) || (cha instanceof L1SupportInstance);
+        return (cha instanceof CCompanion) || (cha instanceof CSupport);
     }
 }

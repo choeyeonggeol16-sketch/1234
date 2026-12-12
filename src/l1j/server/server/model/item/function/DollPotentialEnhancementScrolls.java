@@ -1,8 +1,8 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.utils.CommonUtil;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsumeTwoInput;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
@@ -13,9 +13,9 @@ final class DollPotentialEnhancementScrolls {
     private DollPotentialEnhancementScrolls() {}
 
     static ItemActionResult handleDollPotential(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
-        L1ItemInstance targetItem = use.targetItem();
+        User pc = use.player();
+        CItem item = use.item();
+        CItem targetItem = use.targetItem();
         {
             if (!isOwnedScrollTarget(pc, item, targetItem)
                     || targetItem.getItemId() != 22208) return ItemActionResult.STOP;

@@ -2,7 +2,7 @@ package l1j.server.server.model.world.instance.raid;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -32,33 +32,33 @@ public enum RaidMessage {
 	public String get(){
 		return _msg;
 	}
-	public void sendMessage(L1PcInstance pc){
+	public void sendMessage(User pc){
 		if(_isSystemMessage)
 			sendSystemMessage(pc);
 		else
 			sendGreenMessage(pc);
 	}
-	public void sendSystemMessage(L1PcInstance pc){
+	public void sendSystemMessage(User pc){
 		SC_SystemMessage.send(pc, _msg);
 	}
-	public void sendGreenMessage(L1PcInstance pc){
+	public void sendGreenMessage(User pc){
 		SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, _msg);
 	}
 	
-	public void sendMessage(L1PcInstance pc, String[] arrs){
+	public void sendMessage(User pc, String[] arrs){
 		if(_isSystemMessage)
 			sendSystemMessage(pc, arrs);
 		else
 			sendGreenMessage(pc, arrs);
 	}
-	public void sendSystemMessage(L1PcInstance pc, String[] arrs){
+	public void sendSystemMessage(User pc, String[] arrs){
 		StringBuilder sb = new StringBuilder(_msg.length() + arrs.length * 5);
 		sb.append(_msg);
 		for(int i=0; i<arrs.length; i++)
 			sb.append(arrs[i]);
 		SC_SystemMessage.send(pc, sb.toString());
 	}
-	public void sendGreenMessage(L1PcInstance pc, String[] arrs){
+	public void sendGreenMessage(User pc, String[] arrs){
 		StringBuilder sb = new StringBuilder(_msg.length() + arrs.length * 5);
 		sb.append(_msg);
 		for(int i=0; i<arrs.length; i++)
@@ -66,28 +66,28 @@ public enum RaidMessage {
 		SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, sb.toString());
 	}
 	
-	public void sendMessage(ArrayList<L1PcInstance> pcs){
+	public void sendMessage(ArrayList<User> pcs){
 		if(_isSystemMessage)
 			sendSystemMessage(pcs);
 		else
 			sendGreenMessage(pcs);
 	}
-	public void sendSystemMessage(ArrayList<L1PcInstance> pcs){
+	public void sendSystemMessage(ArrayList<User> pcs){
         int size=pcs.size();
         try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                 SC_SystemMessage.nativeWriter(_msg),Integer.MIN_VALUE,Integer.MAX_VALUE)){
             for(int i=0;i<size;i++){
-                L1PcInstance pc=pcs.get(i);
+                User pc=pcs.get(i);
                 if(pc!=null)l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
             }
         }
     }
-	public void sendGreenMessage(ArrayList<L1PcInstance> pcs){
+	public void sendGreenMessage(ArrayList<User> pcs){
         int size=pcs.size();
         try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                 SC_PacketBox.nativeGreenWriter(_msg),Integer.MIN_VALUE,Integer.MAX_VALUE)){
             for(int i=0;i<size;i++){
-                L1PcInstance pc=pcs.get(i);
+                User pc=pcs.get(i);
                 if(pc!=null)l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
             }
         }

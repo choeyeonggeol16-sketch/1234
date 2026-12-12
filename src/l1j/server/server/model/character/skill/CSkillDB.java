@@ -10,14 +10,14 @@ import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.model.HealFormula;
 import l1j.server.server.model.character.skill.acquire.CSkillAcquireDB;
 import l1j.server.server.model.npc.CTripleArrowArcher;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 import l1j.server.server.utils.eKind;
 
 /** Immutable skill metadata, combat scripts and acquisition index published as one snapshot. */
 public final class CSkillDB {
     private static final Logger LOG = Logger.getLogger(CSkillDB.class.getName());
 
-    private final TIntObjectHashMap<L1Skills> skills;
+    private final TIntObjectHashMap<CSkillData> skills;
     private final CSkillAcquireDB acquisition;
     private final MagicBalance magicBalance;
     private final CMagicProbability.Catalog probability;
@@ -27,7 +27,7 @@ public final class CSkillDB {
     private final CTripleArrowArcher.ChanceCatalog npcTripleArrows;
     private final DoppelgangerSkillChances doppelgangerChances;
 
-    private CSkillDB(TIntObjectHashMap<L1Skills> skills, MagicBalance magicBalance,
+    private CSkillDB(TIntObjectHashMap<CSkillData> skills, MagicBalance magicBalance,
             CMagicProbability.Catalog probability, HealFormula.Catalog healing, SkillTraitProbability.Catalog traits,
             CNpcSkillDB npcSkills, CTripleArrowArcher.ChanceCatalog npcTripleArrows,
             DoppelgangerSkillChances doppelgangerChances) throws SQLException {
@@ -82,21 +82,21 @@ public final class CSkillDB {
         }
     }
 
-    private static TIntObjectHashMap<L1Skills> loadTemplates(String table,
+    private static TIntObjectHashMap<CSkillData> loadTemplates(String table,
             TIntObjectHashMap<MagicSkillNumbers> numbers, HealFormula.Catalog healing, int capacity)
             throws SQLException {
-        final var definitions = new TIntObjectHashMap<L1Skills>(capacity);
+        final var definitions = new TIntObjectHashMap<CSkillData>(capacity);
         try (var rows = CDefinitionScript.open(table)) {
             while (rows.next()) {
                 final int id = rows.getInt("skill_id");
                 final MagicSkillNumbers numeric = numbers.get(id);
                 if (numeric == null) throw new SQLException("Missing script values for skill " + id);
-                final L1Skills skill = new L1Skills(rows, numeric);
-                if (skill.getType() == L1Skills.TYPE_ATTACK && numeric.damageDiceCount() > 0
+                final CSkillData skill = new CSkillData(rows, numeric);
+                if (skill.getType() == CSkillData.TYPE_ATTACK && numeric.damageDiceCount() > 0
                         && numeric.damageDice() == 0) {
                     throw new SQLException("Attack skill " + id + " has dice count without sides");
                 }
-                if (skill.getType() == L1Skills.TYPE_HEAL && !healing.supports(id)) {
+                if (skill.getType() == CSkillData.TYPE_HEAL && !healing.supports(id)) {
                     throw new SQLException("Missing healing definition for skill " + id);
                 }
                 if (id <= 0 || skill.getName() == null || definitions.putIfAbsent(id, skill) != null) {
@@ -107,12 +107,12 @@ public final class CSkillDB {
         return definitions;
     }
 
-    public L1Skills getTemplate(int skillId) {
+    public CSkillData getTemplate(int skillId) {
         return skills.get(skillId);
     }
 
-    public L1Skills getNpcTemplate(int skillId) {
-        final L1Skills dedicated = npcSkills.getTemplate(skillId);
+    public CSkillData getNpcTemplate(int skillId) {
+        final CSkillData dedicated = npcSkills.getTemplate(skillId);
         return dedicated != null ? dedicated : skills.get(skillId);
     }
 

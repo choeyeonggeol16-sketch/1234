@@ -3,7 +3,7 @@ package l1j.server.server.auth.captcha;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.auth.captcha.loader.CaptchaDataLoader;
 import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -109,7 +109,7 @@ public class Captcha {
         return _next_show_millis > System.currentTimeMillis();
     }
 
-    public void auth_captcha(L1PcInstance pc, int answer){
+    public void auth_captcha(User pc, int answer){
         set_is_answer(true);
         set_relay_count(0);
         if(_c_data.is_answer(answer)){
@@ -120,13 +120,13 @@ public class Captcha {
         set_c_data(null);
     }
 
-    public void do_success(L1PcInstance pc){
+    public void do_success(User pc){
         set_fail_count(0);
         SC_SystemMessage.send(pc, _messages[MESSAGE_IDX_SUCCESS]);
         SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, _messages[MESSAGE_IDX_SUCCESS]);
     }
 
-    public void do_fail(L1PcInstance pc){
+    public void do_fail(User pc){
         if(inc_fail_count() >= CaptchaLoadManager.CAPTCHA_FAIL_COUNT){
             set_relay_count(0);
             set_c_data(null);
@@ -136,18 +136,18 @@ public class Captcha {
         SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, _messages[MESSAGE_IDX_FAIL]);
     }
 
-    public void drain_captcha(L1PcInstance pc){
+    public void drain_captcha(User pc){
         tryDrainCaptcha(pc);
     }
 
-    public boolean tryDrainCaptcha(L1PcInstance pc) {
+    public boolean tryDrainCaptcha(User pc) {
         CaptchaData challenge = CaptchaDataLoader.getInstance().to_rand_captcha();
         if (challenge == null) return false;
         drain_captcha(pc, challenge);
         return true;
     }
 
-    public void drain_captcha(L1PcInstance pc, CaptchaData c_data){
+    public void drain_captcha(User pc, CaptchaData c_data){
         update_next_show_millis();
         set_c_data(c_data);
         set_is_answer(false);

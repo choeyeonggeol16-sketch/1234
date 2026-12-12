@@ -8,9 +8,9 @@ import java.util.ArrayList;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Account;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.utils.SQLUtil;
 
@@ -90,7 +90,7 @@ public class DynamicShopStorage implements Runnable{
         if (ps.executeUpdate() != 1) throw new SQLException("Private shop listing debit failed");
     }
 
-	public DynamicShopStorage(L1Character c, boolean isDelete) {
+	public DynamicShopStorage(CCreature c, boolean isDelete) {
         // Capture/admit on the caller before world task dispatch. The
         // legacy Runnable no longer reads live listings or changes game state.
         if (c == null) return;
@@ -117,7 +117,7 @@ public class DynamicShopStorage implements Runnable{
 		}
 	}
 	
-	public static void deleteProcess(L1Character c) {
+	public static void deleteProcess(CCreature c) {
         if (c == null) return;
         enqueuePlayerListingRemoval(c.getId());
         c.disposeShopInfo();
@@ -133,7 +133,7 @@ public class DynamicShopStorage implements Runnable{
         });
     }
 	
-	public static void deleteProcess(L1Character c, int itemObjId) {
+	public static void deleteProcess(CCreature c, int itemObjId) {
         final int ownerId = c.getId();
         CacheD.getInstance().submitDbJobRetryOrdered(ownerId, () -> {
             try (Connection con = DatabaseFactory.getInstance().getConnection();
@@ -143,12 +143,12 @@ public class DynamicShopStorage implements Runnable{
         });
     }
 	
-	public static void updateProcess(ArrayList<L1NpcInstance> cList) {
+	public static void updateProcess(ArrayList<CNPC> cList) {
 		PreparedStatement 	pstm 		= null;	
 		Connection				con		= null;
 		ArrayList<DynamicShopItem> list 	= null;
 		ArrayList<DynamicShopItem> tmp	= null;
-		L1Character 				cha	= null;				
+		CCreature 				cha	= null;
 		try{
 			int cSize = cList.size();
 			con		= DatabaseFactory.getInstance().getConnection();
@@ -205,23 +205,23 @@ public class DynamicShopStorage implements Runnable{
 		}
 	}
 	
-	private static void updateProcess(L1Character c) {
+	private static void updateProcess(CCreature c) {
         final ArrayList<DynamicShopItem> snapshot = new ArrayList<>();
         ArrayList<DynamicShopItem> list = c.getSellings();
         if (list != null) synchronized (list) { for (DynamicShopItem i:list) snapshot.add(copyListing(i)); }
         list = c.getPurchasings();
         if (list != null) synchronized (list) { for (DynamicShopItem i:list) snapshot.add(copyListing(i)); }
-        submitListingSnapshot(c.getId(), c.getName(), c instanceof L1PcInstance, snapshot, false, null, 0);
+        submitListingSnapshot(c.getId(), c.getName(), c instanceof User, snapshot, false, null, 0);
     }
 	
-	public static void updateProcess(L1Character c, DynamicShopItem ditem) {
+	public static void updateProcess(CCreature c, DynamicShopItem ditem) {
         final ArrayList<DynamicShopItem> snapshot = new ArrayList<>(1);
         snapshot.add(copyListing(ditem));
-        submitListingSnapshot(c.getId(), c.getName(), c instanceof L1PcInstance, snapshot, false, null, 0);
+        submitListingSnapshot(c.getId(), c.getName(), c instanceof User, snapshot, false, null, 0);
     }
 
     /** Replace a player's entire shop in FIFO order before accepting any trade. */
-    public static void replacePlayerListings(L1PcInstance owner, ArrayList<DynamicShopItem> sells,
+    public static void replacePlayerListings(User owner, ArrayList<DynamicShopItem> sells,
             ArrayList<DynamicShopItem> buys) {
         final ArrayList<DynamicShopItem> snapshot = new ArrayList<>(
                 (sells == null ? 0 : sells.size()) + (buys == null ? 0 : buys.size()));
@@ -278,8 +278,8 @@ public class DynamicShopStorage implements Runnable{
 				"on duplicate key update count=?, enchant=?, price=?, type=?, iden=?, attr=?, invgfx=?, isUser=?");
 	}
 	
-	private static void setUpdatePstm(PreparedStatement pstm, L1Character c, DynamicShopItem ditem) throws Exception{
-        setUpdatePstm(pstm, c.getId(), c.getName(), c instanceof L1PcInstance, ditem);
+	private static void setUpdatePstm(PreparedStatement pstm, CCreature c, DynamicShopItem ditem) throws Exception{
+        setUpdatePstm(pstm, c.getId(), c.getName(), c instanceof User, ditem);
     }
 
     private static void setUpdatePstm(PreparedStatement pstm, int ownerId,

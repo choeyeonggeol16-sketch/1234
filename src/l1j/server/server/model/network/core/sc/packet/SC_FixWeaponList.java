@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -11,16 +11,16 @@ public final class SC_FixWeaponList {
 
     private SC_FixWeaponList() {}
 
-    public static boolean send(L1PcInstance pc) {
+    public static boolean send(User pc) {
         if (pc == null || pc.getInventory() == null) return false;
         final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
-        final L1ItemInstance[] items = pc.getInventory().GetItemsByKinds(1);
+        final CItem[] items = pc.getInventory().GetItemsByKinds(1);
         final int[] entries = new int[items.length << 1];
         int size = 0;
-        for (L1ItemInstance item : items) {
+        for (CItem item : items) {
             if (item == null || item.getItem() == null || item.getItem().getType2() != 1) continue;
             final int durability = item.get_durability();
             if (durability <= 0) continue;

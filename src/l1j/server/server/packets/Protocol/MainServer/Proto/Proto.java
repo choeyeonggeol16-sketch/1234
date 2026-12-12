@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -10,13 +10,13 @@ public final class Proto {
 
 	private Proto() {}
 
-	public static void send(L1PcInstance pc, ProtoPacket packet) {
+	public static void send(User pc, ProtoPacket packet) {
 		if (pc == null || packet == null) return;
 		pc.sendPackets(packet);
 	}
 
     /** Begin an ordinary pooled direct frame; maxWireBytes includes its 2-byte header. */
-    public static ProtoWriter begin(L1PcInstance pc, int messageId, int maxWireBytes) {
+    public static ProtoWriter begin(User pc, int messageId, int maxWireBytes) {
         return pc == null ? null : begin(pc.getNetConnection(), messageId, maxWireBytes);
     }
 
@@ -70,7 +70,7 @@ public final class Proto {
     }
 
     /** The caller may retain the body for persistence. Copy it into the owned SEND frame once. */
-    public static boolean sendBody(L1PcInstance pc, int messageId, byte[] body) {
+    public static boolean sendBody(User pc, int messageId, byte[] body) {
         if (pc == null || body == null || body.length > 65535 - 7) return false;
         final ProtoWriter writer = begin(pc, messageId, body.length + 7);
         if (writer == null) return false;
@@ -82,7 +82,7 @@ public final class Proto {
         }
     }
 
-    public static boolean sendRaw(L1PcInstance pc, byte[] encoded) {
+    public static boolean sendRaw(User pc, byte[] encoded) {
         return pc != null && sendRaw(pc.getNetConnection(), encoded);
     }
 

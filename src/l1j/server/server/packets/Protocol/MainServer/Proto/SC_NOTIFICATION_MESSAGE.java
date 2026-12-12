@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.shared.SimpleRgb;
 
@@ -15,12 +15,12 @@ public final class SC_NOTIFICATION_MESSAGE extends ProtoPacket {
     public static final int DISPLAY_POSITION_MIDDLE = 2;
     public static final int DISPLAY_POSITION_BOTTOM = 3;
     private static final java.nio.charset.Charset MS949 = java.nio.charset.Charset.forName("MS949");
-    public static boolean send(L1PcInstance pc, int position, String message,
+    public static boolean send(User pc, int position, String message,
                                SimpleRgb rgb, int durationSecond) {
         return send(pc, position, message, rgb == null ? null : rgb.get_bytes(), durationSecond);
     }
 
-    public static boolean send(L1PcInstance pc, int position, String message,
+    public static boolean send(User pc, int position, String message,
                                byte[] rgb, int durationSecond) {
         if (pc == null) return false;
         // Preserve the legacy caller's 255 encoded-byte admission limit.
@@ -82,7 +82,7 @@ public final class SC_NOTIFICATION_MESSAGE extends ProtoPacket {
             if (_hasServerno) w.int32(5, _serverno);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _pos, String _desc, byte[] _messageRGB, int _duration, int _serverno, boolean _hasServerno) {
+    public static boolean sendFields(User recipient, int _pos, String _desc, byte[] _messageRGB, int _duration, int _serverno, boolean _hasServerno) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _pos, _desc, _messageRGB, _duration, _serverno, _hasServerno);
     }
 
@@ -125,7 +125,7 @@ public final class SC_NOTIFICATION_MESSAGE extends ProtoPacket {
         return sendCtor(protoRecipient, DisplayPosition.SCREEN_TOP.toInt(), message, rgb.get_bytes(), duration, 0, false);
     }
 
-    public static boolean sendOf(L1PcInstance protoRecipient, String message, SimpleRgb rgb, int duration) {
+    public static boolean sendOf(User protoRecipient, String message, SimpleRgb rgb, int duration) {
         return sendOf(protoRecipient == null ? null : protoRecipient.getNetConnection(), message, rgb, duration);
     }
     public static boolean sendConstructed(
@@ -133,7 +133,7 @@ public final class SC_NOTIFICATION_MESSAGE extends ProtoPacket {
             boolean hasServerno) { return sendCtor(protoRecipient, pos, desc, messageRGB, duration, serverno, hasServerno); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int pos, String desc, byte[] messageRGB, int duration, int serverno,
+            User protoRecipient, int pos, String desc, byte[] messageRGB, int duration, int serverno,
             boolean hasServerno) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), pos, desc, messageRGB, duration, serverno, hasServerno); }
 
 }

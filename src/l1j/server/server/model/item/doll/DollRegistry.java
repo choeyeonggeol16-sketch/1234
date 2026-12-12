@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.ItemScript;
 
 public final class DollRegistry {
@@ -99,7 +99,7 @@ public final class DollRegistry {
 
         CombatProc combatProc() { return proc; }
 
-        void applyDirect(L1PcInstance pc, int sign) {
+        void applyDirect(User pc, int sign) {
             for (int i = 0; i < direct.length; i++) {
                 final DisplayEntry entry = direct[i];
                 final int value = entry.getValue();
@@ -341,7 +341,7 @@ public final class DollRegistry {
         return type > 0 && type < BY_TYPE.length ? BY_TYPE[type] : null;
     }
     
-    public static void applyDirect(L1PcInstance pc, int type, int sign) {
+    public static void applyDirect(User pc, int type, int sign) {
         final Profile profile = byType(type);
         if (profile != null && pc != null && sign != 0) profile.applyDirect(pc, sign);
     }

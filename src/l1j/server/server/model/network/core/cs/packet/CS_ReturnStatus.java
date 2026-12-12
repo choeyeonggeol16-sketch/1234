@@ -5,10 +5,10 @@ import java.util.logging.Logger;
 
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.HpMpGrowthHistory;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character.StatResetVitals;
-import l1j.server.server.model.L1ReturnStatTemp;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature.StatResetVitals;
+import l1j.server.server.model.CReturnStatTemp;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
@@ -36,7 +36,7 @@ public final class CS_ReturnStatus {
 
     public static void handle(CUserSocket client, int type, int levelup, int statusup, long packedStats) {
         if (client == null || !client.ownsReadyGameSession() || type < 1 || type > 3) return;
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
         if (pc == null) return;
 
         final int stamp = pc.getSessionStamp();
@@ -44,7 +44,7 @@ public final class CS_ReturnStatus {
         pc.lockUserState();
         try {
             if (pc.getReturnStat() == 0 || !pc.isItemTransferSession(client, stamp)) return;
-            final L1ReturnStatTemp stage = pc.rst;
+            final CReturnStatTemp stage = pc.rst;
             if (stage != null && stage.commitPending) return;
             final int level = pc.getLevel();
             if (level < 1 || level > HpMpGrowthHistory.MAX_LEVEL || ExpTable.getLevelByExp(pc.getExp()) != level)
@@ -74,7 +74,7 @@ public final class CS_ReturnStatus {
         if (selection != null) submit(client, pc, stamp, selection);
     }
 
-    private static void start(L1PcInstance pc, long packedStats) {
+    private static void start(User pc, long packedStats) {
         if (pc.rst != null) {
             resendPhase(pc);
             return;
@@ -93,7 +93,7 @@ public final class CS_ReturnStatus {
             return;
         }
 
-        final L1ReturnStatTemp stage = new L1ReturnStatTemp();
+        final CReturnStatTemp stage = new CReturnStatTemp();
         stage.targetLevel = pc.getLevel();
         stage.characterType = pc.getType();
         stage.basestr = str;
@@ -114,8 +114,8 @@ public final class CS_ReturnStatus {
         return value >= 3 && value <= BASE_STAT_MAX;
     }
 
-    private static Selection levelUp(L1PcInstance pc, int action, int finalStat) {
-        final L1ReturnStatTemp stage = pc.rst;
+    private static Selection levelUp(User pc, int action, int finalStat) {
+        final CReturnStatTemp stage = pc.rst;
         if (stage == null || stage.awaitingElixirs) {
             resendPhase(pc);
             return null;
@@ -148,7 +148,7 @@ public final class CS_ReturnStatus {
         return null;
     }
 
-    private static Selection selectFinalLevelPoint(L1PcInstance pc, L1ReturnStatTemp stage, int stat) {
+    private static Selection selectFinalLevelPoint(User pc, CReturnStatTemp stage, int stat) {
         if (!hasCompleteResetGrowth(stage)) {
             resendPhase(pc);
             return null;
@@ -171,8 +171,8 @@ public final class CS_ReturnStatus {
                 stage.basecon + stage.con, stage.basecha + stage.cha);
     }
 
-    private static Selection selectElixirs(L1PcInstance pc, long packedStats) {
-        final L1ReturnStatTemp stage = pc.rst;
+    private static Selection selectElixirs(User pc, long packedStats) {
+        final CReturnStatTemp stage = pc.rst;
         if (stage == null || !stage.awaitingElixirs || pc.getElixirStats() <= 0) return null;
 
         final int str = readStat(packedStats, 0);
@@ -198,13 +198,13 @@ public final class CS_ReturnStatus {
         return new Selection(stage, str, intel, wis, dex, con, cha);
     }
 
-    private record Selection(L1ReturnStatTemp stage, int str, int intel, int wis, int dex, int con, int cha) {}
+    private record Selection(CReturnStatTemp stage, int str, int intel, int wis, int dex, int con, int cha) {}
 
-    private static void submit(CUserSocket client, L1PcInstance pc, int stamp, Selection selected) {
-        final L1ReturnStatTemp stage = selected.stage;
+    private static void submit(CUserSocket client, User pc, int stamp, Selection selected) {
+        final CReturnStatTemp stage = selected.stage;
         // Claim the inventory/receipt owner before taking the user-state lock.
         // This is the same acquisition order used by ordinary stat investment.
-        try (L1InventoryTransaction tx = L1InventoryTransaction.beginCharacterStat(pc)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.beginCharacterStat(pc)) {
             pc.lockUserState();
             try {
                 final int marker = pc.getReturnStat();
@@ -235,7 +235,7 @@ public final class CS_ReturnStatus {
         }
     }
 
-    private static void retry(L1PcInstance pc, L1ReturnStatTemp stage) {
+    private static void retry(User pc, CReturnStatTemp stage) {
         pc.lockUserState();
         try {
             if (pc.rst != stage || pc.getReturnStat() == 0) return;
@@ -247,8 +247,8 @@ public final class CS_ReturnStatus {
         }
     }
 
-    private static void publish(L1PcInstance pc, Selection selected, int marker) {
-        final L1ReturnStatTemp stage = selected.stage;
+    private static void publish(User pc, Selection selected, int marker) {
+        final CReturnStatTemp stage = selected.stage;
         pc.lockUserState();
         try {
             if (pc.rst != stage || !stage.commitPending || pc.getReturnStat() != marker
@@ -284,7 +284,7 @@ public final class CS_ReturnStatus {
         }
     }
 
-    private static void complete(L1PcInstance pc, int capturedExp, StatResetVitals vitals, int capturedAc) {
+    private static void complete(User pc, int capturedExp, StatResetVitals vitals, int capturedAc) {
         if (pc.getExp() != capturedExp || pc.getCurrentHp() != vitals.hp()
                 || pc.getCurrentMp() != vitals.mp() || pc.getAc() != capturedAc) {
             // Preserve concurrent progression or modifier changes after the receipt releases.
@@ -304,20 +304,20 @@ public final class CS_ReturnStatus {
         pc.CheckStatus();
     }
 
-    private static void resendPhase(L1PcInstance pc) {
-        final L1ReturnStatTemp stage = pc.rst;
+    private static void resendPhase(User pc) {
+        final CReturnStatTemp stage = pc.rst;
         SC_ReturnedStat.sendPc(pc, stage == null ? SC_ReturnedStat.START
                 : stage.awaitingElixirs ? SC_ReturnedStat.END : SC_ReturnedStat.LEVELUP);
     }
 
-    private static boolean hasCompleteResetGrowth(L1ReturnStatTemp stage) {
+    private static boolean hasCompleteResetGrowth(CReturnStatTemp stage) {
         if (stage.level != stage.targetLevel || stage.hpMpGrowth.floorLevel() != 1) return false;
         for (int level = 2; level <= stage.level; level++)
             if (!stage.hpMpGrowth.known(level)) return false;
         return true;
     }
 
-    private static boolean allocateLevelPoint(L1PcInstance pc, L1ReturnStatTemp stage, int stat) {
+    private static boolean allocateLevelPoint(User pc, CReturnStatTemp stage, int stat) {
         final int value = switch (stat) {
             case STAT_STR -> stage.basestr + stage.str;
             case STAT_INT -> stage.baseint + stage.Int;
@@ -341,11 +341,11 @@ public final class CS_ReturnStatus {
         return true;
     }
 
-    private static int permanentLimit(L1PcInstance pc, L1ReturnStatTemp stage) {
+    private static int permanentLimit(User pc, CReturnStatTemp stage) {
         return Math.max(pc.getHighLevel(), stage.targetLevel) >= 90 ? 50 : 45;
     }
 
-    private static void advanceLevel(L1PcInstance pc, L1ReturnStatTemp stage) {
+    private static void advanceLevel(User pc, CReturnStatTemp stage) {
         stage.level++;
         final int hp = CPCParamDB.increaseHp(stage.characterType, (byte) (stage.basecon + stage.con));
         final int mp = CPCParamDB.increaseMp(stage.characterType, (byte) (stage.basewis + stage.wis));

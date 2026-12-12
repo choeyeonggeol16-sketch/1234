@@ -1,6 +1,6 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 /**
  * Legacy combat effects grouped by responsibility. 
@@ -10,7 +10,7 @@ final class CombatSupportItems {
     private CombatSupportItems() {
     }
     
-    public static int targetDirection(L1PcInstance pc, int tx, int ty) {
+    public static int targetDirection(User pc, int tx, int ty) {
         float dis_x = Math.abs(pc.getX() - tx);
         float dis_y = Math.abs(pc.getY() - ty);
         float dis = Math.max(dis_x, dis_y);

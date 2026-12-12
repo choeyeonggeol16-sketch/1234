@@ -4,17 +4,17 @@ import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.item.function.TeleportItemPayment;
 
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import java.util.Random;
 import l1j.server.server.Controller.잊섬Controller;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.shared.GameRandom;
 
@@ -28,7 +28,7 @@ final class NpcTravelCommands {
         };
     }
 
-    static String pcRoomTeleport(L1PcInstance pc, int npcId, String command, String htmlid) {
+    static String pcRoomTeleport(User pc, int npcId, String command, String htmlid) {
         if (!command.equalsIgnoreCase("T_pcbang")) return htmlid;
         if (!pc.PC방_버프) {
             SC_SystemMessage.send(pc, "PC방 이용권을 사용중에만 사용 가능한 행동입니다.");
@@ -43,7 +43,7 @@ final class NpcTravelCommands {
     }
 
 
-	static String waterDragonDungeon(L1PcInstance pc, String s, String htmlid) {
+	static String waterDragonDungeon(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("1")) {
 					if (pc.getLevel() >= 75 & pc.getLevel() <= 80) {
 						pc.TeleportToLocation(32774, 32805, 814, pc.getHeading(), 169, true, false);
@@ -55,7 +55,7 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-	static String peter(L1PcInstance pc, String s, String htmlid) {
+	static String peter(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("1")) {
 					pc.TeleportToLocation(32770, 32826, 75, pc.getHeading(), 169, true, false);
 					htmlid = "";
@@ -71,7 +71,7 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-	static String jeep(L1PcInstance pc, String s, String htmlid, Random _random) {
+	static String jeep(User pc, String s, String htmlid, Random _random) {
 																						// 리뉴얼
 				if (s.equals("teleportURL")) {// 액션코드
                     int rx = _random.nextInt(7);
@@ -82,7 +82,7 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-	static String piar(L1PcInstance pc, String s, String htmlid, Random _random) {
+	static String piar(User pc, String s, String htmlid, Random _random) {
 				if (s.equalsIgnoreCase("a")) {
 					if (!pc.PC방_버프) {
 						SC_SystemMessage.send(pc, "PC방 이용권을 사용중에만 사용 가능한 행동입니다.");
@@ -99,7 +99,7 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-	static String antCave(L1PcInstance pc, String s, String htmlid) {
+	static String antCave(User pc, String s, String htmlid) {
 				int locx = 0, locy = 0, map = 0;
 				if (s.equalsIgnoreCase("b")) {// 1번동굴
 					locx = 32783;
@@ -133,7 +133,7 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-	static String dragonHerald(L1PcInstance pc, String s, String htmlid) {
+	static String dragonHerald(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("1")) {
 					if (pc.getLevel() >= 56) {
 						pc.TeleportToLocation(32770, 32759, 30, pc.getHeading(), 169, true, false);
@@ -146,7 +146,7 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-	static String lala(L1PcInstance pc, String s, String htmlid) {
+	static String lala(User pc, String s, String htmlid) {
 				if (pc.getLevel() >= 1 & pc.getLevel() <= 55) {
 					htmlid = "tel_lala1";
 					pc.TeleportToLocation(32646, 32865, 7783, pc.getHeading(), 169, true, false);
@@ -155,7 +155,7 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-	static String gunterTravel(L1PcInstance pc, String s, String htmlid) {
+	static String gunterTravel(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("a")) {
 					if (pc.getInventory().HaveItemByClassId(447011, 1)) {
 					} else {
@@ -175,14 +175,14 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-	static String tamShop(L1PcInstance pc, String s, String htmlid) {
+	static String tamShop(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("teleport tamshop")) {
 					pc.TeleportToLocation(33964, 32953, 4, pc.getHeading(), 169, true, false);
 				}
 		return htmlid;
 	}
 
-	static String townTravel(L1PcInstance pc, String s, String htmlid) {
+	static String townTravel(User pc, String s, String htmlid) {
 				int locx = 0, locy = 0, mapid = 0;
 				if (s.equalsIgnoreCase("b")) {//
 					locx = 33442;
@@ -247,7 +247,7 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-	static String ricky(L1PcInstance pc, String s, String htmlid) {
+	static String ricky(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("a")) {// 숨겨진계곡
 					if (pc.getLevel() >= 1 & pc.getLevel() <= 45) {
 						pc.TeleportToLocation(32684, 32851, 2005, pc.getHeading(), 169, true, false);
@@ -295,7 +295,7 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-	static String gardenNotice(L1PcInstance pc, String s, String htmlid, Random _random) {
+	static String gardenNotice(User pc, String s, String htmlid, Random _random) {
 				if (pc.getLevel() <= 99) {
 					SC_SystemMessage.send(pc, "수상한 하늘정원(PC) 에서 정령의 오브를 통해 이동하세요.");
 					return htmlid;
@@ -309,7 +309,7 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-	static String zigur(L1PcInstance pc, String s, String htmlid, Random _random) {
+	static String zigur(User pc, String s, String htmlid, Random _random) {
 				if (pc.getLevel() < 75) {
 					if (s.equalsIgnoreCase("A")) {
 						int rx = _random.nextInt(3);
@@ -327,7 +327,7 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-	static String siegeTravel(L1PcInstance pc, String s, String htmlid, Random _random) {
+	static String siegeTravel(User pc, String s, String htmlid, Random _random) {
 				if (s.equalsIgnoreCase("a")) { // 입장
 					int rx = _random.nextInt(5);
 					int ry = _random.nextInt(5);
@@ -346,7 +346,7 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-	static String unicornTemple(L1PcInstance pc, String s, String htmlid) {
+	static String unicornTemple(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("a")) { // 입장
 					if (!TeleportItemPayment.chargePortal(pc, 810000, 1, 32800, 32798, 1935)) {
 						SC_SystemMessage.send(pc, "입장을 위해 유니콘의 사원 열쇠가 필요합니다.");
@@ -357,7 +357,7 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-	static String forgottenIsland(L1PcInstance pc, String s, String htmlid, Random _random) {
+	static String forgottenIsland(User pc, String s, String htmlid, Random _random) {
 				/*
 				 * if (pc.getLevel() <= Config.잊섬입장레벨) { pc.sendPackets(new
 				 * SC_SystemMessage("레벨(80) 이상만 입장이 가능 합니다.")); pc.sendPackets(new
@@ -379,7 +379,7 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-	static String aldran(L1PcInstance pc, String s, String htmlid) {
+	static String aldran(User pc, String s, String htmlid) {
 				if (s.equals("a")) {
 					if (pc.getInventory().HaveItemByClassId(41207, 1)) {
 						// true);
@@ -428,7 +428,7 @@ final class NpcTravelCommands {
 	}
 
 
-    static String pcRoom50015(L1PcInstance pc, String s, String htmlid) {
+    static String pcRoom50015(User pc, String s, String htmlid) {
 		if (s.equalsIgnoreCase("T_pcbang")) {
 			if (!pc.PC방_버프) {
 				SC_SystemMessage.send(pc, "PC방 이용권을 사용중에만 사용 가능한 행동입니다.");
@@ -441,9 +441,9 @@ final class NpcTravelCommands {
         return htmlid;
     }
 
-    static String orimLaboratory(L1PcInstance pc, int npcObjectId, String htmlid) {
+    static String orimLaboratory(User pc, int npcObjectId, String htmlid) {
         if (!pc.getInventory().HaveItemByClassId(410096, 1) || !pc.getInventory().HaveItemByClassId(40308, 10000)) return "j_html02";
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 900135)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, 900135)) {
             if (!NpcExchangeCommands.debitLegacy(tx, pc, 410096, 1)
                     || !NpcExchangeCommands.debitLegacy(tx, pc, 40308, 10000)) return "j_html02";
             tx.onFailure(() -> SC_NPCTalkReturn.send(pc, npcObjectId, "j_html02"));
@@ -458,7 +458,7 @@ final class NpcTravelCommands {
     }
 
 
-    static String 카너스(L1PcInstance pc, String s) {
+    static String 카너스(User pc, String s) {
 		String htmlid = "";
 		if (s.equals("a")) { // 기르타스 전방으로 이동
 			pc.TeleportToLocation(32855, 32862, 537, pc.getHeading(), 169, true, false);
@@ -476,7 +476,7 @@ final class NpcTravelCommands {
 		return htmlid;
 	}
 
-    static String talkToDimensionDoor(L1PcInstance pc, L1NpcInstance npc, String s) {
+    static String talkToDimensionDoor(User pc, CNPC npc, String s) {
 		String htmlid = "";
 		int protectionId = 0;
 		int sealId = 0;
@@ -513,8 +513,8 @@ final class NpcTravelCommands {
 			pc.TeleportToLocation(locX, locY, mapId, pc.getHeading(), 169, true, false);
 			htmlid = "";
 		} else if (s.equalsIgnoreCase("b")) {
-            try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, npc.getNpcId())) {
-                L1ItemInstance item = tx.grant(protectionId, 1);
+            try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, npc.getNpcId())) {
+                CItem item = tx.grant(protectionId, 1);
                 if (item != null) {
                     String npcName = npc.getNpcTemplate().get_name();
                     String itemName = item.getLogName();
@@ -527,8 +527,8 @@ final class NpcTravelCommands {
             htmlid = "wpass07";
         } else if (s.equalsIgnoreCase("d") || s.equalsIgnoreCase("f")) {
             final boolean removeProtection = s.equalsIgnoreCase("f");
-            try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, npc.getNpcId())) {
-                L1ItemInstance seal = pc.getInventory().GetFirstItemByClassID(sealId);
+            try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, npc.getNpcId())) {
+                CItem seal = pc.getInventory().GetFirstItemByClassID(sealId);
                 if (removeProtection && pc.getInventory().HaveItemByClassId(protectionId)
                         && !tx.debit(protectionId, 1)) return htmlid;
                 if (seal != null && !tx.debit(sealId, seal.getCount())) return htmlid;
@@ -540,7 +540,7 @@ final class NpcTravelCommands {
         return htmlid;
     }
 
-    static String hyosue(L1PcInstance pc, String s, String htmlid) {
+    static String hyosue(User pc, String s, String htmlid) {
         if (!s.equalsIgnoreCase("1")) return htmlid;
         if (!pc.getInventory().HaveItemByClassId(40308, 10000)
                 || !pc.getInventory().DeleteItemInInventory(40308, 10000)) return "hyosue1";
@@ -553,7 +553,7 @@ final class NpcTravelCommands {
 						{ 32956, 33453, 32653, 32939, 32831, 32814, 32684, 32800, 33347, 32340, 33254, 33363, 32814, 33244, 32757, 32284, },
 						{ 0, 4, 4, 4, 278, 62, 63, 77, 4, 4, 4, 4, 4, 4, 4, 4, } };
 
-    static void esmeralda(L1PcInstance pc, String command) {
+    static void esmeralda(User pc, String command) {
         if (!"journey".equalsIgnoreCase(command)) return;
         int index = GameRandom.nextInt(GHOST_LOC[0].length);
         pc.ObserverStart(GHOST_LOC[0][index], GHOST_LOC[1][index], (short) GHOST_LOC[2][index], 8);
@@ -562,7 +562,7 @@ final class NpcTravelCommands {
     private static final int[] TOWER_X = {32800,32800,32800,32800,32796,32720,32720,32724,32722,32731};
     private static final int[] TOWER_Y = {32800,32800,32800,32800,32796,32821,32821,32822,32827,32856};
 
-    static boolean towerGate(L1PcInstance pc, int objectId, String action) {
+    static boolean towerGate(User pc, int objectId, String action) {
         if (action.equalsIgnoreCase("1")) {
             pc.TeleportToLocation(33966,33253,4,5,169,true,false);
             return true;
@@ -574,7 +574,7 @@ final class NpcTravelCommands {
         return true;
     }
 
-    static void towerUpperFloor(L1PcInstance pc, int objectId, int npcId) {
+    static void towerUpperFloor(User pc, int objectId, int npcId) {
         final int floor = npcId - 900090;
         if (floor < 0 || floor > 8) return;
         final int x = floor < 4 ? 32754 : floor == 4 ? 32635 : floor == 8 ? 32732 : 32637;
@@ -583,13 +583,13 @@ final class NpcTravelCommands {
                 x, y, pc.getMapId()+4, pc.getHeading(), "omantel2");
     }
 
-    private static void paidTowerTravel(L1PcInstance pc, int npcId, int objectId,
+    private static void paidTowerTravel(User pc, int npcId, int objectId,
             int token, int count, int adena, int x, int y, int map, int heading, String failurePage) {
         if (!pc.getInventory().HaveItemByClassId(token,count) || (adena != 0 && !pc.getInventory().HaveItemByClassId(40308,adena))) {
             towerFailure(pc,objectId,failurePage);
             return;
         }
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc,npcId)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc,npcId)) {
             if ((adena != 0 && !NpcExchangeCommands.debitLegacy(tx,pc,40308,adena))
                     || !NpcExchangeCommands.debitRecipe(tx,pc,token,count)) {
                 towerFailure(pc,objectId,failurePage);
@@ -602,7 +602,7 @@ final class NpcTravelCommands {
         }
     }
 
-    private static void towerFailure(L1PcInstance pc, int objectId, String page) {
+    private static void towerFailure(User pc, int objectId, String page) {
         if (page != null) SC_NPCTalkReturn.send(pc,objectId,page);
         else SC_SystemMessage.send(pc,"이동에 필요한 아이템이 부족하거나 거래를 완료할 수 없습니다.");
     }

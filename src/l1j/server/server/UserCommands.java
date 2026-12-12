@@ -1,5 +1,5 @@
 package l1j.server.server;
-import static l1j.server.server.model.character.skill.L1SkillId.CURSE_PARALYZE;
+import static l1j.server.server.model.character.skill.CSkillId.CURSE_PARALYZE;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -13,9 +13,9 @@ import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.CPartyRoomRegistry;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1NeigeSaveChar;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CNeigeSaveChar;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
 import l1j.server.server.model.character.combat.statistics.chart.KdaChartScheduler;
@@ -57,7 +57,7 @@ public class UserCommands {
         return INSTANCE;
     }
 	
-    public void handleCommands(L1PcInstance pc, String cmdLine) {
+    public void handleCommands(User pc, String cmdLine) {
         if (pc == null || cmdLine == null) return;
 
         final StringTokenizer tokens = new StringTokenizer(cmdLine);
@@ -97,7 +97,7 @@ public class UserCommands {
                 case "혈마크" -> setClanMark(pc, true);
                 case "emblem" -> setClanMark(pc, false);
                 case "차트" -> setChart(pc, param);
-                case "구슬조회" -> L1NeigeSaveChar.commands(pc, param);
+                case "구슬조회" -> CNeigeSaveChar.commands(pc, param);
                 case "텔렉풀기", "텔렉", ".", "텔." -> recoverTeleportState(pc);
                 case "자동물약자동버프", "자동종료" ->
                         pc.sendPackets("기존 서버 자동 기능은 종료되었습니다. 플레이서포터를 사용하세요.");
@@ -116,7 +116,7 @@ public class UserCommands {
         }
     }
 
-    static void showDungeonTime(L1PcInstance pc) {
+    static void showDungeonTime(User pc) {
         SC_SystemMessage.send(pc, "=== [ 던전 잔여 시간 현황 ] ===");
         for (DungeonTimeInformation info : DungeonTimeInformationLoader.getInstance().get_enumerator()) {
             if (info == null || !info.get_is_presentation()) continue;
@@ -140,7 +140,7 @@ public class UserCommands {
         SC_SystemMessage.send(pc, "초기화 시간 : 매일 오전 09:00");
     }
 
-    public static void setChart(L1PcInstance pc, String param) {
+    public static void setChart(User pc, String param) {
         if (pc == null || !KdaChartScheduler.isLoaded()) {
             if (pc != null) SC_SystemMessage.send(pc, "사용중이지 않습니다.");
             return;
@@ -160,7 +160,7 @@ public class UserCommands {
             SC_SystemMessage.send(pc, ".차트 [켬/끔] (왼쪽상단 PK차트 리스트)");
         }
     }
-    private static void setClanMark(L1PcInstance pc, boolean korean) {
+    private static void setClanMark(User pc, boolean korean) {
         final long now = System.currentTimeMillis() / 1000L;
         final long remaining = pc.getQuizTime() + 30L - now;
         if (remaining > 0L) {
@@ -184,13 +184,13 @@ public class UserCommands {
             SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "모든 혈맹의 마크를 표시하거나 종료하였습니다.");
         }
         final String ownClan = pc.getClanname();
-        for (L1Clan clan : CWorld.getInstance().getAllClans()) {
+        for (CPledge clan : CWorld.getInstance().getAllClans()) {
             if (clan != null) SC_War.send(pc, action, ownClan, clan.getClanName());
         }
         pc.setQuizTime(now);
     }
 
-    private static void setPartyDropMessage(L1PcInstance pc, String param, boolean korean) {
+    private static void setPartyDropMessage(User pc, String param, boolean korean) {
         final boolean enabled;
         if (param.equalsIgnoreCase(korean ? "켬" : "on")) {
             enabled = true;
@@ -208,7 +208,7 @@ public class UserCommands {
     }
 
 /** Consume only the light commands; other chat and commands retain their existing paths. */
-    public static boolean handleLightCommand(L1PcInstance pc, String text) {
+    public static boolean handleLightCommand(User pc, String text) {
         if (pc == null || text == null || text.isEmpty() || text.charAt(0) != '.') return false;
         final boolean korean = text.startsWith(".라이트");
         final boolean english = text.startsWith(".light");
@@ -219,7 +219,7 @@ public class UserCommands {
         return true;
     }
 
-    private static void setLight(L1PcInstance pc, String param, boolean korean) {
+    private static void setLight(User pc, String param, boolean korean) {
         if (pc.getMapId() == 132) {
             SC_Ability.send(pc, 3, false);
             pc.sendPackets(korean ? "현재 맵에서는 해당명령어를 사용할 수 없습니다."
@@ -243,7 +243,7 @@ public class UserCommands {
         }
     }
 
-    private void recoverTeleportState(L1PcInstance pc) {
+    private void recoverTeleportState(User pc) {
 
 		long curtime = System.currentTimeMillis() / 1000;
 		if (pc.getQuizTime2() + 5 > curtime) {
@@ -283,19 +283,19 @@ public class UserCommands {
 		}
 	}
 
-    private static void inviteClanParty(L1PcInstance pc, boolean korean) {
+    private static void inviteClanParty(User pc, boolean korean) {
         if (pc == null) return;
         if (pc.isDead()) {
             pc.sendPackets(korean ? "죽은 상태에선 사용할 수 없습니다." : "You cannot use this while dead.");
             return;
         }
-        final L1Clan clan = pc.getClan();
+        final CPledge clan = pc.getClan();
         if (clan == null) {
             pc.sendPackets(korean ? "혈맹에 가입된 상태가 아닙니다." : "You are not currently in a clan.");
             return;
         }
         final int rank = pc.getClanRank();
-        if (rank != L1Clan.군주 && rank != L1Clan.부군주 && rank != L1Clan.수호) {
+        if (rank != CPledge.군주 && rank != CPledge.부군주 && rank != CPledge.수호) {
             pc.sendPackets(korean ? "혈맹의 군주, 부군주, 수호기사만 사용 가능합니다."
                     : "Only the Clan Prince, Vice-Prince, or Guardian can use this.");
             return;
@@ -318,7 +318,7 @@ public class UserCommands {
                      Integer.MIN_VALUE, Integer.MAX_VALUE);
              var noticeShared = new CAsyncSendConstBuffer(SC_SystemMessage.nativeWriter(notice),
                      Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (L1PcInstance member : clan.getOnlineClanMember()) {
+            for (User member : clan.getOnlineClanMember()) {
                 if (member == null || member.getId() == inviterId || member.isPrivateShop()
                         || member.isInParty() || member.getAutoHunt()) continue;
                 final CUserSocket connection = member.getNetConnection();
@@ -330,7 +330,7 @@ public class UserCommands {
         }
     }
 
-    private static void setAge(L1PcInstance pc, String param) {
+    private static void setAge(User pc, String param) {
         final int age;
         try {
             final int separator = param.indexOf(' ');
@@ -366,7 +366,7 @@ public class UserCommands {
         return true;
     }
 
-    private static void changePassword(L1PcInstance pc, String param) {
+    private static void changePassword(User pc, String param) {
         if (pc.get_lastPasswordChangeTime() + 600_000L > System.currentTimeMillis()) {
             pc.sendPackets("암호를 변경하신지 10분이 지나지 않았습니다. 잠시후 다시 변경하세요.");
             return;
@@ -405,7 +405,7 @@ public class UserCommands {
         }
     }
 
-    private static void persistPassword(L1PcInstance pc, CUserSocket client, Account account,
+    private static void persistPassword(User pc, CUserSocket client, Account account,
             int session, String previous, String replacement) {
         if (!isPasswordSession(pc, client, account, session)) return;
         if (pc.get_lastPasswordChangeTime() + 600_000L > System.currentTimeMillis()) {
@@ -444,24 +444,24 @@ public class UserCommands {
         }
     }
 
-    private static boolean isPasswordSession(L1PcInstance pc, CUserSocket client, Account account, int session) {
+    private static boolean isPasswordSession(User pc, CUserSocket client, Account account, int session) {
         return pc.isItemTransferSession(client, session) && client.getAccount() == account
                 && account.getName().equals(pc.getAccountName());
     }
 
-    private static void passwordReply(L1PcInstance pc, CUserSocket client, Account account, int session,
+    private static void passwordReply(User pc, CUserSocket client, Account account, int session,
             String message) {
         CIOThreadCallback.getInstance().completeSession(client, () -> {
             if (isPasswordSession(pc, client, account, session)) pc.sendPackets(message);
         });
     }
 
-    private static void showClanPoints(L1PcInstance pc) {
+    private static void showClanPoints(User pc) {
         if (!Config.혈맹포인트여부) {
             SC_SystemMessage.send(pc, "현재 혈맹포인트 시스템은 비활성화입니다.");
             return;
         }
-        final L1Clan clan = pc.getClan();
+        final CPledge clan = pc.getClan();
         if (clan == null || pc.getClanid() == 0) {
             SC_SystemMessage.send(pc, "혈맹에 가입되어 있지 않아 조회할 수 없습니다.");
             return;

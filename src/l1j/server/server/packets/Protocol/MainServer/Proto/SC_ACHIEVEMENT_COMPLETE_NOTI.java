@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -45,7 +45,7 @@ public final class SC_ACHIEVEMENT_COMPLETE_NOTI extends ProtoPacket {
             w.uint64(2, _completedTime);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _achievementId, long _completedTime) {
+    public static boolean sendFields(User recipient, int _achievementId, long _completedTime) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _achievementId, _completedTime);
     }
 
@@ -80,13 +80,13 @@ public final class SC_ACHIEVEMENT_COMPLETE_NOTI extends ProtoPacket {
         return sendCtor(protoRecipient, a.get_achievement_id(), a.get_completed_time());
     }
 
-    public static boolean sendOf(L1PcInstance protoRecipient, CompletedAchievement a) {
+    public static boolean sendOf(User protoRecipient, CompletedAchievement a) {
         return sendOf(protoRecipient == null ? null : protoRecipient.getNetConnection(), a);
     }
     public static boolean sendConstructed(
             CUserSocket protoRecipient, int achievementId, long completedTime) { return sendCtor(protoRecipient, achievementId, completedTime); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int achievementId, long completedTime) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), achievementId, completedTime); }
+            User protoRecipient, int achievementId, long completedTime) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), achievementId, completedTime); }
 
 }

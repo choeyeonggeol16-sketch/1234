@@ -15,8 +15,8 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.Instance.CItemList;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.CInventory;
@@ -27,13 +27,13 @@ import l1j.server.server.logd.CLogD.WarehouseType;
 import l1j.server.server.logd.CLogD;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 public abstract class Warehouse extends CWorldObject {
 	private static final long serialVersionUID = 1L;
 	
 	protected final CItemList _items = new CItemList();
-    private final List<L1ItemInstance> readOnlyItems = Collections.unmodifiableList(_items);
+    private final List<CItem> readOnlyItems = Collections.unmodifiableList(_items);
 	private final String name;
     // An evicted warehouse must never accept writes from a caller retaining
     // an old reference. No extra registry, worker, or per-operation allocation.
@@ -105,7 +105,7 @@ public abstract class Warehouse extends CWorldObject {
 
     final boolean hasPendingLazyLoad() { return pendingLoad != 0L; }
 
-    public final synchronized void cancelClanLazyLoadAfterRemoval(l1j.server.server.model.L1Clan clan) {
+    public final synchronized void cancelClanLazyLoadAfterRemoval(l1j.server.server.model.CPledge clan) {
         if (!(this instanceof ClanWarehouse) || clan == null || !getName().equals(clan.getClanName())
                 || CWorld.getInstance().getClan(clan.getClanId()) == clan)
             throw new IllegalStateException("Cannot cancel a live pledge warehouse: " + getName());
@@ -149,7 +149,7 @@ public abstract class Warehouse extends CWorldObject {
 
     /** Runs inside the existing ordered CacheD job before releasing its lane. */
     final synchronized boolean installLazySnapshot(long lease, long ticket,
-            L1PcInstance pc, CUserSocket session, int stamp, List<L1ItemInstance> loaded) throws SQLException {
+            User pc, CUserSocket session, int stamp, List<CItem> loaded) throws SQLException {
         if (!isLazyLoadCurrent(lease, ticket)
                 || !WarehouseManager.currentSession(pc, session, stamp, lease)) return false;
         installLoadedSnapshot(loaded);
@@ -157,7 +157,7 @@ public abstract class Warehouse extends CWorldObject {
     }
 
     /** Detached SQL; no warehouse/session monitor is held across the SELECT. */
-    final List<L1ItemInstance> readLazySnapshot() throws SQLException {
+    final List<CItem> readLazySnapshot() throws SQLException {
         final int type;
         if (this instanceof PrivateWarehouse) type = PRIVATE_ROWS;
         else if (this instanceof ClanWarehouse) type = CLAN_ROWS;
@@ -215,7 +215,7 @@ public abstract class Warehouse extends CWorldObject {
         final int attr, bless, special, pack, blessLevel, blessQuality, itemLevel;
         final ItemTime lastUsed, endTime;
 
-        WarehouseRow(String owner, L1ItemInstance item) {
+        WarehouseRow(String owner, CItem item) {
             this.owner = Objects.requireNonNull(owner, "warehouse owner");
             id = item.getId();
             itemId = item.getItemId();
@@ -257,7 +257,7 @@ public abstract class Warehouse extends CWorldObject {
     }
 
     /** Read detached rows only. The kind selects the existing schema and construction policy. */
-    static List<L1ItemInstance> readWarehouseRows(ResultSet rows, int type) throws SQLException {
+    static List<CItem> readWarehouseRows(ResultSet rows, int type) throws SQLException {
         final WarehouseOptionColumns optionColumns = WarehouseOptionColumns.read(rows);
         final boolean clan = type == CLAN_ROWS;
         final boolean packaged = type == PACKAGE_ROWS;
@@ -265,20 +265,20 @@ public abstract class Warehouse extends CWorldObject {
         final boolean supplementary = type == SUPPLEMENT_ROWS;
         final boolean shortCountCheck = clan || supplementary;
         final boolean legacyRowError = elf || type == SPECIAL_ROWS;
-        final List<L1ItemInstance> loaded = new ArrayList<>();
+        final List<CItem> loaded = new ArrayList<>();
         while (rows.next()) {
-            final L1ItemInstance item;
+            final CItem item;
             final int objectId;
-            final L1Item template;
+            final CItemConstInfo template;
             if (packaged) {
                 objectId = rows.getInt("id");
                 final int count = rows.getInt("count");
                 template = CObjectDB.GetItem(rows.getInt("item_id"));
                 if (template == null || count <= 0) throw new SQLException("Invalid package item: " + objectId);
-                item = new L1ItemInstance(template, count);
+                item = new CItem(template, count);
                 item.setId(objectId);
             } else {
-                item = new L1ItemInstance();
+                item = new CItem();
                 objectId = rows.getInt("id");
                 item.setId(objectId);
                 template = CObjectDB.GetItem(rows.getInt("item_id"));
@@ -353,7 +353,7 @@ public abstract class Warehouse extends CWorldObject {
         }
     }
 
-    protected final void submitWarehouseInsert(int type, L1ItemInstance item) {
+    protected final void submitWarehouseInsert(int type, CItem item) {
         assertWarehouseLoaded();
         if (item == null || item.getId() <= 0 || item.getCount() <= 0) {
             throw new IllegalArgumentException("Invalid warehouse item");
@@ -363,7 +363,7 @@ public abstract class Warehouse extends CWorldObject {
         CacheD.getInstance().submitDbJobRetryOrdered(persistenceKey(type), () -> insertWarehouseRow(type, row));
     }
 
-    protected final void submitWarehouseUpdate(int type, L1ItemInstance item) {
+    protected final void submitWarehouseUpdate(int type, CItem item) {
         assertWarehouseLoaded();
         if (item == null || item.getId() <= 0 || item.getCount() <= 0) {
             throw new IllegalArgumentException("Invalid warehouse quantity");
@@ -398,7 +398,7 @@ public abstract class Warehouse extends CWorldObject {
         });
     }
 
-    protected final void submitWarehouseDelete(int type, L1ItemInstance item) {
+    protected final void submitWarehouseDelete(int type, CItem item) {
         assertWarehouseLoaded();
         if (item == null || item.getId() <= 0) throw new IllegalArgumentException("Invalid warehouse item");
         final String owner = getName();
@@ -547,20 +547,20 @@ public abstract class Warehouse extends CWorldObject {
         }
     }
 
-    public static L1ItemInstance transferCopy(L1ItemInstance source, int id, int count, int charge) {
+    public static CItem transferCopy(CItem source, int id, int count, int charge) {
         if (source == null || id <= 0 || count <= 0) throw new IllegalArgumentException("Transfer snapshot");
         return source.CopyDetachedImage(id, count, charge);
     }
 
     // A split transfer needs a reserved ID, not a visible world object. The
     // world registration happens only after durable SQL and successful replay.
-    public static L1ItemInstance allocateDetachedTransfer(L1ItemInstance source, int count) {
+    public static CItem allocateDetachedTransfer(CItem source, int count) {
         return transferCopy(source, IdFactory.getInstance().nextId(), count, source.getChargeCount());
     }
 
     /** Keep the original actor until the owner has applied and acknowledged
      * this receipt. A failed replay retains its gate for reconciliation. */
-    public static void replayCommittedMove(L1PcInstance pc, int stamp, int token,
+    public static void replayCommittedMove(User pc, int stamp, int token,
             CacheD.WarehouseMove move, Runnable replay) {
         CIOThreadCallback.getInstance().completeWarehouseMove(pc, stamp, replay, failure -> {
             move.finishOwnerApply(failure);
@@ -568,9 +568,9 @@ public abstract class Warehouse extends CWorldObject {
         });
     }
 
-    public static void recordCommittedMove(l1j.server.server.model.Instance.L1PcInstance pc,
+    public static void recordCommittedMove(l1j.server.server.model.Instance.User pc,
                                            Warehouse target, boolean deposit,
-                                           L1ItemInstance source, int count) {
+                                           CItem source, int count) {
         final WarehouseType type = target instanceof PrivateWarehouse ? WarehouseType.Private
                 : target instanceof ClanWarehouse ? WarehouseType.Clan
                 : target instanceof ElfWarehouse ? WarehouseType.Elf
@@ -584,14 +584,14 @@ public abstract class Warehouse extends CWorldObject {
         }
     }
 
-    public static L1ItemInstance characterTransferCopy(L1ItemInstance source,
+    public static CItem characterTransferCopy(CItem source,
             int id, int count, int charge) {
-        L1ItemInstance row = transferCopy(source, id, count, charge);
+        CItem row = transferCopy(source, id, count, charge);
         if (row.get_bless_level() > 0) row.setBless(0);
         return row;
     }
 
-    public final void prepareTransferDelete(L1ItemInstance source) {
+    public final void prepareTransferDelete(CItem source) {
         assertWarehouseActive();
         if (source == null || GetByServerID(source.getId()) != source)
             throw new IllegalStateException("Warehouse move stale source");
@@ -616,10 +616,10 @@ public abstract class Warehouse extends CWorldObject {
     }
 
     /** Publish a validated snapshot once; reconnect must not append duplicate IDs. */
-    public final synchronized void installLoadedSnapshot(List<L1ItemInstance> loaded) throws SQLException {
+    public final synchronized void installLoadedSnapshot(List<CItem> loaded) throws SQLException {
         assertWarehouseActive();
         java.util.HashSet<Integer> ids = new java.util.HashSet<>();
-        for (L1ItemInstance item : loaded) {
+        for (CItem item : loaded) {
             if (item == null || item.getId() <= 0 || item.getCount() <= 0
                     || !ids.add(item.getId()))
                 throw new SQLException("Invalid or duplicate warehouse snapshot: " + getName());
@@ -628,48 +628,48 @@ public abstract class Warehouse extends CWorldObject {
         // awaiting game replay, without treating the current read as a write.
         if (CacheD.getInstance().hasPendingOwnerApply(transferOrderKey()))
             throw new SQLException("Warehouse snapshot has pending writes: " + getName());
-        final List<L1ItemInstance> previousItems;
+        final List<CItem> previousItems;
         try {
             previousItems = _items.replaceDetached(loaded);
         } catch (IllegalStateException e) {
             throw new SQLException("Warehouse snapshot contains an owned item: " + getName(), e);
         }
-        for (L1ItemInstance previous : previousItems)
+        for (CItem previous : previousItems)
             CWorld.getInstance().removeObject(previous);
-        for (L1ItemInstance item : loaded)
+        for (CItem item : loaded)
             CWorld.getInstance().storeObject(item);
         itemsLoaded = true;
     }
 
 	public abstract void loadItems(); 
-	public abstract void deleteItem(L1ItemInstance item);
-	public abstract void insertItem(L1ItemInstance item);
-	public abstract void updateItem(L1ItemInstance findItem);
+	public abstract void deleteItem(CItem item);
+	public abstract void insertItem(CItem item);
+	public abstract void updateItem(CItem findItem);
 	protected abstract int getMax();
 	
-	public L1ItemInstance GetFirstItemByClassID(int id) {
+	public CItem GetFirstItemByClassID(int id) {
         assertWarehouseLoaded();
 		return _items.GetFirstItemByClassID(id);
 	}
 
-    public final L1ItemInstance findCompatibleStack(L1ItemInstance incoming) {
+    public final CItem findCompatibleStack(CItem incoming) {
         assertWarehouseLoaded();
         return _items.GetMergeableStack(incoming, false);
     }
 
-    public static L1ItemInstance withdrawalStack(CInventory inventory, L1ItemInstance item) {
+    public static CItem withdrawalStack(CInventory inventory, CItem item) {
         if (item.isStackable()) return inventory.findCompatibleStack(item);
         return chargeMergeItem(item.getItemId()) ? inventory.GetFirstItemByClassID(item.getItemId()) : null;
     }
 
-	public synchronized L1ItemInstance storeTradeItem(L1ItemInstance item) {
+	public synchronized CItem storeTradeItem(CItem item) {
         assertWarehouseLoaded();
 		if (item == null || item.getCount() <= 0 || CheckAddableToWarehouse(item, item.getCount()) != 0) {
 			return null;
 		}
         CItemList.requireDetached(item);
 		if (item.isStackable()) {
-			L1ItemInstance findItem = findCompatibleStack(item);
+			CItem findItem = findCompatibleStack(item);
 			if (findItem != null) {
 				final int before = findItem.getCount();
 				if (!findItem.AddAmount(item.getCount())) return null;
@@ -706,12 +706,12 @@ public abstract class Warehouse extends CWorldObject {
         }
     }
 
-    private L1ItemInstance prepareWarehouseWithdrawal(L1ItemInstance item, int count,
+    private CItem prepareWarehouseWithdrawal(CItem item, int count,
             CInventory inventory, int feeItemId, int feeAmount, ItemTime withdrawalEndTime,
             Runnable onCommitted) {
         final l1j.server.server.model.inventory.CUserInventory pcInventory =
                 (l1j.server.server.model.inventory.CUserInventory) inventory;
-        final l1j.server.server.model.Instance.L1PcInstance pc = pcInventory.getOwner();
+        final l1j.server.server.model.Instance.User pc = pcInventory.getOwner();
         final CUserSocket session = pc.getNetConnection();
         final int stamp = pc.getSessionStamp();
         final int token = pc.tryReserveItemTransfer(session, stamp);
@@ -719,7 +719,7 @@ public abstract class Warehouse extends CWorldObject {
         boolean submitted = false;
         try {
         final int sourceCount = item.getCount();
-        final L1ItemInstance destStack = withdrawalStack(inventory, item);
+        final CItem destStack = withdrawalStack(inventory, item);
         final boolean countMerge = item.isStackable() && destStack != null;
         final boolean chargeMerge = !item.isStackable() && chargeMergeItem(item.getItemId())
                 && destStack != null;
@@ -731,7 +731,7 @@ public abstract class Warehouse extends CWorldObject {
         final int addedCount = chargeMerge ? 0 : count;
         if ((long) pcInventory.GetItemAmount(item.getItemId()) + addedCount > CInventory.MAX_AMOUNT)
             return null;
-        final L1ItemInstance fee = feeAmount == 0 ? null : inventory.GetFirstItemByClassID(feeItemId);
+        final CItem fee = feeAmount == 0 ? null : inventory.GetFirstItemByClassID(feeItemId);
         if (feeAmount != 0 && (fee == null || !fee.isStackable()
                 || fee.getCount() < feeAmount)) return null;
         final int feeCount = fee == null ? 0 : fee.getCount();
@@ -745,7 +745,7 @@ public abstract class Warehouse extends CWorldObject {
             move.expectOriginal(item);
             if (destStack != null && (countMerge || chargeMerge)) move.expectOriginal(destStack);
             if (fee != null) move.expectOriginal(fee);
-            final L1ItemInstance carry;
+            final CItem carry;
             if (sourceCount == count) {
                 carry = item;
                 prepareTransferDelete(item);
@@ -761,7 +761,7 @@ public abstract class Warehouse extends CWorldObject {
                 move.prepareCharacterWrite(transferCopy(destStack, destStack.getId(),
                         destCount, destCharge + item.getChargeCount()), false);
             } else {
-                L1ItemInstance row = characterTransferCopy(carry, carry.getId(),
+                CItem row = characterTransferCopy(carry, carry.getId(),
                         carry.getCount(), carry.getChargeCount());
                 if (withdrawalEndTime != null) row.SetEndTimeValue(withdrawalEndTime);
                 move.prepareCharacterWrite(row, true);
@@ -794,7 +794,7 @@ public abstract class Warehouse extends CWorldObject {
                                            || fee.getCount() != feeCount)))
                                 throw new IllegalStateException("Warehouse withdrawal preimage changed after DB COMMIT");
                             CacheD.applyCommittedWarehouseMove(move, () -> {
-                                L1ItemInstance applied = tradePreparedItemLocked(item, count, inventory,
+                                CItem applied = tradePreparedItemLocked(item, count, inventory,
                                         feeItemId, feeAmount, withdrawalEndTime, null);
                                 if (applied == null)
                                     throw new IllegalStateException("Warehouse withdrawal replay failed");
@@ -817,16 +817,16 @@ public abstract class Warehouse extends CWorldObject {
         }
     }
 
-    public L1ItemInstance tradeItem(L1ItemInstance item, int count, CInventory inventory) {
+    public CItem tradeItem(CItem item, int count, CInventory inventory) {
         return tradeItem(item, count, inventory, 0, 0, null);
     }
 
-    public L1ItemInstance tradeItem(L1ItemInstance item, int count, CInventory inventory,
+    public CItem tradeItem(CItem item, int count, CInventory inventory,
             int feeItemId, int feeAmount) {
         return tradeItem(item, count, inventory, feeItemId, feeAmount, null);
     }
 
-    public L1ItemInstance tradeItem(L1ItemInstance item, int count, CInventory inventory,
+    public CItem tradeItem(CItem item, int count, CInventory inventory,
             int feeItemId, int feeAmount, Runnable onCommitted) {
         if (inventory == null) return null;
         synchronized (inventory) {
@@ -837,17 +837,17 @@ public abstract class Warehouse extends CWorldObject {
     }
 
     /** Supplementary timed items acquire their deadline in the committed character row. */
-    public L1ItemInstance tradeSupplementaryItem(L1ItemInstance item, int count,
+    public CItem tradeSupplementaryItem(CItem item, int count,
             CInventory inventory, Timestamp endTime) {
         return tradeSupplementaryItem(item, count, inventory, endTime, null);
     }
 
-    public L1ItemInstance tradeSupplementaryItem(L1ItemInstance item, int count,
+    public CItem tradeSupplementaryItem(CItem item, int count,
             CInventory inventory, Timestamp endTime, Runnable onCommitted) {
         return tradeSupplementaryItemWithDeadline(item, count, inventory, ItemTime.fromTimestamp(endTime), onCommitted);
     }
 
-    public L1ItemInstance tradeSupplementaryItemWithDeadline(L1ItemInstance item, int count,
+    public CItem tradeSupplementaryItemWithDeadline(CItem item, int count,
             CInventory inventory, ItemTime endTime, Runnable onCommitted) {
         if (!(this instanceof SupplementaryService) || inventory == null) return null;
         synchronized (inventory) {
@@ -862,7 +862,7 @@ public abstract class Warehouse extends CWorldObject {
     }
 
     // All transfers use inventory -> warehouse. Callers must hold both monitors.
-    private L1ItemInstance tradePreparedItemLocked(L1ItemInstance item, int count,
+    private CItem tradePreparedItemLocked(CItem item, int count,
             CInventory inventory, int feeItemId, int feeAmount, ItemTime withdrawalEndTime,
             Runnable onCommitted) {
         assert Thread.holdsLock(inventory) && Thread.holdsLock(this);
@@ -886,18 +886,18 @@ public abstract class Warehouse extends CWorldObject {
         if (session != null) move.onFailure(() ->
                 CIOThreadCallback.getInstance().completeSession(session, session::kick));
         move.expectOriginal(item);
-        L1ItemInstance destStack = withdrawalStack(inventory, item);
+        CItem destStack = withdrawalStack(inventory, item);
         if (destStack != null) move.expectOriginal(destStack);
         final int originalCount = item.getCount();
         final int destinationCount = destStack == null ? 0 : destStack.getCount();
         final int destinationCharge = destStack == null ? 0 : destStack.getChargeCount();
-        final L1ItemInstance fee = feeAmount == 0 ? null : inventory.GetFirstItemByClassID(feeItemId);
+        final CItem fee = feeAmount == 0 ? null : inventory.GetFirstItemByClassID(feeItemId);
         if (feeAmount != 0 && (fee == null || fee.getCount() < feeAmount || !fee.isStackable()))
             return null;
         if (fee != null) move.expectOriginal(fee);
         int feeCountBeforeDebit = fee == null ? 0 : fee.getCount();
         boolean feeDebited = false;
-        L1ItemInstance carryItem = null;
+        CItem carryItem = null;
         try {
 		
 		if (item.getCount() == count) {
@@ -913,7 +913,7 @@ public abstract class Warehouse extends CWorldObject {
 			item.setCount(item.getCount() - count);
 			updateItem(item);
 		}
-        L1ItemInstance stored = null;
+        CItem stored = null;
         RuntimeException transferFailure = null;
         try {
             if (withdrawalEndTime != null) carryItem.SetEndTimeValue(withdrawalEndTime);
@@ -1025,7 +1025,7 @@ public abstract class Warehouse extends CWorldObject {
     }
 
     private static void present(List<String> accounts, int itemId, int enchant, int count) throws SQLException {
-        L1Item template = CObjectDB.GetItem(itemId);
+        CItemConstInfo template = CObjectDB.GetItem(itemId);
         if (template == null || count <= 0 || count > CInventory.MAX_AMOUNT)
             throw new IllegalArgumentException("Invalid supplementary gift item or count");
 
@@ -1047,12 +1047,12 @@ public abstract class Warehouse extends CWorldObject {
         });
     }
 
-	public L1ItemInstance GetByServerID(int objectId) {
+	public CItem GetByServerID(int objectId) {
         assertWarehouseLoaded();
 		return _items.GetByServerID(objectId);
 	}
 	
-	public synchronized void removeItem(L1ItemInstance item) {
+	public synchronized void removeItem(CItem item) {
         assertWarehouseLoaded();
         if (item == null || !_items.Have(item)) return;
         // Preserve in-memory ownership if admission to CacheD is rejected.
@@ -1060,13 +1060,13 @@ public abstract class Warehouse extends CWorldObject {
         _items.Pop(item);
 	}
 
-	public List<L1ItemInstance> getItems() {
+	public List<CItem> getItems() {
         assertWarehouseLoaded();
 		return readOnlyItems;
 	}
 
     /** Reuse CItemList's immutable membership snapshot for warehouse list packets. */
-    public final List<L1ItemInstance> GetItemsSnapshot() {
+    public final List<CItem> GetItemsSnapshot() {
         assertWarehouseLoaded();
         return _items.snapshot();
     }
@@ -1078,11 +1078,11 @@ public abstract class Warehouse extends CWorldObject {
 
     private void clearItemsLocked() {
         final CWorld world = CWorld.getInstance();
-        for (L1ItemInstance item : _items) world.removeObject(item);
+        for (CItem item : _items) world.removeObject(item);
         _items.clear();
     }
 
-    public L1ItemInstance[] GetItemListByClassID(int id) {
+    public CItem[] GetItemListByClassID(int id) {
         assertWarehouseLoaded();
         return _items.GetItemListByClassID(id);
     }
@@ -1091,10 +1091,10 @@ public abstract class Warehouse extends CWorldObject {
         assertWarehouseLoaded();
 		if (count < 0) return false;
 		if (count == 0) return true;
-		final L1Item template = CObjectDB.GetItem(id);
+		final CItemConstInfo template = CObjectDB.GetItem(id);
 		if (template == null) return false;
 		if (template.isStackable()) {
-			final L1ItemInstance item = GetFirstItemByClassID(id);
+			final CItem item = GetFirstItemByClassID(id);
 			return item != null && item.getCount() >= count;
 		}
 		return _items.HasInstancesByClassID(id, count);
@@ -1105,7 +1105,7 @@ public abstract class Warehouse extends CWorldObject {
 		return _items.size();
 	}
 
-	public int CheckAddableToWarehouse(L1ItemInstance item, int count) {
+	public int CheckAddableToWarehouse(CItem item, int count) {
         assertWarehouseLoaded();
 		if (item == null) 						return -1;
 		if (item.getCount() <= 0 || count <= 0) return -1;

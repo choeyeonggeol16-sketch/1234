@@ -6,11 +6,11 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.skill.CItemTriggerRecovery;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.inventory.EquipmentEnchantOptions;
 import l1j.server.server.model.item.proc.CItemTriggerSkill;
@@ -59,7 +59,7 @@ public final class CItemTriggerSkills {
         this.dragonArmorMask = dragonArmorMask;
     }
 
-    public static CItemTriggerSkills validate(Snapshot catalog, List<L1ItemInstance> armors,
+    public static CItemTriggerSkills validate(Snapshot catalog, List<CItem> armors,
                                               int[] accessorySlots) {
         ArrayList<Worn> entries = null;
         ArrayList<Worn> spellReductions = null;
@@ -69,7 +69,7 @@ public final class CItemTriggerSkills {
         int dragonArmorMask = 0;
         int valakasArmorIgnore = 0;
         for (int i = 0; i < armors.size(); i++) {
-            final L1ItemInstance item = armors.get(i);
+            final CItem item = armors.get(i);
             if (!item.isEquipped()) continue;
             final int itemId = item.getItemId();
             final List<Definition> definitions = catalog.definitionsFor(itemId);
@@ -136,7 +136,7 @@ public final class CItemTriggerSkills {
         return divineArmor == null ? 0 : divineArmor.objectId();
     }
 
-    private static int orderSlot(L1ItemInstance item, int[] accessorySlots, int order) {
+    private static int orderSlot(CItem item, int[] accessorySlots, int order) {
         if (accessorySlots != null) {
             for (int i = 0; i < accessorySlots.length; i++) {
                 if (accessorySlots[i] == item.getId()) return i;
@@ -160,7 +160,7 @@ public final class CItemTriggerSkills {
     public boolean hasLindviorArmor() { return (dragonArmorMask & 2) != 0; }
     public boolean hasFafurionArmor() { return (dragonArmorMask & FAFURION_BIT) != 0; }
 
-    public static int valakasArmorIgnore(L1PcInstance owner) {
+    public static int valakasArmorIgnore(User owner) {
         final CItemTriggerSkills active = CCreatureSkillMod.GetItemTriggerSkills(owner);
         return active == null ? 0 : active.dragonArmorMask >>> VALAKAS_IGNORE_SHIFT;
     }
@@ -173,7 +173,7 @@ public final class CItemTriggerSkills {
         return catalog.definitionsFor(entry.itemId()).get(entry.definitionIndex());
     }
 
-    public static int applySpellDamageReduction(L1PcInstance owner, int skillId, int damage) {
+    public static int applySpellDamageReduction(User owner, int skillId, int damage) {
         final CItemTriggerSkills active = CCreatureSkillMod.GetItemTriggerSkills(owner);
         if (active == null || active.spellReductions.length == 0) return damage;
         final Snapshot catalog = CItemTriggerSkill.current();
@@ -186,7 +186,7 @@ public final class CItemTriggerSkills {
         return (int) ((long) damage * (100 - reduction) / 100);
     }
 
-    public static int criticalSound(L1PcInstance owner, Kind kind) {
+    public static int criticalSound(User owner, Kind kind) {
         final CItemTriggerSkills active = CCreatureSkillMod.GetItemTriggerSkills(owner);
         if (active == null || (active.mask & bit(kind)) == 0) return 0;
         final Snapshot catalog = CItemTriggerSkill.current();
@@ -202,7 +202,7 @@ public final class CItemTriggerSkills {
     }
 
     /** Each distinct worn earring can contribute its own flat damage. */
-    public static long bonusPhysicalHit(L1PcInstance owner) {
+    public static long bonusPhysicalHit(User owner) {
         final CItemTriggerSkills active = CCreatureSkillMod.GetItemTriggerSkills(owner);
         if (active == null || (active.mask & bit(Kind.BONUS_PHYSICAL_DAMAGE)) == 0) return 0L;
         final Snapshot catalog = CItemTriggerSkill.current();
@@ -241,14 +241,14 @@ public final class CItemTriggerSkills {
     }
 
     /** The legacy Pumpkin heal precedes the incoming HP delta. */
-    public int triggerLegacyPumpkin(Snapshot catalog, L1PcInstance owner, L1Character attacker) {
+    public int triggerLegacyPumpkin(Snapshot catalog, User owner, CCreature attacker) {
         if ((mask & PUMPKIN_MASK) == 0 || GameUtils.isBlessed(owner)) return 0;
         for (Worn entry : worn) {
             if (entry.kind() != Kind.HP_RECOVERY) continue;
             final Definition definition = definition(catalog, entry);
             if (definition.profile() != Profile.PUMPKIN_LEGACY || !roll(definition, entry.enchant())) continue;
             if (CItemTriggerRecovery.ApplyHp(owner, attacker, amount(definition, entry.enchant()), true)) {
-                owner.setSkillEffect(L1SkillId.ARMOR_BLESSING, (int) definition.reuseMillis());
+                owner.setSkillEffect(CSkillId.ARMOR_BLESSING, (int) definition.reuseMillis());
                 return sound(definition);
             }
         }
@@ -256,7 +256,7 @@ public final class CItemTriggerSkills {
     }
 
     /** Fafurion recovers before the accepted hit reduces HP, clipped at max HP. */
-    public int recoverFafurionBeforeDamage(Snapshot catalog, L1PcInstance owner, L1Character attacker) {
+    public int recoverFafurionBeforeDamage(Snapshot catalog, User owner, CCreature attacker) {
         if (!hasFafurionArmor() || owner.getEquipment().getItemTriggerSkills() != this) return 0;
         for (Worn entry : worn) {
             if (entry.kind() != Kind.HP_RECOVERY || !isFafurionArmorItem(entry.itemId())) continue;
@@ -270,7 +270,7 @@ public final class CItemTriggerSkills {
     }
 
     /** Low word holds the changed vitals; high word holds the configured recovery effect. */
-    public long recoverHalphasBlessing(Snapshot catalog, L1PcInstance owner, L1Character attacker) {
+    public long recoverHalphasBlessing(Snapshot catalog, User owner, CCreature attacker) {
         if (blessingIndex < 0 || owner.getEquipment().getItemTriggerSkills() != this
                 || (owner.getCurrentHp() >= owner.getMaxHp() && owner.getCurrentMp() >= owner.getMaxMp())) {
             return 0L;
@@ -298,7 +298,7 @@ public final class CItemTriggerSkills {
     }
 
     /** Called by the victim's controller after a committed hit leaves it alive. */
-    public void recover(Snapshot catalog, L1PcInstance owner, L1Character attacker) {
+    public void recover(Snapshot catalog, User owner, CCreature attacker) {
         if ((mask & RECOVERY_MASK) == 0) return;
         for (Worn entry : worn) {
             if (entry.kind() != Kind.HP_RECOVERY && entry.kind() != Kind.MP_RECOVERY) continue;
@@ -365,7 +365,7 @@ public final class CItemTriggerSkills {
         return sound <= 0 ? 0 : (sound & 0xffff) | ((sound >>> 24) << 16);
     }
 
-    public static void playAttackSounds(L1PcInstance owner, long sounds) {
+    public static void playAttackSounds(User owner, long sounds) {
         if ((sounds >>> 60) == (THREE_SOUNDS >>> 60)) {
             for (int shift = 0; shift < COMPACT_SOUND_BITS * 3; shift += COMPACT_SOUND_BITS) {
                 final int sound = (int) (sounds >>> shift) & COMPACT_SOUND_MASK;
@@ -377,7 +377,7 @@ public final class CItemTriggerSkills {
         }
     }
 
-    public static void playSound(L1PcInstance owner, int sound) {
+    public static void playSound(User owner, int sound) {
         if (sound <= 0 || owner.isLogoutStarted()) return;
         final int gfx = sound & SOUND_ID_MASK;
         final int visibility = sound >>> 24;

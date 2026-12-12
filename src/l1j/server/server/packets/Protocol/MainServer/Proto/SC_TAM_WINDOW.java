@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.storage.CacheD;
@@ -24,7 +24,7 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
 
     private static final Logger LOG = Logger.getLogger(SC_TAM_WINDOW.class.getName());
 
-    public static void sendAsync(final L1PcInstance pc) {
+    public static void sendAsync(final User pc) {
         if (pc == null || pc.getNetConnection() == null) return;
         final CUserSocket socket = pc.getNetConnection();
         final String account = pc.getAccountName();
@@ -317,7 +317,7 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _mode, int _timeSec, int _buffType, TamCharacterSnapshot[] _characters) {
+    public static boolean sendFields(User recipient, int _mode, int _timeSec, int _buffType, TamCharacterSnapshot[] _characters) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _mode, _timeSec, _buffType, _characters);
     }
 
@@ -428,7 +428,7 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
         return sendCtor(protoRecipient, loadTamData(account));
     }
 
-    public static boolean sendCreate(L1PcInstance protoRecipient, String account) {
+    public static boolean sendCreate(User protoRecipient, String account) {
         return sendCreate(protoRecipient == null ? null : protoRecipient.getNetConnection(), account);
     }
 
@@ -441,18 +441,18 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
                 return sendCtor(protoRecipient, timeSec, buffType);
     }
 
-    public static boolean sendCreateBuff(L1PcInstance protoRecipient, long timeMillis, int buffType) {
+    public static boolean sendCreateBuff(User protoRecipient, long timeMillis, int buffType) {
         return sendCreateBuff(protoRecipient == null ? null : protoRecipient.getNetConnection(), timeMillis, buffType);
     }
     public static boolean sendConstructed(CUserSocket protoRecipient, TamCharacterSnapshot[] characters) { return sendCtor(protoRecipient, characters); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, TamCharacterSnapshot[] characters) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), characters); }
+            User protoRecipient, TamCharacterSnapshot[] characters) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), characters); }
 
     public static boolean sendConstructed(CUserSocket protoRecipient, int timeSec, int buffType) { return sendCtor(protoRecipient, timeSec, buffType); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int timeSec, int buffType) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), timeSec, buffType); }
+            User protoRecipient, int timeSec, int buffType) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), timeSec, buffType); }
 
 
     private static int capacityFor(TamCharacterSnapshot[] characters) {

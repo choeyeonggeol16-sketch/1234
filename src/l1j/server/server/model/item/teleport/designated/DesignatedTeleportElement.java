@@ -8,8 +8,8 @@ import l1j.server.server.model.item.function.TeleportItemPayment;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.shared.geometry.GamePoint;
 
 public class DesignatedTeleportElement{
@@ -122,7 +122,7 @@ public class DesignatedTeleportElement{
 		return _max_level;
 	}
 	
-	private boolean is_valid(L1PcInstance pc){
+	private boolean is_valid(User pc){
 		if(pc.isGm())
 			return true;
 			
@@ -135,7 +135,7 @@ public class DesignatedTeleportElement{
 				&& !pc.is_combat_field();
 	}
 	
-	public void use(L1PcInstance pc, L1ItemInstance item){
+	public void use(User pc, CItem item){
 		int lvl = pc.getLevel();
 		if((_max_level > 0 && _max_level < lvl) || (_min_level > 0 && _min_level > lvl)){
 			pc.sendPackets(String.format("%s 아이템은 %d레벨 부터 %d레벨 까지 사용할 수 있습니다.", item.getName(), _min_level, _max_level));

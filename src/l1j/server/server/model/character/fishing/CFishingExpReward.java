@@ -9,10 +9,10 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.CompanionSettings;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.item.Exp.ExpGainCalculator;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
@@ -25,7 +25,7 @@ record CFishingExpReward(int level, int before, int credit, List<Runnable> effec
     private static final Logger LOG = Logger.getLogger(CFishingExpReward.class.getName());
     static final CFishingExpReward NONE = new CFishingExpReward(0, 0, 0, List.of());
 
-    static CFishingExpReward Prepare(L1PcInstance pc, RodSpec rod, int drop) {
+    static CFishingExpReward Prepare(User pc, RodSpec rod, int drop) {
         final boolean growth = rod.mode() == 0;
         final byte kind = rod.expType();
         if (!growth && (drop <= 0 || (kind != EXP_ANCIENT_SILVER && kind != EXP_ANCIENT_GOLD))) return NONE;
@@ -75,7 +75,7 @@ record CFishingExpReward(int level, int before, int credit, List<Runnable> effec
         return (int) Math.max(0, Math.min((long) calculated, (long) ExpTable.MAX_EXP - before));
     }
 
-    private static int PrepareAncient(L1PcInstance pc, byte kind, int before, int level, int maxLevel, List<Runnable> effects) {
+    private static int PrepareAncient(User pc, byte kind, int before, int level, int maxLevel, List<Runnable> effects) {
         final var data = getExperience(kind, level);
         if (data == null) return 0;
         if (Config.STANDBY_SERVER) {
@@ -89,7 +89,7 @@ record CFishingExpReward(int level, int before, int credit, List<Runnable> effec
         if (blessing >= 10000) {
             double bonus = 1D;
             if (blessing > 20000) bonus += 0.3D;
-            if (blessing >= 20000 && pc.hasSkillEffect(L1SkillId.DRAGON_TOPAZ)) bonus += 0.8D;
+            if (blessing >= 20000 && pc.hasSkillEffect(CSkillId.DRAGON_TOPAZ)) bonus += 0.8D;
             exp += exp * bonus;
         }
 
@@ -108,11 +108,11 @@ record CFishingExpReward(int level, int before, int credit, List<Runnable> effec
         return calculated;
     }
 
-    private static void StandbyNotice(L1PcInstance pc) {
+    private static void StandbyNotice(User pc) {
         SC_SystemMessage.send(pc, "오픈대기중에는 경험치를 획득할 수 없으며 물품은 낚입니다");
     }
 
-    void Stage(L1InventoryTransaction tx, int characterId) {
+    void Stage(CInventoryTransaction tx, int characterId) {
         if (credit == 0) return;
         tx.requireTables("characters");
         tx.sql(con -> {
@@ -128,7 +128,7 @@ record CFishingExpReward(int level, int before, int credit, List<Runnable> effec
         });
     }
 
-    void Finish(L1PcInstance pc) {
+    void Finish(User pc) {
         try {
             if (credit > 0) pc.onChangeExp();
         } finally {
@@ -142,7 +142,7 @@ record CFishingExpReward(int level, int before, int credit, List<Runnable> effec
         }
     }
 
-    private static void SaveProgression(L1PcInstance pc) {
+    private static void SaveProgression(User pc) {
         try { pc.save(); }
         catch (RuntimeException failure) {
             LOG.log(Level.WARNING, "Fishing progression save admission failed for " + pc.getId(), failure);

@@ -1,9 +1,9 @@
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.npc.ai.CNPCServer;
 
@@ -17,7 +17,7 @@ public final class dMoveToTarget {
 
     /** Install a scripted MOVE_TO_TARGET on the NPC's fixed CIO owner. */
     public static boolean request(
-            final L1NpcInstance npc,
+            final CNPC npc,
             final int targetObjectId,
             final int stopDistanceTiles) {
         if (npc == null || targetObjectId <= 0
@@ -37,16 +37,16 @@ public final class dMoveToTarget {
         npc._scriptMoveStopDistance = stopDistanceTiles;
         npc._scriptMoveGoalXY = 0L;
         npc._pathFindFailCount = 0;
-        CMoveAction.invalidatePath(npc);
-        CCreatureController.submit(npc, CCreatureController.ACTION_MOVE_TO_OBJECT);
+        CNpcMoveAction.invalidatePath(npc);
+        CNpcController.submit(npc, CNpcController.ACTION_MOVE_TO_OBJECT);
         return true;
     }
 
     /** Resolve only the captured object-ID at each native-style action tick. */
-    static byte onTick(final L1NpcInstance npc) {
+    static byte onTick(final CNPC npc) {
         if (npc == null || npc._scriptMoveTargetId <= 0
                 || npc._scriptMoveMapId != npc.getMapId()) {
-            return CCreatureController.RESULT_INVALID;
+            return CNpcController.RESULT_INVALID;
         }
         final CWorldObject target = CWorld.getInstance()
                 .findObject(npc._scriptMoveTargetId);
@@ -54,13 +54,13 @@ public final class dMoveToTarget {
     }
 
     public static byte dMoveToTarget(
-            final L1NpcInstance npc,
+            final CNPC npc,
             final CWorldObject target,
             final int stopDistanceTiles) {
         if (npc == null || npc.isDestroyed() || npc.isDead()
                 || npc.getCurrentHp() <= 0
                 || !validTarget(npc, target)) {
-            return CCreatureController.RESULT_INVALID;
+            return CNpcController.RESULT_INVALID;
         }
 
         final int x = npc.getX();
@@ -71,26 +71,26 @@ public final class dMoveToTarget {
         final long dy = (long) ty - y;
         // Native dMoveToTarget rejects distance >4000, not >=4000.
         if (outsideLeash(dx, dy)) {
-            return CCreatureController.RESULT_INVALID;
+            return CNpcController.RESULT_INVALID;
         }
 
         // The original collision-radius sum maps to one L1 tile for
         // characters (whose tile is occupied), zero for ground objects.
-        final int radius = target instanceof L1Character ? 1 : 0;
+        final int radius = target instanceof CCreature ? 1 : 0;
         final long required = Math.max(0L, (long) stopDistanceTiles) + radius;
         if (reached(dx, dy, required)) {
             npc._pathFindFailCount = 0;
-            return CCreatureController.RESULT_DONE;
+            return CNpcController.RESULT_DONE;
         }
         if (!npc.isMovable()) {
-            return CCreatureController.RESULT_INVALID;
+            return CNpcController.RESULT_INVALID;
         }
         if (!CCreatureSkillMod.CanMoveNpc(npc)) {
-            CCreatureController.sleep(npc, NEXT_MS);
-            return CCreatureController.RESULT_RUNNING;
+            CNpcController.sleep(npc, NEXT_MS);
+            return CNpcController.RESULT_RUNNING;
         }
         if (npc._pathFindFailCount > MAX_PATH_FAILURES) {
-            return CCreatureController.RESULT_INVALID;
+            return CNpcController.RESULT_INVALID;
         }
 
         // Native destination = (actor + target) / 2. Preserve the midway
@@ -102,27 +102,27 @@ public final class dMoveToTarget {
             goalY = ty;
         }
 
-        final int dir = CMoveAction.direction(npc, goalX, goalY);
+        final int dir = CNpcMoveAction.direction(npc, goalX, goalY);
         if (dir >= 0 && dir < 8) {
-            if (CMoveAction.moveOneStep(npc, dir)) {
+            if (CNpcMoveAction.moveOneStep(npc, dir)) {
                 npc._pathFindFailCount = 0;
-                CCreatureController.sleep(npc, Math.max(NEXT_MS, npc.getSleepTime()));
-                return CCreatureController.RESULT_RUNNING;
+                CNpcController.sleep(npc, Math.max(NEXT_MS, npc.getSleepTime()));
+                return CNpcController.RESULT_RUNNING;
             }
             // Occupancy can change after direction resolution.
-            CCreatureController.sleep(npc, NEXT_MS);
-            return CCreatureController.RESULT_RUNNING;
+            CNpcController.sleep(npc, NEXT_MS);
+            return CNpcController.RESULT_RUNNING;
         }
 
-        if (dir == CMoveAction.DIR_HARD_BLOCK
+        if (dir == CNpcMoveAction.DIR_HARD_BLOCK
                 && ++npc._pathFindFailCount > MAX_PATH_FAILURES) {
-            return CCreatureController.RESULT_INVALID;
+            return CNpcController.RESULT_INVALID;
         }
-        if (dir == CMoveAction.DIR_INVALID) {
-            return CCreatureController.RESULT_INVALID;
+        if (dir == CNpcMoveAction.DIR_INVALID) {
+            return CNpcController.RESULT_INVALID;
         }
-        CCreatureController.sleep(npc, NEXT_MS);
-        return CCreatureController.RESULT_RUNNING;
+        CNpcController.sleep(npc, NEXT_MS);
+        return CNpcController.RESULT_RUNNING;
     }
 
     /** Euclidean 2D projection of native 4000-unit search boundary. */
@@ -135,22 +135,22 @@ public final class dMoveToTarget {
         return Math.max(Math.abs(dx), Math.abs(dy)) <= stop;
     }
 
-    static boolean validTarget(final L1NpcInstance npc, final CWorldObject target) {
+    static boolean validTarget(final CNPC npc, final CWorldObject target) {
         if (npc == null || target == null
                 || target == npc
                 || npc.getMapId() != target.getMapId()) {
             return false;
         }
-        if (target instanceof L1Character) {
-            final L1Character living = (L1Character) target;
+        if (target instanceof CCreature) {
+            final CCreature living = (CCreature) target;
             if (living.isDead() || living.getCurrentHp() <= 0
                     || (living.isInvisble()
                             && !npc.getNpcTemplate().is_agrocoi())) {
                 return false;
             }
         }
-        if (target instanceof L1NpcInstance
-                && ((L1NpcInstance) target).isDestroyed()) {
+        if (target instanceof CNPC
+                && ((CNPC) target).isDestroyed()) {
             return false;
         }
         return true;

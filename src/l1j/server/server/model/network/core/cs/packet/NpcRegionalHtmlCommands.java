@@ -2,8 +2,8 @@ package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.item.function.TeleportItemPayment;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
@@ -16,7 +16,7 @@ import l1j.server.server.shared.GameRandom;
 final class NpcRegionalHtmlCommands {
     private NpcRegionalHtmlCommands() {}
 
-    static void handle(CUserSocket client, L1PcInstance pc, CWorldObject obj, int objid,
+    static void handle(CUserSocket client, User pc, CWorldObject obj, int objid,
             String s, String s2, String htmlid, int templateId) throws Exception {
         if (NpcQuestScriptActions.handle(pc, obj, objid, s, templateId)) return;
         int[] materials = null;
@@ -35,7 +35,7 @@ final class NpcRegionalHtmlCommands {
                 || templateId == 70830
                 || templateId == 70876) {
             if (s.equalsIgnoreCase("r")) {
-                if (obj instanceof L1NpcInstance) {
+                if (obj instanceof CNPC) {
                 }
             } else if (s.equalsIgnoreCase("t")) {
 
@@ -47,11 +47,11 @@ final class NpcRegionalHtmlCommands {
             if (s.equalsIgnoreCase("0")) {
                 if (pc.getInventory().HaveItemByClassId(41209)) htmlid = "";
                 else {
-                    NpcQuestTransactions.grantLegacyNpcItem(pc, (L1NpcInstance) obj, 41209, 1, true, "");
+                    NpcQuestTransactions.grantLegacyNpcItem(pc, (CNPC) obj, 41209, 1, true, "");
                     return;
                 }
             } else if (s.equalsIgnoreCase("1")) {
-                NpcQuestTransactions.jpePotionExchange(pc, (L1NpcInstance) obj);
+                NpcQuestTransactions.jpePotionExchange(pc, (CNPC) obj);
                 return;
             }
         } else if (templateId == 71006) {
@@ -84,7 +84,7 @@ final class NpcRegionalHtmlCommands {
             }
         } else if (templateId == 71025) {
             if (s.equalsIgnoreCase("0")) {
-                NpcQuestTransactions.grantLegacyNpcItem(pc, (L1NpcInstance) obj, 41225, 1, false, "jpe0083");
+                NpcQuestTransactions.grantLegacyNpcItem(pc, (CNPC) obj, 41225, 1, false, "jpe0083");
                 return;
             }
         } else if (templateId == 454512) {
@@ -117,7 +117,7 @@ final class NpcRegionalHtmlCommands {
             }
 
         } else if (templateId == 83014) {
-            if (NpcQuestTransactions.handleBlessingBuyback(pc, (L1NpcInstance) obj, s)) return;
+            if (NpcQuestTransactions.handleBlessingBuyback(pc, (CNPC) obj, s)) return;
 
             // 카좀스(해적섬)
         } else if (templateId == 71061) {
@@ -126,7 +126,7 @@ final class NpcRegionalHtmlCommands {
                 if (step >= 2) {
                     SC_NPCTalkReturn.send(pc, objid, "cadmus6");
                 } else if (pc.getInventory().HaveItemByClassId(40647, 3)) {
-                    NpcQuestTransactions.npcQuestDebit(pc, (L1NpcInstance) obj, CQuestSystem.QUEST_CADMUS,
+                    NpcQuestTransactions.npcQuestDebit(pc, (CNPC) obj, CQuestSystem.QUEST_CADMUS,
                             step, 2, 40647, 3, "cadmus6", "cadmus5");
                 } else {
                     if (step == 0) {
@@ -154,29 +154,29 @@ final class NpcRegionalHtmlCommands {
                 }
             }
         } else if (templateId == 71090) {
-            if (NpcQuestTransactions.handleCrystalKeeper(pc, (L1NpcInstance) obj, s)) return;
+            if (NpcQuestTransactions.handleCrystalKeeper(pc, (CNPC) obj, s)) return;
         } else if (templateId == 71091) {
-            if (NpcQuestTransactions.handleCrystalExit(pc, (L1NpcInstance) obj, s)) return;
+            if (NpcQuestTransactions.handleCrystalExit(pc, (CNPC) obj, s)) return;
         } else if (templateId == 71074) {
-            if (NpcQuestTransactions.handleLizardQuest(pc, (L1NpcInstance) obj, s)) return;
+            if (NpcQuestTransactions.handleLizardQuest(pc, (CNPC) obj, s)) return;
         } else if (templateId == 71198) {
-            if (NpcQuestTransactions.handleTionQuest(pc, (L1NpcInstance) obj, s)) return;
+            if (NpcQuestTransactions.handleTionQuest(pc, (CNPC) obj, s)) return;
         } else if (templateId == 71199) {
-            if (NpcQuestTransactions.handleJeronQuest(pc, (L1NpcInstance) obj, s)) return;
+            if (NpcQuestTransactions.handleJeronQuest(pc, (CNPC) obj, s)) return;
         } else if (templateId == 80079) {
             if (s.equalsIgnoreCase("0")) {
                 if (!pc.getInventory().HaveItemByClassId(41312)) {
                     // The first clue is a one-time quest award; after it was
                     // consumed, another click must not mint a second clue.
                     if (pc.getQuest().get_step(CQuestSystem.QUEST_KEPLISHA) == 0)
-                        NpcQuestTransactions.questGrantOnce(pc, (L1NpcInstance) obj, CQuestSystem.QUEST_KEPLISHA,
+                        NpcQuestTransactions.questGrantOnce(pc, (CNPC) obj, CQuestSystem.QUEST_KEPLISHA,
                                 0, CQuestSystem.QUEST_END, 41312, 1, "keplisha7");
                     else
                         SC_NPCTalkReturn.send(pc, objid, "keplisha7");
                     return;
                 }
             } else if (s.equalsIgnoreCase("1")) {
-                NpcQuestTransactions.keplishaHoroscopeReceipt(pc, (L1NpcInstance) obj);
+                NpcQuestTransactions.keplishaHoroscopeReceipt(pc, (CNPC) obj);
                 return;
             } else if (s.equalsIgnoreCase("2")) {
                 if (pc.getCurrentSpriteId() != pc.getClassId()) {
@@ -220,7 +220,7 @@ final class NpcRegionalHtmlCommands {
                     }
                 }
             } else if (s.equalsIgnoreCase("3")) {
-                NpcQuestTransactions.discardKeplisha(pc, (L1NpcInstance) obj, htmlid);
+                NpcQuestTransactions.discardKeplisha(pc, (CNPC) obj, htmlid);
                 return;
             }
 
@@ -234,14 +234,14 @@ final class NpcRegionalHtmlCommands {
             else if (s.equalsIgnoreCase("D")) { materialId = 41096; rewardId = 41920; page = "my8"; }
             else { materialId = 0; rewardId = 0; page = null; }
             if (page != null) {
-                NpcQuestTransactions.npcItemExchange(pc, (L1NpcInstance) obj, materialId, rewardId, page, "my4");
+                NpcQuestTransactions.npcItemExchange(pc, (CNPC) obj, materialId, rewardId, page, "my4");
                 return;
             }
         } else if (templateId == 80084) {
             if (s.equalsIgnoreCase("q")) {
                 if (pc.getInventory().HaveItemByClassId(41356, 1)) htmlid = "rparum4";
                 else {
-                    NpcQuestTransactions.grantLegacyNpcItem(pc, (L1NpcInstance) obj, 41356, 1, true, "rparum3");
+                    NpcQuestTransactions.grantLegacyNpcItem(pc, (CNPC) obj, 41356, 1, true, "rparum3");
                     return;
                 }
             }
@@ -263,7 +263,7 @@ final class NpcRegionalHtmlCommands {
             }
         } else if (templateId == 200015) {
             if (s.equalsIgnoreCase("0")) {
-                NpcQuestTransactions.grantMissingNpcItem(pc, (L1NpcInstance) obj, 200000,
+                NpcQuestTransactions.grantMissingNpcItem(pc, (CNPC) obj, 200000,
                         "candleg2", "candleg3", false);
                 return;
             }
@@ -275,14 +275,14 @@ final class NpcRegionalHtmlCommands {
             }
         }
 
-        else if (((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 3000003) {
+        else if (((CNPC) obj).getNpcTemplate().get_npcId() == 3000003) {
             if (s.equalsIgnoreCase("a") || s.equalsIgnoreCase("b")) {
-                NpcQuestTransactions.level15ItemReceipt(pc, (L1NpcInstance) obj, false, s.equalsIgnoreCase("a"));
+                NpcQuestTransactions.level15ItemReceipt(pc, (CNPC) obj, false, s.equalsIgnoreCase("a"));
                 return;
             }
         } else if (templateId == 3100004) {
             if (s.equalsIgnoreCase("a") || s.equalsIgnoreCase("b")) {
-                NpcQuestTransactions.level15ItemReceipt(pc, (L1NpcInstance) obj, true, s.equalsIgnoreCase("a"));
+                NpcQuestTransactions.level15ItemReceipt(pc, (CNPC) obj, true, s.equalsIgnoreCase("a"));
                 return;
             }
         } else if (templateId == 3200014) {
@@ -295,7 +295,7 @@ final class NpcRegionalHtmlCommands {
             }
 
         } else if (templateId == 200075) { // 샤르나
-            htmlid = NpcExchangeCommands.sharna(pc, objid, s, ((L1NpcInstance) obj).getNpcTemplate().get_name());
+            htmlid = NpcExchangeCommands.sharna(pc, objid, s, ((CNPC) obj).getNpcTemplate().get_name());
         } else if (!ownsLegacyQuestDialogue(templateId)) {
             NpcEquipmentHtmlCommands.handle(client, pc, obj, objid, s, s2, htmlid, templateId);
             return;

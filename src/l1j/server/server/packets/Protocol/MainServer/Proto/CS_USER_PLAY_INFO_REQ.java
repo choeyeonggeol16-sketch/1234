@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 
@@ -9,7 +9,7 @@ public final class CS_USER_PLAY_INFO_REQ {
     private CS_USER_PLAY_INFO_REQ() {}
 
     public static void handleRequest(CUserSocket client) {
-        L1PcInstance pc = client.getActiveChar();
+        User pc = client.getActiveChar();
         if (pc == null) return;
 
         if (pc.isAutoClanjoin()) {
@@ -37,7 +37,7 @@ public final class CS_USER_PLAY_INFO_REQ {
         SC_USER_PLAY_INFO_NOTI.send(pc);
     }
 
-    private static void clearPendingShop(L1PcInstance pc, CUserSocket client, int stamp, int shopVersion) {
+    private static void clearPendingShop(User pc, CUserSocket client, int stamp, int shopVersion) {
         if (pc.getNetConnection() == client && pc.getSessionStamp() == stamp) {
             pc.setPrivateReady(shopVersion, false);
         }

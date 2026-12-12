@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.shared.GameRandom;
@@ -10,7 +10,7 @@ import l1j.server.server.shared.GameRandom;
 final class NpcEquipmentHtmlCommands {
     private NpcEquipmentHtmlCommands() {}
 
-    static void handle(CUserSocket client, L1PcInstance pc, CWorldObject obj, int objid,
+    static void handle(CUserSocket client, User pc, CWorldObject obj, int objid,
             String s, String s2, String htmlid, int templateId) throws Exception {
         int[] materials = null;
         int[] counts = null;
@@ -48,14 +48,14 @@ final class NpcEquipmentHtmlCommands {
                 if (pc.getInventory().HaveItemByClassId(41007, 1)) {
                     htmlid = "eris10";
                 } else {
-                    NpcQuestTransactions.grantLegacyNpcItem(pc, (L1NpcInstance) obj, 41007, 1, true, "eris6");
+                    NpcQuestTransactions.grantLegacyNpcItem(pc, (CNPC) obj, 41007, 1, true, "eris6");
                     return;
                 }
             } else if (s.equalsIgnoreCase("C")) {
                 if (pc.getInventory().HaveItemByClassId(41009, 1)) {
                     htmlid = "eris10";
                 } else {
-                    NpcQuestTransactions.grantLegacyNpcItem(pc, (L1NpcInstance) obj, 41009, 1, true, "eris8");
+                    NpcQuestTransactions.grantLegacyNpcItem(pc, (CNPC) obj, 41009, 1, true, "eris8");
                     return;
                 }
             } else if (s.equalsIgnoreCase("A")) {
@@ -153,7 +153,7 @@ final class NpcEquipmentHtmlCommands {
         } else if (templateId == 80076) {
             if (s.equalsIgnoreCase("A")) {
                 final int variant = GameRandom.nextInt(2);
-                NpcQuestTransactions.grantLegacyNpcItem(pc, (L1NpcInstance) obj,
+                NpcQuestTransactions.grantLegacyNpcItem(pc, (CNPC) obj,
                         49082 + variant, 1, false, variant == 0 ? "voyager6a" : "voyager6b");
                 return;
             }

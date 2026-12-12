@@ -1,8 +1,8 @@
 package l1j.server.server.model.item.function;
 
 import java.util.ArrayList;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.User;
 import static l1j.server.server.model.item.function.PackageRewardStaging.stageSealedReward;
 
 /** Sealed rune packages. The caller retains inventory transaction ownership. */
@@ -19,7 +19,7 @@ final class RuneRewardPackages {
 
     private RuneRewardPackages() {}
 
-    static void stage(L1PcInstance pc, int itemId, L1InventoryTransaction tx, ArrayList<String> messages) {
+    static void stage(User pc, int itemId, CInventoryTransaction tx, ArrayList<String> messages) {
         final int index;
         if (itemId >= 60036 && itemId <= 60045) index = itemId - 60036;
         else if (itemId >= 68078 && itemId <= 68092) index = itemId - 68078 + 10;

@@ -21,7 +21,7 @@ package l1j.server.server.model.world.trap;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 
 public abstract class CTrap {
@@ -65,9 +65,9 @@ public abstract class CTrap {
 						(int) (effect >> 16) & 0xffff, (int) effect & 0xffff));
 	}
 
-	public abstract void Activate(L1PcInstance trodFrom, CWorldObject trapObj);
+	public abstract void Activate(User trodFrom, CWorldObject trapObj);
 
-	public void OnDetected(L1PcInstance caster, CWorldObject trapObj) {
+	public void OnDetected(User caster, CWorldObject trapObj) {
 		if (_isDetectionable) {
 			sendEffect(trapObj);
 		}

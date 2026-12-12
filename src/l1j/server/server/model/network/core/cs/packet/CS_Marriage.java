@@ -1,6 +1,6 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -19,7 +19,7 @@ public final class CS_Marriage {
             return;
         }
 
-        final L1PcInstance pc =
+        final User pc =
                 client.getActiveChar();
 
         if (pc == null
@@ -44,9 +44,9 @@ public final class CS_Marriage {
     }
 
     private static void propose(
-            L1PcInstance pc) {
+            User pc) {
 
-        final L1PcInstance target =
+        final User target =
                 FaceToFace.faceToFace(pc);
 
         if (target == null
@@ -107,7 +107,7 @@ public final class CS_Marriage {
     }
 
     private static void divorce(
-            L1PcInstance pc) {
+            User pc) {
 
         if (pc.getPartnerId() == 0) {
 
@@ -121,7 +121,7 @@ public final class CS_Marriage {
     }
 
     private static boolean isWeddingZone(
-            L1PcInstance pc) {
+            User pc) {
 
         return pc.getMapId() == 4
                 && pc.getX() >= 33974

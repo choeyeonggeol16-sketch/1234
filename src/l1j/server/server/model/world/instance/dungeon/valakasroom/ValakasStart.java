@@ -6,8 +6,8 @@ import l1j.server.server.ActionCodes;
 import l1j.server.server.model.world.instance.CInstanceEvents;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 
 public class ValakasStart {
@@ -19,27 +19,27 @@ public class ValakasStart {
 	private static final int VALAKAS = 3;
 	private static final int END = 4;
 
-	private L1NpcInstance death;
-	private L1NpcInstance ifrit;
-	private L1NpcInstance phoenix;
-	private L1NpcInstance valakas;
-	private L1NpcInstance leo1;
-	private L1NpcInstance leo2;
-	private L1NpcInstance leo3;
+	private CNPC death;
+	private CNPC ifrit;
+	private CNPC phoenix;
+	private CNPC valakas;
+	private CNPC leo1;
+	private CNPC leo2;
+	private CNPC leo3;
 
 	private CDoor briddge1;
 	private CDoor briddge2;
 	private CDoor briddge3;
 
-	private L1PcInstance pc;
+	private User pc;
 
 	private boolean Running = true;
 
-	public ArrayList<L1NpcInstance> BasicNpcList;
-	ArrayList<L1NpcInstance> NpcList;
-	public ArrayList<L1NpcInstance> BossList;
+	public ArrayList<CNPC> BasicNpcList;
+	ArrayList<CNPC> NpcList;
+	public ArrayList<CNPC> BossList;
 
-	ValakasStart(CInstantZone<ValakasStart> zone, L1PcInstance pc) {
+	ValakasStart(CInstantZone<ValakasStart> zone, User pc) {
 		this.zone = zone;
 		_map = (short) zone.mapId();
 		this.pc = pc;
@@ -152,7 +152,7 @@ public class ValakasStart {
 		}
 	}
 
-    void enter(L1PcInstance entrant) {
+    void enter(User entrant) {
         if (pc != entrant) return;
         zone.enter(() -> {
             try {
@@ -167,7 +167,7 @@ public class ValakasStart {
 
 
 	private void setting(){
-		for(L1NpcInstance npc : BasicNpcList){
+		for(CNPC npc : BasicNpcList){
 			if(npc != null){
 				if(npc.getName().equalsIgnoreCase("데스나이트")){
 					death = npc;
@@ -196,7 +196,7 @@ public class ValakasStart {
 			}
 		}
 		
-		for(L1NpcInstance npc : BossList){
+		for(CNPC npc : BossList){
 			if(npc != null){
 				if(npc.getName().equalsIgnoreCase("이프리트")){
 					ifrit = npc;

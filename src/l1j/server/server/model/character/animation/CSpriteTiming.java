@@ -7,8 +7,8 @@ import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 
 /** Shared SPR metadata and base timing for one sprite in a loaded table. */
 public final class CSpriteTiming {
@@ -132,11 +132,11 @@ public final class CSpriteTiming {
         return interval;
     }
 
-    public double getInterval(L1Character owner, EActionCodes code) {
+    public double getInterval(CCreature owner, EActionCodes code) {
         return code.decoration(owner, timing(code).baseMillis());
     }
 
-    public double getInterval(L1PcInstance pc, EActionCodes code) {
+    public double getInterval(User pc, EActionCodes code) {
         EActionCodes effective = forPc(code);
         CActionTiming action = timing(effective);
         double baseMillis = action.usesLevelRates()

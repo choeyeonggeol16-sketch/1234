@@ -3,14 +3,14 @@ package l1j.server.server.model.item.function;
 
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
@@ -19,36 +19,36 @@ public final class ItemReceiptOperations {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private ItemReceiptOperations() {}
 
-    public static void UseDurableConsume(L1PcInstance pc, L1ItemInstance input, Runnable afterCommitted) {
+    public static void UseDurableConsume(User pc, CItem input, Runnable afterCommitted) {
         ItemTransactionActions.consume(pc, input, afterCommitted);
     }
 
-    public static void UseDurableConsumeTwoInput(L1PcInstance pc, L1ItemInstance first,
-            L1ItemInstance second, Runnable afterCommitted) {
+    public static void UseDurableConsumeTwoInput(User pc, CItem first,
+            CItem second, Runnable afterCommitted) {
         ItemTransactionActions.consumeTwo(pc, first, second, afterCommitted);
     }
 
-    public static void UseAtomicEnchantSuccess(L1PcInstance pc, L1ItemInstance scroll,
-            L1ItemInstance target, CUserSocket client, Runnable afterCommitted) {
+    public static void UseAtomicEnchantSuccess(User pc, CItem scroll,
+            CItem target, CUserSocket client, Runnable afterCommitted) {
         UseAtomicEnchantSuccess(pc, scroll, target, client, 1, afterCommitted);
     }
 
-    static void UseAtomicEnchantSuccess(L1PcInstance pc, L1ItemInstance scroll,
-            L1ItemInstance target, CUserSocket client, int delta, Runnable afterCommitted) {
+    static void UseAtomicEnchantSuccess(User pc, CItem scroll,
+            CItem target, CUserSocket client, int delta, Runnable afterCommitted) {
         submitEnchant(pc, scroll, target, client, delta, false, false, afterCommitted);
     }
 
-    static void useAtomicEnchantFailure(L1PcInstance pc, L1ItemInstance scroll,
-            L1ItemInstance target, Runnable afterCommitted) {
+    static void useAtomicEnchantFailure(User pc, CItem scroll,
+            CItem target, Runnable afterCommitted) {
         useAtomicEnchantFailure(pc, scroll, target, target != null && EnchantmentOutcomeEffects.resetsOnFailure(target), afterCommitted);
     }
 
-    static void useAtomicEnchantFailure(L1PcInstance pc, L1ItemInstance scroll,
-            L1ItemInstance target, boolean reset, Runnable afterCommitted) {
+    static void useAtomicEnchantFailure(User pc, CItem scroll,
+            CItem target, boolean reset, Runnable afterCommitted) {
         submitEnchant(pc, scroll, target, null, 0, true, reset, afterCommitted);
     }
 
-    static void useEnchantScrollOnly(L1PcInstance pc, L1ItemInstance scroll, Runnable afterCommitted) {
+    static void useEnchantScrollOnly(User pc, CItem scroll, Runnable afterCommitted) {
         UseDurableConsume(pc, scroll, () -> {
             ItemActionCompletion.finishCommittedConsumable(pc, scroll);
             if (afterCommitted != null) {
@@ -60,7 +60,7 @@ public final class ItemReceiptOperations {
         });
     }
 
-    private static void submitEnchant(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+    private static void submitEnchant(User pc, CItem scroll, CItem target,
             CUserSocket client, int delta, boolean failure, boolean reset, Runnable afterCommitted) {
         if (!SpecialEnchantScrolls.isOwnedScrollTarget(pc, scroll, target)) return;
         final int previous = target.getEnchantLevel();
@@ -69,7 +69,7 @@ public final class ItemReceiptOperations {
             SC_SystemMessage.send(pc, AccessoryEnchantCap.NOTICE);
             return;
         }
-        try (L1InventoryTransaction tx = beginEnchantReceipt(pc, scroll, target)) {
+        try (CInventoryTransaction tx = beginEnchantReceipt(pc, scroll, target)) {
             if (!tx.debit(scroll, 1)) return;
             if (failure) tx.stageEnchantFailure(target, previous, reset);
             else tx.changeEnchantLevel(target, previous, Math.addExact(previous, delta));
@@ -90,20 +90,20 @@ public final class ItemReceiptOperations {
         }
     }
 
-    static L1InventoryTransaction beginEnchantReceipt(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+    static CInventoryTransaction beginEnchantReceipt(User pc, CItem scroll, CItem target) {
         // Queue older dirty fields before the receipt verifies its SQL preimages.
         final CUserInventory inventory = pc.getInventory();
         if (scroll.getRecordingColumns() != 0) inventory.saveItem(scroll, CUserInventory.COL_SAVE_ALL);
         if (target.getRecordingColumns() != 0) inventory.saveItem(target, CUserInventory.COL_SAVE_ALL);
-        return User.CheckAndSetPendingUseETCItem(pc, CacheD.accountOrderKey("item-use:", pc.getId()));
+        return CUserPacketHandler.CheckAndSetPendingUseETCItem(pc, CacheD.accountOrderKey("item-use:", pc.getId()));
     }
 
     /** Non-destructive protection scrolls: success changes the target +1 in
      * the same receipt as scroll consumption; failure consumes only the scroll.
      * Existing probability checks and limit rules remain in the callers.
      */
-    public static void UseProtectionEnchant(L1PcInstance pc, L1ItemInstance scroll,
-            L1ItemInstance target, boolean success, boolean announceSuccess) {
+    public static void UseProtectionEnchant(User pc, CItem scroll,
+            CItem target, boolean success, boolean announceSuccess) {
         if (!SpecialEnchantScrolls.isOwnedScrollTarget(pc, scroll, target)) return;
         if (!AccessoryEnchantCap.canStrengthen(target.getItemId(), target.getEnchantLevel())) {
             SC_SystemMessage.send(pc, AccessoryEnchantCap.NOTICE);
@@ -119,7 +119,7 @@ public final class ItemReceiptOperations {
         }
     }
 
-    private static void protectionNotice(L1PcInstance pc, String message) {
+    private static void protectionNotice(User pc, String message) {
         try {
             SC_SystemMessage.send(pc, message);
         } catch (RuntimeException failure) {
@@ -128,19 +128,19 @@ public final class ItemReceiptOperations {
         }
     }
 
-	public static void UseDurableExchange(L1PcInstance pc, L1ItemInstance input, int rewardId) {
+	public static void UseDurableExchange(User pc, CItem input, int rewardId) {
 		UseDurableExchange(pc, input, rewardId, null);
 	}
 
-	public static void UseDurableExchange(L1PcInstance pc, L1ItemInstance input, int rewardId,
+	public static void UseDurableExchange(User pc, CItem input, int rewardId,
 			Runnable afterCommitted) {
 		UseDurableExchange(pc, input, rewardId, 1, afterCommitted);
 	}
 
-	public static void UseDurableExchange(L1PcInstance pc, L1ItemInstance input, int rewardId,
+	public static void UseDurableExchange(User pc, CItem input, int rewardId,
 			int rewardCount, Runnable afterCommitted) {
-		try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-				User.CheckAndSetPendingUseETCItem(pc,
+		try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+				CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
 						l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
 			if (!tx.debit(input, 1)) return;
 			if (tx.grant(rewardId, rewardCount) == null) {
@@ -155,17 +155,17 @@ public final class ItemReceiptOperations {
 		}
 	}
 
-	public static void UseDurableTwoInput(L1PcInstance pc, L1ItemInstance catalyst,
-			L1ItemInstance target, int rewardId, Runnable afterCommitted) {
+	public static void UseDurableTwoInput(User pc, CItem catalyst,
+			CItem target, int rewardId, Runnable afterCommitted) {
 		UseDurableTwoInput(pc, catalyst, target, rewardId, 1, afterCommitted);
 	}
 
-	static void UseDurableTwoInput(L1PcInstance pc, L1ItemInstance catalyst,
-			L1ItemInstance target, int rewardId, int rewardCount, Runnable afterCommitted) {
+	static void UseDurableTwoInput(User pc, CItem catalyst,
+			CItem target, int rewardId, int rewardCount, Runnable afterCommitted) {
 		if (catalyst == null || target == null || catalyst == target || rewardCount <= 0)
 			return;
-		try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-				User.CheckAndSetPendingUseETCItem(pc,
+		try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+				CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
 						l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
 			if (!tx.debit(catalyst, 1) || !tx.debit(target, 1)) {
 				SC_SystemMessage.send(pc, "사용할 재료가 부족합니다.");

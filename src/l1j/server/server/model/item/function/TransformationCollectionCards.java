@@ -1,10 +1,10 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.Card.L1CardAdd;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.Card.CCardAdd;
 import l1j.server.server.model.item.Card.CTransformCardDB;
-import l1j.server.server.model.item.Card.L1CardCollection;
+import l1j.server.server.model.item.Card.CCardCollection;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -15,8 +15,8 @@ final class TransformationCollectionCards {
     private TransformationCollectionCards() {}
 
     static ItemActionResult handleUnlockCollection(ItemActionContext use) {
-        final L1PcInstance pc = use.player();
-        final L1ItemInstance item = use.item();
+        final User pc = use.player();
+        final CItem item = use.item();
         if (pc == null || item == null || item.getItemId() != 875640295)
             return ItemActionResult.COMPLETE;
         final l1j.server.server.Account account = pc.getAccount();
@@ -30,8 +30,8 @@ final class TransformationCollectionCards {
         final String accountName = account.getName();
         // Keep the original unique-score assignment (=1), not an increment.
         // Both account fields and the card debit must commit in one receipt.
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.network.core.cs.packet.User.CheckAndSetPendingUseETCItem(
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.network.core.cs.packet.CUserPacketHandler.CheckAndSetPendingUseETCItem(
                         pc, l1j.server.server.storage.CacheD.accountOrderKey(accountName))) {
             // The account snapshot above precedes the inventory owner gate.
             // Reject a stale session/card count rather than submitting a
@@ -61,7 +61,7 @@ final class TransformationCollectionCards {
                 account.setInfo_col_y(1);
                 // Preserve stat bonus application failures as hard failures;
                 // a failed chat notification cannot undo a committed unique card.
-                L1CardCollection.solejoin(pc);
+                CCardCollection.solejoin(pc);
                 try {
                     SC_ChatPacket.sendDirect(pc, pc,
                             "\\aD[유일]지배자 기르타스 (이)가 변신 컬렉션에 등록되었습니다.");
@@ -80,50 +80,50 @@ final class TransformationCollectionCards {
     }
 
     static ItemActionResult handleSelectCollection(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         pc.setCollecItem(item);
-        L1CardAdd.myth(pc);
+        CCardAdd.myth(pc);
             return ItemActionResult.COMPLETE;
     }
 
     static ItemActionResult handleSelectCollectionGroup2(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         pc.setCollecItem(item);
-        L1CardAdd.legend1(pc);
+        CCardAdd.legend1(pc);
         return ItemActionResult.COMPLETE;
     }
 
     static ItemActionResult handleSelectCollectionGroup3(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         pc.setCollecItem(item);
-        L1CardAdd.legend2(pc);
+        CCardAdd.legend2(pc);
         return ItemActionResult.COMPLETE;
     }
 
     static ItemActionResult handleSelectCollectionGroup4(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         pc.setCollecItem(item);
-        L1CardAdd.hero1(pc);
+        CCardAdd.hero1(pc);
         return ItemActionResult.COMPLETE;
     }
 
     static ItemActionResult handleSelectCollectionGroup5(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         pc.setCollecItem(item);
-        L1CardAdd.hero2(pc);
+        CCardAdd.hero2(pc);
         return ItemActionResult.COMPLETE;
     }
 
     static ItemActionResult handleSelectCollectionGroup6(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         pc.setCollecItem(item);
-        L1CardAdd.SkillTree(pc);
+        CCardAdd.SkillTree(pc);
         return ItemActionResult.COMPLETE;
     }
 

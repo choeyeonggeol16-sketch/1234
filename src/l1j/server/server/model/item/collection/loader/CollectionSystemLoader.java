@@ -18,7 +18,7 @@ import l1j.server.server.model.item.collection.CollectionObject;
 import l1j.server.server.model.item.collection.CollectionSpell;
 import l1j.server.server.model.network.core.sc.packet.SC_CTPacket;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_WAREHOUSE_ITEM_LIST_NOTI;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.SQLUtil;
 public class CollectionSystemLoader {
 	private static final Object 	_lock = new Object();
@@ -139,7 +139,7 @@ public class CollectionSystemLoader {
 			while(rs.next()){
 				item			= new CollectionItem();
 				int itemId 		= rs.getInt("item_id");
-                L1Item itm 		= CObjectDB.LoadItem().getTemplate(itemId);
+                CItemConstInfo itm 		= CObjectDB.LoadItem().getTemplate(itemId);
 				item.id 		= rs.getInt("id");
 				item.bless		= rs.getInt("bless");
 				item.count		= rs.getInt("count");

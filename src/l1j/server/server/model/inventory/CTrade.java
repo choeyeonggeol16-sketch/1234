@@ -6,13 +6,13 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.datatables.NoTradable;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.inventory.warehouse.Warehouse;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ItemStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
@@ -34,7 +34,7 @@ public final class CTrade {
     private static final long TIMEOUT_NS = TIMEOUT_MS * 1_000_000L;
     private static final int REQUESTED = 0, STARTED = 1, COMMITTING = 2, ENDED = 3;
     private final int id;
-    private final L1PcInstance first, second;
+    private final User first, second;
     private final CUserSocket firstSocket, secondSocket;
     private final int firstStamp, secondStamp;
     private volatile int state = REQUESTED;
@@ -43,9 +43,9 @@ public final class CTrade {
     private long lastActivity = System.nanoTime();
     private CServerTimer timeout;
     // Allocated only when that participant actually offers an item.
-    private ArrayList<L1ItemInstance> firstItems, secondItems;
+    private ArrayList<CItem> firstItems, secondItems;
 
-    CTrade(int id, L1PcInstance first, L1PcInstance second,
+    CTrade(int id, User first, User second,
             CUserSocket firstSocket, CUserSocket secondSocket, int firstStamp, int secondStamp) {
         this.id = id;
         this.first = first; this.second = second;
@@ -56,27 +56,27 @@ public final class CTrade {
     public boolean IsStarted() { return state == STARTED || state == COMMITTING; }
     public boolean IsResolving() { return state == COMMITTING; }
     public boolean IsEnded() { return state == ENDED; }
-    L1PcInstance first() { return first; }
-    L1PcInstance second() { return second; }
+    User first() { return first; }
+    User second() { return second; }
 
-    private boolean member(L1PcInstance pc) { return pc == first || pc == second; }
+    private boolean member(User pc) { return pc == first || pc == second; }
     private boolean attached() { return first.GetTrade() == this && second.GetTrade() == this; }
     private boolean liveFirst() { return first.isItemTransferSession(firstSocket, firstStamp); }
     private boolean liveSecond() { return second.isItemTransferSession(secondSocket, secondStamp); }
     /** OFF rechecks pending item operations on both participants before opening trade.
      * Preserve the existing L1 change-ticket restrictions at every lifecycle boundary. */
-    public static boolean HasPendingTradeBlocker(L1PcInstance pc) {
+    public static boolean HasPendingTradeBlocker(User pc) {
         return CEquipmentExchange.isOpen(pc);
     }
 
-    static boolean IsParticipantEligible(L1PcInstance pc) {
+    static boolean IsParticipantEligible(User pc) {
         return !pc.isDead() && !pc.isGhost() && !pc.get_teleport()
                 && !pc.isPrivateShop() && !pc.is무인상점() && !pc.isAutoClanjoin()
                 && !HasPendingTradeBlocker(pc);
     }
 
-    static boolean IsPairEligible(L1PcInstance first, CUserSocket firstSocket,
-            L1PcInstance second, CUserSocket secondSocket) {
+    static boolean IsPairEligible(User first, CUserSocket firstSocket,
+            User second, CUserSocket secondSocket) {
         if (!firstSocket.ownsReadyGameSession() || !secondSocket.ownsReadyGameSession()
                 || !IsParticipantEligible(first) || !IsParticipantEligible(second)) return false;
         // Instanced map numbers can be reused while an old map object still exists.
@@ -114,7 +114,7 @@ public final class CTrade {
     }
 
     /** Only the invited participant may answer the matching, published request. */
-    public synchronized void Request(L1PcInstance replier, int token, int answer) {
+    public synchronized void Request(User replier, int token, int answer) {
         if (state != REQUESTED || !requestSent || replier != second || token != id
                 || (answer != 0 && answer != 1)) return;
         if (!validPair() || busy() || expired()) { close(false, true); return; }
@@ -135,24 +135,24 @@ public final class CTrade {
         }
     }
 
-    private static boolean characterToken(L1ItemInstance item) {
-        return item.getItemId() == L1ItemId.HIGH_CHARACTER_TRADE || item.getItemId() == L1ItemId.LOW_CHARACTER_TRADE;
+    private static boolean characterToken(CItem item) {
+        return item.getItemId() == CItemId.HIGH_CHARACTER_TRADE || item.getItemId() == CItemId.LOW_CHARACTER_TRADE;
     }
 
     /** Revalidate live restrictions after both inventory gates are reserved. */
-    private static boolean canTransferOffer(L1PcInstance from,L1ItemInstance source) {
+    private static boolean canTransferOffer(User from,CItem source) {
         if(source==null || source.getItem()==null || source.isEquipped()
                 || !source.getItem().isTradable() || source.getBless()>=128 || characterToken(source)
                 || NoTradable.blocksPlayerTransfer(from.isGm(), source.getItemId())
                 || !CPetDB.is_companion_oblivion(source.getId())) return false;
-        final L1CompanionInstance companion = from.get_companion();
+        final CCompanion companion = from.get_companion();
         if (companion != null && companion.get_control_object_id() == source.getId()) return false;
         for(Object value:from.getDollList().values())
-            if(value instanceof L1DollInstance doll && doll.getItemObjId()==source.getId()) return false;
+            if(value instanceof CMagicDoll doll && doll.getItemObjId()==source.getId()) return false;
         return true;
     }
 
-    private static boolean matchesOffer(L1ItemInstance source,L1ItemInstance offer) {
+    private static boolean matchesOffer(CItem source,CItem offer) {
         return source!=null && offer!=null && source.getId()==offer.getId()
                 && source.getItemId()==offer.getItemId() && offer.getCount()>0
                 && source.getCount()>=offer.getCount() && (source.isStackable() || offer.getCount()==1)
@@ -174,23 +174,23 @@ public final class CTrade {
     }
 
 
-    public synchronized void RequestAddItems(L1PcInstance player, int objectId, int requestedCount) {
+    public synchronized void RequestAddItems(User player, int objectId, int requestedCount) {
         if (!member(player) || state != STARTED || objectId <= 0 || requestedCount <= 0) return;
         if (!validPair() || expired()) { close(false, true); return; }
         if (busy()) return;
-        final L1PcInstance partner = player == first ? second : first;
+        final User partner = player == first ? second : first;
         if (doneMask != 0) {
             SC_SystemMessage.send(player, "올리기 불가능 : 한쪽이 완료를 누른 상태");
             SC_SystemMessage.send(partner, "올리기 불가능 : 한쪽이 완료를 누른 상태");
             return;
         }
-        final L1ItemInstance source = player.getInventory().GetByServerID(objectId);
+        final CItem source = player.getInventory().GetByServerID(objectId);
         if (source == null || source.getId() != objectId || source.getItem() == null || source.getCount() <= 0
                 || (!source.isStackable() && requestedCount != 1)) return;
         if (characterToken(source)) {
-            if (player.getLevel() >= 70 && source.getItemId() == L1ItemId.LOW_CHARACTER_TRADE)
+            if (player.getLevel() >= 70 && source.getItemId() == CItemId.LOW_CHARACTER_TRADE)
                 SC_SystemMessage.send(player, "70레벨 이상은 상급 캐릭터 교환주문서를 사용하셔야 합니다.");
-            else if (player.getLevel() < 70 && source.getItemId() == L1ItemId.HIGH_CHARACTER_TRADE)
+            else if (player.getLevel() < 70 && source.getItemId() == CItemId.HIGH_CHARACTER_TRADE)
                 SC_SystemMessage.send(player, "70레벨 미만은 하급 캐릭터 교환주문서를 사용하셔야 합니다.");
             else SC_SystemMessage.send(player, "캐릭터 거래는 안전한 계정 이전 처리가 준비될 때까지 이용할 수 없습니다.");
             return;
@@ -205,11 +205,11 @@ public final class CTrade {
         final int amount = requestedCount;
         // L1 object IDs are the durable item row IDs. Reject contradictory ownership.
         if (partner.getInventory().GetByServerID(objectId) != null) { close(false, true); return; }
-        ArrayList<L1ItemInstance> items = player == first ? firstItems : secondItems;
-        L1ItemInstance previous = null;
+        ArrayList<CItem> items = player == first ? firstItems : secondItems;
+        CItem previous = null;
         if (items != null) {
             for (int i = 0, size = items.size(); i < size; i++) {
-                L1ItemInstance item = items.get(i);
+                CItem item = items.get(i);
                 if (item.getId() == objectId) { previous = item; break; }
             }
         }
@@ -220,7 +220,7 @@ public final class CTrade {
         if (partner.getInventory().CheckAddableTransfer(source, (int) offered) != CInventory.OK) {
             SC_ServerMessage.send(partner, 270); SC_ServerMessage.send(player, 271); return;
         }
-        final L1ItemInstance image;
+        final CItem image;
         if (previous != null) {
             previous.setCount((int) offered);
             image = previous;
@@ -246,12 +246,12 @@ public final class CTrade {
         }
     }
 
-    private static void plan(L1InventoryTransaction tx, L1PcInstance from, L1PcInstance to,
-            ArrayList<L1ItemInstance> items) {
+    private static void plan(CInventoryTransaction tx, User from, User to,
+            ArrayList<CItem> items) {
         if (items == null) return;
         for (int i = 0, size = items.size(); i < size; i++) {
-            L1ItemInstance offer = items.get(i);
-            L1ItemInstance source = from.getInventory().GetByServerID(offer.getId());
+            CItem offer = items.get(i);
+            CItem source = from.getInventory().GetByServerID(offer.getId());
             if (to.getInventory().GetByServerID(offer.getId()) != null
                     || !canTransferOffer(from, source) || !matchesOffer(source, offer))
                 throw new IllegalStateException("Trade offer preimage or eligibility changed");
@@ -259,17 +259,17 @@ public final class CTrade {
                 throw new IllegalStateException("Trade transfer rejected");
         }
     }
-    private static boolean empty(ArrayList<L1ItemInstance> items) { return items == null || items.isEmpty(); }
+    private static boolean empty(ArrayList<CItem> items) { return items == null || items.isEmpty(); }
 
     /** OFF PressDone rejects exchanging the same stackable class in both directions.
      * Avoid intermediate merge/debit of the other participant's offered row. */
     private boolean hasOpposingStackableClass() {
         if (firstItems == null || secondItems == null) return false;
         for (int i = 0; i < firstItems.size(); i++) {
-            L1ItemInstance a = firstItems.get(i);
+            CItem a = firstItems.get(i);
             if (!a.isStackable()) continue;
             for (int j = 0; j < secondItems.size(); j++) {
-                L1ItemInstance b = secondItems.get(j);
+                CItem b = secondItems.get(j);
                 if (b.isStackable() && a.getItemId() == b.getItemId()) return true;
             }
         }
@@ -277,13 +277,13 @@ public final class CTrade {
     }
 
     // Called only by the existing inventory transaction admission path.
-    boolean ReadyForCommit(L1PcInstance a, L1PcInstance b) {
+    boolean ReadyForCommit(User a, User b) {
         return state == COMMITTING && attached()
                 && ((a == first && b == second) || (a == second && b == first));
     }
 
-    public void PressDone(L1PcInstance player) {
-        final L1PcInstance partner;
+    public void PressDone(User player) {
+        final User partner;
         synchronized (this) {
             if (!member(player) || state != STARTED) return;
             if (!validPair() || expired()) { close(false, true); return; }
@@ -307,7 +307,7 @@ public final class CTrade {
         }
         // Never hold the exchange monitor across CacheD admission or replay.
         // COMMITTING freezes both lists, rejects duplicates/cancel and retains both PCs.
-        try (L1InventoryTransaction tx = L1InventoryTransaction.beginTrade(this, player, partner)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.beginTrade(this, player, partner)) {
             if (!ReadyForCommit(player, partner) || !validPair())
                 throw new IllegalStateException("Trade relation changed during admission");
             plan(tx, first, second, firstItems);
@@ -315,7 +315,7 @@ public final class CTrade {
             // Planning can take time. Reject invalidated participants before submitting SQL.
             if (!ReadyForCommit(player, partner) || !validPair())
                 throw new IllegalStateException("Trade relation changed during planning");
-            final ArrayList<L1ItemInstance> rollbackFirst = firstItems, rollbackSecond = secondItems;
+            final ArrayList<CItem> rollbackFirst = firstItems, rollbackSecond = secondItems;
             tx.onTerminalFailure(this::terminalFailure);
             tx.onFailure(() -> {
                 // Confirmed rollback only. Never send an old exchange result
@@ -330,10 +330,10 @@ public final class CTrade {
         }
     }
 
-    private static void logItems(L1PcInstance from, L1PcInstance to, ArrayList<L1ItemInstance> items) {
+    private static void logItems(User from, User to, ArrayList<CItem> items) {
         if (items == null) return;
         for (int i = 0, size = items.size(); i < size; i++) {
-            L1ItemInstance item = items.get(i);
+            CItem item = items.get(i);
             try {
                 if (item.getItemId() == 400254) CLogD.getInstance().addCheckTrade(true, from, to, item, item.getCount());
                 else CLogD.getInstance().addTrade(true, from, to, item, item.getCount());
@@ -365,10 +365,10 @@ public final class CTrade {
         finally { close(false, false); }
     }
 
-    private static void resync(L1PcInstance pc, ArrayList<L1ItemInstance> items) {
+    private static void resync(User pc, ArrayList<CItem> items) {
         if (items == null) return;
         for (int i = 0, size = items.size(); i < size; i++) {
-            L1ItemInstance source = pc.getInventory().GetByServerID(items.get(i).getId());
+            CItem source = pc.getInventory().GetByServerID(items.get(i).getId());
             if (source != null) {
                 try { SC_ItemStatus.send(pc, source); }
                 catch (RuntimeException failure) { LOG.fine("Trade resync send expired"); }
@@ -399,13 +399,13 @@ public final class CTrade {
             CTradeManager.getInstance().DeleteTrade(this);
         }
     }
-    public synchronized void Canceled(L1PcInstance pc) {
+    public synchronized void Canceled(User pc) {
         if (!member(pc) || state == COMMITTING || state == ENDED) return;
         close(false, true);
     }
     /** OFF User::GetItem: reject this pickup and cancel the captured exchange.
      * An admitted CacheD settlement cannot be canceled. No inventory locks held. */
-    public synchronized void RejectPickup(L1PcInstance pc) {
+    public synchronized void RejectPickup(User pc) {
         if (!member(pc)) return;
         Canceled(pc);
         if (pc == first ? liveFirst() : liveSecond())

@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -43,15 +43,15 @@ public final class SC_SkillSound {
         }
     }
 
-    public static boolean send(L1PcInstance pc, int objectId, int gfxId) {
+    public static boolean send(User pc, int objectId, int gfxId) {
         return pc != null && send(pc.getNetConnection(), objectId, gfxId);
     }
 
-    public static void broadcast(L1Character anchor, int objectId, int gfxId) {
+    public static void broadcast(CCreature anchor, int objectId, int gfxId) {
         broadcast0(anchor, objectId, gfxId, false);
     }
 
-    public static void broadcastFast(L1Character anchor, int objectId, int gfxId) {
+    public static void broadcastFast(CCreature anchor, int objectId, int gfxId) {
         broadcast0(anchor, objectId, gfxId, true);
     }
 
@@ -61,14 +61,14 @@ public final class SC_SkillSound {
             .putShort((short)gfxId).putShort((short)0).putInt(0);
     }
 
-    private static void broadcast0(L1Character anchor, int objectId, int gfxId, boolean fast) {
+    private static void broadcast0(CCreature anchor, int objectId, int gfxId, boolean fast) {
         if (anchor != null) CSharedBroadcast.sendFormattedBestEffort(
                 anchor, CSharedBroadcast.FORMAT_SKILL_SOUND,
                 Opcodes.S_EFFECT, objectId, gfxId, 0, 0, fast, -1, null);
     }
 
-    public static boolean send(l1j.server.server.model.L1Character target, int objectId, int gfxId) {
-        return target instanceof L1PcInstance && send((L1PcInstance) target, objectId, gfxId);
+    public static boolean send(l1j.server.server.model.CCreature target, int objectId, int gfxId) {
+        return target instanceof User && send((User) target, objectId, gfxId);
     }
 
     public static long pack(int objectId, int gfxId) {
@@ -79,39 +79,39 @@ public final class SC_SkillSound {
         return pack(objectId, gfxId);
     }
 
-    public static void sendPacked(l1j.server.server.model.L1Character pc, long packet) {
+    public static void sendPacked(l1j.server.server.model.CCreature pc, long packet) {
         send(pc, (int) (packet >> 32), (int) packet & 0xffff);
     }
 
-    public static void sendAndBroadcast(l1j.server.server.model.L1Character c, int objectId, int gfxId) {
+    public static void sendAndBroadcast(l1j.server.server.model.CCreature c, int objectId, int gfxId) {
         send(c, objectId, gfxId);
         broadcast(c, objectId, gfxId);
     }
 
-    public static void sendAndBroadcast(l1j.server.server.model.L1Character c, int gfxId) {
+    public static void sendAndBroadcast(l1j.server.server.model.CCreature c, int gfxId) {
         if (c != null) sendAndBroadcast(c, c.getId(), gfxId);
     }
 
-    public static void sendAndBroadcastPacked(l1j.server.server.model.L1Character c, long p) {
+    public static void sendAndBroadcastPacked(l1j.server.server.model.CCreature c, long p) {
         sendAndBroadcast(c, (int) (p >> 32), (int) p & 0xffff);
     }
 
-    public static void broadcastPacked(l1j.server.server.model.L1Character c, long p) {
+    public static void broadcastPacked(l1j.server.server.model.CCreature c, long p) {
         broadcast(c, (int) (p >> 32), (int) p & 0xffff);
     }
 
-    public static void broadcastFastPacked(l1j.server.server.model.L1Character c, long p) {
+    public static void broadcastFastPacked(l1j.server.server.model.CCreature c, long p) {
         broadcastFast(c, (int) (p >> 32), (int) p & 0xffff);
     }
 
-    public static void broadcastWide(l1j.server.server.model.L1Character c, int objectId, int gfxId) {
+    public static void broadcastWide(l1j.server.server.model.CCreature c, int objectId, int gfxId) {
         if (c == null) return;
         CSharedBroadcast.sendFormattedBestEffort(
                 c, CSharedBroadcast.FORMAT_SKILL_SOUND,
                 Opcodes.S_EFFECT, objectId, gfxId, 0, 0, false, 50, null);
     }
 
-    public static void broadcastWidePacked(l1j.server.server.model.L1Character c, long p) {
+    public static void broadcastWidePacked(l1j.server.server.model.CCreature c, long p) {
         broadcastWide(c, (int) (p >> 32), (int) p & 0xffff);
     }
 }

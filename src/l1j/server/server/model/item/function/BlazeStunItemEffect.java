@@ -1,21 +1,21 @@
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.L1SkillId.SHOCK_STUN;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
+import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
 import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.world.effect.L1EffectSpawn;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -31,14 +31,14 @@ final class BlazeStunItemEffect {
 
     private BlazeStunItemEffect() {}
 
-    public static void 블레이즈스턴(L1PcInstance pc, int targetId, L1ItemInstance item) {
+    public static void 블레이즈스턴(User pc, int targetId, CItem item) {
         SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
         SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
         CWorldObject target = CWorld.getInstance().findObject(targetId);
         if ((pc.getType() == 1 && pc.getLevel() >= 50) || pc.isGm()) {
             if (target != null) {
-                if (target instanceof L1PcInstance) {
-                    L1PcInstance member = (L1PcInstance)target;
+                if (target instanceof User) {
+                    User member = (User)target;
                     int diffLocX = Math.abs(pc.getX() - member.getX());
                     int diffLocY = Math.abs(pc.getY() - member.getY());
                     if (diffLocX > 7 || diffLocY > 7) {
@@ -57,8 +57,8 @@ final class BlazeStunItemEffect {
                         SC_SystemMessage.send(pc, "\\fY타겟과의 사이에 장애물로 인해 사용할 수 없습니다.");
                         return;
                     }
-                    if (pc.hasSkillEffect(L1SkillId.엘븐스트라이크대기)) {
-                        int n = pc.getSkillEffectTimeSec(L1SkillId.엘븐스트라이크대기);
+                    if (pc.hasSkillEffect(CSkillId.엘븐스트라이크대기)) {
+                        int n = pc.getSkillEffectTimeSec(CSkillId.엘븐스트라이크대기);
                         SC_SystemMessage.send(pc, "\\fY" + n + "초 후에 사용가능합니다.");
                         return;
                     }
@@ -111,19 +111,19 @@ final class BlazeStunItemEffect {
                                 probability = 100;
                             }
                             int 요정 = (int)((double)엘븐스트라이크시간 * Config.리버레이션절감);
-                            if (member.hasSkillEffect(L1SkillId.리버레이션)) {
-                                L1EffectSpawn.getInstance().spawnEffect(460000353, 요정, member.getX(), member.getY(), member.getMapId());
-                                member.setSkillEffect(L1SkillId.SHOCK_STUN, 요정);
+                            if (member.hasSkillEffect(CSkillId.리버레이션)) {
+                                CEffectSpawn.getInstance().spawnEffect(460000353, 요정, member.getX(), member.getY(), member.getMapId());
+                                member.setSkillEffect(CSkillId.SHOCK_STUN, 요정);
                                 SC_Paralysis.send(member, SC_Paralysis.TYPE_STUN, true);
-                                pc.setSkillEffect(L1SkillId.엘븐스트라이크대기, 15 * 1000);
+                                pc.setSkillEffect(CSkillId.엘븐스트라이크대기, 15 * 1000);
                             } else {
-                                L1EffectSpawn.getInstance().spawnEffect(460000353, 엘븐스트라이크시간, member.getX(), member.getY(), member.getMapId());
-                                member.setSkillEffect(L1SkillId.SHOCK_STUN, 엘븐스트라이크시간);
-                                pc.setSkillEffect(L1SkillId.엘븐스트라이크대기, 15 * 1000);
+                                CEffectSpawn.getInstance().spawnEffect(460000353, 엘븐스트라이크시간, member.getX(), member.getY(), member.getMapId());
+                                member.setSkillEffect(CSkillId.SHOCK_STUN, 엘븐스트라이크시간);
+                                pc.setSkillEffect(CSkillId.엘븐스트라이크대기, 15 * 1000);
                             }
                             SC_Paralysis.send(member, SC_Paralysis.TYPE_STUN, true);
                         } else {
-                            pc.setSkillEffect(L1SkillId.엘븐스트라이크대기, Config.엘븐스트라이크대기 * 1000);
+                            pc.setSkillEffect(CSkillId.엘븐스트라이크대기, Config.엘븐스트라이크대기 * 1000);
                             pc.sendPackets("마법 사용: 실패(성공하지 못함)");
                         }
                         if (pc.isGm()) {
@@ -135,25 +135,25 @@ final class BlazeStunItemEffect {
                                 probability = 30;
                             }
                             int 요정 = (int)((double)엘븐스트라이크시간 * Config.리버레이션절감);
-                            if (member.hasSkillEffect(L1SkillId.리버레이션)) {
-                                L1EffectSpawn.getInstance().spawnEffect(460000353, 요정, member.getX(), member.getY(), member.getMapId());
-                                member.setSkillEffect(L1SkillId.SHOCK_STUN, 요정);
-                                pc.setSkillEffect(L1SkillId.엘븐스트라이크대기, 15 * 1000);
+                            if (member.hasSkillEffect(CSkillId.리버레이션)) {
+                                CEffectSpawn.getInstance().spawnEffect(460000353, 요정, member.getX(), member.getY(), member.getMapId());
+                                member.setSkillEffect(CSkillId.SHOCK_STUN, 요정);
+                                pc.setSkillEffect(CSkillId.엘븐스트라이크대기, 15 * 1000);
                             } else {
-                                L1EffectSpawn.getInstance().spawnEffect(460000353, 엘븐스트라이크시간, member.getX(), member.getY(), member.getMapId());
-                                member.setSkillEffect(L1SkillId.SHOCK_STUN, 엘븐스트라이크시간);
-                                pc.setSkillEffect(L1SkillId.엘븐스트라이크대기, 15 * 1000);
+                                CEffectSpawn.getInstance().spawnEffect(460000353, 엘븐스트라이크시간, member.getX(), member.getY(), member.getMapId());
+                                member.setSkillEffect(CSkillId.SHOCK_STUN, 엘븐스트라이크시간);
+                                pc.setSkillEffect(CSkillId.엘븐스트라이크대기, 15 * 1000);
                             }
                             SC_Paralysis.send(member, SC_Paralysis.TYPE_STUN, true);
                         } else {
                             pc.sendPackets("마법 사용: 실패(성공하지 못함)");
-                            pc.setSkillEffect(L1SkillId.엘븐스트라이크대기, Config.엘븐스트라이크대기 * 1000);
+                            pc.setSkillEffect(CSkillId.엘븐스트라이크대기, Config.엘븐스트라이크대기 * 1000);
                         }
                         if (pc.isGm()) {
                             pc.sendPackets("블레이드 스턴: 확률[" + 랜덤 + "]   렙차[-" + 렙차 + "*" + Config.엘븐스트라이크음 + "+" + 기본확률 + "] = 확률범위[1~" + 음렙차 + "]");
                         }
                     }
-                    L1SkillUse.cast(pc, L1SkillId.보조버프, pc.getId(), pc.getX(), pc.getY(), null, 0, L1SkillUse.TYPE_SPELLSC);
+                    CSkillUse.cast(pc, CSkillId.보조버프, pc.getId(), pc.getX(), pc.getY(), null, 0, CSkillUse.TYPE_SPELLSC);
                     if (aa <= 0) {
                         dmg += aa;
                     }
@@ -162,7 +162,7 @@ final class BlazeStunItemEffect {
                     }
                     member.receiveDamage(pc, dmg);
                 }
-                if (target instanceof L1NpcInstance) {
+                if (target instanceof CNPC) {
                     SC_SystemMessage.send(pc, "타겟이 올바르지않습니다.");
                     return;
                 }

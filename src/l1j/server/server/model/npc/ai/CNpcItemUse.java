@@ -1,11 +1,11 @@
 package l1j.server.server.model.npc.ai;
 
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 
 import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
 import l1j.server.server.shared.GameRandom;
@@ -17,14 +17,14 @@ public final class CNpcItemUse {
     private CNpcItemUse() {}
 
     /** 포션 사용 가능 여부: 침묵(스킬 71) 상태 차단 */
-    private static boolean IsSilenced(L1NpcInstance npc) {
-        return npc.hasSkillEffect(L1SkillId.DECAY_POTION);
+    private static boolean IsSilenced(CNPC npc) {
+        return npc.hasSkillEffect(CSkillId.DECAY_POTION);
     }
 
     /** 회복 포션 사용 (반드시 소비 성공 후 호출) */
-    private static void HealPotion(L1NpcInstance npc, int healHp, int effectId) {
+    private static void HealPotion(CNPC npc, int healHp, int effectId) {
         int heal = healHp;
-        if (npc.hasSkillEffect(L1SkillId.POLLUTE_WATER)) {
+        if (npc.hasSkillEffect(CSkillId.POLLUTE_WATER)) {
             heal /= 2;
         }
         SC_SkillSound.broadcast(npc, npc.getId(), effectId);
@@ -32,17 +32,17 @@ public final class CNpcItemUse {
     }
 
     /** 가속 포션 사용 (반드시 소비 성공 후 호출) */
-    public static void HastePotion(L1NpcInstance npc, int time) {
+    public static void HastePotion(CNPC npc, int time) {
         SC_SkillHaste.broadcast(npc, npc.getId(), 1, time);
         SC_SkillSound.broadcast(npc, npc.getId(), 191);
         npc.setMoveSpeed(1);
-        npc.setSkillEffect(L1SkillId.STATUS_HASTE, time * 1000);
+        npc.setSkillEffect(CSkillId.STATUS_HASTE, time * 1000);
     }
 
     /**
      * NPC가 확률적으로 포션을 사용한다.
      */
-    public static boolean UseItem(L1NpcInstance npc, int type, int chance) {
+    public static boolean UseItem(CNPC npc, int type, int chance) {
         if (npc == null || IsSilenced(npc)) {
             return false;
         }
@@ -62,18 +62,18 @@ public final class CNpcItemUse {
     }
 
     /** 우선순위: GHE > EHE > HE — 보유분부터 순서대로 소비 */
-    private static boolean UseHealPotion(L1NpcInstance npc) {
+    private static boolean UseHealPotion(CNPC npc) {
         final CInventory inventory = npc.getInventoryIfPresent();
         if (inventory == null) return false;
-        if (inventory.DeleteItemInInventory(L1ItemId.POTION_OF_GREATER_HEALING, 1)) {
+        if (inventory.DeleteItemInInventory(CItemId.POTION_OF_GREATER_HEALING, 1)) {
             HealPotion(npc, 75, 197);
             return true;
         }
-        if (inventory.DeleteItemInInventory(L1ItemId.POTION_OF_EXTRA_HEALING, 1)) {
+        if (inventory.DeleteItemInInventory(CItemId.POTION_OF_EXTRA_HEALING, 1)) {
             HealPotion(npc, 45, 194);
             return true;
         }
-        if (inventory.DeleteItemInInventory(L1ItemId.POTION_OF_HEALING, 1)) {
+        if (inventory.DeleteItemInInventory(CItemId.POTION_OF_HEALING, 1)) {
             HealPotion(npc, 15, 189);
             return true;
         }
@@ -81,27 +81,27 @@ public final class CNpcItemUse {
     }
 
     /** 우선순위: 고급가속 > 가속 > 약한가속 > 가속물약 */
-    private static boolean UseHastePotion(L1NpcInstance npc) {
+    private static boolean UseHastePotion(CNPC npc) {
         // 이미 가속 상태면 중복 사용 안 함 
         if (npc.hasSkillEffect(1001)) {
             return false;
         }
         final CInventory inventory = npc.getInventoryIfPresent();
         if (inventory == null) return false;
-        if (inventory.DeleteItemInInventory(L1ItemId.B_POTION_OF_GREATER_HASTE_SELF, 1)
-                || inventory.DeleteItemInInventory(L1ItemId.POTION_OF_GREATER_HASTE_SELF1, 1)) {
+        if (inventory.DeleteItemInInventory(CItemId.B_POTION_OF_GREATER_HASTE_SELF, 1)
+                || inventory.DeleteItemInInventory(CItemId.POTION_OF_GREATER_HASTE_SELF1, 1)) {
             HastePotion(npc, 2100);
             return true;
         }
-        if (inventory.DeleteItemInInventory(L1ItemId.POTION_OF_GREATER_HASTE_SELF, 1)) {
+        if (inventory.DeleteItemInInventory(CItemId.POTION_OF_GREATER_HASTE_SELF, 1)) {
             HastePotion(npc, 1800);
             return true;
         }
-        if (inventory.DeleteItemInInventory(L1ItemId.B_POTION_OF_HASTE_SELF, 1)) {
+        if (inventory.DeleteItemInInventory(CItemId.B_POTION_OF_HASTE_SELF, 1)) {
             HastePotion(npc, 350);
             return true;
         }
-        if (inventory.DeleteItemInInventory(L1ItemId.POTION_OF_HASTE_SELF, 1)
+        if (inventory.DeleteItemInInventory(CItemId.POTION_OF_HASTE_SELF, 1)
                 || inventory.DeleteItemInInventory(7006, 1)) {
             HastePotion(npc, 300);
             return true;
@@ -113,10 +113,10 @@ public final class CNpcItemUse {
 
 
     /** Dispatch after the existing NPC item-acquisition callback. */
-    public static void OnGetItem(final L1NpcInstance npc, final int itemId) {
-        if (itemId == L1ItemId.POTION_OF_GREATER_HEALING
-                || itemId == L1ItemId.POTION_OF_EXTRA_HEALING
-                || itemId == L1ItemId.POTION_OF_HEALING
+    public static void OnGetItem(final CNPC npc, final int itemId) {
+        if (itemId == CItemId.POTION_OF_GREATER_HEALING
+                || itemId == CItemId.POTION_OF_EXTRA_HEALING
+                || itemId == CItemId.POTION_OF_HEALING
                 || itemId == 4100021) {
             if (npc.getCurrentHp() != npc.getMaxHp()) {
                 npc.useItem(USEITEM_HEAL, 100);
@@ -126,11 +126,11 @@ public final class CNpcItemUse {
         }
     }
     public static boolean IsHastePotion(final int itemId) {
-        return itemId == L1ItemId.B_POTION_OF_GREATER_HASTE_SELF
-                || itemId == L1ItemId.POTION_OF_GREATER_HASTE_SELF
-                || itemId == L1ItemId.POTION_OF_GREATER_HASTE_SELF1
-                || itemId == L1ItemId.B_POTION_OF_HASTE_SELF
-                || itemId == L1ItemId.POTION_OF_HASTE_SELF
+        return itemId == CItemId.B_POTION_OF_GREATER_HASTE_SELF
+                || itemId == CItemId.POTION_OF_GREATER_HASTE_SELF
+                || itemId == CItemId.POTION_OF_GREATER_HASTE_SELF1
+                || itemId == CItemId.B_POTION_OF_HASTE_SELF
+                || itemId == CItemId.POTION_OF_HASTE_SELF
                 || itemId == 7006;
     }
 }

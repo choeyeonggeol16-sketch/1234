@@ -5,9 +5,9 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -18,10 +18,10 @@ public final class RevivalScrollCraftingItems {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private RevivalScrollCraftingItems() {}
 
-	public static void UseDurableRevive(L1PcInstance pc, int inputId, int rewardId,
+	public static void UseDurableRevive(User pc, int inputId, int rewardId,
 			String missingMessage, String successMessage) {
-		try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-				User.CheckAndSetPendingUseETCItem(pc,
+		try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+				CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
 						l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
 			if (!tx.debit(inputId, 8)) {
 				SC_SystemMessage.send(pc, missingMessage);

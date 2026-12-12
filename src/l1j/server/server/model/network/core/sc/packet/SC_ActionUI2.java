@@ -7,9 +7,9 @@ import java.util.List;
 import java.util.StringTokenizer;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -66,7 +66,7 @@ public final class SC_ActionUI2 {
 		final int isOnline;
 		final int pcType;
 
-		ClanWaitPlayerSnapshot(int index, L1PcInstance pc) {
+		ClanWaitPlayerSnapshot(int index, User pc) {
 			this.index = index;
 			this.nameBytes = pc.getName().getBytes();
 			this.isOnline = CWorld.getInstance().getPlayer(pc.getName()) != null ? 1 : 0;
@@ -74,7 +74,7 @@ public final class SC_ActionUI2 {
 		}
 	}
 
-    public static boolean send(L1PcInstance pc, int type, int stat) {
+    public static boolean send(User pc, int type, int stat) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
@@ -184,7 +184,7 @@ buffer.writeC(Opcodes.S_EXTENDED_PROTOBUF);
         }
     }
 
-    public static boolean send(L1PcInstance pc, int i, int t, int o, int gf, int ms) {
+    public static boolean send(User pc, int i, int t, int o, int gf, int ms) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
@@ -228,7 +228,7 @@ buffer.writeC(Opcodes.S_EXTENDED_PROTOBUF);
         }
     }
 
-    public static boolean send(L1PcInstance recipient, L1PcInstance source, int code) {
+    public static boolean send(User recipient, User source, int code) {
         if (recipient == null) return false;
         final CUserSocket socket = recipient.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
@@ -240,10 +240,10 @@ buffer.writeC(Opcodes.S_EXTENDED_PROTOBUF);
             nameBytes = source.getClanname().getBytes();
             final int rawRank = source.getClanRank();
             switch (rawRank) {
-            case L1Clan.일반: rank = L1Clan.CLAN_RANK_LEAGUE_PROBATION; break;
-            case L1Clan.수련: rank = L1Clan.CLAN_RANK_LEAGUE_PUBLIC; break;
-            case L1Clan.수호: rank = L1Clan.CLAN_RANK_LEAGUE_GUARDIAN; break;
-            case L1Clan.군주: rank = L1Clan.CLAN_RANK_LEAGUE_PRINCE; break;
+            case CPledge.일반: rank = CPledge.CLAN_RANK_LEAGUE_PROBATION; break;
+            case CPledge.수련: rank = CPledge.CLAN_RANK_LEAGUE_PUBLIC; break;
+            case CPledge.수호: rank = CPledge.CLAN_RANK_LEAGUE_GUARDIAN; break;
+            case CPledge.군주: rank = CPledge.CLAN_RANK_LEAGUE_PRINCE; break;
             default: rank = rawRank; break;
             }
         }
@@ -314,7 +314,7 @@ buffer.writeC(Opcodes.S_EXTENDED_PROTOBUF);
 		_waitPlayers = Collections.emptyList();
 	}
 
-	public SC_ActionUI2(L1PcInstance pc, int code) {
+	public SC_ActionUI2(User pc, int code) {
 		_mode = 3;
 		_type = code;
 		_val2 = 0;
@@ -328,17 +328,17 @@ buffer.writeC(Opcodes.S_EXTENDED_PROTOBUF);
 			_byteData = pc.getClanname().getBytes();
 			int rawRank = pc.getClanRank();
 			switch (rawRank) {
-			case L1Clan.일반:
-				_val1 = L1Clan.CLAN_RANK_LEAGUE_PROBATION;
+			case CPledge.일반:
+				_val1 = CPledge.CLAN_RANK_LEAGUE_PROBATION;
 				break;
-			case L1Clan.수련:
-				_val1 = L1Clan.CLAN_RANK_LEAGUE_PUBLIC;
+			case CPledge.수련:
+				_val1 = CPledge.CLAN_RANK_LEAGUE_PUBLIC;
 				break;
-			case L1Clan.수호:
-				_val1 = L1Clan.CLAN_RANK_LEAGUE_GUARDIAN;
+			case CPledge.수호:
+				_val1 = CPledge.CLAN_RANK_LEAGUE_GUARDIAN;
 				break;
-			case L1Clan.군주:
-				_val1 = L1Clan.CLAN_RANK_LEAGUE_PRINCE;
+			case CPledge.군주:
+				_val1 = CPledge.CLAN_RANK_LEAGUE_PRINCE;
 				break;
 			default:
 				_val1 = rawRank;
@@ -364,10 +364,10 @@ buffer.writeC(Opcodes.S_EXTENDED_PROTOBUF);
 		_byteData = null;
 
 		if (subCode == CLAN_JOIN_WAIT) {
-			Collection<L1PcInstance> list = CWorld.getInstance().getAllPlayers();
+			Collection<User> list = CWorld.getInstance().getAllPlayers();
 			List<ClanWaitPlayerSnapshot> snapshots = new ArrayList<>();
 			int i = 0;
-			for (L1PcInstance pc : list) {
+			for (User pc : list) {
 				if (pc == null) continue;
 				snapshots.add(new ClanWaitPlayerSnapshot(i, pc));
 				i++;
@@ -808,7 +808,7 @@ buffer.writeC(Opcodes.S_EXTENDED_PROTOBUF);
         return cap;
     }
 
-    public boolean send(L1PcInstance pc) {
+    public boolean send(User pc) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;

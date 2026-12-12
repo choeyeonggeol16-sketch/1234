@@ -1,8 +1,8 @@
 package l1j.server.server.model.character.combat.mortalbody;
 
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.shared.GameRandom;
@@ -14,20 +14,20 @@ public final class MortalBodyProcEngine {
 
     private MortalBodyProcEngine() {}
 
-    public static boolean tryProc(L1Character defender, int chance) {
+    public static boolean tryProc(CCreature defender, int chance) {
         if (defender == null || defender.isDead()
-                || !defender.hasSkillEffect(L1SkillId.MORTAL_BODY)
+                || !defender.hasSkillEffect(CSkillId.MORTAL_BODY)
                 || SkillUseHelper.isSkillBlock(defender)) return false;
         return chance >= 100 || (chance > 0
                 && GameRandom.nextInt(100) < chance);
     }
 
     /** src22: -(victim AC / 2), minimum 40, attacker immunity reduction. */
-    public static int calcReflectDamage(L1Character attacker, L1Character defender) {
+    public static int calcReflectDamage(CCreature attacker, CCreature defender) {
         if (attacker == null || defender == null) return 0;
         int damage = -(defender.getAc() / 2);
         if (damage < MIN_DAMAGE) damage = MIN_DAMAGE;
-        if (attacker instanceof L1PcInstance pc) {
+        if (attacker instanceof User pc) {
             final double reduction = pc.getImmuneReduction();
             if (reduction > 0) damage -= (int) Math.round(damage * reduction);
         }
@@ -35,7 +35,7 @@ public final class MortalBodyProcEngine {
     }
 
     /** Magic damage is not cancelled by Mortal Body; only retaliation is applied. */
-    public static boolean onMagicDamage(L1Character attacker, L1Character defender, int chance) {
+    public static boolean onMagicDamage(CCreature attacker, CCreature defender, int chance) {
         if (attacker == null || defender == null || attacker == defender || !tryProc(defender, chance))
             return false;
         final int x = attacker.getX(), y = attacker.getY();

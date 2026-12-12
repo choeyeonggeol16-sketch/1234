@@ -17,9 +17,9 @@ import static l1j.server.server.model.item.function.TransformationItems.usePolyP
 import static l1j.server.server.model.item.function.WandInspectionItems.serchdroplist2;
 import static l1j.server.server.model.item.function.WandInspectionItems.useFieldObjectRemovalWand1;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.item.classchange.ClassChange;
 import l1j.server.server.model.item.collection.CollectionHandler;
 import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
@@ -31,7 +31,7 @@ final class ItemActionDispatcher {
     private ItemActionDispatcher() {}
 
     /** Shared equipment path for the context-free service fast path. */
-    static void useEquipment(L1PcInstance pc, L1ItemInstance item, int type2) {
+    static void useEquipment(User pc, CItem item, int type2) {
         if (pc != null && (type2 == 1 || type2 == 2)) pc.getEquipment().useItem(item);
     }
 
@@ -41,9 +41,9 @@ final class ItemActionDispatcher {
             useEquipment(use.player(), use.item(), type2);
             return ItemActionResult.COMPLETE;
         }
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
-        L1ItemInstance targetItem = use.targetItem();
+        User pc = use.player();
+        CItem item = use.item();
+        CItem targetItem = use.targetItem();
         int itemId = use.itemId();
         int spellTargetId = use.spellTargetId();
         int spellTargetX = use.spellX();
@@ -58,7 +58,7 @@ final class ItemActionDispatcher {
                     6016 -> { UseDurableChargedBox(pc, item); yield ItemActionResult.STOP; }
             case 41922, 41923, 41924, 41925 -> CombatBuffConsumables.handleCastGmBuff(use);
             case 50020, 50021 -> { SealRemovalScrolls.use(pc, item, targetItem, itemId); yield ItemActionResult.STOP; }
-            case L1ItemId.DRAGON_PEARL, L1ItemId.DRAGON_PEARL1 -> CombatBuffConsumables.handleDragonPearl(use);
+            case CItemId.DRAGON_PEARL, CItemId.DRAGON_PEARL1 -> CombatBuffConsumables.handleDragonPearl(use);
             case 3000224 -> GemConversionItems.handleConvertAinGems(use);
             case 410139, 6017, 410138, 410064, 1000002, 1000003, 1000004, 1000007,
                     3000231, 7241, 3000457, 60255 -> BlessingConsumables.handleAinGem(use);
@@ -258,14 +258,14 @@ final class ItemActionDispatcher {
             case 5558 -> { 정상의가호(pc, item); yield ItemActionResult.COMPLETE; }
             case 55558 -> { 정상의가호2(pc, item); yield ItemActionResult.STOP; }
             case 30116 -> { PureShirtSoapExchange.exchangePureShirt(pc, item, targetItem); yield ItemActionResult.STOP; }
-            case 560030, 560031, 560032, 560033, 40130, 140130, L1ItemId.SCROLL_OF_ENCHANT_WEAPON, L1ItemId.SCROLL_OF_ENCHANT_QUEST_WEAPON,
-                    L1ItemId.SCROLL_OF_ENCHANT_FANTASY_WEAPON, L1ItemId.B_SCROLL_OF_ENCHANT_WEAPON, L1ItemId.C_SCROLL_OF_ENCHANT_WEAPON, L1ItemId.IVORYTOWER_WEAPON_SCROLL, L1ItemId.ENCHANT_WEAPONA, 210085, 210064, 724,
+            case 560030, 560031, 560032, 560033, 40130, 140130, CItemId.SCROLL_OF_ENCHANT_WEAPON, CItemId.SCROLL_OF_ENCHANT_QUEST_WEAPON,
+                    CItemId.SCROLL_OF_ENCHANT_FANTASY_WEAPON, CItemId.B_SCROLL_OF_ENCHANT_WEAPON, CItemId.C_SCROLL_OF_ENCHANT_WEAPON, CItemId.IVORYTOWER_WEAPON_SCROLL, CItemId.ENCHANT_WEAPONA, 210085, 210064, 724,
                     210065, 210066, 210067, 310064, 310065, 310066, 310067, 310068,
                     810003, 4100148, 127000, 68076, 30146, 30068 -> EnchantScrollActions.useWeapon(use);
-            case L1ItemId.SCROLL_OF_ENCHANT_ARMOR, L1ItemId.SCROLL_OF_ENCHANT_ARMOR4, L1ItemId.B_SCROLL_OF_ENCHANT_ARMOR5, L1ItemId.C_SCROLL_OF_ENCHANT_ARMOR6, L1ItemId.SCROLL_OF_ENCHANT_FANTASY_ARMOR, L1ItemId.B_SCROLL_OF_ENCHANT_ARMOR, L1ItemId.C_SCROLL_OF_ENCHANT_ARMOR, L1ItemId.ENCHANT_ARMOR,
-                    L1ItemId.Inadril_T_ScrollA, L1ItemId.Inadril_T_ScrollB, L1ItemId.Inadril_T_ScrollC, L1ItemId.Pure_white_Scroll, L1ItemId.Roomtis_Scroll, L1ItemId.IVORYTOWER_ARMOR_SCROLL, L1ItemId.IVORYTOWER_GKFFHDNLS, L1ItemId.Inadril_T_ScrollA1,
-                    L1ItemId.Inadril_T_ScrollB2, L1ItemId.Inadril_T_ScrollB3, L1ItemId.ENCHANT_TEST1, L1ItemId.ENCHANT_TEST2, L1ItemId.ENCHANT_TEST3, L1ItemId.ENCHANT_TEST4, L1ItemId.ENCHANT_TEST5, L1ItemId.ENCHANT_TEST6,
-                    L1ItemId.ENCHANT_TEST33, L1ItemId.ENCHANT_TEST11, L1ItemId.ENCHANT_TEST22, L1ItemId.ENCHANT_TEST44, L1ItemId.ENCHANT_TEST55, 7004, 40129, 140129,
+            case CItemId.SCROLL_OF_ENCHANT_ARMOR, CItemId.SCROLL_OF_ENCHANT_ARMOR4, CItemId.B_SCROLL_OF_ENCHANT_ARMOR5, CItemId.C_SCROLL_OF_ENCHANT_ARMOR6, CItemId.SCROLL_OF_ENCHANT_FANTASY_ARMOR, CItemId.B_SCROLL_OF_ENCHANT_ARMOR, CItemId.C_SCROLL_OF_ENCHANT_ARMOR, CItemId.ENCHANT_ARMOR,
+                    CItemId.Inadril_T_ScrollA, CItemId.Inadril_T_ScrollB, CItemId.Inadril_T_ScrollC, CItemId.Pure_white_Scroll, CItemId.Roomtis_Scroll, CItemId.IVORYTOWER_ARMOR_SCROLL, CItemId.IVORYTOWER_GKFFHDNLS, CItemId.Inadril_T_ScrollA1,
+                    CItemId.Inadril_T_ScrollB2, CItemId.Inadril_T_ScrollB3, CItemId.ENCHANT_TEST1, CItemId.ENCHANT_TEST2, CItemId.ENCHANT_TEST3, CItemId.ENCHANT_TEST4, CItemId.ENCHANT_TEST5, CItemId.ENCHANT_TEST6,
+                    CItemId.ENCHANT_TEST33, CItemId.ENCHANT_TEST11, CItemId.ENCHANT_TEST22, CItemId.ENCHANT_TEST44, CItemId.ENCHANT_TEST55, 7004, 40129, 140129,
                     210084, 3000100, 4000517, 5991, 3000517, 210068, 68077, 98077,
                     3000380, 30069, 810012, 810013, 30147 -> EnchantScrollActions.useArmor(use);
             default -> UnlistedItemRouter.use(use);

@@ -12,25 +12,25 @@ import static l1j.server.server.model.item.function.EnchantmentItems.enchant_sho
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper;
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper1;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1Armor;
+import l1j.server.server.templates.CArmor;
 
 /** Armor enchant domain: extracted unchanged from the Phase 9 item handler. */
 final class ArmorEnchantTargetRules {
     private ArmorEnchantTargetRules() {}
 
     static ItemActionResult validate(ItemActionContext use, CEnchantOptionDB options) {
-        L1PcInstance pc = use.player();
+        User pc = use.player();
         CUserSocket client = use.client();
-        L1ItemInstance item = use.item();
-        L1ItemInstance targetItem = use.targetItem();
+        CItem item = use.item();
+        CItem targetItem = use.targetItem();
         int itemId = use.itemId();
         // BEGIN_ORIGINAL_ARMORENCHANTTARGETRULES
             if (targetItem == null || targetItem.getItem().getType2() != 2) {
@@ -61,7 +61,7 @@ final class ArmorEnchantTargetRules {
                 }
                 break;
             }
-            int safe_enchant = ((L1Armor) targetItem.getItem()).get_safeenchant();
+            int safe_enchant = ((CArmor) targetItem.getItem()).get_safeenchant();
             if (safe_enchant < 0) {
                 SC_ServerMessage.send(pc, 79);
                 return ItemActionResult.STOP;
@@ -117,7 +117,7 @@ final class ArmorEnchantTargetRules {
                 return ItemActionResult.STOP;
             }
 
-            if (itemId == 3000100 || itemId == L1ItemId.ENCHANT_TEST5|| itemId == L1ItemId.ENCHANT_TEST55) {
+            if (itemId == 3000100 || itemId == CItemId.ENCHANT_TEST5|| itemId == CItemId.ENCHANT_TEST55) {
                 if (armorId == 900020 || armorId == 900021 || armorId == 900049 || armorId == 900050
                         || armorId == 900051 || armorId == 900124 || armorId == 900125 || armorId == 900126
                         || armorId >= 900093 && armorId <= 900099 || armorId >= 900127 && armorId <= 900130) {
@@ -127,14 +127,14 @@ final class ArmorEnchantTargetRules {
                 }
             }
 
-            if (itemId == 3000517 || itemId == L1ItemId.ENCHANT_TEST3) {
+            if (itemId == 3000517 || itemId == CItemId.ENCHANT_TEST3) {
                 int enchant_level = targetItem.getEnchantLevel();
                 if (enchant_level >= options.setting("accessorytest")) {
                     SC_SystemMessage.send(pc, "해당 인챈 이하의 할파스의 룬 에만 사용 가능합니다.");
                     return ItemActionResult.STOP;
                 }
             }
-            if (itemId == 4000517 || itemId == L1ItemId.ENCHANT_TEST33) {
+            if (itemId == 4000517 || itemId == CItemId.ENCHANT_TEST33) {
                 int enchant_level = targetItem.getEnchantLevel();
                 if (enchant_level >= options.setting("accessorytest1")) {
                     SC_SystemMessage.send(pc, "해당 인챈 이하의 고대의 룬 에만 사용 가능합니다.");
@@ -150,7 +150,7 @@ final class ArmorEnchantTargetRules {
             }
 
             if (armorId >= 423000 && armorId <= 423008) {
-                if (itemId == L1ItemId.SCROLL_OF_ENCHANT_FANTASY_ARMOR) {
+                if (itemId == CItemId.SCROLL_OF_ENCHANT_FANTASY_ARMOR) {
                 } else {
                     SC_ServerMessage.send(pc, 79);
                     return ItemActionResult.STOP;
@@ -163,7 +163,7 @@ final class ArmorEnchantTargetRules {
                     return ItemActionResult.STOP;
                 }
             }
-            if (itemId == L1ItemId.SCROLL_OF_ENCHANT_FANTASY_ARMOR) {
+            if (itemId == CItemId.SCROLL_OF_ENCHANT_FANTASY_ARMOR) {
                 if (armorId >= 423000 && armorId <= 423008) {
                 } else {
                     SC_ServerMessage.send(pc, 79);
@@ -201,9 +201,9 @@ final class ArmorEnchantTargetRules {
                 }
             }
 
-            if (itemId == 210068 || itemId == L1ItemId.Pure_white_Scroll || itemId == L1ItemId.Roomtis_Scroll
-                    || itemId == L1ItemId.IVORYTOWER_GKFFHDNLS || itemId == 810012 || itemId == 810013  || itemId == 3000380
-                    || itemId == 7004 || itemId == L1ItemId.ENCHANT_TEST1 || itemId == L1ItemId.ENCHANT_TEST2 || itemId == L1ItemId.ENCHANT_TEST11 || itemId == L1ItemId.ENCHANT_TEST22) {
+            if (itemId == 210068 || itemId == CItemId.Pure_white_Scroll || itemId == CItemId.Roomtis_Scroll
+                    || itemId == CItemId.IVORYTOWER_GKFFHDNLS || itemId == 810012 || itemId == 810013  || itemId == 3000380
+                    || itemId == 7004 || itemId == CItemId.ENCHANT_TEST1 || itemId == CItemId.ENCHANT_TEST2 || itemId == CItemId.ENCHANT_TEST11 || itemId == CItemId.ENCHANT_TEST22) {
                 if (armortype >= 8 && armortype <= 12) {
                 } else {
                     SC_ServerMessage.send(pc, 79);
@@ -211,26 +211,26 @@ final class ArmorEnchantTargetRules {
                 }
             }
             if (armortype >= 8 && armortype <= 12) {
-                if (itemId == 210068 || itemId == L1ItemId.Pure_white_Scroll || itemId == L1ItemId.ENCHANT_TEST1|| itemId == L1ItemId.ENCHANT_TEST11 || itemId == L1ItemId.ENCHANT_TEST22
-                        || itemId == 7004 || itemId == L1ItemId.ENCHANT_TEST2
-                        || itemId == L1ItemId.Roomtis_Scroll || itemId == 810012 || itemId == 810013
-                        || itemId == L1ItemId.IVORYTOWER_GKFFHDNLS || itemId == 3000380) {
+                if (itemId == 210068 || itemId == CItemId.Pure_white_Scroll || itemId == CItemId.ENCHANT_TEST1|| itemId == CItemId.ENCHANT_TEST11 || itemId == CItemId.ENCHANT_TEST22
+                        || itemId == 7004 || itemId == CItemId.ENCHANT_TEST2
+                        || itemId == CItemId.Roomtis_Scroll || itemId == 810012 || itemId == 810013
+                        || itemId == CItemId.IVORYTOWER_GKFFHDNLS || itemId == 3000380) {
                 } else {
                     SC_ServerMessage.send(pc, 79);
                     return ItemActionResult.STOP;
                 }
             }
 
-            if ((itemId == L1ItemId.ENCHANT_TEST3 || itemId == 3000517) && armorId != 900116) {
+            if ((itemId == CItemId.ENCHANT_TEST3 || itemId == 3000517) && armorId != 900116) {
                 SC_ServerMessage.send(pc, 79);
                 return ItemActionResult.STOP;
             }
-            if ((itemId == L1ItemId.ENCHANT_TEST33 || itemId == 4000517 ) && armorId != 700117) {
+            if ((itemId == CItemId.ENCHANT_TEST33 || itemId == 4000517 ) && armorId != 700117) {
                 SC_ServerMessage.send(pc, 79);
                 return ItemActionResult.STOP;
             }
 
-            if (itemId == L1ItemId.IVORYTOWER_GKFFHDNLS) {
+            if (itemId == CItemId.IVORYTOWER_GKFFHDNLS) {
                 if (armorId == 22367 || armorId == 900024) {
                 } else {
                     SC_ServerMessage.send(pc, 79);
@@ -238,7 +238,7 @@ final class ArmorEnchantTargetRules {
                 }
             }
             if (armorId == 22367 || armorId == 900024) {
-                if (itemId == L1ItemId.IVORYTOWER_GKFFHDNLS) {
+                if (itemId == CItemId.IVORYTOWER_GKFFHDNLS) {
                 } else {
                     SC_ServerMessage.send(pc, 79);
                     return ItemActionResult.STOP;
@@ -263,7 +263,7 @@ final class ArmorEnchantTargetRules {
                 }
             }
 
-            if (itemId == L1ItemId.IVORYTOWER_ARMOR_SCROLL) {
+            if (itemId == CItemId.IVORYTOWER_ARMOR_SCROLL) {
                 if (armorId == 20028 || armorId == 20082 || armorId == 20126 || armorId == 20173
                         || armorId >= 22300 && armorId <= 22311 || armorId == 20206 || armorId == 20232
                         || armorId == 20283) {
@@ -285,7 +285,7 @@ final class ArmorEnchantTargetRules {
             if (armorId == 20028 || armorId == 20082 || armorId == 20126 || armorId == 20173 || armorId == 20206
                     || armorId == 20232 || armorId == 20283 || (armorId >= 22300 && armorId <= 22312)
                     || (armorId >= 20500 && armorId <= 20505)) {
-                if (itemId != L1ItemId.IVORYTOWER_ARMOR_SCROLL) {
+                if (itemId != CItemId.IVORYTOWER_ARMOR_SCROLL) {
                     SC_ServerMessage.send(pc, 79);
                     return ItemActionResult.STOP;
                 }
@@ -299,18 +299,18 @@ final class ArmorEnchantTargetRules {
     }
 
     private static boolean isRoomtisScroll(int itemId) {
-        return itemId == L1ItemId.Roomtis_Scroll || itemId == L1ItemId.ENCHANT_TEST2
-                || itemId == L1ItemId.ENCHANT_TEST22;
+        return itemId == CItemId.Roomtis_Scroll || itemId == CItemId.ENCHANT_TEST2
+                || itemId == CItemId.ENCHANT_TEST22;
     }
 
     private static boolean isSnapperScroll(int itemId) {
-        return itemId == L1ItemId.Pure_white_Scroll || itemId == L1ItemId.ENCHANT_TEST1
-                || itemId == L1ItemId.ENCHANT_TEST11;
+        return itemId == CItemId.Pure_white_Scroll || itemId == CItemId.ENCHANT_TEST1
+                || itemId == CItemId.ENCHANT_TEST11;
     }
 
     private static boolean isInsigniaScroll(int itemId) {
-        return itemId == L1ItemId.Badge_SCROLL || itemId == L1ItemId.ENCHANT_TEST4
-                || itemId == L1ItemId.ENCHANT_TEST44;
+        return itemId == CItemId.Badge_SCROLL || itemId == CItemId.ENCHANT_TEST4
+                || itemId == CItemId.ENCHANT_TEST44;
     }
 
 }

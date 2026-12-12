@@ -1,19 +1,19 @@
 package l1j.server.server.model.character.combat.attack;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
 
 /** Credits HP after the victim's damage commits. */
 final class CWeaponHpDrain {
     private CWeaponHpDrain() {}
 
-    static boolean creditRecovery(L1PcInstance attacker, L1Character victim, int recovery, int appliedHitHpLoss) {
+    static boolean creditRecovery(User attacker, CCreature victim, int recovery, int appliedHitHpLoss) {
         final int amount = Math.min(recovery, appliedHitHpLoss);
         return amount > 0 && attacker.ApplyItemTriggerHp(victim, amount);
     }
 
-    static boolean creditDamageProc(L1PcInstance attacker, L1Character victim, int appliedProcHpLoss,
+    static boolean creditDamageProc(User attacker, CCreature victim, int appliedProcHpLoss,
             Definition definition) {
         final int divisor = definition.drainDivisor();
         if (appliedProcHpLoss <= 0 || divisor <= 0) return false;

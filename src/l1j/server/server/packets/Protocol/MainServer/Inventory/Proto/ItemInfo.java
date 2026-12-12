@@ -1,11 +1,11 @@
 package l1j.server.server.packets.Protocol.MainServer.Inventory.Proto;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
 import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 /**
  * 인벤토리 아이템 정보 서브메시지 — ItemInfo 와이어 계약 동일.
@@ -50,8 +50,8 @@ public final class ItemInfo {
 
     // ── 팩토리: server 로직 그대로 이식 ──
 
-    public static ItemInfo newInstance(L1ItemInstance item, int useType, byte[] viewName, int bless) {
-        L1Item itemT = item.getItem();
+    public static ItemInfo newInstance(CItem item, int useType, byte[] viewName, int bless) {
+        CItemConstInfo itemT = item.getItem();
         ItemInfo i = new ItemInfo();
         i.objectId = item.getId();
         i.dbId = item.getId();   // server 원본 퀘크 보존: db_id = object id
@@ -70,8 +70,8 @@ public final class ItemInfo {
         i.attributeBitSet = bit;
 
         if (itemT.getType2() == 1) {
-            i.elementalEnchantType  = L1ItemInstance.attrEnchantToElementalType(item.getAttrEnchantLevel());
-            i.elementalEnchantValue = L1ItemInstance.pureAttrEnchantLevel(item.getAttrEnchantLevel());
+            i.elementalEnchantType  = CItem.attrEnchantToElementalType(item.getAttrEnchantLevel());
+            i.elementalEnchantValue = CItem.pureAttrEnchantLevel(item.getAttrEnchantLevel());
         }
 
         int category = 0;
@@ -141,11 +141,11 @@ public final class ItemInfo {
         return i;
     }
 
-    public static ItemInfo newInstance(L1ItemInstance item, int useType) {
+    public static ItemInfo newInstance(CItem item, int useType) {
         return newInstance(item, useType, ms949(item.getViewName()), item.getBless());
     }
 
-    public static ItemInfo newInstance(L1ItemInstance item) {
+    public static ItemInfo newInstance(CItem item) {
         return newInstance(item, item.getItem().getUseType());
     }
 
@@ -256,35 +256,35 @@ public final class ItemInfo {
     public ItemInfo set_icon_id(int v) { iconId = v; return this; }
 
     /** Live item projection: no ItemInfo, CompanionCard or boxed numeric fields. */
-    public static void writeItem(ProtoWriter writer, L1ItemInstance item) {
+    public static void writeItem(ProtoWriter writer, CItem item) {
         writeOrSendItem(writer, null, item, false, 0, true);
     }
 
-    public static byte[] encodeItemBody(L1ItemInstance item) {
+    public static byte[] encodeItemBody(CItem item) {
         try (ProtoWriter writer = ProtoWriter.borrow()) {
             writeItem(writer, item);
             return writer.bodyBytes();
         }
     }
 
-    public static boolean sendAddedItem(l1j.server.server.model.Instance.L1PcInstance recipient,
-            L1ItemInstance item, boolean onStart, int ownerOid) {
+    public static boolean sendAddedItem(l1j.server.server.model.Instance.User recipient,
+            CItem item, boolean onStart, int ownerOid) {
         return sendAddedItem(recipient == null ? null : recipient.getNetConnection(), item, onStart, ownerOid);
     }
 
     public static boolean sendAddedItem(l1j.server.server.model.network.core.connection.CUserSocket recipient,
-            L1ItemInstance item, boolean onStart, int ownerOid) {
+            CItem item, boolean onStart, int ownerOid) {
         return writeOrSendItem(null, recipient, item, onStart, ownerOid, true);
     }
 
     private static boolean writeOrSendItem(ProtoWriter supplied,
-            l1j.server.server.model.network.core.connection.CUserSocket recipient, L1ItemInstance item,
+            l1j.server.server.model.network.core.connection.CUserSocket recipient, CItem item,
             boolean onStart, int ownerOid, boolean includeExtra) {
         // Take the same projection as newInstance(), before acquiring a SEND lease.
         int useType = item.getItem().getUseType();
         byte[] descriptionBytes = ms949(item.getViewName());
         int bless = item.getBless();
-        L1Item template = item.getItem();
+        CItemConstInfo template = item.getItem();
         int object = item.getId();
         int database = item.getId();
         int name = template.getItemDescId();
@@ -298,8 +298,8 @@ public final class ItemInfo {
             if (template.get_safeenchant() < 0) attributes |= 8;
         }
         boolean elemental = template.getType2() == 1;
-        int elementType = elemental ? L1ItemInstance.attrEnchantToElementalType(item.getAttrEnchantLevel()) : 0;
-        int elementValue = elemental ? L1ItemInstance.pureAttrEnchantLevel(item.getAttrEnchantLevel()) : 0;
+        int elementType = elemental ? CItem.attrEnchantToElementalType(item.getAttrEnchantLevel()) : 0;
+        int elementValue = elemental ? CItem.pureAttrEnchantLevel(item.getAttrEnchantLevel()) : 0;
         int itemCategory = switch (template.getType2()) {
             case 0 -> 23;
             case 1 -> 1;
@@ -391,14 +391,14 @@ public final class ItemInfo {
     }
 
     /** Warehouse keeps its existing field-19 omission and length-measured snapshot. */
-    public static byte[] encodeWarehouseBody(L1ItemInstance item) {
+    public static byte[] encodeWarehouseBody(CItem item) {
         try (ProtoWriter writer = ProtoWriter.borrow()) {
             writeWarehouseBody(writer, item, item.getId());
             return writer.bodyBytes();
         }
     }
 
-    static void writeWarehouseBody(ProtoWriter writer, L1ItemInstance item, int objectId) {
+    static void writeWarehouseBody(ProtoWriter writer, CItem item, int objectId) {
         writer.int32(1, objectId).msg(2);
         writeOrSendItem(writer, null, item, false, 0, false);
         writer.end();

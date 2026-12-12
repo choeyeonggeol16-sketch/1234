@@ -1,28 +1,28 @@
 package l1j.server.server.model.item.function;
 import l1j.server.server.model.network.core.cs.packet.CS_Attr;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.L1NeigeItemBox;
+import l1j.server.server.model.CNeigeItemBox;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.L1SpawnUtil;
+import l1j.server.server.utils.CSpawnUtil;
 import l1j.server.server.model.network.core.sc.packet.SC_Sound;
 
 final class WorldQuestAndEventItems {
     private WorldQuestAndEventItems() {}
-    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId, L1ItemInstance l1iteminstance1) {
+    static void use(CUserSocket client, User pc, CItem itemInstance, int itemId, CItem otherItemInstance) {
         switch (itemId) {
 case 40003: // 랜턴오일
-            LanternOilReceipt.useDurableLanternOil(pc, l1iteminstance);
+            LanternOilReceipt.useDurableLanternOil(pc, itemInstance);
             break;
 		
 case 40566: { // 신비한 소라 껍데기
@@ -35,17 +35,17 @@ case 40566: { // 신비한 소라 껍데기
 		            && pc.getMapId() == 4
 		            && !pc.getInventory().HaveItemByClassId(40548)) { // 망령의 봉투
 
-		        final L1NpcInstance npc =
+		        final CNPC npc =
 		                CWorld.getInstance()
 		                        .findNpcByNpcId(45300);
 
-		        if (npc instanceof L1MonsterInstance) {
+		        if (npc instanceof CMonster) {
 
 		            SC_ServerMessage.send(pc, 79); // \f1 아무것도
 
 		        } else {
 
-		            L1SpawnUtil.spawn(
+		            CSpawnUtil.spawn(
 		                    pc,
 		                    45300,
 		                    0,
@@ -70,12 +70,12 @@ case 40700: { // 실버 플룻
 		            && pc.getY() <= 33124
 		            && pc.getMapId() == 440) {
 
-		        final L1NpcInstance npc =
+		        final CNPC npc =
 		                CWorld.getInstance()
 		                        .findNpcByNpcId(45875);
 
-		        if (!(npc instanceof L1MonsterInstance)) {
-		            L1SpawnUtil.spawn(
+		        if (!(npc instanceof CMonster)) {
+		            CSpawnUtil.spawn(
 		                    pc,
 		                    45875,
 		                    0,

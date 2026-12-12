@@ -6,6 +6,6 @@ public final class CS_PersonalShop {
     private CS_PersonalShop() {}
 
     public static void handle(CUserSocket client, int type, byte[] data) {
-        User.OnPrivateStorePacket(client, type, data);
+        CUserPacketHandler.OnPrivateStorePacket(client, type, data);
     }
 }

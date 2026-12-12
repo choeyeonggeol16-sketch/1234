@@ -10,11 +10,11 @@ import l1j.server.server.utils.CommonUtil;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 import static l1j.server.server.model.item.function.EnchantBoxRollTables.*;
@@ -23,12 +23,12 @@ import static l1j.server.server.model.item.function.ClassGiftBundleTable.*;
 final class GuardianFluteTransactions {
     private GuardianFluteTransactions() {}
 
-    static void useGuardianFlute(L1PcInstance pc, L1ItemInstance flute) {
+    static void useGuardianFlute(User pc, CItem flute) {
         if (pc == null || flute == null || flute.getItemId() != 40493
                 || pc.getInventory().GetByServerID(flute.getId()) != flute) return;
         boolean guardianPresent = false;
         for (l1j.server.server.model.CWorldObject visible : pc.getKnownObjects()) {
-            if (visible instanceof l1j.server.server.model.Instance.L1GuardianInstance guardian
+            if (visible instanceof l1j.server.server.model.Instance.CGuardian guardian
                     && guardian.getNpcTemplate() != null
                     && guardian.getNpcTemplate().get_npcId() == 70850) {
                 guardianPresent = true;
@@ -40,7 +40,7 @@ final class GuardianFluteTransactions {
             l1j.server.server.model.network.core.sc.packet.SC_Sound.broadcast(pc, 165);
             return;
         }
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, flute.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, flute.getId())) {
             if (!tx.debit(flute, 1)) return;
             if (tx.grant(88, 1) == null) {
                 SC_SystemMessage.send(pc, "보상을 소지할 수 없습니다.");

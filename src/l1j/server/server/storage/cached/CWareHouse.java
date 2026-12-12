@@ -11,8 +11,8 @@ import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.KeyTable;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.L1PendingCredit;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.CPendingCredit;
 import l1j.server.server.storage.CacheD;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -75,7 +75,7 @@ public final class CWareHouse {
         }
     }
 
-    public void trackPendingItem(CItem item, int ownerId) {
+    public void trackPendingItem(CCachedItem item, int ownerId) {
         if (item.ownerId == ownerId) return;
         // Do not drop the OLD owner from pendingItemIds here: an older
         // snapshot may still be in flight, and a logout/SELECT for that owner
@@ -90,7 +90,7 @@ public final class CWareHouse {
     }
 
     /** Only retire historical owner barriers after the last dirty version is persisted. */
-    public void completePendingItem(CItem item) {
+    public void completePendingItem(CCachedItem item) {
         IntOpenHashSet history = item.pendingOwners;
         if (history != null) {
             for (IntIterator it = history.iterator(); it.hasNext();) {
@@ -104,27 +104,27 @@ public final class CWareHouse {
 
     private static final Logger _log = Logger.getLogger(CWareHouse.class.getName());
 
-    public static ArrayList<L1ItemInstance> LoadItems(int objId) throws Exception {
-        ArrayList<L1ItemInstance> items = loadItemSnapshot(objId);
+    public static ArrayList<CItem> LoadItems(int objId) throws Exception {
+        ArrayList<CItem> items = loadItemSnapshot(objId);
         CacheD.getInstance().registerLoadedItemOwners(objId, items);
         return items;
     }
 
     /** Read the persistent inventory for a login that has yet to publish its session. */
-    public static ArrayList<L1ItemInstance> loadItemSnapshot(int objId) throws Exception {
+    public static ArrayList<CItem> loadItemSnapshot(int objId) throws Exception {
         if (!CacheD.getInstance().flushItemsByCharacter(objId, 30000L)) {
             throw new SQLException("CacheD item flush timeout before loadItems: " + objId);
         }
-        L1PendingCredit.recoverBeforeLoad(objId);
+        CPendingCredit.recoverBeforeLoad(objId);
         final String sql = l1j.server.server.model.character.companion.instance.CPetDB.itemCardSelect("character_items", "char_id");
-        ArrayList<L1ItemInstance> items = new ArrayList<>();
+        ArrayList<CItem> items = new ArrayList<>();
         try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, objId);
-            HashMap<Integer, L1ItemInstance> bossKeys = null;
+            HashMap<Integer, CItem> bossKeys = null;
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    L1ItemInstance item = CItem.Load(rs);
+                    CItem item = CCachedItem.Load(rs);
                     if (item.getItemId() == 80500) {
                         if (bossKeys == null) bossKeys = new HashMap<>();
                         bossKeys.put(item.getId(), item);

@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -12,11 +12,11 @@ public final class SC_OnlyEffect {
     private SC_OnlyEffect() {}
 
 
-    public static boolean send(L1Character character, int objectId, int effectId) {
-        return character instanceof L1PcInstance && send((L1PcInstance) character, objectId, effectId);
+    public static boolean send(CCreature character, int objectId, int effectId) {
+        return character instanceof User && send((User) character, objectId, effectId);
     }
 
-    public static boolean send(L1PcInstance pc, int objectId, int effectId) {
+    public static boolean send(User pc, int objectId, int effectId) {
         return pc != null && send(pc.getNetConnection(), objectId, effectId);
     }
 
@@ -39,13 +39,13 @@ public final class SC_OnlyEffect {
         }
     }
 
-    public static void broadcast(L1Character anchor, int objectId, int effectId) {
+    public static void broadcast(CCreature anchor, int objectId, int effectId) {
         CSharedBroadcast.sendFormattedBestEffort(
                 anchor, CSharedBroadcast.FORMAT_ONLY_EFFECT,
                 Opcodes.S_EFFECT, objectId, effectId, 0, 0, false, -1, null);
     }
 
-    public static void broadcastFast(L1Character anchor, int objectId, int effectId) {
+    public static void broadcastFast(CCreature anchor, int objectId, int effectId) {
         CSharedBroadcast.sendFormattedBestEffort(
                 anchor, CSharedBroadcast.FORMAT_ONLY_EFFECT,
                 Opcodes.S_EFFECT, objectId, effectId, 0, 0, true, -1, null);

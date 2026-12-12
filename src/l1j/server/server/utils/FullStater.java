@@ -3,7 +3,7 @@ package l1j.server.server.utils;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -13,13 +13,13 @@ public final class FullStater implements Runnable {
     private static final long STEP_DELAY_MS = 100L;
     private static final Logger LOG = Logger.getLogger(FullStater.class.getName());
 
-    private final L1PcInstance player;
+    private final User player;
     private final String stat;
     private final CUserSocket session;
     private final int stamp;
     private int remaining;
 
-    public static void running(L1PcInstance pc, String stat, int count) {
+    public static void running(User pc, String stat, int count) {
         final int available = calcBonus(pc);
         if (available <= 0 || count <= 0 || available < count) {
             sendInsufficient(pc, available);
@@ -33,7 +33,7 @@ public final class FullStater implements Runnable {
         else batch.schedule(1L);
     }
 
-    private FullStater(L1PcInstance player, String stat, int count, CUserSocket session) {
+    private FullStater(User player, String stat, int count, CUserSocket session) {
         this.player = player;
         this.stat = stat;
         this.remaining = count;
@@ -86,19 +86,19 @@ public final class FullStater implements Runnable {
         sendRemaining(player);
     }
 
-    private static void sendSuccess(L1PcInstance pc, String stat) {
+    private static void sendSuccess(User pc, String stat) {
         SC_SystemMessage.send(pc, String.format("%s(이)가 증가되었습니다. [남은 스텟 : %d]", stat, calcBonus(pc)));
     }
 
-    private static void sendInsufficient(L1PcInstance pc, int available) {
+    private static void sendInsufficient(User pc, int available) {
         SC_SystemMessage.send(pc, String.format("스텟이 충분하지 않습니다. [남은 스텟 : %d]", available));
     }
 
-    private static void sendRemaining(L1PcInstance pc) {
+    private static void sendRemaining(User pc) {
         SC_MessageYN.send(pc, 479, Integer.toString(calcBonus(pc)));
     }
 
-    private static int calcBonus(L1PcInstance pc) {
+    private static int calcBonus(User pc) {
         return pc.getLevel() - 50 - pc.getBonusStats();
     }
 }

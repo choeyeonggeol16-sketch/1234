@@ -2,13 +2,13 @@ package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.character.transform.CTransformDB;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.transform.CTransform;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -19,22 +19,22 @@ public enum SkillUsabilityPolicy {
 
 	INSTANCE;
 
-	public boolean checkUsabilityByType(L1SkillUse su, int type) {
-		if (su != null && su.hdUser() instanceof L1PcInstance pc) {
+	public boolean checkUsabilityByType(CSkillUse su, int type) {
+		if (su != null && su.hdUser() instanceof User pc) {
 			final int skillId = su.hdSkillId();
-			if (L1SkillId.isRetiredPlayerActiveSkill(skillId)) return false;
-			if ((skillId == L1SkillId.EMPIRE || skillId == L1SkillId.BLOW_ATTACK)
+			if (CSkillId.isRetiredPlayerActiveSkill(skillId)) return false;
+			if ((skillId == CSkillId.EMPIRE || skillId == CSkillId.BLOW_ATTACK)
 					&& !pc.getEquipment().hasAppliedArmor(7)) {
-				if (type == L1SkillUse.TYPE_NORMAL || type == L1SkillUse.TYPE_SPELLSC) {
+				if (type == CSkillUse.TYPE_NORMAL || type == CSkillUse.TYPE_SPELLSC) {
 					SC_SystemMessage.send(pc, "방패를 착용해야 사용할 수 있습니다.");
 				}
 				return false;
 			}
 		}
-		if (type == L1SkillUse.TYPE_NORMAL) {
+		if (type == CSkillUse.TYPE_NORMAL) {
 			return canCastNormal(su);
 		}
-		if (type == L1SkillUse.TYPE_SPELLSC) {
+		if (type == CSkillUse.TYPE_SPELLSC) {
 			return canCastSpellScroll(su);
 		}
 		// TYPE_NPCBUFF, LOGIN, GMBUFF 등
@@ -45,10 +45,10 @@ public enum SkillUsabilityPolicy {
 	// 주문서
 	// =========================================================
 
-	public boolean canCastSpellScroll(L1SkillUse su) {
+	public boolean canCastSpellScroll(CSkillUse su) {
 		if (su == null || su.hdPlayer() == null) return false;
 
-		final L1PcInstance pc = su.hdPlayer();
+		final User pc = su.hdPlayer();
 
 		if (!CCreatureSkillMod.CanSpell(pc)) return false;
 		if (SkillUseHelper.isInvisibilityBlockingSpell(pc, su.hdSkillId())) {
@@ -62,20 +62,20 @@ public enum SkillUsabilityPolicy {
 	// 일반 스킬
 	// =========================================================
 
-	public boolean canCastNormal(L1SkillUse su) {
+	public boolean canCastNormal(CSkillUse su) {
 		if (su == null || su.hdUser() == null) return false;
 
 		// =====================================================
 		// PC
 		// =====================================================
-		if (su.hdUser() instanceof L1PcInstance) {
-			final L1PcInstance pc = su.hdPlayer();
+		if (su.hdUser() instanceof User) {
+			final User pc = su.hdPlayer();
 			final int skillId = su.hdSkillId();
 
             if (pc.getSkillReuseDelay().isActive(skillId)
                     || SkillUseHelper.isInvisibilityBlockingSpell(pc, skillId)) return false;
 
-			final int skillClass = L1SkillId.restoredActiveSkillClass(skillId);
+			final int skillClass = CSkillId.restoredActiveSkillClass(skillId);
 			if (skillClass >= 0 && pc.getType() != skillClass) return false;
 
 			// 행동 불가
@@ -115,32 +115,32 @@ public enum SkillUsabilityPolicy {
 				return false;
 			}
 
-			if (skillId == L1SkillId.ELEMENTAL_PROTECTION && pc.getElfAttr() == 0) {
+			if (skillId == CSkillId.ELEMENTAL_PROTECTION && pc.getElfAttr() == 0) {
 				SC_ServerMessage.send(pc, 280);
 				return false;
 			}
 
 			// 침묵
-			if (skillId != L1SkillId.TRUE_TARGET && CCreatureSkillMod.HasSpellSilence(pc)
+			if (skillId != CSkillId.TRUE_TARGET && CCreatureSkillMod.HasSpellSilence(pc)
 					&& !SkillUseHelper.canUseWhileSilenced(skillId)) {
 				SC_ServerMessage.send(pc, 285);
 				return false;
 			}
 
 			// 무기 제한
-			final L1ItemInstance weapon = pc.getWeapon();
-			if (skillId == L1SkillId.INFERNO && !SkillUseHelper.weaponTypeIs(weapon, 1)) {
+			final CItem weapon = pc.getWeapon();
+			if (skillId == CSkillId.INFERNO && !SkillUseHelper.weaponTypeIs(weapon, 1)) {
 				SC_ServerMessage.send(pc, 1413);
 				return false;
 			}
 
-			if ((skillId == L1SkillId.COUNTER_BARRIER || skillId == L1SkillId.SHOCK_STUN) 
+			if ((skillId == CSkillId.COUNTER_BARRIER || skillId == CSkillId.SHOCK_STUN)
 					&& !SkillUseHelper.weaponTypeIs(weapon, 3)) {
 				SC_ServerMessage.send(pc, 1008);
 				return false;
 			}
 
-			if (skillId == L1SkillId.DANCING_BLADES || skillId == L1SkillId.SAND_STORM) {
+			if (skillId == CSkillId.DANCING_BLADES || skillId == CSkillId.SAND_STORM) {
 				if (weapon == null || (!SkillUseHelper.weaponTypeIs(weapon, 1) && !SkillUseHelper.weaponTypeIs(weapon, 2))) {
 					SC_SystemMessage.send(pc, "무기(검)을 착용시 사용가능합니다.");
 					return false;
@@ -162,16 +162,16 @@ public enum SkillUsabilityPolicy {
 			// =====================================================
 			// NPC
 			// =====================================================
-		} else if (su.hdUser() instanceof L1NpcInstance) {
-			if (su.hdSkillId() != L1SkillId.TRUE_TARGET) {
-				final L1Character u = su.hdUser();
+		} else if (su.hdUser() instanceof CNPC) {
+			if (su.hdSkillId() != CSkillId.TRUE_TARGET) {
+				final CCreature u = su.hdUser();
 
 				if (CCreatureSkillMod.HasConfusion(u)) {
-					u.removeSkillEffect(L1SkillId.CONFUSION);
+					u.removeSkillEffect(CSkillId.CONFUSION);
 					return false;
 				}
 				if (CCreatureSkillMod.HasSilence(u)) {
-					u.removeSkillEffect(L1SkillId.SILENCE);
+					u.removeSkillEffect(CSkillId.SILENCE);
 					return false;
 				}
 			}
@@ -187,7 +187,7 @@ public enum SkillUsabilityPolicy {
 	// 서버 전용 사용 제한
 	// =========================================================
 
-	private boolean checkServerSpecificRestrictions(L1SkillUse su, L1PcInstance pc) {
+	private boolean checkServerSpecificRestrictions(CSkillUse su, User pc) {
 		final int skillId = su.hdSkillId();
 
 		// -----------------------------------------------------
@@ -198,7 +198,7 @@ public enum SkillUsabilityPolicy {
 		// -----------------------------------------------------
 		// 메디테이션 : 비욘드
 		// -----------------------------------------------------
-		if (skillId == L1SkillId.MEDITATION && pc.hasSkillEffect(L1SkillId.비욘드) && !pc.getAutoHunt()) {
+		if (skillId == CSkillId.MEDITATION && pc.hasSkillEffect(CSkillId.비욘드) && !pc.getAutoHunt()) {
 			SC_SystemMessage.send(pc, "\\fY메디테이션:비욘드를 습득하였으므로 사용할 수 없습니다.");
 			SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\f3메디테이션:비욘드를 습득하였으므로 사용할 수 없습니다.");
 			return false;
@@ -207,8 +207,8 @@ public enum SkillUsabilityPolicy {
 		// -----------------------------------------------------
 		// 비전 텔레포트 쿨타임
 		// -----------------------------------------------------
-		if (skillId != 0 && pc.hasSkillEffect(L1SkillId.비전텔레포트)) {
-			int sec = pc.getSkillEffectTimeSec(L1SkillId.비전텔레포트);
+		if (skillId != 0 && pc.hasSkillEffect(CSkillId.비전텔레포트)) {
+			int sec = pc.getSkillEffectTimeSec(CSkillId.비전텔레포트);
 			SC_SystemMessage.send(pc, String.format("\\fY비전텔레포트 쿨타임으로 인해 %d초 후에 사용가능합니다.", sec));
 			return false;
 		}
@@ -216,8 +216,8 @@ public enum SkillUsabilityPolicy {
 		// -----------------------------------------------------
 		// 데몰리션 쿨타임
 		// -----------------------------------------------------
-		if (skillId != 0 && pc.hasSkillEffect(L1SkillId.데몰리션대기)) {
-			int sec = pc.getSkillEffectTimeSec(L1SkillId.데몰리션대기);
+		if (skillId != 0 && pc.hasSkillEffect(CSkillId.데몰리션대기)) {
+			int sec = pc.getSkillEffectTimeSec(CSkillId.데몰리션대기);
 			SC_SystemMessage.send(pc, String.format("\\fY데몰리션 쿨타임으로 인해 %d초 후에 사용가능합니다.", sec));
 			return false;
 		}
@@ -225,7 +225,7 @@ public enum SkillUsabilityPolicy {
 		// -----------------------------------------------------
 		// 홀리워크 : 에볼루션 (마력의 돌 2개)
 		// -----------------------------------------------------
-		if (skillId == L1SkillId.HOLY_WALK && pc.hasSkillEffect(L1SkillId.에볼루션)) {
+		if (skillId == CSkillId.HOLY_WALK && pc.hasSkillEffect(CSkillId.에볼루션)) {
 			if (!pc.getInventory().HaveItemByClassId(40318, 2)) {
 				SC_SystemMessage.send(pc, "홀리워크:에볼루션 효과를 받기 위해서는 마력의 돌 2개가 필요합니다.");
 				return false;
@@ -235,7 +235,7 @@ public enum SkillUsabilityPolicy {
 		// -----------------------------------------------------
 		// 무빙 악셀레이션 : 맥시멈 (흑요석 2개)
 		// -----------------------------------------------------
-		if (skillId == L1SkillId.MOVING_ACCELERATION && pc.hasSkillEffect(L1SkillId.맥시멈)) {
+		if (skillId == CSkillId.MOVING_ACCELERATION && pc.hasSkillEffect(CSkillId.맥시멈)) {
 			if (!pc.getInventory().HaveItemByClassId(40321, 2)) {
 				SC_SystemMessage.send(pc, "무빙 악셀레이션:맥시멈 효과를 받기 위해서는 흑요석 2개가 필요합니다.");
 				return false;
@@ -245,7 +245,7 @@ public enum SkillUsabilityPolicy {
 		// -----------------------------------------------------
 		// 루시퍼 직업 제한
 		// -----------------------------------------------------
-		if (skillId == L1SkillId.LUCIFER && pc.getType() != 4) {
+		if (skillId == CSkillId.LUCIFER && pc.getType() != 4) {
 			return false;
 		}
 
@@ -255,12 +255,12 @@ public enum SkillUsabilityPolicy {
 	// =========================================================
 	// 속성 검사
 	// =========================================================
-	public boolean checkAttrAgrees(L1SkillUse su) {
+	public boolean checkAttrAgrees(CSkillUse su) {
 		if (su == null || su.exSkill() == null) return false;
 
-		if (su.hdUser() instanceof L1NpcInstance) return true;
+		if (su.hdUser() instanceof CNPC) return true;
 
-		final L1PcInstance pc = su.hdPlayer();
+		final User pc = su.hdPlayer();
 		if (pc == null) return false;
 
 		final int magicAttr = su.exSkill().getAttr();

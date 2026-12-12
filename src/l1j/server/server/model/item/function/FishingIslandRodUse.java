@@ -1,8 +1,8 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.character.fishing.CFishingController;
@@ -14,7 +14,7 @@ final class FishingIslandRodUse {
     private FishingIslandRodUse() {}
     private static final int MAP_TALKING_ISLAND = 4;
 
-    public static void clickItem(L1PcInstance pc, int itemId, int fishX, int fishY, L1ItemInstance item, int itemObjectId) {
+    public static void clickItem(User pc, int itemId, int fishX, int fishY, CItem item, int itemObjectId) {
         if (pc == null || item == null) return;
 
         if (!CFishingController.CheckFishingCondition(pc)) return;
@@ -29,11 +29,11 @@ final class FishingIslandRodUse {
             return;
         }
 
-        if (pc.hasSkillEffect(L1SkillId.SHAPE_CHANGE)) {
+        if (pc.hasSkillEffect(CSkillId.SHAPE_CHANGE)) {
             SC_SystemMessage.send(pc, "변신중엔 낚시가 불가능합니다.");
             return;
         }
-        if (pc.hasSkillEffect(L1SkillId.INVISIBILITY)) {
+        if (pc.hasSkillEffect(CSkillId.INVISIBILITY)) {
             SC_SystemMessage.send(pc, "투명상태에서는 낚시를 할 수 없습니다.");
             return;
         }

@@ -1,6 +1,6 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB.Kind;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -17,7 +17,7 @@ final class WeaponEnchantChanceCalculation {
 
     private WeaponEnchantChanceCalculation() {}
 
-    static int calculate(CEnchantOptionDB options, L1PcInstance pc, int weaponId,
+    static int calculate(CEnchantOptionDB options, User pc, int weaponId,
                          int safeEnchant, int level, int roll) {
         String[] settings = safeEnchant == 0 ? SAFE_ZERO_LEVEL_SETTINGS : NORMAL_LEVEL_SETTINGS;
         int index = safeEnchant == 0 ? level : level - 6;

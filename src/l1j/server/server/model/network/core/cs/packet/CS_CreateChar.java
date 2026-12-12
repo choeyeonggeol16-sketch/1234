@@ -15,10 +15,10 @@ import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
 import l1j.server.server.model.Beginner;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 import l1j.server.server.utils.CheckInitStat;
 
 
@@ -43,7 +43,7 @@ public final class CS_CreateChar {
 
 		if (client == null) return;
 
-		L1PcInstance pc = new L1PcInstance();
+		User pc = new User();
 		
 		// 버그/어뷰징 방지 (이름 길이 제한)
 		if (name != null && name.length() > 20) {
@@ -119,13 +119,13 @@ public final class CS_CreateChar {
         }
     }
 
-    private static void persistNewCharacter(CUserSocket client, L1PcInstance pc) {
+    private static void persistNewCharacter(CUserSocket client, User pc) {
         final l1j.server.server.Account account = client.getAccount();
         final var socket = client;
         final var state = client.getConnectionState();
         final CWorld world = CWorld.getInstance();
         final int skillId = pc.isWizard() ? 4 : pc.isElf() ? 131 : 0;
-        final L1Skills skill = skillId == 0 ? null : CSkillDB.getInstance().getTemplate(skillId);
+        final CSkillData skill = skillId == 0 ? null : CSkillDB.getInstance().getTemplate(skillId);
         CDB.RequestCreateCharacter(pc, con -> {
             Beginner.getInstance().GiveItem(con, pc);
             Beginner.getInstance().writeBookmark(con, pc);
@@ -189,7 +189,7 @@ public final class CS_CreateChar {
 	public static final int[][] START_LOC_Y = new int[][] { { 32799, 32800, 32801, 32798, 32807 } };
 	public static final short[] MAPID_LIST = new short[] { 4, 4, 4, 4, 4, 4, 4, 4 };
 
-	private static void initNewChar(CUserSocket client, L1PcInstance pc) throws IOException, Exception {
+	private static void initNewChar(CUserSocket client, User pc) throws IOException, Exception {
 		short init_hp = 0, init_mp = 0;
 		final int NewHi = 0; // 숨계
 		int startPosType = NewHi; 

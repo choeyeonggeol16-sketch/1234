@@ -1,15 +1,15 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.model.item.cooking.L1Cooking;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.item.cooking.CCooking;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.templates.L1EtcItem;
+import l1j.server.server.templates.CEtcItem;
 import static l1j.server.server.model.item.function.CreatureItemActions.cancelAbsoluteBarrier;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 import static l1j.server.server.model.item.function.WarriorSkillBookItems.전사스킬;
@@ -27,9 +27,9 @@ final class CookingAndFurnitureItems {
     private CookingAndFurnitureItems() {}
 
     static ItemActionResult cooking(ItemActionContext use) {
-        L1PcInstance pc = use.player();
+        User pc = use.player();
         CUserSocket client = use.client();
-        L1ItemInstance item = use.item();
+        CItem item = use.item();
         int itemId = use.itemId();
         int itemObjectId = use.itemObjectId();
         int skillId = use.skillId();
@@ -37,14 +37,14 @@ final class CookingAndFurnitureItems {
         int spellTargetX = use.spellX();
         int spellTargetY = use.spellY();
 
-            L1Cooking.useCookingItem(pc, item);
+            CCooking.useCookingItem(pc, item);
                 return ItemActionResult.COMPLETE;
     }
 
     static ItemActionResult furniture(ItemActionContext use) {
-        L1PcInstance pc = use.player();
+        User pc = use.player();
         CUserSocket client = use.client();
-        L1ItemInstance item = use.item();
+        CItem item = use.item();
         int itemId = use.itemId();
         int itemObjectId = use.itemObjectId();
         int skillId = use.skillId();

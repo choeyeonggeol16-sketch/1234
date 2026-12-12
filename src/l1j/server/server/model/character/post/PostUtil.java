@@ -15,13 +15,13 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.L1ExcludingList;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1Clan.ClanMember;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.CExcludingList;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CPledge.ClanMember;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_LetterList;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -38,7 +38,7 @@ public final class PostUtil {
 
     private PostUtil() {}
 
-    public static void SendList(L1PcInstance pc, int type, int count) {
+    public static void SendList(User pc, int type, int count) {
         if (pc == null || type < 0 || type > 2 || count <= 0) return;
         final CUserSocket session = pc.getNetConnection();
         final int stamp = pc.getSessionStamp();
@@ -48,7 +48,7 @@ public final class PostUtil {
         requestList(pc, session, stamp, mailbox, type, Math.min(limit, count), limit, true);
     }
 
-    private static void requestList(L1PcInstance pc, CUserSocket session, int stamp,
+    private static void requestList(User pc, CUserSocket session, int stamp,
             CPostInfoForUser mailbox, int type, int count, int limit, boolean retry) {
         final int receiver = pc.getId();
         try {
@@ -104,7 +104,7 @@ public final class PostUtil {
         }
     }
 
-    private static void ReplyOnOwner(L1PcInstance pc, CUserSocket session, int stamp, Runnable reply) {
+    private static void ReplyOnOwner(User pc, CUserSocket session, int stamp, Runnable reply) {
         CIOThreadCallback.getInstance().completeSession(session, () -> {
             if (current(pc, session, stamp)) reply.run();
         }, failure -> {
@@ -112,19 +112,19 @@ public final class PostUtil {
         });
     }
 
-    private static void SendFailure(L1PcInstance pc, CUserSocket session, int stamp) {
+    private static void SendFailure(User pc, CUserSocket session, int stamp) {
         if (session == null) return;
         CIOThreadCallback.getInstance().completeSessionReply(session, () -> {
             if (current(pc, session, stamp)) SC_SystemMessage.send(pc, "편지 처리를 완료하지 못했습니다. 다시 시도해 주세요.");
         });
     }
 
-    private static L1PcInstance onlineRecipient(int receiverId) {
-        return CWorld.getInstance().findObject(receiverId) instanceof L1PcInstance pc ? pc : null;
+    private static User onlineRecipient(int receiverId) {
+        return CWorld.getInstance().findObject(receiverId) instanceof User pc ? pc : null;
     }
 
     private static void Invalidate(int receiverId) {
-        final L1PcInstance target = onlineRecipient(receiverId);
+        final User target = onlineRecipient(receiverId);
         if (target != null) target.InvalidatePostInfo();
     }
 
@@ -144,7 +144,7 @@ public final class PostUtil {
         return CacheD.accountOrderKey("$letter-mailbox/", receiverId);
     }
 
-    private static boolean eligibleSender(L1PcInstance sender) {
+    private static boolean eligibleSender(User sender) {
         if (sender==null || sender.isItemTransferBusy() || sender.isTradeResolving()
                 || sender.getTradeID()!=0) return false;
         long now=System.currentTimeMillis()/1000L;
@@ -159,17 +159,17 @@ public final class PostUtil {
         return true;
     }
 
-    private static boolean blocked(L1PcInstance sender,int receiverId) {
-        L1PcInstance target=onlineRecipient(receiverId);
+    private static boolean blocked(User sender,int receiverId) {
+        User target=onlineRecipient(receiverId);
         if (target==null) return false;
-        if (target.IsInBlockList(L1ExcludingList.LETTER, sender.getId(), sender.getName())) {
+        if (target.IsInBlockList(CExcludingList.LETTER, sender.getId(), sender.getName())) {
             SC_SystemMessage.send(sender,target.getName()+"가 당신을 차단하여 편지를 보낼 수 없습니다.");
             return true;
         }
         return false;
     }
 
-    public static void WritePrivateMail(L1PcInstance sender,String receiver,
+    public static void WritePrivateMail(User sender,String receiver,
             String subject,String content,int paper) {
         if (receiver==null || receiver.isEmpty() || subject==null || content==null
                 || !eligibleSender(sender)) return;
@@ -184,10 +184,10 @@ public final class PostUtil {
         sendBatch(sender, letters, 50, mailboxOrderKey(receiverId), 0);
     }
 
-    public static void WriteBloodPledgeMail(L1PcInstance sender,String receiverName,
+    public static void WriteBloodPledgeMail(User sender,String receiverName,
             String subject,String content,int paper) {
         if (receiverName==null || subject==null || content==null || !eligibleSender(sender)) return;
-        L1Clan clan=CWorld.getInstance().findClan(receiverName);
+        CPledge clan=CWorld.getInstance().findClan(receiverName);
         if (clan == null || clan.getClanMemberList() == null
                 || (!sender.isGm() && sender.getClanid() != clan.getClanId())) return;
         List<CPost> letters=new ArrayList<>();
@@ -222,16 +222,16 @@ public final class PostUtil {
         return unique == keys.length ? keys : Arrays.copyOf(keys, unique);
     }
 
-    private static void sendBatch(L1PcInstance sender, List<CPost> letters, int price, int mailKey, int clanId) {
+    private static void sendBatch(User sender, List<CPost> letters, int price, int mailKey, int clanId) {
         // A clan batch reserves every recipient lane before its single receipt
         // so list/read/save/delete cannot overtake its committed INSERTs.
         final int[] recipients = mailKey == PostUtil.MAIL_ORDER_KEY
                 ? recipientLanes(letters,mailKey,sender.getId()) : null;
         // The fee and every recipient insert share ONE receipt and connection.
         // No live inventory, post delay or success notification changes here.
-        try (L1InventoryTransaction tx=L1InventoryTransaction.beginOrderedResource(sender,mailKey,
+        try (CInventoryTransaction tx=CInventoryTransaction.beginOrderedResource(sender,mailKey,
                 recipients == null ? NO_RECIPIENT_LANES : recipients)) {
-            if (!tx.debit(L1ItemId.ADENA,price)) {
+            if (!tx.debit(CItemId.ADENA,price)) {
                 SC_ServerMessage.send(sender,189,"");
                 return;
             }
@@ -263,7 +263,7 @@ public final class PostUtil {
     }
 
     private static void notifyWritten(CPost letter) {
-        final L1PcInstance target=onlineRecipient(letter.receiverId());
+        final User target=onlineRecipient(letter.receiverId());
         if (target==null) return;
         final CUserSocket session=target.getNetConnection();
         final int stamp=target.getSessionStamp();
@@ -275,7 +275,7 @@ public final class PostUtil {
         },failure->{if(failure!=null)LOG.log(Level.FINE,"Mail recipient notification expired",failure);});
     }
 
-    private static boolean current(L1PcInstance pc,CUserSocket client,int stamp) {
+    private static boolean current(User pc,CUserSocket client,int stamp) {
         return client!=null && client.ownsReadyGameSession() && pc.getNetConnection()==client
                 && client.getActiveChar()==pc && pc.getSessionStamp()==stamp;
     }
@@ -283,7 +283,7 @@ public final class PostUtil {
     /** Owner-qualified idempotent metadata operations, on an existing DB worker.
      * This does not change game state; only prepared packets cross back to SEND.
      */
-    private static void submitMailSql(L1PcInstance pc,CTransaction.Mutation action,
+    private static void submitMailSql(User pc,CTransaction.Mutation action,
             Runnable afterCommit) {
         final CUserSocket session=pc.getNetConnection();
         final int stamp=pc.getSessionStamp();
@@ -309,7 +309,7 @@ public final class PostUtil {
         }
     }
 
-    public static void Delete(L1PcInstance pc,int type,int count,int singleId,Object object) {
+    public static void Delete(User pc,int type,int count,int singleId,Object object) {
         if (count<=0 || count>=1000) return;
         final int[] ids;
         if (count==1) ids=new int[]{singleId};
@@ -331,7 +331,7 @@ public final class PostUtil {
         },()->{for(int i=0;i<ids.length;i++)SC_LetterList.sendState(pc,type,ids[i],deleted[i]);});
     }
 
-    public static void Read(L1PcInstance pc,int type,int id) {
+    public static void Read(User pc,int type,int id) {
         if(id<=0) return;
         final int receiver=pc.getId();
         final String[] body = new String[1];
@@ -359,7 +359,7 @@ public final class PostUtil {
         });
     }
 
-    public static void Save(L1PcInstance pc,int id) {
+    public static void Save(User pc,int id) {
         if(id<=0) return;
         final int receiver=pc.getId();
         final boolean[] kept={false};
@@ -458,7 +458,7 @@ public final class PostUtil {
     private static boolean isPersistentlyBlocked(PreparedStatement ps, int recipient, int senderId,
             String sender) throws SQLException {
         ps.setInt(1, recipient);
-        ps.setInt(2, L1ExcludingList.LETTER);
+        ps.setInt(2, CExcludingList.LETTER);
         ps.setInt(3, senderId);
         try (ResultSet rows = ps.executeQuery()) {
             while (rows.next()) {
@@ -487,7 +487,7 @@ public final class PostUtil {
         CTransaction.requireTransactionalTables(con, "letter", "characters");
     }
 
-    private static void enqueue(CPost letter, L1PcInstance owner, Runnable afterCommit) {
+    private static void enqueue(CPost letter, User owner, Runnable afterCommit) {
         final String receipt=GameRandom.receiptId();
         final int mailboxKey=mailboxOrderKey(letter.receiverId());
         final CUserSocket session=owner==null ? null : owner.getNetConnection();
@@ -514,12 +514,12 @@ public final class PostUtil {
     }
 
     public static void SendSystemPost(int code, Timestamp date, String sender, String receiver,
-            int type, String subject, String content, L1PcInstance owner, Runnable afterCommit) {
+            int type, String subject, String content, User owner, Runnable afterCommit) {
         SendSystemPost(code, date, sender, receiver, resolveRecipientId(receiver), type, subject, content, owner, afterCommit);
     }
 
     public static void SendSystemPost(int code, Timestamp date, String sender, String receiver, int receiverId,
-            int type, String subject, String content, L1PcInstance owner, Runnable afterCommit) {
+            int type, String subject, String content, User owner, Runnable afterCommit) {
         enqueue(new CPost(IdFactory.getInstance().nextId(), code, date.getTime(), sender, receiver,
                 receiverId, type, subject, content), owner, afterCommit);
     }

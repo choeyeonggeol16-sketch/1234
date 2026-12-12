@@ -2,8 +2,8 @@ package l1j.server.server.model.item.function;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CS_ItemUse;
 import l1j.server.server.utils.SupplementalItemIds;
@@ -13,7 +13,7 @@ final class ItemActionService {
     private static final Logger LOG=Logger.getLogger(CS_ItemUse.class.getName());
     private ItemActionService() {}
 
-    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance item,
+    static void use(CUserSocket client, User pc, CItem item,
             int itemObjectId, int targetId, int x, int y, String name, int skillId) {
         final int itemId=item.getItem().getItemId();
         // Existing inventories may still contain these retired items.

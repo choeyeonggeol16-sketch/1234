@@ -11,7 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.ItemScript;
 
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
@@ -60,53 +60,53 @@ public final class CookingRegistry {
 
     private enum Option {
         HIT(UPD_STATUS) {
-            @Override void apply(L1PcInstance pc, int v) { pc.addHitup(v); }
+            @Override void apply(User pc, int v) { pc.addHitup(v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeShortHIT(v); }
         },
         DMG(UPD_STATUS) {
-            @Override void apply(L1PcInstance pc, int v) { pc.addDmgup(v); }
+            @Override void apply(User pc, int v) { pc.addDmgup(v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeShortDMG(v); }
         },
         BOW_HIT_RATE(UPD_STATUS) {
-            @Override void apply(L1PcInstance pc, int v) { pc.AddPHitBonus(true, v); }
+            @Override void apply(User pc, int v) { pc.AddPHitBonus(true, v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeLongHIT(v); }
         },
         BOW_HIT(UPD_STATUS) {
-            @Override void apply(L1PcInstance pc, int v) { pc.addBowHitup(v); }
+            @Override void apply(User pc, int v) { pc.addBowHitup(v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeLongHIT(v); }
         },
         BOW_DMG(UPD_STATUS) {
-            @Override void apply(L1PcInstance pc, int v) { pc.addBowDmgup(v); }
+            @Override void apply(User pc, int v) { pc.addBowDmgup(v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeLongDMG(v); }
         },
         HPR(UPD_STATUS) {
-            @Override void apply(L1PcInstance pc, int v) { pc.addHpr(v); }
+            @Override void apply(User pc, int v) { pc.addHpr(v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeAddHPPrecovery(v); }
         },
         MPR(UPD_STATUS) {
-            @Override void apply(L1PcInstance pc, int v) { pc.addMpr(v); }
+            @Override void apply(User pc, int v) { pc.addMpr(v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeAddMPPrecovery(v); }
         },
         MAX_HP(UPD_HP | UPD_STATUS) {
-            @Override void apply(L1PcInstance pc, int v) { pc.addMaxHp(v); }
+            @Override void apply(User pc, int v) { pc.addMaxHp(v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeAddMaxHP(v); }
         },
         MAX_MP(UPD_MP | UPD_STATUS) {
-            @Override void apply(L1PcInstance pc, int v) { pc.addMaxMp(v); }
+            @Override void apply(User pc, int v) { pc.addMaxMp(v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeMaxMP(v); }
         },
         AC(UPD_STATUS | UPD_STATUS2) {
-            @Override void apply(L1PcInstance pc, int v) { pc.addAc(v); }
+            @Override void apply(User pc, int v) { pc.addAc(v); }
             @Override void writePresent(ItemPresentOutStream os, int v) {
                 if (v != 0) os.writeAddAc(v < 0 ? -v : v);
             }
         },
         MR(UPD_SPMR) {
-            @Override void apply(L1PcInstance pc, int v) { pc.AddMDefend(v); }
+            @Override void apply(User pc, int v) { pc.AddMDefend(v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeAddMR(v); }
         },
         ATTR_RESIS(UPD_ATTR) {
-            @Override void apply(L1PcInstance pc, int v) { pc.AddAllNaturalResistance(v); }
+            @Override void apply(User pc, int v) { pc.AddAllNaturalResistance(v); }
             @Override void writePresent(ItemPresentOutStream os, int v) {
                 os.writeRegistFire(v);
                 os.writeRegistWater(v);
@@ -115,23 +115,23 @@ public final class CookingRegistry {
             }
         },
         SP(UPD_SPMR) {
-            @Override void apply(L1PcInstance pc, int v) { pc.AddStatSp(v); }
+            @Override void apply(User pc, int v) { pc.AddStatSp(v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeAddSP(v); }
         },
         DMG_RED(UPD_STATUS) {
-            @Override void apply(L1PcInstance pc, int v) { pc.addDamageReductionByArmor(v); }
+            @Override void apply(User pc, int v) { pc.addDamageReductionByArmor(v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeDMGdown(v); }
         },
         PVP_DMG_RED(UPD_STATUS) {
-            @Override void apply(L1PcInstance pc, int v) { pc.AddPvpDamageReduction(v); }
+            @Override void apply(User pc, int v) { pc.AddPvpDamageReduction(v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writePVPAddDMGdown(v); }
         },
         ALL_PIERCE(UPD_SPECIAL) {
-            @Override void apply(L1PcInstance pc, int v) { pc.AddSpecialPierce(eKind.ALL, v); }
+            @Override void apply(User pc, int v) { pc.AddSpecialPierce(eKind.ALL, v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeaAll_pierce(v); }
         },
         ALL_RESIS(UPD_SPECIAL) {
-            @Override void apply(L1PcInstance pc, int v) { pc.AddSpecialResistance(eKind.ALL, v); }
+            @Override void apply(User pc, int v) { pc.AddSpecialResistance(eKind.ALL, v); }
             @Override void writePresent(ItemPresentOutStream os, int v) { os.writeaAll_resis(v); }
         };
 
@@ -141,7 +141,7 @@ public final class CookingRegistry {
             this.updateMask = updateMask;
         }
 
-        abstract void apply(L1PcInstance pc, int v);
+        abstract void apply(User pc, int v);
         abstract void writePresent(ItemPresentOutStream os, int v);
     }
 
@@ -421,7 +421,7 @@ public final class CookingRegistry {
     // ---------------------------------------------------------------------
 
     private static final Object ACTIVE_LOCK = new Object();
-    private static final WeakHashMap<L1PcInstance, ActiveState> ACTIVE = new WeakHashMap<>();
+    private static final WeakHashMap<User, ActiveState> ACTIVE = new WeakHashMap<>();
 
     private static final class ActiveState {
         int cookingSkillId;
@@ -481,7 +481,7 @@ public final class CookingRegistry {
      * 동일 스킬은 재적용하지 않고 true를 반환한다.
      * 같은 그룹에 다른 Registry 스킬이 이미 적용된 상태라면 false.
      */
-    public static boolean ensureStarted(L1PcInstance pc, int skillId) {
+    public static boolean ensureStarted(User pc, int skillId) {
         if (pc == null) return false;
 
         Def def = BY_SKILL_ID.get(skillId);
@@ -531,7 +531,7 @@ public final class CookingRegistry {
     /**
      * 같은 스킬에 대한 중복 종료 호출은 무시한다.
      */
-    public static boolean end(L1PcInstance pc, int skillId) {
+    public static boolean end(User pc, int skillId) {
         if (pc == null) return false;
 
         Def def = BY_SKILL_ID.get(skillId);
@@ -573,12 +573,12 @@ public final class CookingRegistry {
         return true;
     }
 
-    public static int currentSkill(L1PcInstance pc, Group group) {
+    public static int currentSkill(User pc, Group group) {
         if (pc == null || group == null || group == Group.NONE) return 0;
         return group == Group.DESSERT ? pc.getDessertId() : pc.getCookingId();
     }
 
-    public static boolean restoreLogin(L1PcInstance pc, int skillId, int remainSec) {
+    public static boolean restoreLogin(User pc, int skillId, int remainSec) {
         if (pc == null || remainSec <= 0) return false;
 
         Def def = BY_SKILL_ID.get(skillId);
@@ -591,19 +591,19 @@ public final class CookingRegistry {
     }
 
     /** 명시적 로그아웃/캐릭터 폐기 시 호출 가능. WeakHashMap이라 필수는 아님. */
-    public static void clearRuntimeState(L1PcInstance pc) {
+    public static void clearRuntimeState(User pc) {
         if (pc == null) return;
         synchronized (ACTIVE_LOCK) {
             ACTIVE.remove(pc);
         }
     }
 
-    private static void syncGroupId(L1PcInstance pc, Group group, int skillId) {
+    private static void syncGroupId(User pc, Group group, int skillId) {
         if (group == Group.DESSERT) pc.setDessertId(skillId);
         else if (group == Group.COOKING) pc.setCookingId(skillId);
     }
 
-    private static void clearGroupIdIfMatches(L1PcInstance pc, Group group, int skillId) {
+    private static void clearGroupIdIfMatches(User pc, Group group, int skillId) {
         if (group == Group.DESSERT) {
             if (pc.getDessertId() == skillId) pc.setDessertId(0);
         } else if (group == Group.COOKING) {
@@ -611,7 +611,7 @@ public final class CookingRegistry {
         }
     }
 
-    private static void clearActiveMarker(L1PcInstance pc, Group group, int skillId) {
+    private static void clearActiveMarker(User pc, Group group, int skillId) {
         synchronized (ACTIVE_LOCK) {
             ActiveState s = ACTIVE.get(pc);
             if (s == null) return;
@@ -624,7 +624,7 @@ public final class CookingRegistry {
         }
     }
 
-    private static void restoreActiveMarker(L1PcInstance pc, Group group, int skillId) {
+    private static void restoreActiveMarker(User pc, Group group, int skillId) {
         synchronized (ACTIVE_LOCK) {
             ActiveState s = ACTIVE.get(pc);
             if (s == null) {
@@ -639,7 +639,7 @@ public final class CookingRegistry {
         }
     }
 
-    private static void applyTransactional(L1PcInstance pc, Profile profile, int sign) {
+    private static void applyTransactional(User pc, Profile profile, int sign) {
         int applied = 0;
 
         try {
@@ -656,7 +656,7 @@ public final class CookingRegistry {
         }
     }
 
-    private static void rollback(L1PcInstance pc, Effect[] effects, int lastApplied, int sign) {
+    private static void rollback(User pc, Effect[] effects, int lastApplied, int sign) {
         for (int i = lastApplied; i >= 0; i--) {
             Effect e = effects[i];
             try {
@@ -673,7 +673,7 @@ public final class CookingRegistry {
     // Registry stat mutations have already succeeded by this point. A broken
     // client packet or party refresh cannot undo those in-memory effects.
     // Each notification is independent so later status updates are attempted.
-    private static void sendUpdates(L1PcInstance pc, int mask) {
+    private static void sendUpdates(User pc, int mask) {
         if ((mask & UPD_HP) != 0) {
             try {
                 SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());

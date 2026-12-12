@@ -1,7 +1,7 @@
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CNPC;
 
 public final class dFollow {
     private dFollow() {
@@ -12,8 +12,8 @@ public final class dFollow {
      *         noTarget() contract); false when following/standing normally.
      */
     public static boolean follow(
-            final L1NpcInstance follower,
-            final L1Character master) {
+            final CNPC follower,
+            final CCreature master) {
 
         if (follower == null) {
             return true;
@@ -33,18 +33,18 @@ public final class dFollow {
         // retire the cached goal so old positions cannot survive a teleport,
         // map switch, target replacement, or combat-to-follow transition.
         if (follower.getTileLineDistance(master)
-                <= CMoveAction.FOLLOW_RADIUS) {
+                <= CNpcMoveAction.FOLLOW_RADIUS) {
             clear(follower);
             return false;
         }
 
-        return CMoveAction.followPosition(follower, master);
+        return CNpcMoveAction.followPosition(follower, master);
     }
 
-    public static void clear(final L1NpcInstance follower) {
+    public static void clear(final CNPC follower) {
         if (follower == null) return;
         final boolean hadFollowGoal =
-                CMoveAction.clearGoalAndReport(follower);
+                CNpcMoveAction.clearGoalAndReport(follower);
         SetMoving.clearProgress(follower);
         // close-range noTarget() runs repeatedly on every follower.
         // Once the previous route is retired, do not invalidate A* state

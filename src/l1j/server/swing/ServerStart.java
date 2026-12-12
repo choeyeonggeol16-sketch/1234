@@ -4,18 +4,18 @@ import java.awt.Color;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import l1j.server.Server;
-import l1j.server.server.model.Instance.L1ManagerInstance;
+import l1j.server.server.model.Instance.CManager;
 
 public class ServerStart extends JFrame { 
 
 	private static final long serialVersionUID = 1L;
 	
-	private static L1ManagerInstance _mngr;
+	private static CManager _mngr;
 	
 	public ServerStart() {
 		
 		if (_mngr == null) {
-			_mngr = L1ManagerInstance.getInstance();
+			_mngr = CManager.getInstance();
 		}
 		
 		chocco.first.setText("\uB85C\uB529 \uC911");

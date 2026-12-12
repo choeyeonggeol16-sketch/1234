@@ -4,23 +4,23 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import static l1j.server.server.model.character.skill.L1SkillId.SHAPE_CHANGE;
+import static l1j.server.server.model.character.skill.CSkillId.SHAPE_CHANGE;
 
 import java.util.Random;
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.CItemId;
 
 import l1j.server.server.model.rank.loader.RankUserLoader;
 
 
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 
 
 
@@ -61,7 +61,7 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 final class PolymorphPotionEffects {
     private PolymorphPotionEffects() {}
 
-    public static void usePolyPotion(L1PcInstance pc, int itemId) {
+    public static void usePolyPotion(User pc, int itemId) {
         if (pc.getLevel() >= 83) {
             pc.sendPackets("해당 아이템은 82 레벨까지만 사용 가능합니다.");
             return;
@@ -69,7 +69,7 @@ final class PolymorphPotionEffects {
         pc.Transform(selectSprite(pc, itemId), 1800, TransformType.ITEM_MAGIC, false);
     }
 
-    static int selectSprite(L1PcInstance pc, int itemId) {
+    static int selectSprite(User pc, int itemId) {
         int polyId = 0;
 		if (itemId == 41143) {
 			polyId = 6086;

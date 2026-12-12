@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 /**
@@ -33,11 +33,11 @@ public final class CS_CRAFT_ID_LIST_REQ {
         }
 
         // ── 실행 ──
-        L1PcInstance pc = null;
+        User pc = null;
         try {
             pc = client.getActiveChar();
             if (!CraftRequestAccess.active(client, pc)) return;
-            L1NpcInstance npc = CraftRequestAccess.findNpc(npcId);
+            CNPC npc = CraftRequestAccess.findNpc(npcId);
             if (npc == null || npc.getNpcTemplate() == null) {
                 sendError(pc, RP_ERROR_INVALID_NPC_ID);
                 return;
@@ -60,7 +60,7 @@ public final class CS_CRAFT_ID_LIST_REQ {
     }
 
     /** 에러 응답 — eResult만 세팅 */
-    private static void sendError(L1PcInstance pc, int resultCode) {
+    private static void sendError(User pc, int resultCode) {
         final ProtoWriter w = Proto.begin(pc, ProtoMsg.SC_CRAFT_ID_LIST_ACK,
                 8 + ProtoWriter.varintLenOf(resultCode));
         if (w == null) return;

@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 import l1j.server.server.model.item.CDefinitionScript;
-import l1j.server.server.templates.L1ShopItem;
+import l1j.server.server.templates.CShopItem;
 
 /** One index per ShopTable generation. A catalog owns both its revision and its live stock. */
 final class BuySellListCache {
@@ -18,8 +18,8 @@ final class BuySellListCache {
         BuySellListCache cache = new BuySellListCache();
         rows.orderByInt(false, "npc_id", "order_id");
         int npcId = -1;
-        List<L1ShopItem> sales = new ArrayList<>();
-        List<L1ShopItem> purchases = new ArrayList<>();
+        List<CShopItem> sales = new ArrayList<>();
+        List<CShopItem> purchases = new ArrayList<>();
         while (rows.next()) {
             int next = rows.getInt("npc_id");
             if (npcId != next) {
@@ -39,14 +39,14 @@ final class BuySellListCache {
 
     void reload(int npcId, CDefinitionScript.Rows rows) throws SQLException {
         rows.orderByInt(false, "order_id");
-        List<L1ShopItem> sales = new ArrayList<>();
-        List<L1ShopItem> purchases = new ArrayList<>();
+        List<CShopItem> sales = new ArrayList<>();
+        List<CShopItem> purchases = new ArrayList<>();
         while (rows.next()) if (rows.getInt("npc_id") == npcId) readOffer(rows, sales, purchases);
         if (sales.isEmpty() && purchases.isEmpty()) remove(npcId);
         else register(npcId, new CBuySell(npcId, sales, purchases));
     }
 
-    private static void readOffer(CDefinitionScript.Rows rows, List<L1ShopItem> sales, List<L1ShopItem> purchases)
+    private static void readOffer(CDefinitionScript.Rows rows, List<CShopItem> sales, List<CShopItem> purchases)
             throws SQLException {
         int itemId = rows.getInt("item_id");
         int selling = rows.getInt("selling_price");
@@ -54,8 +54,8 @@ final class BuySellListCache {
         int packCount = Math.max(1, rows.getInt("pack_count"));
         int enchant = rows.getInt("enchant");
         boolean limited = rows.getBoolean("time_limit");
-        if (selling >= 0) sales.add(new L1ShopItem(itemId, selling, packCount, enchant, limited));
-        if (purchasing >= 0) purchases.add(new L1ShopItem(itemId, purchasing, packCount, enchant, limited));
+        if (selling >= 0) sales.add(new CShopItem(itemId, selling, packCount, enchant, limited));
+        if (purchasing >= 0) purchases.add(new CShopItem(itemId, purchasing, packCount, enchant, limited));
     }
 
     CBuySell getList(int npcId) { return byNpc.get(npcId); }

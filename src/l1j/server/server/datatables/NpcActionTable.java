@@ -32,9 +32,9 @@ import org.w3c.dom.Element;
 import org.xml.sax.SAXException;
 
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.npc.action.L1NpcAction;
-import l1j.server.server.model.npc.action.L1NpcXmlParser;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.npc.action.CNpcAction;
+import l1j.server.server.model.npc.action.CNpcXmlParser;
 import l1j.server.server.model.npc.action.NpcActionIndex;
 import l1j.server.server.utils.FileUtil;
 
@@ -45,24 +45,24 @@ public class NpcActionTable {
 	private final NpcActionIndex _talkActions;
 
 	private static void loadDirectoryActions(DocumentBuilder builder, File dir,
-			List<L1NpcAction> actions, List<L1NpcAction> talkActions) throws SAXException, IOException {
+			List<CNpcAction> actions, List<CNpcAction> talkActions) throws SAXException, IOException {
 		File[] files = dir.listFiles(file -> file.isFile() && FileUtil.getExtension(file).equalsIgnoreCase("xml"));
 		if (files == null) throw new IOException("Cannot list NPC actions in " + dir);
 		for (File file : files) {
 			Element root = builder.parse(file).getDocumentElement();
 			String nodeName = root.getNodeName();
 			if ("NpcActionList".equalsIgnoreCase(nodeName)) {
-				actions.addAll(L1NpcXmlParser.listActions(root));
+				actions.addAll(CNpcXmlParser.listActions(root));
 			} else if ("NpcTalkActionList".equalsIgnoreCase(nodeName)) {
-				talkActions.addAll(L1NpcXmlParser.listActions(root));
+				talkActions.addAll(CNpcXmlParser.listActions(root));
 			}
 		}
 	}
 
 	private NpcActionTable() throws Exception {
 		DocumentBuilder builder = DocumentBuilderFactory.newInstance().newDocumentBuilder();
-		List<L1NpcAction> actions = new ArrayList<>();
-		List<L1NpcAction> talkActions = new ArrayList<>();
+		List<CNpcAction> actions = new ArrayList<>();
+		List<CNpcAction> talkActions = new ArrayList<>();
 		File root = new File("./data/xml/NpcActions/");
 		File usersDir = new File(root, "users");
 		if (usersDir.exists()) {
@@ -86,11 +86,11 @@ public class NpcActionTable {
 		return _instance;
 	}
 
-	public L1NpcAction get(String actionName, L1PcInstance pc, CWorldObject obj) {
+	public CNpcAction get(String actionName, User pc, CWorldObject obj) {
 		return _actions.firstAccepted(actionName, pc, obj);
 	}
 
-	public L1NpcAction get(L1PcInstance pc, CWorldObject obj) {
+	public CNpcAction get(User pc, CWorldObject obj) {
 		return _talkActions.firstAccepted("", pc, obj);
 	}
 }

@@ -1,24 +1,24 @@
 package l1j.server.server.model.character.skill.core;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.npc.CIceMan;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 import l1j.server.server.utils.CPCParamDB;
 
 public enum SkillConsumeService {
 	INSTANCE;
 
 	/** HP/MP 소비 가능 체크 + su 내부 _mpConsume/_hpConsume 세팅 */
-	public boolean checkHpMpConsume(L1SkillUse su) {
+	public boolean checkHpMpConsume(CSkillUse su) {
 		if (su == null) return false;
 
-		final L1Skills skill = su.exSkill();
+		final CSkillData skill = su.exSkill();
 		if (skill == null) return false;
 
 		int mpConsume = skill.getMpConsume();
@@ -28,15 +28,15 @@ public enum SkillConsumeService {
 		int currentHp;
 
 		// ===== NPC =====
-		if (su.hdUser() instanceof L1NpcInstance) {
-			final L1NpcInstance npc = su.tfNpc();
+		if (su.hdUser() instanceof CNPC) {
+			final CNPC npc = su.tfNpc();
 			if (npc == null) return false;
 
 			currentMp = npc.getCurrentMp();
 			currentHp = npc.getCurrentHp();
 
 			// Ice Man can still cast Cone of Cold after spending MP on Ice Lance.
-			if (su.hdSkillId() == L1SkillId.CONE_OF_COLD_mob && npc.getNpcTemplate() != null
+			if (su.hdSkillId() == CSkillId.CONE_OF_COLD_mob && npc.getNpcTemplate() != null
 					&& CIceMan.supports(npc.getNpcId())) {
 				mpConsume = 0;
 			}
@@ -46,7 +46,7 @@ public enum SkillConsumeService {
 
 		} else {
 			// ===== PC =====
-			final L1PcInstance pc = su.hdPlayer();
+			final User pc = su.hdPlayer();
 			if (pc == null) return false;
 
 			currentMp = pc.getCurrentMp();
@@ -59,7 +59,7 @@ public enum SkillConsumeService {
 			}
 
 			// 패시브 예외
-			if (su.hdSkillId() == L1SkillId.ARMOR_BRAKE && pc.isPassive(PassiveID.ARMOR_BREAK_DESTINY.toInt())) {
+			if (su.hdSkillId() == CSkillId.ARMOR_BRAKE && pc.isPassive(PassiveID.ARMOR_BREAK_DESTINY.toInt())) {
 				mpConsume = 20;
 				hpConsume = 35;
 			}
@@ -67,20 +67,20 @@ public enum SkillConsumeService {
 			// 장비 반감
 			final CUserInventory inv = pc.getInventory();
 			if (inv != null) {
-				if ((su.hdSkillId() == L1SkillId.PHYSICAL_ENCHANT_DEX || su.hdSkillId() == L1SkillId.HASTE) && inv.IsEquippedByClassIDCached(20013)) {
+				if ((su.hdSkillId() == CSkillId.PHYSICAL_ENCHANT_DEX || su.hdSkillId() == CSkillId.HASTE) && inv.IsEquippedByClassIDCached(20013)) {
 					mpConsume >>= 1;
 				}
-				if ((su.hdSkillId() == L1SkillId.HEAL || su.hdSkillId() == L1SkillId.EXTRA_HEAL) && inv.IsEquippedByClassIDCached(20014)) {
+				if ((su.hdSkillId() == CSkillId.HEAL || su.hdSkillId() == CSkillId.EXTRA_HEAL) && inv.IsEquippedByClassIDCached(20014)) {
 					mpConsume >>= 1;
 				}
-				if ((su.hdSkillId() == L1SkillId.ENCHANT_WEAPON || su.hdSkillId() == L1SkillId.DETECTION
-						|| su.hdSkillId() == L1SkillId.PHYSICAL_ENCHANT_STR) && inv.IsEquippedByClassIDCached(20015)) {
+				if ((su.hdSkillId() == CSkillId.ENCHANT_WEAPON || su.hdSkillId() == CSkillId.DETECTION
+						|| su.hdSkillId() == CSkillId.PHYSICAL_ENCHANT_STR) && inv.IsEquippedByClassIDCached(20015)) {
 					mpConsume >>= 1;
 				}
-				if (su.hdSkillId() == L1SkillId.HASTE && inv.IsEquippedByClassIDCached(20008)) {
+				if (su.hdSkillId() == CSkillId.HASTE && inv.IsEquippedByClassIDCached(20008)) {
 					mpConsume >>= 1;
 				}
-				if (su.hdSkillId() == L1SkillId.GREATER_HASTE && inv.IsEquippedByClassIDCached(20023)) {
+				if (su.hdSkillId() == CSkillId.GREATER_HASTE && inv.IsEquippedByClassIDCached(20023)) {
 					mpConsume >>= 1;
 				}
 			}
@@ -94,14 +94,14 @@ public enum SkillConsumeService {
 		}
 
 		if (currentHp < su.exGetHpConsume() + 1) {
-			if (su.hdUser() instanceof L1PcInstance && su.hdPlayer() != null) {
+			if (su.hdUser() instanceof User && su.hdPlayer() != null) {
 				SC_ServerMessage.send(su.hdPlayer(), 279);
 			}
 			return false;
 		}
 
 		if (currentMp < su.exGetMpConsume()) {
-			if (su.hdUser() instanceof L1PcInstance && su.hdPlayer() != null) {
+			if (su.hdUser() instanceof User && su.hdPlayer() != null) {
 				SC_ServerMessage.send(su.hdPlayer(), 278);
 			}
 			return false;
@@ -111,13 +111,13 @@ public enum SkillConsumeService {
 	}
 
 	/** 아이템 소비 가능 체크 */
-	public boolean checkItemConsume(L1SkillUse su) {
+	public boolean checkItemConsume(CSkillUse su) {
 		if (su == null) return false;
 
-		final L1PcInstance pc = su.hdPlayer();
+		final User pc = su.hdPlayer();
 		if (pc == null) return false;
 
-		final L1Skills skill = su.exSkill();
+		final CSkillData skill = su.exSkill();
 		if (skill == null) return false;
 
 		final int itemConsume = skill.getItemConsumeId();
@@ -135,15 +135,15 @@ public enum SkillConsumeService {
 	}
 
 	/** 실제 차감(재검사 X) */
-	public void commitConsume(L1SkillUse su) {
+	public void commitConsume(CSkillUse su) {
 		if (su == null) return;
 
-		final L1Skills skill = su.exSkill();
+		final CSkillData skill = su.exSkill();
 		if (skill == null) return;
 
 		// ===== NPC =====
-		if (su.hdUser() instanceof L1NpcInstance) {
-			final L1NpcInstance npc = su.tfNpc();
+		if (su.hdUser() instanceof CNPC) {
+			final CNPC npc = su.tfNpc();
 			if (npc == null) return;
 
 			npc.applyNpcHpDelta(-su.exGetHpConsume());
@@ -152,7 +152,7 @@ public enum SkillConsumeService {
 		}
 
 		// ===== PC =====
-		final L1PcInstance pc = su.hdPlayer();
+		final User pc = su.hdPlayer();
 		if (pc == null) return;
 
 		pc.setCurrentHp(pc.getCurrentHp() - su.exGetHpConsume());
@@ -178,7 +178,7 @@ public enum SkillConsumeService {
 		inv.DeleteItemInInventory(actualItemId, itemConsumeCount);
 	}
 
-	private int getActualConsumeItemId(L1PcInstance pc, CUserInventory inv, int originalItemId, int count) {
+	private int getActualConsumeItemId(User pc, CUserInventory inv, int originalItemId, int count) {
 		// 82레벨 이상은 대체 아이템 혜택을 받지 못함
 		if (pc.getLevel() >= 82) {
 			return originalItemId;

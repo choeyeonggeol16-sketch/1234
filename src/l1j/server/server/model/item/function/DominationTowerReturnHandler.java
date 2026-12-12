@@ -4,9 +4,9 @@ import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 
 import l1j.server.server.model.CSetting;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -25,7 +25,7 @@ public class DominationTowerReturnHandler {
      * 귀환 주문서 실행 메인 메서드
      * @return 귀환 성공 여부
      */
-    public boolean handleReturn(L1PcInstance pc, L1ItemInstance item) {
+    public boolean handleReturn(User pc, CItem item) {
         if (pc == null || item == null) return false;
 
         // 텔포 금지 스킬 체크
@@ -76,8 +76,8 @@ public class DominationTowerReturnHandler {
     /**
      * 텔레포트 차단 스킬 상태 확인
      */
-    private boolean isTeleportBlocked(L1PcInstance pc) {
-        return pc.hasSkillEffect(L1SkillId.쉐도우제약) || 
-               pc.hasSkillEffect(L1SkillId.버닝샷);
+    private boolean isTeleportBlocked(User pc) {
+        return pc.hasSkillEffect(CSkillId.쉐도우제약) ||
+               pc.hasSkillEffect(CSkillId.버닝샷);
     }
 }

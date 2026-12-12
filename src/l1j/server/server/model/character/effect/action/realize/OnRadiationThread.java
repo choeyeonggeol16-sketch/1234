@@ -1,13 +1,13 @@
 package l1j.server.server.model.character.effect.action.realize;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.character.effect.action.EffectModel;
 
 public final class OnRadiationThread extends OnEffectThread {
     private int x;
     private int y;
     private int range;
-    public OnRadiationThread(EffectModel model, L1NpcInstance owner) { super(model, owner); }
+    public OnRadiationThread(EffectModel model, CNPC owner) { super(model, owner); }
 
     @Override protected void initializePattern() {
         x = owner.getX();

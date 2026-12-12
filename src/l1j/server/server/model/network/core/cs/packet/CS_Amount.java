@@ -2,27 +2,27 @@ package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.world.residence.HouseTable;
 import l1j.server.server.datatables.NpcActionTable;
-import l1j.server.server.model.Instance.L1AuctionBoardInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.world.residence.L1AuctionTransaction;
+import l1j.server.server.model.Instance.CAuctionBoard;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.world.residence.CAuctionTransaction;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.npc.action.L1NpcAction;
+import l1j.server.server.model.npc.action.CNpcAction;
 import l1j.server.server.model.world.instance.inn.loader.InnHelperLoader;
-import l1j.server.server.model.world.residence.L1House;
+import l1j.server.server.model.world.residence.CHouse;
 
 public final class CS_Amount {
     private CS_Amount() {}
 
     public static void handle(CUserSocket client, int objectId, int amount, String actionName) {
         if (client == null || actionName == null || amount <= 0 || amount > CInventory.MAX_AMOUNT) return;
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
         if (!HtmlCmdHandler.canInteractWithNpc(client, pc)) return;
         final CWorldObject object = CWorld.getInstance().findObject(objectId);
-        if (!(object instanceof L1NpcInstance npc) || !HtmlCmdHandler.isNpcTargetInRange(pc, npc)) return;
+        if (!(object instanceof CNPC npc) || !HtmlCmdHandler.isNpcTargetInRange(pc, npc)) return;
         HtmlCmdHandler.trackDialogue(client, npc, false);
 
         if (InnHelperLoader.getInstance().onResult(npc, pc, actionName, amount)) return;
@@ -47,20 +47,20 @@ public final class CS_Amount {
             catch (NumberFormatException invalid) { return; }
             if (houseId <= 0) return;
             if (bid) {
-                if (npc instanceof L1AuctionBoardInstance) {
+                if (npc instanceof CAuctionBoard) {
                     long round = client.takeAuctionOffer(pc, objectId, houseId);
-                    if (round > 0) L1AuctionTransaction.bid(pc, houseId, amount, round);
+                    if (round > 0) CAuctionTransaction.bid(pc, houseId, amount, round);
                 }
             } else {
                 if (amount < 100000) return; // SC_SellHouse advertised minimum
-                L1House house = HouseTable.getInstance().getHouseTable(houseId);
+                CHouse house = HouseTable.getInstance().getHouseTable(houseId);
                 if (house != null && house.getKeeperId() == npc.getNpcId())
-                    L1AuctionTransaction.list(pc, house, amount);
+                    CAuctionTransaction.list(pc, house, amount);
             }
             return;
         }
 
-        final L1NpcAction npcAction = NpcActionTable.getInstance().get(actionName, pc, npc);
+        final CNpcAction npcAction = NpcActionTable.getInstance().get(actionName, pc, npc);
         if (npcAction != null) npcAction.dispatch(actionName, pc, npc, null, amount);
     }
 

@@ -6,9 +6,9 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -18,14 +18,14 @@ public final class ImmuneBladeSkillItems {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private ImmuneBladeSkillItems() {}
 
-	public static void UseImmuneBlade(L1PcInstance pc) {
+	public static void UseImmuneBlade(User pc) {
 
 		if (pc.getLevel() >= Config.이뮨투함블레이드레벨) {
 			if (!CCreatureSkillMod.CanUseItem(pc)) {
 				return;
 			}
-			//			if (pc.hasSkillEffect(L1SkillId.SHOCK_STUN) || pc.hasSkillEffect(L1SkillId.EMPIRE)
-			//					|| pc.hasSkillEffect(L1SkillId.EARTH_BIND) || pc.hasSkillEffect(L1SkillId.BONE_BREAK)) {
+			//			if (pc.hasSkillEffect(CSkillId.SHOCK_STUN) || pc.hasSkillEffect(CSkillId.EMPIRE)
+			//					|| pc.hasSkillEffect(CSkillId.EARTH_BIND) || pc.hasSkillEffect(CSkillId.BONE_BREAK)) {
 			//				return;
 			//			}
 
@@ -171,9 +171,9 @@ public final class ImmuneBladeSkillItems {
 					return;
 				}
 			}
-			if (pc.hasSkillEffect(L1SkillId.이뮨투함블레이드대기)) {
+			if (pc.hasSkillEffect(CSkillId.이뮨투함블레이드대기)) {
 				//
-				int n = pc.getSkillEffectTimeSec(L1SkillId.이뮨투함블레이드대기);
+				int n = pc.getSkillEffectTimeSec(CSkillId.이뮨투함블레이드대기);
 				SC_SystemMessage.send(pc, "\\fY이뮨 투 함 블레이드 : " + n + "초 후에 사용가능합니다.");
 				return;
 			}
@@ -198,18 +198,18 @@ public final class ImmuneBladeSkillItems {
 				pc.setCurrentHp(pc.getCurrentHp() - Config.이뮨투함블레이드전사피);
 			}
 
-			if (pc.hasSkillEffect(L1SkillId.이뮨투함블레이드)) {
-				pc.removeSkillEffect(L1SkillId.이뮨투함블레이드);
+			if (pc.hasSkillEffect(CSkillId.이뮨투함블레이드)) {
+				pc.removeSkillEffect(CSkillId.이뮨투함블레이드);
 			}
 			
-			L1SkillUse.cast(pc, L1SkillId.보조버프, pc.getId(), pc.getX(),
-					pc.getY(), null, 0, L1SkillUse.TYPE_SPELLSC);
+			CSkillUse.cast(pc, CSkillId.보조버프, pc.getId(), pc.getX(),
+					pc.getY(), null, 0, CSkillUse.TYPE_SPELLSC);
 			
 			SC_SkillSound.send(pc, pc.getId(), 16518);
 			SC_SkillSound.broadcast(pc, pc.getId(), 16518);
-			pc.setSkillEffect(L1SkillId.이뮨투함블레이드, Config.이뮨투함블레이드지속 * 1000);
-			pc.setSkillEffect(L1SkillId.이뮨투함블레이드대기, Config.이뮨투함블레이드대기 * 1000);
-			SC_InventoryIcon.icoNew(pc, L1SkillId.이뮨투함블레이드, 5125, Config.이뮨투함블레이드지속, true);
+			pc.setSkillEffect(CSkillId.이뮨투함블레이드, Config.이뮨투함블레이드지속 * 1000);
+			pc.setSkillEffect(CSkillId.이뮨투함블레이드대기, Config.이뮨투함블레이드대기 * 1000);
+			SC_InventoryIcon.icoNew(pc, CSkillId.이뮨투함블레이드, 5125, Config.이뮨투함블레이드지속, true);
 			pc.sendPackets("HP를 소모하며 이뮨 투 함 블레이드가 효과가 적용됩니다.");
 
 		} else {

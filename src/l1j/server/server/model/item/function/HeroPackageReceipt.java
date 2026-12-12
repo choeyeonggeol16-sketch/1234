@@ -2,7 +2,7 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import java.util.logging.Logger;
 import l1j.server.server.model.network.core.sc.packet.SC_ItemName;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -11,15 +11,15 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.logging.Level;
 import l1j.server.server.Account;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
 import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 /** Item-specific effect extracted without changing its original execution body. */
 final class HeroPackageReceipt {
@@ -27,7 +27,7 @@ final class HeroPackageReceipt {
 
     private HeroPackageReceipt() {}
 
-    static void useHeroPackageAtomic(L1PcInstance pc, L1ItemInstance input) {
+    static void useHeroPackageAtomic(User pc, CItem input) {
         if (pc == null || input == null || input.getItemId() != 753
                 || pc.getInventory().GetByServerID(input.getId()) != input) return;
         if (pc.getInventory().getSize() > 120) {
@@ -47,21 +47,21 @@ final class HeroPackageReceipt {
                 : pc.isElf() ? 835
                 : pc.isDarkelf() ? 837 : 0;
         if (gift == 0) return;
-        final L1Item definition = CObjectDB.LoadItem().getTemplate(gift);
+        final CItemConstInfo definition = CObjectDB.LoadItem().getTemplate(gift);
         if (definition == null) {
             SC_SystemMessage.send(pc, "영웅 패키지 보상을 찾을 수 없습니다.");
             return;
         }
         // createItem() publishes in CWorld; prepare a detached gift instead.
-        final L1ItemInstance reward = new L1ItemInstance(definition, 1);
+        final CItem reward = new CItem(definition, 1);
         reward.setId(l1j.server.server.IdFactory.getInstance().nextId());
         reward.setBless(1);
         reward.setIdentified(true);
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                User.CheckAndSetPendingUseETCItem(pc,
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                         l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(input, 1)) return;
-            final L1ItemInstance prepared = tx.grant(reward);
+            final CItem prepared = tx.grant(reward);
             if (prepared == null) {
                 SC_ServerMessage.send(pc, 82);
                 return;

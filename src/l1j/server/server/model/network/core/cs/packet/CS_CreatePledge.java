@@ -5,10 +5,10 @@ import l1j.server.Config;
 import l1j.server.server.BadNamesList;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -30,7 +30,7 @@ public final class CS_CreatePledge {
             return;
         }
 
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
 
         if (pc == null || pc.isGhost()) {
             return;
@@ -60,7 +60,7 @@ public final class CS_CreatePledge {
         /*
          * 생성 비용.
          */
-        if (!pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, 10000)) {
+        if (!pc.getInventory().HaveItemByClassId(CItemId.ADENA, 10000)) {
             SC_ServerMessage.send(pc, 337, "$4");
             return;
         }

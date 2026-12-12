@@ -7,16 +7,16 @@ import java.util.List;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.shop.ShopTable;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1TaxCalculator;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CTaxCalculator;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.shop.CBuySell;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.templates.L1ShopItem;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.templates.CShopItem;
 
 public final class SC_ShopSellList2 {
     private static final Charset MS949 = Charset.forName("MS949");
@@ -25,7 +25,7 @@ public final class SC_ShopSellList2 {
 
     private SC_ShopSellList2() {}
 
-    public static boolean send(L1PcInstance gm) {
+    public static boolean send(User gm) {
         if (gm == null) return false;
         final CUserSocket client = gm.getNetConnection();
         if (client == null || !client.isConnected()) return false;
@@ -33,29 +33,29 @@ public final class SC_ShopSellList2 {
         if (connection == null || !connection.isClientConnected()) return false;
 
         final CBuySell shop = ShopTable.getInstance().get(DEFAULT_NPC_ID);
-        final List<L1ShopItem> list = shop == null ? null : shop.getSellingItems();
+        final List<CShopItem> list = shop == null ? null : shop.getSellingItems();
         final int limit = list == null ? 0 : list.size();
-        final L1ShopItem[] offers = new L1ShopItem[limit];
+        final CShopItem[] offers = new CShopItem[limit];
         final int[] integers = new int[limit * 4];
         final String[] names = new String[limit];
         final byte[][] statuses = new byte[limit][];
-        final L1ItemInstance dummy = limit == 0 ? null : new L1ItemInstance();
+        final CItem dummy = limit == 0 ? null : new CItem();
         int count = 0;
         long wire = 11;
-        final L1TaxCalculator taxes = new L1TaxCalculator(shop == null ? 0 : shop.getNpcId());
+        final CTaxCalculator taxes = new CTaxCalculator(shop == null ? 0 : shop.getNpcId());
         for (int i = 0; i < limit; ++i) {
-            final L1ShopItem shopItem = list.get(i);
+            final CShopItem shopItem = list.get(i);
             if (!shop.canOffer(shopItem, gm)) continue;
             final int price = shop.checkoutPrice(shopItem, taxes);
             if (price < 0) continue;
-            final L1Item item = shopItem.getItem();
+            final CItemConstInfo item = shopItem.getItem();
             int gfxId;
             try { gfxId = item.getGfxId(); } catch (Exception ignored) { gfxId = 0; }
             final String itemName = shopItem.getPackCount() > 1
                     ? item.getName() + " (" + shopItem.getPackCount() + ")" : item.getName();
             final int useType = Math.max(0, item.getUseType());
             byte[] status = null;
-            final L1Item template = CObjectDB.GetItem(item.getItemId());
+            final CItemConstInfo template = CObjectDB.GetItem(item.getItemId());
             if (template != null) {
                 dummy.setItem(template);
                 dummy.setEnchantLevel(shopItem.getEnchant());

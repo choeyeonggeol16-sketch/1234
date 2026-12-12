@@ -4,10 +4,10 @@ import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.L1TownLocation;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.CTownLocation;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.rank.business.RankBusiness;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
@@ -17,11 +17,11 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 final class TargetedCraftingAndPurificationItems {
     private TargetedCraftingAndPurificationItems() {}
-    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId, L1ItemInstance l1iteminstance1) {
+    static void use(CUserSocket client, User pc, CItem itemInstance, int itemId, CItem otherItemInstance) {
         int[] loc = null;
         switch (itemId) {
 		case 60035:
-			RunePowerRemovalReceipt.useRunePowerRemover(pc, l1iteminstance, l1iteminstance1);
+			RunePowerRemovalReceipt.useRunePowerRemover(pc, itemInstance, otherItemInstance);
 			break;
 
 		case 40925:
@@ -29,7 +29,7 @@ final class TargetedCraftingAndPurificationItems {
 		case 40927:
 		case 40928:
 		case 40929:
-			TargetedPurificationReceipt.useTargetedPurification(pc, l1iteminstance, l1iteminstance1);
+			TargetedPurificationReceipt.useTargetedPurification(pc, itemInstance, otherItemInstance);
 			break;
 
         }

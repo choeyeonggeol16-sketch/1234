@@ -5,9 +5,9 @@ import java.util.ArrayList;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 import l1j.server.server.model.shop.dynamic.DynamicShopStorage;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
-public class CMerchant extends L1NpcInstance {
+public class CMerchant extends CNPC {
     private static final long serialVersionUID = 1L;
 
     private int _state;
@@ -15,12 +15,12 @@ public class CMerchant extends L1NpcInstance {
     private volatile ArrayList<DynamicShopItem> m_BuyingGoods;
     private String _shopName;
 
-    public CMerchant(L1Npc template) {
+    public CMerchant(CNPCClassConst template) {
         super(template);
     }
 
     @Override
-    public void onPerceive(L1PcInstance perceivedFrom) {
+    public void onPerceive(User perceivedFrom) {
         if (perceivedFrom == null) return;
         if (SC_WorldPutObject.get(perceivedFrom.getNetConnection(), this)) {
             perceivedFrom.addKnownObject(this);
@@ -28,7 +28,7 @@ public class CMerchant extends L1NpcInstance {
     }
 
     @Override
-    public void onTalkAction(L1PcInstance player) {
+    public void onTalkAction(User player) {
     }
 
     public int getState() {

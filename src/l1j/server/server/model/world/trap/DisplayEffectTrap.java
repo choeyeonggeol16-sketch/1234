@@ -3,7 +3,7 @@ package l1j.server.server.model.world.trap;
 import java.util.Collection;
 
 import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DisplayEffect;
 
 public class DisplayEffectTrap extends AbstractTrap{	
@@ -15,12 +15,12 @@ public class DisplayEffectTrap extends AbstractTrap{
 	}
 
 	@Override
-	public void do_trap(L1PcInstance pc) {
+	public void do_trap(User pc) {
 		SC_DisplayEffect.send(pc, get_asset_id());
 	}
 
 	@Override
-	public void do_traps(L1PcInstance[] pc_array) {
+	public void do_traps(User[] pc_array) {
 		int asset_id = get_asset_id();
         java.util.Objects.requireNonNull(pc_array);
 		
@@ -42,7 +42,7 @@ public class DisplayEffectTrap extends AbstractTrap{
 	}
 
 	@Override
-	public void do_traps(Collection<L1PcInstance> pc_collections) {
-		do_traps(pc_collections.toArray(new L1PcInstance[pc_collections.size()]));
+	public void do_traps(Collection<User> pc_collections) {
+		do_traps(pc_collections.toArray(new User[pc_collections.size()]));
 	}
 }

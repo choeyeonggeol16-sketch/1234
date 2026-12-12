@@ -1,24 +1,24 @@
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
 import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.world.effect.L1EffectSpawn;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.combat.attack.L1AttackHelper;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.combat.attack.CAttackHelper;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -33,7 +33,7 @@ final class ElvenStrikeItemEffect {
 
     private ElvenStrikeItemEffect() {}
 
-    public static boolean 엘븐스트라이크(L1PcInstance pc, int targetId, L1ItemInstance item) {
+    public static boolean 엘븐스트라이크(User pc, int targetId, CItem item) {
         // The acquired skill item is reusable; reject stale or mismatched input.
         if (pc == null || item == null || item.getItemId() != 70888
                 || pc.getInventory().GetByServerID(item.getId()) != item
@@ -45,9 +45,9 @@ final class ElvenStrikeItemEffect {
         int rnd = GameRandom.nextInt(100) + 1;
         if ((pc.getType() == 2 && pc.getLevel() >= 85) || pc.isGm()) {
             if (target != null) {
-                if (target instanceof L1PcInstance || target instanceof L1NpcInstance) {
-                    final L1Character member = (L1Character) target;
-                    final boolean againstNpc = target instanceof L1NpcInstance;
+                if (target instanceof User || target instanceof CNPC) {
+                    final CCreature member = (CCreature) target;
+                    final boolean againstNpc = target instanceof CNPC;
                     int diffLocX = Math.abs(pc.getX() - member.getX());
                     int diffLocY = Math.abs(pc.getY() - member.getY());
                     if (diffLocX > 7 || diffLocY > 7) {
@@ -66,8 +66,8 @@ final class ElvenStrikeItemEffect {
                         SC_SystemMessage.send(pc, "\\fY타겟과의 사이에 장애물로 인해 사용할 수 없습니다.");
                         return false;
                     }
-                    if (pc.hasSkillEffect(L1SkillId.엘븐스트라이크대기)) {
-                        int n = pc.getSkillEffectTimeSec(L1SkillId.엘븐스트라이크대기);
+                    if (pc.hasSkillEffect(CSkillId.엘븐스트라이크대기)) {
+                        int n = pc.getSkillEffectTimeSec(CSkillId.엘븐스트라이크대기);
                         SC_SystemMessage.send(pc, "\\fY엘븐스트라이크 대기시간 : " + n + "초 후에 사용가능합니다.");
                         return false;
                     }
@@ -103,12 +103,12 @@ final class ElvenStrikeItemEffect {
                     final int 엘븐스트라이크시간 = DurationChoiceItems.elven(GameRandom.current());
                     // Existing short inventory gate: a failed debit must not apply a skill.
                     if (!pc.getInventory().tryConsumeCombatReagent(40319, 2)) return false;
-                    pc.setSkillEffect(L1SkillId.엘븐스트라이크대기, Config.엘븐스트라이크대기 * 1000);
+                    pc.setSkillEffect(CSkillId.엘븐스트라이크대기, Config.엘븐스트라이크대기 * 1000);
                     pc.setCurrentMp(pc.getCurrentMp() - 20);
                     if (againstNpc) {
                         if (몬스터 <= Config.엘븐스트라이크몬스터) {
                         member.setSkillEffect(STATUS_FREEZE, 엘븐스트라이크시간);
-                        L1EffectSpawn.getInstance().spawnEffect(551162, 엘븐스트라이크시간, member.getX(), member.getY(), member.getMapId());
+                        CEffectSpawn.getInstance().spawnEffect(551162, 엘븐스트라이크시간, member.getX(), member.getY(), member.getMapId());
                         SC_Paralysis.send(member, SC_Paralysis.TYPE_BIND, true);
                     } else {
                         pc.sendPackets("마법 사용: 실패(성공하지 못함)");
@@ -125,12 +125,12 @@ final class ElvenStrikeItemEffect {
                                 chance = 30;
                             }
                             int 요정 = (int)((double)엘븐스트라이크시간 * Config.리버레이션절감);
-                            if (member.hasSkillEffect(L1SkillId.리버레이션)) {
+                            if (member.hasSkillEffect(CSkillId.리버레이션)) {
                                 member.setSkillEffect(STATUS_FREEZE, 요정);
-                                L1EffectSpawn.getInstance().spawnEffect(551162, 요정, member.getX(), member.getY(), member.getMapId());
+                                CEffectSpawn.getInstance().spawnEffect(551162, 요정, member.getX(), member.getY(), member.getMapId());
                             } else {
                                 member.setSkillEffect(STATUS_FREEZE, 엘븐스트라이크시간);
-                                L1EffectSpawn.getInstance().spawnEffect(551162, 엘븐스트라이크시간, member.getX(), member.getY(), member.getMapId());
+                                CEffectSpawn.getInstance().spawnEffect(551162, 엘븐스트라이크시간, member.getX(), member.getY(), member.getMapId());
                             }
                             SC_Paralysis.send(member, SC_Paralysis.TYPE_BIND, true);
                         } else {
@@ -142,7 +142,7 @@ final class ElvenStrikeItemEffect {
                                     + (렙차 >= 0 ? Config.엘븐스트라이크양 : Config.엘븐스트라이크음) + "+" + 기본확률 + "] = 확률범위[1~" + chance + "]");
                         }
                     }
-                    L1SkillUse.cast(pc, L1SkillId.보조버프, pc.getId(), pc.getX(), pc.getY(), null, 0, L1SkillUse.TYPE_SPELLSC);
+                    CSkillUse.cast(pc, CSkillId.보조버프, pc.getId(), pc.getX(), pc.getY(), null, 0, CSkillUse.TYPE_SPELLSC);
                     SC_SkillSound.send(member, member.getId(), 15839);
                     SC_SkillSound.broadcast(member, member.getId(), 15839);
                     if (aa <= 0) {
@@ -166,20 +166,20 @@ final class ElvenStrikeItemEffect {
 
     // Match the existing attack/skill target rules rather than treating any
     // globally resolved object as a legal attack target.
-    private static boolean validTarget(L1PcInstance pc, CWorldObject target) {
-        if (!(target instanceof L1Character ch) || ch == pc || ch.isDead()
+    private static boolean validTarget(User pc, CWorldObject target) {
+        if (!(target instanceof CCreature ch) || ch == pc || ch.isDead()
                 || ch.getMapId() != pc.getMapId() || ch.isInvisble()) return false;
-        if (ch instanceof L1PcInstance other) {
+        if (ch instanceof User other) {
             return !other.get_teleport() && !other.isGhost() && !other.isGmInvis()
                     && pc.getZoneType() != 1 && other.getZoneType() != 1
                     && !pc.checkNonPvP(pc, other);
         }
-        if (!(ch instanceof L1NpcInstance npc) || npc.getNpcTemplate() == null
-                || !L1AttackHelper.isAttackableNpcTarget(npc)) return false;
-        if (npc instanceof L1MonsterInstance) return true;
-        if (npc instanceof L1SummonInstance summon) {
+        if (!(ch instanceof CNPC npc) || npc.getNpcTemplate() == null
+                || !CAttackHelper.isAttackableNpcTarget(npc)) return false;
+        if (npc instanceof CMonster) return true;
+        if (npc instanceof CSummon summon) {
             if (summon.getMaster() == pc) return false;
-        } else if (npc instanceof L1CompanionInstance companion) {
+        } else if (npc instanceof CCompanion companion) {
             if (companion.get_master_id() == pc.getId()) return false;
         } else return false;
         return pc.getZoneType() != 1 && npc.getZoneType() != 1

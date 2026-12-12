@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.reward;
 
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public class ExpReward extends AbstractReward{
 	
@@ -13,7 +13,7 @@ public class ExpReward extends AbstractReward{
 	}
 	
 	@Override
-	public void do_reward(L1PcInstance pc){
+	public void do_reward(User pc){
 		double exppenalty = ExpTable.getPenaltyRate(pc.getLevel());
 		int real_exp = (int) (get_reward_amount() * exppenalty);
 		double need_exp = ExpTable.getNeedExpNextLevel(pc.getLevel());

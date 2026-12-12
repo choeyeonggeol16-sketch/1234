@@ -1,6 +1,6 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.character.transform.CTransformDB;
 import l1j.server.server.model.character.transform.TransformType;
@@ -10,7 +10,7 @@ final class PolymorphScrollEffects {
     private PolymorphScrollEffects() {}
 
     record Selection(int sprite, int seconds, boolean ring) {
-        boolean apply(L1PcInstance pc) {
+        boolean apply(User pc) {
             if (sprite == 0) {
                 pc.CancelTransform();
                 return true;
@@ -19,7 +19,7 @@ final class PolymorphScrollEffects {
         }
     }
 
-    static Selection select(L1PcInstance pc, int itemId, String name) {
+    static Selection select(User pc, int itemId, String name) {
         int seconds = switch (itemId) {
             case 40088, 40096 -> 1800;
             case 900075, 210112 -> 3600;
@@ -46,7 +46,7 @@ final class PolymorphScrollEffects {
                 ? new Selection(sprite, seconds, ring) : null;
     }
 
-    static boolean usePolyScroll(L1PcInstance pc, int itemId, String name) {
+    static boolean usePolyScroll(User pc, int itemId, String name) {
         Selection selection = select(pc, itemId, name);
         return selection != null && selection.apply(pc);
     }

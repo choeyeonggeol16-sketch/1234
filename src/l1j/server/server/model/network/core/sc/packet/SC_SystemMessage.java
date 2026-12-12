@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -10,20 +10,20 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_SystemMessage {
 
-    public static boolean send(L1PcInstance pc, String text) {
+    public static boolean send(User pc, String text) {
         return send(pc, text, false);
     }
 
-    public static boolean send(L1PcInstance pc, String text, boolean nameId) {
+    public static boolean send(User pc, String text, boolean nameId) {
         return send(pc, text, nameId, false);
     }
 
     /** Optional notice. A busy socket must not close just to deliver this text. */
-    public static boolean SafeSend(L1PcInstance pc, String text) {
+    public static boolean SafeSend(User pc, String text) {
         return send(pc, text, false, true);
     }
 
-    private static boolean send(L1PcInstance pc, String text, boolean nameId, boolean optional) {
+    private static boolean send(User pc, String text, boolean nameId, boolean optional) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
@@ -58,7 +58,7 @@ public final class SC_SystemMessage {
      * specified players, with no per-client legacy serialization.
      */
     public static void broadcastRecipients(
-            Iterable<? extends L1PcInstance> recipients,String message) {
+            Iterable<? extends User> recipients,String message) {
         CSharedBroadcast.sendWrittenRecipientsBestEffort(recipients,b -> {
             b.put((byte)Opcodes.S_MESSAGE).put((byte)0x09);
             CSharedBroadcast.writeMS949(b,message);

@@ -2,18 +2,18 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import java.util.ArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 /** Dedicated item-use handler extracted from a mixed domain. */
 final class StarterEquipmentGiftBox {
@@ -78,26 +78,26 @@ final class StarterEquipmentGiftBox {
     };
     private static final int[] DOLLS = { 500214, 500214, 210105, 210071, 500214, 500214, 500214 };
 
-    private static boolean grant(L1InventoryTransaction tx, ArrayList<L1ItemInstance> announcements,
+    private static boolean grant(CInventoryTransaction tx, ArrayList<CItem> announcements,
             int itemId, int count, int enchant, int bless, int attr, boolean identified) {
-        final L1Item template = CObjectDB.LoadItem().getTemplate(itemId);
+        final CItemConstInfo template = CObjectDB.LoadItem().getTemplate(itemId);
         if (template == null || count <= 0) return false;
         // createItem() publishes the item to CWorld before COMMIT. Build a detached image.
-        final L1ItemInstance item = new L1ItemInstance(template, count);
+        final CItem item = new CItem(template, count);
         item.setId(IdFactory.getInstance().nextId());
         item.setCount(count);
         item.setIdentified(identified);
         item.setEnchantLevel(enchant);
         item.setAttrEnchantLevel(attr);
         item.setBless(bless);
-        final L1ItemInstance granted = tx.grant(item);
+        final CItem granted = tx.grant(item);
         if (granted == null) return false;
         announcements.add(granted);
         return true;
     }
 
 
-    public static void openStarterKit(L1PcInstance pc, L1ItemInstance source) {
+    public static void openStarterKit(User pc, CItem source) {
         if (pc == null || source == null || source.getItemId() != 30071
                 || pc.getInventory().GetByServerID(source.getId()) != source) return;
         final int clazz = pc.isCrown() ? 0 : pc.isKnight() ? 1 : pc.isElf() ? 2
@@ -121,9 +121,9 @@ final class StarterEquipmentGiftBox {
             SC_SystemMessage.send(pc, "해당 직업은 장비 지급함을 사용할 수 없습니다.");
             return;
         }
-        final ArrayList<L1ItemInstance> rewards = new ArrayList<>(
+        final ArrayList<CItem> rewards = new ArrayList<>(
                 Weapon.length + Armor.length + Accessory.length + SpellBook.length + 3);
-        try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc,
+        try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(source, 1)) return;
 					for (int i = 0; i < Weapon.length; i++) { // 무기
@@ -149,7 +149,7 @@ final class StarterEquipmentGiftBox {
                 ItemActionCompletion.finishCommittedConsumable(pc, source);
                 RuntimeException firstNotificationFailure = null;
                 for (int i = 0; i < rewards.size(); i++) {
-                    final L1ItemInstance reward = rewards.get(i);
+                    final CItem reward = rewards.get(i);
                     try {
                         if (pc.getInventory().GetByServerID(reward.getId()) != null)
                             SC_ServerMessage.send(pc, 403, reward.getLogName());

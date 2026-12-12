@@ -1,10 +1,10 @@
 package l1j.server.server.model.character.combat.attack;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.inventory.EquipmentEnchantOptions;
 import l1j.server.server.model.item.ItemStat;
@@ -22,8 +22,8 @@ public final class DamageReductionHelper {
      * @param dmg      현재까지 계산된 dmg
      * @return 적용 후 dmg (0 floor)
      */
-    public static int applyAllDamageReductions(L1PcInstance targetPc,
-                                                    L1Character attacker,
+    public static int applyAllDamageReductions(User targetPc,
+                                                    CCreature attacker,
                                                     boolean ranged,
                                                     boolean magic,
                                                     int dmg) {
@@ -33,20 +33,20 @@ public final class DamageReductionHelper {
     /** Physical multiplier insertion point: fixed skill/AC/armor DR precedes
      * Burning/Fury, while percentage defense retains its later stage.
      * Legacy magic/NPC callers pass no deferred multiplier flags. */
-    public static int applyAllDamageReductions(L1PcInstance targetPc,
-            L1Character attacker, boolean ranged, boolean magic, int dmg,
+    public static int applyAllDamageReductions(User targetPc,
+            CCreature attacker, boolean ranged, boolean magic, int dmg,
             boolean burning, boolean fury) {
         return applyDamageReductions(targetPc, magic, dmg, burning, fury, 0, null);
     }
 
-    public static int applyPcPhysicalDamageReductions(L1PcInstance targetPc, L1PcInstance attacker,
+    public static int applyPcPhysicalDamageReductions(User targetPc, User attacker,
             int weaponId, int weaponEnchant, boolean ranged, int dmg, boolean burning, boolean fury) {
         final int gaiaIgnore = ranged && weaponId == GAIA ? gaiaArmorIgnore(weaponEnchant) : 0;
         return applyDamageReductions(targetPc, false, dmg, burning, fury, gaiaIgnore, attacker);
     }
 
-    private static int applyDamageReductions(L1PcInstance targetPc, boolean magic, int dmg,
-            boolean burning, boolean fury, int gaiaIgnore, L1PcInstance physicalAttacker) {
+    private static int applyDamageReductions(User targetPc, boolean magic, int dmg,
+            boolean burning, boolean fury, int gaiaIgnore, User physicalAttacker) {
         if (targetPc == null || dmg <= 0) return dmg;
 
         int out = dmg;
@@ -68,9 +68,9 @@ public final class DamageReductionHelper {
         // 2) REDUCTION_ARMOR / MAJESTY / DRAGON_SKIN
         // =========================================================
         int reduce = 0;
-        final boolean hasReductionArmor = targetPc.hasSkillEffect(L1SkillId.REDUCTION_ARMOR);
-        final boolean hasMajesty        = targetPc.hasSkillEffect(L1SkillId.MAJESTY);
-        final boolean hasDragonSkin     = targetPc.hasSkillEffect(L1SkillId.DRAGON_SKIN);
+        final boolean hasReductionArmor = targetPc.hasSkillEffect(CSkillId.REDUCTION_ARMOR);
+        final boolean hasMajesty        = targetPc.hasSkillEffect(CSkillId.MAJESTY);
+        final boolean hasDragonSkin     = targetPc.hasSkillEffect(CSkillId.DRAGON_SKIN);
 
         if (hasReductionArmor || hasMajesty || hasDragonSkin) {
             final int lvl = targetPc.getLevel();
@@ -121,7 +121,7 @@ public final class DamageReductionHelper {
         }
 
         if (!magic) {
-            out = L1DamageCalcHelper.applyFinalPhysicalMultipliers(out, burning, fury);
+            out = CDamageCalcHelper.applyFinalPhysicalMultipliers(out, burning, fury);
         }
 
         // =========================================================
@@ -136,10 +136,10 @@ public final class DamageReductionHelper {
         return (out > 0) ? out : 0;
     }
 
-    private static int armorIgnore(L1PcInstance target, int gaiaIgnore, L1PcInstance physicalAttacker) {
+    private static int armorIgnore(User target, int gaiaIgnore, User physicalAttacker) {
         int legacyIgnore = Math.max(0, target.getDamageReductionIgnore());
         if (legacyIgnore > 0) {
-            final L1ItemInstance weapon = target.getWeapon();
+            final CItem weapon = target.getWeapon();
             if (weapon != null && weapon.isEquipped() && weapon.getItemId() == GAIA) {
                 legacyIgnore = Math.max(0, legacyIgnore - gaiaArmorIgnore(weapon.getEnchantLevel()));
             }

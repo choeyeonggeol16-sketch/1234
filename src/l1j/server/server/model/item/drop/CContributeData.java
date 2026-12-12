@@ -6,14 +6,14 @@ import java.util.Arrays;
 import l1j.server.Config;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMakerDB;
 import l1j.server.server.model.CParty;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.Instance.L1EffectInstance;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.CEffect;
 import l1j.server.server.model.item.Exp.CalcExp;
 import l1j.server.server.types.Point;
 
@@ -28,11 +28,11 @@ public final class CContributeData {
     private volatile long droppedTick;
     private final boolean hasRouteCandidates;
     private int offlinePrimaryId;
-    private L1PcInstance routePrimaryOwner;
+    private User routePrimaryOwner;
     private int[] routeContributors; // used only during synchronous death routing
 
     private CContributeData(long greatest, int[] allowed, boolean boss,
-            boolean hasRouteCandidates, L1PcInstance primaryOwner, int offlinePrimaryId, int[] routeContributors) {
+            boolean hasRouteCandidates, User primaryOwner, int offlinePrimaryId, int[] routeContributors) {
         this.hasRouteCandidates = hasRouteCandidates;
         this.routePrimaryOwner = primaryOwner;
         this.offlinePrimaryId = offlinePrimaryId;
@@ -44,14 +44,14 @@ public final class CContributeData {
 
     /** Monster XP phase. Keep its original hate metric, owner rules and effect
      * fallback; item rights use actual damage and are sampled later. */
-    public static L1PcInstance DistributeExperience(L1NpcInstance victim, L1Character lastAttacker) {
+    public static User DistributeExperience(CNPC victim, CCreature lastAttacker) {
         if (lastAttacker == null) return null;
-        L1PcInstance pc = GetUserOrMaster(lastAttacker);
+        User pc = GetUserOrMaster(lastAttacker);
         if (pc != null && !pc.isNoPlayerCK() && !pc.isNoPlayerck2() && !pc.isDead()) {
             final HateInfoList.Snapshot hate = victim.GetHateInfoListOrEmpty().CopySnapshot();
             CalcExp.calcExp(pc, victim.getId(), hate, victim.getExp());
             if (victim.isDead()) return pc;
-        } else if (lastAttacker instanceof L1EffectInstance) {
+        } else if (lastAttacker instanceof CEffect) {
             final HateInfoList.Snapshot hate = victim.GetHateInfoListOrEmpty().CopySnapshot();
             if (hate.GetCount() != 0) {
                 int maxHate = 0;
@@ -69,18 +69,18 @@ public final class CContributeData {
         return null;
     }
 
-    public static CContributeData Distribute(L1NpcInstance victim, boolean includeDamage) {
+    public static CContributeData Distribute(CNPC victim, boolean includeDamage) {
         return victim == null ? null : Distribute(victim, victim.CopyDropContributionSnapshot(), includeDamage);
     }
 
-    public static CContributeData Distribute(L1NpcInstance victim, HateInfoList.Snapshot snapshot, boolean includeDamage) {
+    public static CContributeData Distribute(CNPC victim, HateInfoList.Snapshot snapshot, boolean includeDamage) {
         if (victim == null || snapshot == null) return null;
         final int n = snapshot.GetCount();
         if (n == 0) return null;
         if (n == 1) return DistributeSingle(victim, snapshot, includeDamage);
         int[] routeIds = new int[n];
         int routeCount = 0, maxHate = -1;
-        L1PcInstance primaryOwner = null;
+        User primaryOwner = null;
         int offlinePrimaryId = 0;
         boolean hasRouteCandidates = false;
         final long[] groups = new long[n], totals = new long[n];
@@ -92,15 +92,15 @@ public final class CContributeData {
             final CLootPlayer.Retired retired = row instanceof CLootPlayer.Retired data ? data : null;
             final boolean offlineInRange = retired != null && WithinRange(retired, victim);
             final int hate = snapshot.GetHateValue(i);
-            final boolean route = retired == null ? IsRouteCandidate((L1Character) row, victim, hate)
+            final boolean route = retired == null ? IsRouteCandidate((CCreature) row, victim, hate)
                     : offlineInRange && retired.mapId() == victim.getMapId() && hate > 0;
             if (route) {
                 hasRouteCandidates = true;
-                if (row instanceof L1PcInstance pc) routeIds[routeCount++] = pc.getId();
+                if (row instanceof User pc) routeIds[routeCount++] = pc.getId();
                 else if (retired != null) routeIds[routeCount++] = retired.id();
                 if (hate > maxHate) {
                     maxHate = hate;
-                    primaryOwner = row instanceof L1PcInstance pc ? pc : null;
+                    primaryOwner = row instanceof User pc ? pc : null;
                     offlinePrimaryId = retired == null ? 0 : retired.id();
                 }
             }
@@ -114,7 +114,7 @@ public final class CContributeData {
                 ownerId = retired.id();
                 party = null;
             } else {
-                final L1PcInstance owner = GetUserOrMaster((L1Character) row);
+                final User owner = GetUserOrMaster((CCreature) row);
                 if (!eligible(owner, victim)) continue;
                 ownerId = owner.getId();
                 party = owner.getParty();
@@ -127,7 +127,7 @@ public final class CContributeData {
                 groups[index] = group;
                 groupCount++;
                 if (party != null) {
-                    for (L1PcInstance member : party.getList()) {
+                    for (User member : party.getList()) {
                         if (!eligible(member, victim) || member.getParty() != party) continue;
                         if (allowedCount == allowed.length) allowed = Arrays.copyOf(allowed, allowed.length * 2);
                         allowed[allowedCount++] = member.getId();
@@ -154,21 +154,21 @@ public final class CContributeData {
                 hasRouteCandidates, primaryOwner, offlinePrimaryId, Arrays.copyOf(routeIds, routeCount));
     }
 
-    private static boolean IsRouteCandidate(L1Character actor, L1NpcInstance victim, int hate) {
+    private static boolean IsRouteCandidate(CCreature actor, CNPC victim, int hate) {
         return hate > 0
-                && !(Config.AUTO_LOOT == 0 && (actor instanceof L1SummonInstance || actor instanceof L1CompanionInstance))
+                && !(Config.AUTO_LOOT == 0 && (actor instanceof CSummon || actor instanceof CCompanion))
                 && actor.getMapId() == victim.getMapId()
                 && actor.getTileLineDistance(victim) <= Config.PARTY_LOOT_RANGE;
     }
 
-    private static boolean WithinRange(CLootPlayer.Retired player, L1NpcInstance victim) {
+    private static boolean WithinRange(CLootPlayer.Retired player, CNPC victim) {
         return Point.tileLineDistance(player.x(), player.y(), victim.getX(), victim.getY())
                 <= Config.PARTY_LOOT_RANGE;
     }
 
     /** Common one-attacker kill: no temporary group/totals arrays. Preserve
      * route eligibility, owner eligibility and party membership checks. */
-    private static CContributeData DistributeSingle(L1NpcInstance victim,
+    private static CContributeData DistributeSingle(CNPC victim,
             HateInfoList.Snapshot snapshot, boolean includeDamage) {
         final Object row = snapshot.GetDropActor(0);
         if (row instanceof CLootPlayer.Retired retired) {
@@ -182,15 +182,15 @@ public final class CContributeData {
                     group != 0 && CBossNpcMakerDB.isBossTemplate(victim.getNpcId()),
                     route, null, route ? retired.id() : 0, route ? ids : EMPTY_IDS);
         }
-        final L1Character actor = (L1Character) row;
+        final CCreature actor = (CCreature) row;
         if (actor == null) return null;
         final boolean route = IsRouteCandidate(actor, victim, snapshot.GetHateValue(0));
-        final L1PcInstance primary = route && actor instanceof L1PcInstance pc ? pc : null;
+        final User primary = route && actor instanceof User pc ? pc : null;
         final int routeId = primary == null ? 0 : primary.getId();
         long group = 0;
         int[] allowed = EMPTY_IDS;
         if (includeDamage && snapshot.GetTemp(0) > 0) {
-            final L1PcInstance owner = GetUserOrMaster(actor);
+            final User owner = GetUserOrMaster(actor);
             if (eligible(owner, victim)) {
                 final CParty party = owner.getParty();
                 group = party == null ? Integer.toUnsignedLong(owner.getId()) : -party.GetLootIdentity();
@@ -201,7 +201,7 @@ public final class CContributeData {
                         // One stable roster view, just as in the multi-actor path.
                         int[] ids = new int[1];
                         int count = 0;
-                        for (L1PcInstance member : party.getList()) {
+                        for (User member : party.getList()) {
                             if (!eligible(member, victim) || member.getParty() != party) continue;
                             if (count == ids.length) ids = Arrays.copyOf(ids, ids.length * 2);
                             ids[count++] = member.getId();
@@ -230,7 +230,7 @@ public final class CContributeData {
 
     public int GetOfflinePrimaryId() { return offlinePrimaryId; }
 
-    public L1PcInstance GetPrimaryOwner(L1PcInstance fallback) {
+    public User GetPrimaryOwner(User fallback) {
         // Ground rights stay with the previous contributor while its session is closed.
         if (offlinePrimaryId != 0) return null;
         return routePrimaryOwner != null ? routePrimaryOwner : fallback;
@@ -248,17 +248,17 @@ public final class CContributeData {
         offlinePrimaryId = 0;
     }
 
-    private static boolean eligible(L1PcInstance pc, L1NpcInstance victim) {
+    private static boolean eligible(User pc, CNPC victim) {
         return pc != null && pc.getMapId() == victim.getMap().getId()
                 && pc.getTileLineDistance(victim) <= Config.PARTY_LOOT_RANGE;
     }
 
-    public static L1PcInstance GetUserOrMaster(L1Character creature) {
-        if (creature instanceof L1PcInstance pc) return pc;
-        if (creature instanceof L1CompanionInstance companion) return companion.get_master();
-        if (creature instanceof L1SummonInstance summon) {
-            final L1Character master = summon.getMaster();
-            return master instanceof L1PcInstance pc ? pc : null;
+    public static User GetUserOrMaster(CCreature creature) {
+        if (creature instanceof User pc) return pc;
+        if (creature instanceof CCompanion companion) return companion.get_master();
+        if (creature instanceof CSummon summon) {
+            final CCreature master = summon.getMaster();
+            return master instanceof User pc ? pc : null;
         }
         return null;
     }
@@ -277,7 +277,7 @@ public final class CContributeData {
 
     /** Only ground items arm a timer. One token identifies this death even
      * when the item is split or re-published after a failed transfer. */
-    public void AddTimer(L1ItemInstance item) {
+    public void AddTimer(CItem item) {
         final long start = droppedTick;
         if (start == 0L) return;
         final long remaining = (extensionSeconds + 15L) * SECOND - (System.nanoTime() - start);
@@ -293,7 +293,7 @@ public final class CContributeData {
         // The permission window includes the exact final nanosecond.
         // Shutdown may refuse this cleanup. Pickup and merging still check
         // time directly, so timer admission never decides loot eligibility.
-        CIOThreadCallback.getInstance().scheduleItemTimer(item, L1ItemInstance.TIMER_CONTRIBUTE_EXPIRE,
+        CIOThreadCallback.getInstance().scheduleItemTimer(item, CItem.TIMER_CONTRIBUTE_EXPIRE,
                 dropTimerToken, remaining / 1_000_000L + 1L);
     }
 
@@ -301,27 +301,27 @@ public final class CContributeData {
         return token != 0 && token == dropTimerToken;
     }
 
-    public void TimerExpired(L1ItemInstance item, int token) {
+    public void TimerExpired(CItem item, int token) {
         if (!IsTimerCurrent(token) || item.GetContributeData() != this) return;
         // Recheck against monotonic time. If the wheel woke early, schedule
         // only the remainder of the original window.
         AddTimer(item);
     }
 
-    public boolean PickableIn5Sec(L1Character creature) {
-        final L1PcInstance pc = GetUserOrMaster(creature);
+    public boolean PickableIn5Sec(CCreature creature) {
+        final User pc = GetUserOrMaster(creature);
         if (pc == null) return false;
         if (greatestContributor == Integer.toUnsignedLong(pc.getId())) return true;
         final CParty party = pc.getParty();
         return party != null && greatestContributor == -party.GetLootIdentity();
     }
 
-    public boolean PickableIn15Sec(L1Character creature) {
-        final L1PcInstance pc = GetUserOrMaster(creature);
+    public boolean PickableIn15Sec(CCreature creature) {
+        final User pc = GetUserOrMaster(creature);
         return pc != null && Arrays.binarySearch(contributors, pc.getId()) >= 0;
     }
 
-    public boolean TryPickItem(L1Character creature, long now) {
+    public boolean TryPickItem(CCreature creature, long now) {
         final long start = droppedTick;
         if (start == 0L) return false;
         final long elapsed = now - start - extensionSeconds * SECOND;

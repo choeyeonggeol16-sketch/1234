@@ -18,7 +18,7 @@ import gnu.trove.map.hash.TObjectIntHashMap;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 /** Validated, shared snapshot of the enhancement settings and outcomes. */
 public final class CEnchantOptionDB {
@@ -395,8 +395,8 @@ public final class CEnchantOptionDB {
         return new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8);
     }
 
-    private static L1Item requireItem(int id) {
-        final L1Item item = CObjectDB.GetItem(id);
+    private static CItemConstInfo requireItem(int id) {
+        final CItemConstInfo item = CObjectDB.GetItem(id);
         if (item == null) throw new IllegalArgumentException("Unknown enchant item " + id);
         return item;
     }

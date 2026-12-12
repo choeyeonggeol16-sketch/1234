@@ -13,11 +13,11 @@ import gnu.trove.map.hash.TLongObjectHashMap;
 import l1j.server.Config;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.item.ItemScript;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.utils.GameUtils;
 import l1j.server.server.model.npc.ai.CSuperPoint.SuperPointNode;
 
@@ -40,14 +40,14 @@ public final class CSuperPointManager {
         return (long) spawn << 32 | Integer.toUnsignedLong(npc);
     }
 
-    public static CSuperPoint Find(L1NpcInstance npc) {
+    public static CSuperPoint Find(CNPC npc) {
         if (npc == null) return null;
         final var maker = npc.getSpawn();
         if (maker == null || maker.getAmount() != 1 || maker.getGroupId() != 0
                 || maker.getMapId() != npc.getMapId() || maker.getNpcId() != npc.getNpcId()) return null;
         final var route = current.bySpawn.get(key(maker.getId(), npc.getNpcId()));
         if (route == null || route.MapId() != npc.getMapId()
-                || L1WorldMap.getInstance().findMap(route.MapId()) != npc.getMap()
+                || CWorldMap.getInstance().findMap(route.MapId()) != npc.getMap()
                 || CWorld.getInstance().findObject(npc.getId()) != npc) return null;
         return route;
     }
@@ -104,7 +104,7 @@ public final class CSuperPointManager {
                     || number(row[4], 1, 256) != builder.nodes.size() + 1)
                 throw new IllegalArgumentException("path binding or order mismatch: " + name);
             final int x = number(row[5], 1, 65535), y = number(row[6], 1, 65535);
-            final var terrain = L1WorldMap.getInstance().findMap(map);
+            final var terrain = CWorldMap.getInstance().findMap(map);
             if (terrain == null || !terrain.isInMap(x, y) || !hasExit(terrain, x, y))
                 throw new IllegalArgumentException("unknown map or unreachable tile: " + name);
             final String text = row[9].equals("-") ? "" : row[9];
@@ -148,7 +148,7 @@ public final class CSuperPointManager {
 
     // Use terrain edge bits, not temporary NPC/PC occupancy or a closed door.
     // A standing guard must not invalidate its own waypoint on reload.
-    private static boolean hasExit(L1Map map, int x, int y) {
+    private static boolean hasExit(CMap map, int x, int y) {
         for (int h = 0; h < 8; h += 2) {
             if (map.isInMap(x + GameUtils.HEADING_TABLE_X[h], y + GameUtils.HEADING_TABLE_Y[h])
                     && map.isUserPassable(x, y, h)) return true;

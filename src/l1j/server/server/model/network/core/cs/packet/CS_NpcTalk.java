@@ -7,6 +7,6 @@ public final class CS_NpcTalk {
     private CS_NpcTalk() {}
 
     public static void handle(CUserSocket client, int objId) {
-        User.OnNpcTalkPacket(client, objId);
+        CUserPacketHandler.OnNpcTalkPacket(client, objId);
     }
 }

@@ -4,8 +4,8 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import java.util.ArrayList;
 import java.util.List;
 
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -70,7 +70,7 @@ public final class SC_COMPANION_SKILL_NOTI extends ProtoPacket {
     // ── 구 send 3종 — 시그니처 동일 ──
 
     /** 스킬 목록 전체 통지 */
-    public static void send(L1PcInstance master, ArrayList<Skill> skills) {
+    public static void send(User master, ArrayList<Skill> skills) {
         if (master == null || skills == null) return;
         List<Skill> notiWire_skills = null;
 
@@ -86,12 +86,12 @@ public final class SC_COMPANION_SKILL_NOTI extends ProtoPacket {
     }
 
     /** 컴패니언 전체 스킬 통지 */
-    public static void send(L1PcInstance master, L1CompanionInstance companionInstance) {
+    public static void send(User master, CCompanion companionInstance) {
         send(master, companionInstance.get_all_skills());
     }
 
     /** 단일 스킬 통지 */
-    public static void send(L1PcInstance master, Skill skill) {
+    public static void send(User master, Skill skill) {
         if (master == null || skill == null) return;
         List<Skill> notiWire_skills = null;
 
@@ -131,7 +131,7 @@ public final class SC_COMPANION_SKILL_NOTI extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, List<Skill> _skills) {
+    public static boolean sendFields(User recipient, List<Skill> _skills) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _skills);
     }
 
@@ -163,11 +163,11 @@ public final class SC_COMPANION_SKILL_NOTI extends ProtoPacket {
         return sendCtor(protoRecipient);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient) {
+    public static boolean sendNewInstance(User protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 }

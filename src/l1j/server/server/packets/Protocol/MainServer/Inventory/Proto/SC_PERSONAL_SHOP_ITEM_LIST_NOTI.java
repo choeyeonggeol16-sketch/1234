@@ -6,9 +6,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import l1j.server.server.datatables.NoTradable;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.CUserInventory;
@@ -16,7 +16,7 @@ import l1j.server.server.model.item.NpcReissuedItemPolicy;
 import l1j.server.server.model.network.core.connection.CIOBufferPool;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.PlayerShopTransactions;
-import l1j.server.server.model.L1TaxCalculator;
+import l1j.server.server.model.CTaxCalculator;
 import l1j.server.server.model.shop.CBuySell;
 import l1j.server.server.model.shop.PlayerShopView;
 import l1j.server.server.model.shop.dynamic.DynamicShopItem;
@@ -24,8 +24,8 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.templates.L1ShopItem;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.templates.CShopItem;
 
 /**
  * 개인상점/상점 아이템 목록 통지 (0x0407)
@@ -104,12 +104,12 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
     }
 
     /** Preserve the existing compact wire indices and remember which rows they represent. */
-    public static void do_send(L1PcInstance pc, int objectId, ePersonalShopType type) {
+    public static void do_send(User pc, int objectId, ePersonalShopType type) {
         if (pc == null || type == null) return;
         final CUserSocket client = pc.getNetConnection();
         if (client == null || client.getActiveChar() != pc || !client.ownsReadyGameSession()) return;
         final int viewerStamp = pc.getSessionStamp();
-        if (!(CWorld.getInstance().findObject(objectId) instanceof L1PcInstance shop)
+        if (!(CWorld.getInstance().findObject(objectId) instanceof User shop)
                 || !PlayerShopTransactions.canReach(pc, shop)) return;
         final boolean purchase = type == ePersonalShopType.TRADE_SELL;
         final ArrayList<DynamicShopItem> listings = purchase ? shop.getPurchasings() : shop.getSellings();
@@ -131,7 +131,7 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
                                 classIds[i] = listing.itemId;
                         }
                         // Customer inventory order, then merchant listing order for each object.
-                        outer: for (L1ItemInstance item : pc.getInventory().GetUnequippedItemListByClassIDs(classIds)) {
+                        outer: for (CItem item : pc.getInventory().GetUnequippedItemListByClassIDs(classIds)) {
                             for (int i = 0; i < classIds.length; i++) {
                                 if (classIds[i] == item.getItemId() && !addPlayerShopRow(rows, view, pc,
                                         listings.get(i), item, true, now)) break outer;
@@ -140,7 +140,7 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
                     } else {
                         for (DynamicShopItem listing : listings) {
                             if (listing == null) continue;
-                            L1ItemInstance item = shop.getInventory().GetByServerID(listing.objId);
+                            CItem item = shop.getInventory().GetByServerID(listing.objId);
                             if (!addPlayerShopRow(rows, view, shop, listing, item, false, now)) break;
                         }
                     }
@@ -159,8 +159,8 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
         }
     }
 
-    private static boolean addPlayerShopRow(ProtoWriter rows, PlayerShopView view, L1PcInstance seller,
-            DynamicShopItem listing, L1ItemInstance item, boolean purchase, long now) {
+    private static boolean addPlayerShopRow(ProtoWriter rows, PlayerShopView view, User seller,
+            DynamicShopItem listing, CItem item, boolean purchase, long now) {
         if (listing == null || item == null || listing.isPurchase != purchase || listing.price <= 0) return true;
         final int count = Math.min(item.getCount(), listing.count);
         if (!PlayerShopTransactions.canTransfer(seller, item, listing, count, now)) return true;
@@ -174,7 +174,7 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
         return rows.length() < PLAYER_SHOP_ROW_BYTES && view.size() < PlayerShopView.MAX_ROWS;
     }
 
-    private static void writeRow(ProtoWriter rows, int index, int count, int price, L1ItemInstance item,
+    private static void writeRow(ProtoWriter rows, int index, int count, int price, CItem item,
             boolean includeBuyCount) {
         rows.msg(4).int32(1, index).int32(2, count).int32(3, price).msg(4);
         ItemInfo.writeItem(rows, item);
@@ -188,8 +188,8 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
     // ============================================================
 
     private static void do_send_buy_for_npc(
-            L1PcInstance pc,
-            L1NpcInstance npc,
+            User pc,
+            CNPC npc,
             CBuySell shop) {
 
         if (pc == null || npc == null || shop == null) {
@@ -198,29 +198,29 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
 
         final CUserSocket client = pc.getNetConnection();
         if (client == null) return;
-        final List<L1ShopItem> source = shop.getSellingItems();
+        final List<CShopItem> source = shop.getSellingItems();
         if (source == null || source.isEmpty()) {
             return;
         }
 
         // Holes retain their original catalog index. The compact display index is separate.
-        final L1ShopItem[] offers = source.toArray(L1ShopItem[]::new);
+        final CShopItem[] offers = source.toArray(CShopItem[]::new);
         final boolean normal = CBuySell.is_normal_shop(npc);
         final int sellerId = npc.getId();
-        final L1TaxCalculator taxes = new L1TaxCalculator(shop.getNpcId());
+        final CTaxCalculator taxes = new CTaxCalculator(shop.getNpcId());
         try (ProtoWriter rows = ProtoWriter.borrow()) {
             int shown = 0;
             boolean oversized = false;
             for (int i = 0; i < offers.length; i++) {
-                L1ShopItem offer = offers[i];
+                CShopItem offer = offers[i];
                 offers[i] = null;
                 if (!shop.canOffer(offer, pc)) continue;
                 int before = rows.length();
                 try {
-                    L1Item template = offer.getItem();
+                    CItemConstInfo template = offer.getItem();
                     int price = shop.checkoutPrice(offer, taxes);
                     if (price < 0) continue;
-                    L1ItemInstance display = displayItem(template, offer.getEnchant(), i, true);
+                    CItem display = displayItem(template, offer.getEnchant(), i, true);
                     int count = normal ? (price > 100_000_000 ? 1 : 99) : offer.getCount();
                     writeRow(rows, shown, count, price, display, false);
                     oversized |= rows.length() > CIOBufferPool.MAX_WIRE_BYTES;
@@ -249,15 +249,15 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
     // ============================================================
 
     private static void do_send_sell_for_npc(
-            L1PcInstance pc,
-            L1NpcInstance npc,
+            User pc,
+            CNPC npc,
             CBuySell shop) {
 
         if (pc == null || npc == null || shop == null) {
             return;
         }
 
-        final List<L1ShopItem> source = shop.getBuyingItems();
+        final List<CShopItem> source = shop.getBuyingItems();
         if (source == null || source.isEmpty()) {
             return;
         }
@@ -267,14 +267,14 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
         final CUserSocket client = pc.getNetConnection();
         if (client == null) return;
         final int sellerId = npc.getId();
-        final L1ShopItem[] offers = source.toArray(L1ShopItem[]::new);
+        final CShopItem[] offers = source.toArray(CShopItem[]::new);
         final TIntArrayList saleIds = new TIntArrayList();
         try (ProtoWriter rows = ProtoWriter.borrow()) {
             boolean oversized = false;
             for (int i = 0; i < offers.length; i++) {
-                L1ShopItem offer = offers[i];
+                CShopItem offer = offers[i];
                 if (offer == null || NpcReissuedItemPolicy.isProtected(offer.getItemId())) continue;
-                L1Item template = offer.getItem();
+                CItemConstInfo template = offer.getItem();
                 if (template == null) {
                     System.err.println("[SHOP INVALID BUY ITEM] npcId=" + npc.getNpcId() + " index=" + i
                             + " itemId=" + offer.getItemId());
@@ -282,12 +282,12 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
                 }
                 int price = shop.getAssessedPrice(offer);
                 if (price < 0) continue;
-                for (L1ItemInstance item : inventory.GetUnequippedItemListByClassID(offer.getItemId())) {
+                for (CItem item : inventory.GetUnequippedItemListByClassID(offer.getItemId())) {
                     if (!shop.canBuyBack(item) || offer.getEnchant() != item.getEnchantLevel())
                         continue;
                     int before = rows.length();
                     try {
-                        L1ItemInstance display = displayItem(template, offer.getEnchant(), i, false);
+                        CItem display = displayItem(template, offer.getEnchant(), i, false);
                         writeRow(rows, saleIds.size(), offer.getCount(), price, display, true);
                         oversized |= rows.length() > CIOBufferPool.MAX_WIRE_BYTES;
                         saleIds.add(item.getId());
@@ -311,15 +311,15 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
         }
     }
 
-    private static void logLargeList(String direction, L1NpcInstance npc, int objectId, int count) {
+    private static void logLargeList(String direction, CNPC npc, int objectId, int count) {
         if (count >= 200) {
             System.out.println("[SHOP LARGE LIST] type=" + direction + " npcId=" + npc.getNpcId()
                     + " objectId=" + objectId + " items=" + count);
         }
     }
 
-    private static L1ItemInstance displayItem(L1Item template, int enchant, int index, boolean useTemplateBless) {
-        L1ItemInstance item = new L1ItemInstance();
+    private static CItem displayItem(CItemConstInfo template, int enchant, int index, boolean useTemplateBless) {
+        CItem item = new CItem();
         item.setItem(template);
         item.setEnchantLevel(enchant);
         if (useTemplateBless) item.setBless(template.getBless());
@@ -345,7 +345,7 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
     }
 
     public static void do_send_for_npc(
-            L1PcInstance pc,
+            User pc,
             int objectId,
             ePersonalShopType type) {
 
@@ -354,11 +354,11 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
         }
 
         final CWorldObject obj = CWorld.getInstance().findObject(objectId);
-        if (!(obj instanceof L1NpcInstance)) {
+        if (!(obj instanceof CNPC)) {
             return;
         }
 
-        final L1NpcInstance npc = (L1NpcInstance) obj;
+        final CNPC npc = (CNPC) obj;
         final CBuySell shop = CBuySell.find_shop(npc);
 
         if (shop == null) {
@@ -421,7 +421,7 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, long presentMask, ePersonalShopType type, int sellerId, int size, List<TradeItemInfo> items) {
+    public static boolean sendFields(User recipient, long presentMask, ePersonalShopType type, int sellerId, int size, List<TradeItemInfo> items) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), presentMask, type, sellerId, size, items);
     }
 
@@ -462,11 +462,11 @@ public final class SC_PERSONAL_SHOP_ITEM_LIST_NOTI extends ProtoPacket {
         return sendCtor(protoRecipient);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient) {
+    public static boolean sendNewInstance(User protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 }

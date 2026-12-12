@@ -2,7 +2,7 @@ package l1j.server.server.model.world.siege;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 
 public class WarFactory {
 	public enum WAR_TYPE{
@@ -28,11 +28,11 @@ public class WarFactory {
 		return warSerial.incrementAndGet();
 	}
 	
-	static CCastle createCastleSiege(L1Clan defense, CastleSiegeTable.Entry entry) {
+	static CCastle createCastleSiege(CPledge defense, CastleSiegeTable.Entry entry) {
 		return new CCastle(defense, nextSerial(), entry);
 	}
 	
-	public static War createNormalWar(L1Clan defense){
+	public static War createNormalWar(CPledge defense){
 		return War.newInstance(defense, WAR_TYPE.NORMAL, nextSerial());
 	}
 }

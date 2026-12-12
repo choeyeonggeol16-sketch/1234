@@ -9,7 +9,7 @@ import java.util.logging.Logger;
 
 import l1j.server.server.appcenter.AppCenterService;
 import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
@@ -34,10 +34,10 @@ public final class CPledgeJoinSystem {
 
     /** Only the transaction callback reports a committed direct join.
      * The recruitment NPC supplies no password and cannot enter a protected clan. */
-    public JoinRequest RequestPledgeJoin(L1Clan clan, L1PcInstance applicant, String password,
+    public JoinRequest RequestPledgeJoin(CPledge clan, User applicant, String password,
             Consumer<Boolean> result) {
-        final L1PcInstance officer = clan.getonline간부();
-        final L1Clan.JoinPolicy policy = clan.getJoinPolicy();
+        final User officer = clan.getonline간부();
+        final CPledge.JoinPolicy policy = clan.getJoinPolicy();
         switch (policy.type()) {
             case 1 -> {
                 if (officer == null) return JoinRequest.UNAVAILABLE;
@@ -52,18 +52,18 @@ public final class CPledgeJoinSystem {
             case 0 -> { }
             default -> { return JoinRequest.UNAVAILABLE; }
         }
-        return L1ClanJoin.getInstance().ClanJoinUsingPolicy(clan, applicant, policy, result)
+        return CPledgeJoin.getInstance().ClanJoinUsingPolicy(clan, applicant, policy, result)
                 ? JoinRequest.SUBMITTED : JoinRequest.REJECTED;
     }
 
-    static boolean CanJoinDirectly(L1Clan clan, L1Clan.JoinPolicy policy) {
+    static boolean CanJoinDirectly(CPledge clan, CPledge.JoinPolicy policy) {
         return clan != null && policy != null && clan.getJoinPolicy() == policy
                 && (policy.type() == 0 || (policy.type() == 2 && policy.password() != null));
     }
 
     /** Run on the transaction's existing connection before checking the account and capacity. */
     static void CheckLockedPledge(Connection con, int clanId, String clanName,
-            L1Clan.JoinPolicy expectedPolicy) throws SQLException {
+            CPledge.JoinPolicy expectedPolicy) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement(
                 "SELECT clan_name,join_type,join_password FROM clan_data WHERE clan_id=? FOR UPDATE")) {
             ps.setInt(1, clanId);
@@ -79,10 +79,10 @@ public final class CPledgeJoinSystem {
     }
 
     public void RequestModifyPledgeInfo(
-            L1PcInstance pc, int setting, int type, String password) {
+            User pc, int setting, int type, String password) {
         if (setting < 0 || setting > 1 || type < 0 || type > 2) return;
         final CUserSocket client = pc.getNetConnection();
-        final L1Clan clan = pc.getClan();
+        final CPledge clan = pc.getClan();
         final CWorld world = CWorld.getInstance();
         final int session = pc.getSessionStamp();
         if (clan == null || !canEditJoinPolicy(pc, client, session, world, clan)) return;
@@ -90,7 +90,7 @@ public final class CPledgeJoinSystem {
         try {
             CacheD.getInstance().submitDbJobOrdered(clanId, () -> {
                 if (!canEditJoinPolicy(pc, client, session, world, clan)) return;
-                final L1Clan.JoinPolicy committed;
+                final CPledge.JoinPolicy committed;
                 try {
                     committed = saveJoinPolicy(clan, clanId, setting, type, password);
                 } catch (SQLException | RuntimeException failure) {
@@ -106,7 +106,7 @@ public final class CPledgeJoinSystem {
                 AppCenterService.publishClanSettings(clanId, clan.getClanName(), committed.setting(), committed.type());
                 CIOThreadCallback.getInstance().completeSession(client, () -> {
                     if (!canEditJoinPolicy(pc, client, session, world, clan)) return;
-                    final L1Clan.JoinPolicy current = clan.getJoinPolicy();
+                    final CPledge.JoinPolicy current = clan.getJoinPolicy();
                     SC_NewCreateItem.sendSubtypeObjid(pc, SC_NewCreateItem.CLAN_JOIN_SETTING,
                             current.setting(), current.type());
                     SC_ServerMessage.send(pc, 3980);
@@ -117,13 +117,13 @@ public final class CPledgeJoinSystem {
         }
     }
 
-    private static L1Clan.JoinPolicy saveJoinPolicy(L1Clan clan, int clanId, int setting, int type,
+    private static CPledge.JoinPolicy saveJoinPolicy(CPledge clan, int clanId, int setting, int type,
             String password) throws SQLException {
         try {
             return ClanTable.writeJoinPolicy(clanId, setting, type, password);
         } catch (CTransaction.OutcomeUnknownException uncertain) {
             clan.suspendJoinPolicy();
-            final L1Clan.JoinPolicy stored;
+            final CPledge.JoinPolicy stored;
             try {
                 stored = ClanTable.recoverJoinPolicy(clanId);
             } catch (SQLException | RuntimeException failure) {
@@ -137,17 +137,17 @@ public final class CPledgeJoinSystem {
         }
     }
 
-    private static boolean canEditJoinPolicy(L1PcInstance pc, CUserSocket client, int session,
-            CWorld world, L1Clan clan) {
+    private static boolean canEditJoinPolicy(User pc, CUserSocket client, int session,
+            CWorld world, CPledge clan) {
         return pc.isItemTransferSession(client, session) && world == CWorld.getInstance()
                 && pc.getClanid() == clan.getClanId() && world.getClan(clan.getClanId()) == clan
-                && !clan.IsDismissed() && (pc.isCrown() || pc.getClanRank() == L1Clan.수호);
+                && !clan.IsDismissed() && (pc.isCrown() || pc.getClanRank() == CPledge.수호);
     }
 
-    public void RequestPledgeInfo(L1PcInstance pc) {
-        final L1Clan clan = pc.getClan();
+    public void RequestPledgeInfo(User pc) {
+        final CPledge clan = pc.getClan();
         if (clan == null) return;
-        final L1Clan.JoinPolicy policy = clan.getJoinPolicy();
+        final CPledge.JoinPolicy policy = clan.getJoinPolicy();
         if (policy.type() < 0) {
             SC_SystemMessage.send(pc, "혈맹 가입 설정을 확인할 수 없습니다.");
             return;

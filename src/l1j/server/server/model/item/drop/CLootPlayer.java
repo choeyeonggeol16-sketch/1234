@@ -1,6 +1,6 @@
 package l1j.server.server.model.item.drop;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 /** A stable drop ledger key for one player session. */
 public final class CLootPlayer {
@@ -9,7 +9,7 @@ public final class CLootPlayer {
     private final int hash;
     private volatile Object actor;
 
-    public CLootPlayer(L1PcInstance player) {
+    public CLootPlayer(User player) {
         hash = player.hashCode();
         actor = player;
     }
@@ -23,7 +23,7 @@ public final class CLootPlayer {
     }
 
     /** The logout path has already finished moving the player and leaving the party. */
-    public void retire(L1PcInstance player) {
+    public void retire(User player) {
         if (actor == player) {
             actor = new Retired(player.getId(), player.getMapId(), player.getX(), player.getY());
         }

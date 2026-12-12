@@ -7,10 +7,10 @@ import java.sql.SQLException;
 import java.util.function.ToIntFunction;
 
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.HpMpGrowthHistory;
-import l1j.server.server.model.L1ReturnStatTemp;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.CReturnStatTemp;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CHAR_STAT;
 
 /** Persist only the character fields changed by a confirmed stat operation. */
@@ -19,17 +19,17 @@ public final class CharacterStatReceipt {
 
     // Same fixed order as the reset packet and its detached allocation.
     private enum Stat {
-        STR("Str", L1PcInstance::GetStatStr, L1PcInstance::GetOriginalStatStr),
-        INT("Intel", L1PcInstance::GetStatInt, L1PcInstance::GetOriginalStatInt),
-        WIS("Wis", L1PcInstance::GetStatWis, L1PcInstance::GetOriginalStatWis),
-        DEX("Dex", L1PcInstance::GetStatDex, L1PcInstance::GetOriginalStatDex),
-        CON("Con", L1PcInstance::GetStatCon, L1PcInstance::GetOriginalStatCon),
-        CHA("Cha", L1PcInstance::GetStatCha, L1PcInstance::GetOriginalStatCha);
+        STR("Str", User::GetStatStr, User::GetOriginalStatStr),
+        INT("Intel", User::GetStatInt, User::GetOriginalStatInt),
+        WIS("Wis", User::GetStatWis, User::GetOriginalStatWis),
+        DEX("Dex", User::GetStatDex, User::GetOriginalStatDex),
+        CON("Con", User::GetStatCon, User::GetOriginalStatCon),
+        CHA("Cha", User::GetStatCha, User::GetOriginalStatCha);
 
-        final ToIntFunction<L1PcInstance> pure, original;
+        final ToIntFunction<User> pure, original;
         final String whereStat, invest, readOlderProgression, investWithProgression;
 
-        Stat(String column, ToIntFunction<L1PcInstance> pure, ToIntFunction<L1PcInstance> original) {
+        Stat(String column, ToIntFunction<User> pure, ToIntFunction<User> original) {
             this.pure = pure;
             this.original = original;
             // Legacy rows can have a recorded pure value below their original.
@@ -49,7 +49,7 @@ public final class CharacterStatReceipt {
     private static final Stat[] STATS = Stat.values();
 
     /** Caller holds the character's state lock and has reserved its receipt. */
-    public static void stageInvestment(L1InventoryTransaction tx, L1PcInstance pc, int packetStat) {
+    public static void stageInvestment(CInventoryTransaction tx, User pc, int packetStat) {
         Stat stat = switch (packetStat) {
             case SC_CHAR_STAT.Stat_Str -> Stat.STR;
             case SC_CHAR_STAT.Stat_Int -> Stat.INT;
@@ -161,7 +161,7 @@ public final class CharacterStatReceipt {
 
     /** Freeze all inputs while the allocating CIO still owns the reset stage.
      * No SQL worker reads the stage, character, equipment or a mutable growth history. */
-    public static void stageReset(L1InventoryTransaction tx, L1PcInstance pc, L1ReturnStatTemp stage,
+    public static void stageReset(CInventoryTransaction tx, User pc, CReturnStatTemp stage,
             int str, int intel, int wis, int dex, int con, int cha, int currentHp, int currentMp, int finalAc) {
         int marker = pc.getReturnStat(), exp = pc.getExp(), level = pc.getLevel();
         if (stage != pc.rst || marker <= 0 || stage == null || stage.hpMpGrowth == null

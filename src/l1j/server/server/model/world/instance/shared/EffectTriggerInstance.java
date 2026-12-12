@@ -1,7 +1,7 @@
 package l1j.server.server.model.world.instance.shared;
 
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
@@ -21,7 +21,7 @@ public class EffectTriggerInstance extends CWorldObject{
 		trigger.setY(y);
 		trigger.setMap(map_id);
 		CWorld.getInstance().storeAndEnterWorld(trigger);
-		for (L1PcInstance pc : CWorld.getInstance().getRecognizePlayer(trigger)) {
+		for (User pc : CWorld.getInstance().getRecognizePlayer(trigger)) {
 			trigger.onPerceive(pc);
 		}
 		return trigger;
@@ -81,7 +81,7 @@ public class EffectTriggerInstance extends CWorldObject{
 	
 
 	@Override
-	public void onPerceive(L1PcInstance perceivedFrom) {
+	public void onPerceive(User perceivedFrom) {
 		if(perceivedFrom == null)
 			return;
 
@@ -95,7 +95,7 @@ public class EffectTriggerInstance extends CWorldObject{
         try (var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                 SC_RemoveObject.nativeWriter(getId()),
                 Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (L1PcInstance pc : CWorld.getInstance().getVisiblePlayer(this)) {
+            for (User pc : CWorld.getInstance().getVisiblePlayer(this)) {
                 if (pc == null) continue;
                 pc.removeKnownObject(this);
                 l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared, pc);

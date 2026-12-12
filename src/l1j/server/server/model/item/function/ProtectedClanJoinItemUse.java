@@ -6,10 +6,10 @@ import static l1j.server.server.model.item.function.PotionEffects.useFruit;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1ClanJoin;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CPledgeJoin;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.utils.CommonUtil;
@@ -21,8 +21,8 @@ final class ProtectedClanJoinItemUse {
     private ProtectedClanJoinItemUse() {}
 
     static ItemActionResult handleJoinProtectedClan(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         {
             if (pc.getLevel() >= Config.신규혈맹보호레벨) {
                 SC_SystemMessage.send(pc, Config.신규혈맹보호레벨 + "레벨 이상은 "+Config.신규혈맹이름+"혈맹에 가입할 수 없습니다.");
@@ -36,8 +36,8 @@ final class ProtectedClanJoinItemUse {
 
             int random_id = CommonUtil.random(1);
 
-            L1Clan clan = CWorld.getInstance().findClan(PROTECTED_CLAN_NAMES[random_id]);
-            L1ClanJoin.getInstance().tutorialJoin(clan, pc);
+            CPledge clan = CWorld.getInstance().findClan(PROTECTED_CLAN_NAMES[random_id]);
+            CPledgeJoin.getInstance().tutorialJoin(clan, pc);
             pc.getInventory().DeleteItemAmount(item, 1);
             pc.TeleportToLocation(pc.getX(), pc.getY(), pc.getMapId(), pc.getHeading(), 169, false, false);
             return ItemActionResult.COMPLETE;

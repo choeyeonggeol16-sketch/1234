@@ -3,7 +3,7 @@ package l1j.server.server.packets.Protocol.MainServer.Proto;
 import java.util.Arrays;
 
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CUserEquipment;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -49,13 +49,13 @@ public final class SC_CHAR_STAT extends ProtoPacket {
                 detail[0], detail[1], detail[2], detail[3], detail[4], detail[5]);
     }
 
-    public static SC_CHAR_STAT create(L1PcInstance pc, int settingType, int statType) {
+    public static SC_CHAR_STAT create(User pc, int settingType, int statType) {
         final int[] detail = liveDetail(pc, statType);
         return new SC_CHAR_STAT(MODE_PC_STAT_CHANGE, statType, settingType,
                 detail[0], detail[1], detail[2], detail[3], detail[4], detail[5], baseMaximum(pc, statType));
     }
 
-    private static int[] allocationDetail(L1PcInstance pc, StatContext context) {
+    private static int[] allocationDetail(User pc, StatContext context) {
         final int stat = context.getTargetType();
         if (stat < Str || stat > Con) return emptyDetail();
         final int index = stat - 1;
@@ -63,7 +63,7 @@ public final class SC_CHAR_STAT extends ProtoPacket {
                 context.getTotalStat(Str - 1), context.getTotalStat(Con - 1), previewVital(pc, stat));
     }
 
-    private static int[] liveDetail(L1PcInstance pc, int statType) {
+    private static int[] liveDetail(User pc, int statType) {
         if (pc == null) return emptyDetail();
         final int str = pc.GetTotalStatStr();
         final int con = pc.GetTotalStatCon();
@@ -84,7 +84,7 @@ public final class SC_CHAR_STAT extends ProtoPacket {
         return values;
     }
 
-    private static int previewVital(L1PcInstance pc, int stat) {
+    private static int previewVital(User pc, int stat) {
         return stat == Wis || stat == Con ? getHpMpValue(pc, stat == Con) : 0;
     }
 
@@ -131,7 +131,7 @@ public final class SC_CHAR_STAT extends ProtoPacket {
         return values;
     }
 
-	public static SC_CHAR_STAT create(L1PcInstance pc, int code) {
+	public static SC_CHAR_STAT create(User pc, int code) {
 		if (pc == null) {
 			return new SC_CHAR_STAT(
 					MODE_STAT_REFRESH, code, 0,
@@ -386,7 +386,7 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 	}
 
 
-	private static int getHpMpValue(L1PcInstance pc, boolean hp) {
+	private static int getHpMpValue(User pc, boolean hp) {
 		if (pc == null || pc.getReturnStat() == 0 || pc.rst == null)
 			return 0;
 
@@ -394,7 +394,7 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 	}
 
 	/** Character-sheet baseline, including permanent CON/WIS threshold gains. */
-	private static int baseMaximum(L1PcInstance pc, int statType) {
+	private static int baseMaximum(User pc, int statType) {
 		if (pc == null || (statType != Stat_Con && statType != Stat_Wis) || pc.getReturnStat() != 0)
 			return NO_BASE_MAXIMUM;
 		return statType == Stat_Con
@@ -444,7 +444,7 @@ public final class SC_CHAR_STAT extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6) {
+    public static boolean sendFields(User recipient, int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6);
     }
 
@@ -552,17 +552,17 @@ public final class SC_CHAR_STAT extends ProtoPacket {
                 detail[0], detail[1], detail[2], detail[3], detail[4], detail[5]);
     }
 
-    public static boolean sendCreate(L1PcInstance protoRecipient, CUserSocket client, StatContext stx) {
+    public static boolean sendCreate(User protoRecipient, CUserSocket client, StatContext stx) {
         return sendCreate(protoRecipient == null ? null : protoRecipient.getNetConnection(), client, stx);
     }
 
-    public static boolean sendCreate(CUserSocket protoRecipient, L1PcInstance pc, int settingType, int statType) {
+    public static boolean sendCreate(CUserSocket protoRecipient, User pc, int settingType, int statType) {
         final int[] detail = liveDetail(pc, statType);
         return sendFields(protoRecipient, MODE_PC_STAT_CHANGE, statType, settingType,
                 detail[0], detail[1], detail[2], detail[3], detail[4], detail[5], baseMaximum(pc, statType));
     }
 
-    public static boolean sendCreate(L1PcInstance protoRecipient, L1PcInstance pc, int settingType, int statType) {
+    public static boolean sendCreate(User protoRecipient, User pc, int settingType, int statType) {
         if (protoRecipient != null && protoRecipient == pc && settingType == 8) {
             final int flag = switch (statType) {
                 case Stat_Str -> CUserEquipment.PRESET_UI_STR;
@@ -577,7 +577,7 @@ public final class SC_CHAR_STAT extends ProtoPacket {
         return sendCreate(protoRecipient == null ? null : protoRecipient.getNetConnection(), pc, settingType, statType);
     }
 
-    public static boolean sendCreate(CUserSocket protoRecipient, L1PcInstance pc, int code) {
+    public static boolean sendCreate(CUserSocket protoRecipient, User pc, int code) {
         if (pc == null) {
                     return sendCtor(protoRecipient, MODE_STAT_REFRESH, code, 0, 0, 0, 0, 0, 0, 0);
                 }
@@ -588,7 +588,7 @@ public final class SC_CHAR_STAT extends ProtoPacket {
                         pc.GetStatCha());
     }
 
-    public static boolean sendCreate(L1PcInstance protoRecipient, L1PcInstance pc, int code) {
+    public static boolean sendCreate(User protoRecipient, User pc, int code) {
         return sendCreate(protoRecipient == null ? null : protoRecipient.getNetConnection(), pc, code);
     }
 
@@ -596,13 +596,13 @@ public final class SC_CHAR_STAT extends ProtoPacket {
         return sendCtor(protoRecipient, MODE_STAT_VIEW, code, levelThreshold, 0, 0, 0, 0, 0, 0);
     }
 
-    public static boolean sendCreate(L1PcInstance protoRecipient, int code, int levelThreshold) {
+    public static boolean sendCreate(User protoRecipient, int code, int levelThreshold) {
         return sendCreate(protoRecipient == null ? null : protoRecipient.getNetConnection(), code, levelThreshold);
     }
     public static boolean sendConstructed(
             CUserSocket protoRecipient, int mode, int type, int value, int v1, int v2, int v3, int v4, int v5, int v6) { return sendCtor(protoRecipient, mode, type, value, v1, v2, v3, v4, v5, v6); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int mode, int type, int value, int v1, int v2, int v3, int v4, int v5, int v6) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), mode, type, value, v1, v2, v3, v4, v5, v6); }
+            User protoRecipient, int mode, int type, int value, int v1, int v2, int v3, int v4, int v5, int v6) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), mode, type, value, v1, v2, v3, v4, v5, v6); }
 
 }

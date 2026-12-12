@@ -5,7 +5,7 @@ import java.util.Arrays;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.world.instance.dungeon.gludio.GludioInstanceDungeon;
@@ -46,7 +46,7 @@ public final class GludioDungeonPackets {
     }
 
     public static void handleRequest(CUserSocket client,ProtoReader in,int message) {
-        L1PcInstance pc=client==null?null:client.getActiveChar();
+        User pc=client==null?null:client.getActiveChar();
         if(pc==null) return;
         int id=0, kind=201, page=1, kickId=0;
         boolean ready=false; String password="", inviteName="";
@@ -151,7 +151,7 @@ public final class GludioDungeonPackets {
         }
     }
 
-    public static void handleInviteResponse(L1PcInstance pc,boolean accept) {
+    public static void handleInviteResponse(User pc,boolean accept) {
         Room r=DUNGEON.answerInvite(pc,accept);
         if(!accept) return;
         sendRoomResult(pc,SC_ARENACO_ENTER_INDUN_ROOM_ACK,r==null?2:1,r==null?0:r.id);
@@ -184,7 +184,7 @@ public final class GludioDungeonPackets {
         return b;
     }
 
-    public static void sendRoomResult(L1PcInstance pc,int msg,int result,int roomId) {
+    public static void sendRoomResult(User pc,int msg,int result,int roomId) {
         ProtoWriter w=Proto.begin(pc,msg,80);
         if(w==null) return;
         try { w.int32(1,result); if(roomId>0) w.int32(2,roomId); Proto.commit(w); }
@@ -197,7 +197,7 @@ public final class GludioDungeonPackets {
          .bool(7,r.closed).int32(8,r.minLevel).int32(9,r.fee)
          .int32(10,r.distribution).bool(11,r.started).bool(12,false).bool(13,r.boost);
     }
-    public static void sendIndunNotification(L1PcInstance pc) {
+    public static void sendIndunNotification(User pc) {
         ProtoWriter w=Proto.begin(pc,SC_ARENACO_BYPASS_INDUN_NOTI_ACK,160);
         if(w==null) return;
         try {
@@ -207,7 +207,7 @@ public final class GludioDungeonPackets {
             Proto.commit(w);
         } finally { Proto.abort(w); }
     }
-    public static void sendRoomList(L1PcInstance pc,int kind,int page) {
+    public static void sendRoomList(User pc,int kind,int page) {
         Room[] all=DUNGEON.roomList(kind);
         Arrays.sort(all,(a,b)->Integer.compare(a.id,b.id));
         int total=Math.max(1,(all.length+5)/6);
@@ -221,7 +221,7 @@ public final class GludioDungeonPackets {
             Proto.commit(w);
         } finally { Proto.abort(w); }
     }
-    public static void sendRoomInfo(L1PcInstance pc,int roomId) {
+    public static void sendRoomInfo(User pc,int roomId) {
         Room r=DUNGEON.room(roomId);
         ProtoWriter w=Proto.begin(pc,SC_ARENACO_BYPASS_INDUN_ROOM_INFO_ACK,180);
         if(w==null) return;
@@ -274,7 +274,7 @@ public final class GludioDungeonPackets {
 
     // SC_ARENA_GAME_INFO_NOTI: original GludioInDungeonEx.checkMember()
     // sends this AFTER the character has entered the dungeon map.
-    public static void sendArenaGameInfo(L1PcInstance pc,int seconds,int kind) {
+    public static void sendArenaGameInfo(User pc,int seconds,int kind) {
         if(pc==null) return;
         ProtoWriter w=Proto.begin(pc,SC_ARENA_GAME_INFO_NOTI,120);
         if(w==null) return;
@@ -293,7 +293,7 @@ public final class GludioDungeonPackets {
         return w.finishWithTrailer(SC_ARENA_PLAY_STATUS_NOTI);
     }
 
-    public static void sendArenaPlayStatus(L1PcInstance pc,int seconds,boolean running,int kind) {
+    public static void sendArenaPlayStatus(User pc,int seconds,boolean running,int kind) {
         if(pc==null) return;
         // Original SC_ARENA_PLAY_STATUS_NOTI nested ArenaGameStatus.
         ProtoWriter w=Proto.begin(pc,SC_ARENA_PLAY_STATUS_NOTI,120);

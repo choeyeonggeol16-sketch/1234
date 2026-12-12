@@ -3,9 +3,9 @@ package l1j.server.server.model.item.function;
 
 
 import l1j.server.server.datatables.CObjectDB;
-import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.L1SkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.L1SkillId.SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
+import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
+import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
@@ -37,29 +37,29 @@ import java.util.logging.Logger;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.L1Npc;
-import l1j.server.server.utils.L1SpawnUtil;
+import l1j.server.server.templates.CNPCClassConst;
+import l1j.server.server.utils.CSpawnUtil;
 
 public final class NpcWandAndSpawnItems {
     private NpcWandAndSpawnItems() {}
-	public static void useNpcSpownWand(L1PcInstance pc, int targetId, L1ItemInstance item) {
+	public static void useNpcSpownWand(User pc, int targetId, CItem item) {
         if (pc == null || item == null || pc.getInventory().GetByServerID(item.getId()) != item
                 || item.getChargeCount() <= 0) return;
         // Resolve the target and its executable constructor BEFORE any debit.
         // An invalid NPC implementation must not consume a wand charge.
-        final L1Npc template = CObjectDB.GetNPC(targetId);
+        final CNPCClassConst template = CObjectDB.GetNPC(targetId);
         if (template == null) return;
-        final Supplier<L1NpcInstance> constructor;
+        final Supplier<CNPC> constructor;
         try {
             constructor = CObjectDB.DirectNPCConstructor(template);
         } catch (RuntimeException invalidTemplate) {
@@ -77,8 +77,8 @@ public final class NpcWandAndSpawnItems {
                     .log(java.util.logging.Level.WARNING, "NPC wand prior state flush failed", saveFailure);
             return;
         }
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                User.CheckAndSetPendingUseETCItem(pc, CacheD.accountOrderKey("item-use:", pc.getId()))) {
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                CUserPacketHandler.CheckAndSetPendingUseETCItem(pc, CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (pc.getInventory().GetByServerID(item.getId()) != item) return;
             final int chargeCount = item.getChargeCount();
             if (chargeCount <= 0) return;
@@ -91,7 +91,7 @@ public final class NpcWandAndSpawnItems {
             tx.onFailure(() -> SC_SystemMessage.send(pc, "소환 지팡이 저장에 실패했습니다."));
             CDB.RequestUseItem(pc, tx, () -> {
                 try {
-                    L1NpcInstance npc = constructor.get();
+                    CNPC npc = constructor.get();
                     npc.setId(IdFactory.getInstance().nextId());
                     npc.setMap(pc.getMapId());
                     npc.setX(pc.getX());
@@ -131,8 +131,8 @@ public final class NpcWandAndSpawnItems {
 	public static void spawn(int x, int y, short MapId, int Heading, int npcId, int randomRange,
 			int roomnumber) {
 		try {// 타입이란부분에 월래2였는데 얼음여왕은 1을 죠 타입을따라가보면
-			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
-			L1SpawnUtil.prepareLegacyEventSpawn(npc, x, y, MapId, Heading, randomRange);
+			CNPC npc = CObjectDB.CreateNPC(npcId);
+			CSpawnUtil.prepareLegacyEventSpawn(npc, x, y, MapId, Heading, randomRange);
 			if (npc instanceof CDoor) {
 				if (npc.getNpcId() == 5147) {
 					((CDoor) npc).setLeftEdgeLocation(32816);
@@ -156,7 +156,7 @@ public final class NpcWandAndSpawnItems {
 					((CDoor) npc).setDirection(1);
 				}
 			}
-			L1SpawnUtil.publishLegacyEventSpawn(npc, Heading);
+			CSpawnUtil.publishLegacyEventSpawn(npc, Heading);
 
 		} catch (Exception e) {
 			e.printStackTrace();

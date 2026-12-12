@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.function;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_BARLOG;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_YAHEE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_BARLOG;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_YAHEE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
 import static l1j.server.server.model.item.function.TravelUseTables.*;
 
 import java.sql.PreparedStatement;
@@ -9,17 +9,17 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 final class AccountPositionRecoveryItems {
     private AccountPositionRecoveryItems() {}
-    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId) {
+    static void use(CUserSocket client, User pc, CItem itemInstance, int itemId) {
         int[] loc = null;
         switch (itemId) {
 		case 210104:
@@ -35,16 +35,16 @@ final class AccountPositionRecoveryItems {
 				SC_SystemMessage.send(pc, "사용할 수 없는 상태입니다.");
 				return;
 			}
-			if (pc.hasSkillEffect(L1SkillId.버닝샷)) {
+			if (pc.hasSkillEffect(CSkillId.버닝샷)) {
 				SC_SystemMessage.send(pc, "\\fY버닝샷중에는 이동 및 귀환이 불가합니다.");
 				return;
 			}
 
             final String recoveryAccount = client.getAccountName();
-            try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                    User.CheckAndSetPendingUseETCItem(pc,
+            try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                    CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                         l1j.server.server.storage.CacheD.accountOrderKey(recoveryAccount))) {
-                if (!tx.debit(l1iteminstance, 1)) return;
+                if (!tx.debit(itemInstance, 1)) return;
                 tx.requireTables("characters");
                 tx.sql(con -> {
                     // Never consume a recovery ticket merely because another offline

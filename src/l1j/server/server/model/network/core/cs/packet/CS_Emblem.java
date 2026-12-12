@@ -5,8 +5,8 @@ import java.util.logging.Logger;
 
 import l1j.server.server.datatables.CPledgeCrestDB;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class CS_Emblem {
@@ -24,7 +24,7 @@ public final class CS_Emblem {
         }
 
         try {
-            final L1PcInstance player = client.getActiveChar();
+            final User player = client.getActiveChar();
 
             if (player == null || player.isGhost()) {
                 return;
@@ -43,7 +43,7 @@ public final class CS_Emblem {
                 return;
             }
 
-            final L1Clan clan = CWorld.getInstance().getClan(clanId);
+            final CPledge clan = CWorld.getInstance().getClan(clanId);
 
             if (clan == null) {
                 return;

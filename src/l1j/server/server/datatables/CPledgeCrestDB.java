@@ -28,8 +28,8 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -89,14 +89,14 @@ public final class CPledgeCrestDB {
     /** Called with a completely loaded clan table, before world publication.
      * The caller serializes reload with UploadOnWorker using this class monitor.
      */
-    public static synchronized void LoadClans(Collection<L1Clan> clans) {
+    public static synchronized void LoadClans(Collection<CPledge> clans) {
         final ConcurrentHashMap<Integer, Crest> next = new ConcurrentHashMap<>();
         final HashMap<Integer, Integer> owners = new HashMap<>();
         final HashMap<Integer, Integer> refs = new HashMap<>();
         final int tutorial = ClanTable.CLAN_TUTORIAL_EMB;
         int highest = inNewRange(tutorial) ? tutorial : 0;
         if (tutorial > 0) loadOne(next, tutorial);
-        for (L1Clan clan : clans) {
+        for (CPledge clan : clans) {
             final int id = clan.getStoredEmblemId();
             if (id <= 0) continue;
             owners.put(clan.getClanId(), id);
@@ -146,7 +146,7 @@ public final class CPledgeCrestDB {
             activeRefs.putAll(refs);
             cache = next;
             tutorialId = nextTutorial;
-            for (L1Clan clan : clans) clan.setEmblemId(clan.getStoredEmblemId());
+            for (CPledge clan : clans) clan.setEmblemId(clan.getStoredEmblemId());
             uncertain.clear();
         }
         loaded = true;
@@ -299,7 +299,7 @@ public final class CPledgeCrestDB {
     /** At most one pending registration per pledge. Packet buffers are copied
      * before handoff; no object ID, file access, or JDBC on the packet owner.
      */
-    public static boolean QueueUpload(L1Clan clan, int actorId, byte[] bytes) {
+    public static boolean QueueUpload(CPledge clan, int actorId, byte[] bytes) {
         if (clan == null || actorId <= 0 || bytes == null || bytes.length < EMBLEM_SIZE
                 || clan.IsDismissed() || isTutorial(clan)) return false;
         final int clanId = clan.getClanId();
@@ -330,12 +330,12 @@ public final class CPledgeCrestDB {
         } finally { if (!admitted) pending.remove(clanId); }
     }
 
-    private static boolean isTutorial(L1Clan clan) {
+    private static boolean isTutorial(CPledge clan) {
         final String name = clan.getClanName();
         return name != null && name.equalsIgnoreCase(Config.신규혈맹이름);
     }
 
-    private static void uploadOnWorker(L1Clan clan, int actorId, byte[] bytes) {
+    private static void uploadOnWorker(CPledge clan, int actorId, byte[] bytes) {
         final int clanId = clan.getClanId();
         boolean handedOff = false;
         try {
@@ -364,10 +364,10 @@ public final class CPledgeCrestDB {
         final Runnable action = () -> {
             if (CWorld.getInstance() != world) return;
             // GM reload may replace the clan object without changing the ID.
-            final L1Clan live = world.getClan(clanId);
+            final CPledge live = world.getClan(clanId);
             if (live == null || live.IsDismissed() || live.getEmblemId() != id) return;
             boolean failed = false;
-            for (L1PcInstance pc : live.getOnlineClanMember()) {
+            for (User pc : live.getOnlineClanMember()) {
                 if (world.getClan(clanId) != live || live.IsDismissed() || live.getEmblemId() != id) return;
                 if (pc == null || pc.getClanid() != clanId) continue;
                 if (!SC_ReturnedStat.sendEmblem(pc, pc.getId(), id)) failed = true;
@@ -393,7 +393,7 @@ public final class CPledgeCrestDB {
     }
 
     // Class monitor held. Keep the old ID/bytes until SQL confirms the new ID.
-    private static int storeAndPublish(L1Clan clan, int actorId, byte[] bytes) throws IOException {
+    private static int storeAndPublish(CPledge clan, int actorId, byte[] bytes) throws IOException {
         final int clanId = clan.getClanId();
         if (!writable || uncertain.contains(clanId) || clan.IsDismissed() || isTutorial(clan)
                 || CWorld.getInstance().getClan(clanId) != clan) return 0;
@@ -451,7 +451,7 @@ public final class CPledgeCrestDB {
         } catch (SQLException | RuntimeException failure) { return false; }
     }
 
-    private static int publishCommitted(L1Clan clan, int oldId, int id, byte[] bytes) {
+    private static int publishCommitted(CPledge clan, int oldId, int id, byte[] bytes) {
         final int clanId = clan.getClanId();
         boolean published = false;
         synchronized (CACHE_LOCK) {
@@ -494,7 +494,7 @@ public final class CPledgeCrestDB {
      * under the game owner's short cache lock. Cleanup is best effort and
      * startup sweeps leftover managed files after a crash or queue rejection.
      */
-    public static void OnClanRemoved(L1Clan clan) {
+    public static void OnClanRemoved(CPledge clan) {
         final int clanId = clan.getClanId();
         final Integer old;
         synchronized (CACHE_LOCK) {

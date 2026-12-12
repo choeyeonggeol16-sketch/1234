@@ -5,8 +5,8 @@ import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDur
 import static l1j.server.server.model.item.function.PotionEffects.useFruit;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -18,7 +18,7 @@ final class ClanMarkDisplayItems {
     private ClanMarkDisplayItems() {}
 
     static ItemActionResult handleFishingRod(ItemActionContext use) {
-        L1PcInstance pc = use.player();
+        User pc = use.player();
         {
             long curtime = System.currentTimeMillis() / 1000;
             if (pc.getQuizTime() + 5 > curtime) {
@@ -34,7 +34,7 @@ final class ClanMarkDisplayItems {
                 pc.문장주시 = true;
             SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "모든 혈맹의 마크를 표시하거나 종료하였습니다.");
 
-            for (L1Clan clan : CWorld.getInstance().getAllClans()) {
+            for (CPledge clan : CWorld.getInstance().getAllClans()) {
                 if (clan != null) {
                     SC_War.send(pc, i, pc.getClanname(), clan.getClanName());
                 }

@@ -1,7 +1,7 @@
 package l1j.server.server.model.item;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.templates.CItemConstInfo;
 
 /** Shared template checks. Callers retain their admission order and failure replies. */
 public final class ItemCondition {
@@ -17,7 +17,7 @@ public final class ItemCondition {
         return LEVEL_ALLOWED;
     }
 
-    public static boolean canEquipByClass(L1PcInstance pc, L1Item item) {
+    public static boolean canEquipByClass(User pc, CItemConstInfo item) {
         if (pc == null || item == null) return false;
         if (pc.isGm()) return true;
         return (pc.isCrown() && item.isUseRoyal())
@@ -31,7 +31,7 @@ public final class ItemCondition {
     }
 
     /** These consumables keep their class restriction even for a GM. */
-    public static boolean canUseEtcByClass(L1PcInstance pc, int itemId) {
+    public static boolean canUseEtcByClass(User pc, int itemId) {
         return switch (itemId) {
             case 40576 -> pc.isElf();
             case 40577 -> pc.isWizard();

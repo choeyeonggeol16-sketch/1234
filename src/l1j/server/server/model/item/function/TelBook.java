@@ -1,8 +1,8 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -129,7 +129,7 @@ public final class TelBook {
 						};
     private TelBook() {}
 
-    public static void clickItem(L1PcInstance pc, int itemId, int bookTel, L1ItemInstance item) {
+    public static void clickItem(User pc, int itemId, int bookTel, CItem item) {
         if (pc == null || item == null || item.getItemId() != itemId
                 || CCreatureSkillMod.IsParalyzedOrAsleep(pc) || pc.isDead()) return;
         if (!pc.getMap().isEscapable()) {
@@ -137,7 +137,7 @@ public final class TelBook {
             return;
         }
         if (CCreatureSkillMod.HasSpellbookTeleportRestriction(pc)) return;
-        if (pc.hasSkillEffect(L1SkillId.버닝샷)) {
+        if (pc.hasSkillEffect(CSkillId.버닝샷)) {
             SC_SystemMessage.send(pc, "\\fY버닝샷중에는 이동 및 귀환이 불가합니다.");
             return;
         }

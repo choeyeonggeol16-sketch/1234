@@ -2,19 +2,19 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.doll.CDoll;
 import l1j.server.server.model.item.doll.SpriteDB;
 import l1j.server.server.model.Instance.CDollHandler;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
 public final class MagicDoll {
 
@@ -23,7 +23,7 @@ public final class MagicDoll {
 
     private MagicDoll() {}
 
-    public static void useMagicDoll(L1PcInstance pc, L1ItemInstance item) {
+    public static void useMagicDoll(User pc, CItem item) {
         if (pc == null || item == null || pc.isLogoutStarted() || pc.isDead() || pc.isInvisble()
                 || pc.getInventory().GetByServerID(item.getId()) != item) return;
 
@@ -34,7 +34,7 @@ public final class MagicDoll {
         final CDoll def = SpriteDB.getInfo(item.getItemId());
         if (def == null) return;
 
-        final L1DollInstance called = CDollHandler.findActive(pc, item.getId());
+        final CMagicDoll called = CDollHandler.findActive(pc, item.getId());
         if (called != null) {
             CDollHandler.despawn(called);
             return;
@@ -42,7 +42,7 @@ public final class MagicDoll {
         summonDoll(pc, item, def);
     }
 
-    private static void summonDoll(L1PcInstance pc, L1ItemInstance item, CDoll def) {
+    private static void summonDoll(User pc, CItem item, CDoll def) {
         final int mapId = pc.getMapId();
         if (mapId == 30000 || mapId == 30001) {
             SC_SystemMessage.send(pc, "현재 인형을 소환할 수 없는 장소입니다.");
@@ -73,7 +73,7 @@ public final class MagicDoll {
             return;
         }
 
-        final L1Npc template = CObjectDB.GetNPC(def.getNpcId());
+        final CNPCClassConst template = CObjectDB.GetNPC(def.getNpcId());
         if (template == null) return;
 
         final int sessionStamp = pc.getSessionStamp();
@@ -81,7 +81,7 @@ public final class MagicDoll {
             CDollHandler.summon(pc, item, def, template, maxCount, sessionStamp);
             return;
         }
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, item.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, item.getId())) {
             if (!tx.debit(MAGIC_CRYSTAL, consumeCount)) {
                 SC_ServerMessage.send(pc, 337, "$5240");
                 return;

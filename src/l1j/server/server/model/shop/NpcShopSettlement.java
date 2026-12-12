@@ -9,14 +9,14 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1TaxCalculator;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.CTaxCalculator;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SurvivalCry;
@@ -35,11 +35,11 @@ final class NpcShopSettlement {
 
     private NpcShopSettlement() {}
 
-    static void purchase(CBuySell shop, L1PcInstance pc, ItemAmountDataStruct orders, Runnable afterCommitted) {
+    static void purchase(CBuySell shop, User pc, ItemAmountDataStruct orders, Runnable afterCommitted) {
         ShopPolicy policy = shop.policy();
         int npcId = shop.getNpcId();
         int price = policy == ShopPolicy.ADENA ? orders.getTotalPriceTaxIncluded() : orders.getTotalPrice();
-        L1Clan clan = policy == ShopPolicy.CLAN ? pc.getClan() : null;
+        CPledge clan = policy == ShopPolicy.CLAN ? pc.getClan() : null;
         if (policy == ShopPolicy.CLAN && (clan == null
                 || (Config.혈맹포인트상점 && !pc.isGm() && clan.getLeaderId() != pc.getId()))) return;
         if (price <= 0 || price > policy.limit()) {
@@ -55,7 +55,7 @@ final class NpcShopSettlement {
             case TAM -> CacheD.accountOrderKey(pc.getAccountName());
             default -> ownerShopLane(pc.getId());
         };
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, orderKey)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, orderKey)) {
             for (ItemAmountData order : orders.orders()) {
                 final var offer = order.getItem();
                 // Stock and time-limited offers may change between checks.
@@ -108,7 +108,7 @@ final class NpcShopSettlement {
                     final int entries = order.isStackable() ? 1 : order.getCount();
                     final int amount = order.isStackable() ? order.getCount() : 1;
                     for (int i = 0; i < entries; i++) {
-                        L1ItemInstance item = ShopDelivery.create(npcId, policy, order.getItem(), amount);
+                        CItem item = ShopDelivery.create(npcId, policy, order.getItem(), amount);
                         if (tx.grant(item) == null) throw new IllegalStateException("Shop grant rejected");
                     }
                 }
@@ -141,8 +141,8 @@ final class NpcShopSettlement {
         }
     }
 
-    private static boolean stagePayment(L1InventoryTransaction tx, ShopPolicy policy, L1PcInstance pc,
-            L1Clan clan, int npcId, int price) {
+    private static boolean stagePayment(CInventoryTransaction tx, ShopPolicy policy, User pc,
+            CPledge clan, int npcId, int price) {
         if (policy == ShopPolicy.CLAN) {
             if (pc.getClan() == clan && clan.getWarPoint() >= price) {
                 ClanTable.stageWarPointDelta(tx, clan, -price);
@@ -175,9 +175,9 @@ final class NpcShopSettlement {
         return false;
     }
 
-    private static boolean stageChecks(L1InventoryTransaction tx, L1PcInstance pc, int price) {
+    private static boolean stageChecks(CInventoryTransaction tx, User pc, int price) {
         int remaining = price;
-        for (L1ItemInstance item : pc.getInventory().GetUnequippedItemListByClassID(ADENA_CHECK)) {
+        for (CItem item : pc.getInventory().GetUnequippedItemListByClassID(ADENA_CHECK)) {
             if (item.getBless() >= 128) continue;
             int use = Math.min(remaining, tx.GetPreparedItemAmount(pc, item));
             if (use > 0 && !tx.debit(item, use)) throw new IllegalStateException("Check balance changed");
@@ -218,20 +218,20 @@ final class NpcShopSettlement {
     }
 
     private static int taxOrderKey(int npcId, ItemAmountDataStruct orders, int ownerId) {
-        L1TaxCalculator calc = orders.getTaxCalculator();
-        int castleId = L1CastleLocation.getCastleIdByNpcid(npcId);
+        CTaxCalculator calc = orders.getTaxCalculator();
+        int castleId = CCastleLocation.getCastleIdByNpcid(npcId);
         boolean taxable = castleId != 0 && calc.calcCastleTaxPrice(orders.getTotalPrice()) > 0
                 || calc.calcDiadTaxPrice(orders.getTotalPrice()) > 0;
         return taxable ? CacheD.accountOrderKey("$castle-treasury-global") : ownerShopLane(ownerId);
     }
 
-    private static Runnable stageTax(L1InventoryTransaction tx, int npcId, ItemAmountDataStruct orders) {
-        L1TaxCalculator calc = orders.getTaxCalculator();
+    private static Runnable stageTax(CInventoryTransaction tx, int npcId, ItemAmountDataStruct orders) {
+        CTaxCalculator calc = orders.getTaxCalculator();
         int price = orders.getTotalPrice();
-        int castleId = L1CastleLocation.getCastleIdByNpcid(npcId);
+        int castleId = CCastleLocation.getCastleIdByNpcid(npcId);
         int castleTax = calc.calcCastleTaxPrice(price);
         int nationalTax = calc.calcNationalTaxPrice(price);
-        if (castleId == L1CastleLocation.ADEN_CASTLE_ID || castleId == L1CastleLocation.DIAD_CASTLE_ID) {
+        if (castleId == CCastleLocation.ADEN_CASTLE_ID || castleId == CCastleLocation.DIAD_CASTLE_ID) {
             castleTax = Math.addExact(castleTax, nationalTax);
             nationalTax = 0;
         }
@@ -239,8 +239,8 @@ final class NpcShopSettlement {
         if ((castleId == 0 || (castleTax <= 0 && nationalTax <= 0)) && diadTax <= 0) return null;
         Map<Integer, Integer> taxes = new TreeMap<>();
         if (castleId != 0 && castleTax > 0) taxes.merge(castleId, castleTax, Math::addExact);
-        if (castleId != 0 && nationalTax > 0) taxes.merge(L1CastleLocation.ADEN_CASTLE_ID, nationalTax, Math::addExact);
-        if (diadTax > 0) taxes.merge(L1CastleLocation.DIAD_CASTLE_ID, diadTax, Math::addExact);
+        if (castleId != 0 && nationalTax > 0) taxes.merge(CCastleLocation.ADEN_CASTLE_ID, nationalTax, Math::addExact);
+        if (diadTax > 0) taxes.merge(CCastleLocation.DIAD_CASTLE_ID, diadTax, Math::addExact);
         tx.requireTables("castle");
         Runnable[] updates = new Runnable[taxes.size()];
         int index = 0;
@@ -266,30 +266,30 @@ final class NpcShopSettlement {
         };
     }
 
-    static void buyback(CBuySell shop, L1ShopSellOrderList orders) {
-        L1PcInstance pc = orders.getPc();
+    static void buyback(CBuySell shop, CShopSellOrderList orders) {
+        User pc = orders.getPc();
         int currency = shop.policy().buybackCurrency(shop.getNpcId());
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, ownerShopLane(pc.getId()))) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, ownerShopLane(pc.getId()))) {
             long total = 0;
-            for (L1ShopSellOrder order : orders.orders()) {
-                L1ItemInstance item = pc.getInventory().GetByServerID(order.item().getTargetId());
+            for (CShopSellOrder order : orders.orders()) {
+                CItem item = pc.getInventory().GetByServerID(order.item().getTargetId());
                 int price = shop.assessOwnedUnitPrice(item);
                 if (price <= 0 || price != order.item().getAssessedPrice()) return;
                 total += (long) price * order.count();
                 if (total > CInventory.MAX_AMOUNT || !tx.debit(item, order.count())) return;
             }
 
-            int paidChecks = currency == L1ItemId.ADENA ? (int) (total / CHECK_VALUE) : 0;
+            int paidChecks = currency == CItemId.ADENA ? (int) (total / CHECK_VALUE) : 0;
             int payout = (int) total - paidChecks * CHECK_VALUE;
             int convertedChecks = 0;
-            if (currency == L1ItemId.ADENA && payout > 0) {
+            if (currency == CItemId.ADENA && payout > 0) {
                 long balance = 0;
-                for (L1ItemInstance adena : pc.getInventory().GetUnequippedItemListByClassID(L1ItemId.ADENA))
+                for (CItem adena : pc.getInventory().GetUnequippedItemListByClassID(CItemId.ADENA))
                     balance += tx.GetPreparedItemAmount(pc, adena);
                 if (balance + payout > ADENA_CHANGE_THRESHOLD) {
                     convertedChecks = balance >= ADENA_CHANGE_THRESHOLD ? 19
                             : (int) ((balance + payout - ADENA_CHANGE_THRESHOLD + CHECK_VALUE - 1) / CHECK_VALUE);
-                    if (!tx.debit(L1ItemId.ADENA, convertedChecks * CHECK_VALUE))
+                    if (!tx.debit(CItemId.ADENA, convertedChecks * CHECK_VALUE))
                         throw new IllegalStateException("Adena conversion balance changed");
                 }
             }
@@ -312,7 +312,7 @@ final class NpcShopSettlement {
         }
     }
 
-    private static void grant(L1InventoryTransaction tx, int template, int amount) {
+    private static void grant(CInventoryTransaction tx, int template, int amount) {
         if (tx.grant(template, amount) == null) throw new IllegalStateException("NPC currency or reward grant rejected");
     }
 }

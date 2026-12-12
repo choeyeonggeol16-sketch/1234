@@ -1,11 +1,11 @@
 package l1j.server.server.model.rank.buff;
 
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.rank.loader.RankLoadManager;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
@@ -26,7 +26,7 @@ public final class RankBuff {
     // 공개 API
     // ─────────────────────────────────────────────
 
-    public static void apply(L1PcInstance pc, int level, int classId, int classGfx){
+    public static void apply(User pc, int level, int classId, int classGfx){
         if(level < 1 || level > 11) return;
 
         int skill  = skillId(level, classId, classGfx);
@@ -41,7 +41,7 @@ public final class RankBuff {
             SC_OwnCharStatus.send(pc);
     }
 
-    public static void remove(L1PcInstance pc, int level, int classId, int classGfx){
+    public static void remove(User pc, int level, int classId, int classGfx){
         if(level < 1 || level > 11) return;
 
         int skill = skillId(level, classId, classGfx);
@@ -59,7 +59,7 @@ public final class RankBuff {
     // 아이콘 전송 — 우림은 mutable 패킷이라 매번 새로 생성
     // ─────────────────────────────────────────────
 
-    private static void sendIconOn(L1PcInstance pc, int level, int skill, int tooltip){
+    private static void sendIconOn(User pc, int level, int skill, int tooltip){
         l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
         int notiWire_spellId = 0;
         int notiWire_duration = 0;
@@ -92,7 +92,7 @@ public final class RankBuff {
                 notiWire_isGood, 0, 0, 0, notiWire_bit);
     }
 
-    private static void sendIconOff(L1PcInstance pc, int skill){
+    private static void sendIconOff(User pc, int skill){
         l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eNotiType notiWire_notiType = null;
         int notiWire_spellId = 0;
         int notiWire_offIconId = 0;
@@ -115,15 +115,15 @@ public final class RankBuff {
 
     private static int skillIdSimple(int level){
         switch(level){
-        case 1: return L1SkillId.RANK_BUFF_1;
-        case 2: return L1SkillId.RANK_BUFF_2;
-        case 3: return L1SkillId.RANK_BUFF_3;
-        case 4: return L1SkillId.RANK_BUFF_4;
-        case 5: return L1SkillId.RANK_BUFF_5;
-        case 6: return L1SkillId.RANK_BUFF_6;
-        case 7: return L1SkillId.RANK_BUFF_7;
-        case 8: return L1SkillId.RANK_BUFF_8;
-        case 9: return L1SkillId.RANK_BUFF_9;
+        case 1: return CSkillId.RANK_BUFF_1;
+        case 2: return CSkillId.RANK_BUFF_2;
+        case 3: return CSkillId.RANK_BUFF_3;
+        case 4: return CSkillId.RANK_BUFF_4;
+        case 5: return CSkillId.RANK_BUFF_5;
+        case 6: return CSkillId.RANK_BUFF_6;
+        case 7: return CSkillId.RANK_BUFF_7;
+        case 8: return CSkillId.RANK_BUFF_8;
+        case 9: return CSkillId.RANK_BUFF_9;
         default: return 0;
         }
     }
@@ -138,17 +138,17 @@ public final class RankBuff {
 
     private static int rank10Skill(int classId){
         switch(classId){
-        case 2:         return L1SkillId.RANK_BUFF_10_DEX;
-        case 3: case 6: return L1SkillId.RANK_BUFF_10_INT;
-        default:        return L1SkillId.RANK_BUFF_10_STR;
+        case 2:         return CSkillId.RANK_BUFF_10_DEX;
+        case 3: case 6: return CSkillId.RANK_BUFF_10_INT;
+        default:        return CSkillId.RANK_BUFF_10_STR;
         }
     }
 
     private static int rank11Skill(int classGfx){
         switch(classGfx){
-        case 2:         return L1SkillId.RANK_BUFF_11_DEX;
-        case 3: case 6: return L1SkillId.RANK_BUFF_11_INT;
-        default:        return L1SkillId.RANK_BUFF_11_STR;
+        case 2:         return CSkillId.RANK_BUFF_11_DEX;
+        case 3: case 6: return CSkillId.RANK_BUFF_11_INT;
+        default:        return CSkillId.RANK_BUFF_11_STR;
         }
     }
 
@@ -170,7 +170,7 @@ public final class RankBuff {
     // 스탯 — server 원본 그대로
     // ─────────────────────────────────────────────
 
-    private static void applyStat(L1PcInstance pc, int level, int classId, int sign){
+    private static void applyStat(User pc, int level, int classId, int sign){
         switch(level){
         case 1:
             break;
@@ -260,11 +260,11 @@ public final class RankBuff {
         }
     }
 
-    private static void giveProtectionItem(L1PcInstance pc){
+    private static void giveProtectionItem(User pc){
         final int itemId = RankLoadManager.MRK_TOPPROTECTION_ID;
         // Reapplying the rank buff must not allocate and register a throwaway item.
         if (pc.getInventory().HaveItemByClassId(itemId)) return;
-        final L1ItemInstance item = CObjectDB.LoadItem().createItem(itemId);
+        final CItem item = CObjectDB.LoadItem().createItem(itemId);
         if (item == null) return;
         try {
             if (pc.getInventory().CheckAddable(item, 1) == CInventory.OK

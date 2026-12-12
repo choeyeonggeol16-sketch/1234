@@ -1,20 +1,20 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import l1j.server.server.model.rank.L1ClanRanking.RankData;
+import l1j.server.server.model.rank.CPledgeRanking.RankData;
 import l1j.server.server.utils.BinaryOutputStream;
 
 public final class SC_RankingClan {
     private SC_RankingClan() {}
 
-    public static boolean send(L1PcInstance pc, RankData[] datas) {
+    public static boolean send(User pc, RankData[] datas) {
         return pc != null && send(pc.getNetConnection(), datas);
     }
 

@@ -10,7 +10,7 @@ import java.util.TimeZone;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -79,7 +79,7 @@ private final String[] _name1 = new String[10];
 
 private final int[] _value = new int[10];
 
-public Data(L1PcInstance pc, int number) {
+public Data(User pc, int number) {
 		_number = number;
 		_date = time();
 		
@@ -161,7 +161,7 @@ private void loadRankData(int number) {
 				while (rs.next() && i < 10) {
 					_value[i] = rs.getInt(1);
 					final int itemId = rs.getInt(2);
-                    final var item = number == 1 ? (l1j.server.server.templates.L1Item) catalog._weapons.get(itemId) : catalog._armors.get(itemId);
+                    final var item = number == 1 ? (l1j.server.server.templates.CItemConstInfo) catalog._weapons.get(itemId) : catalog._armors.get(itemId);
                     _name[i] = item == null ? Integer.toString(itemId) : item.getName();
 					_name1[i] = rs.getString(3);
 					i++;

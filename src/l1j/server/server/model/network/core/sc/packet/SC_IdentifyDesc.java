@@ -2,8 +2,8 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import java.nio.charset.Charset;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -12,11 +12,11 @@ public final class SC_IdentifyDesc {
     private static final Charset MS949 = Charset.forName("MS949");
     private SC_IdentifyDesc() {}
 
-    public static boolean send(L1PcInstance pc, L1ItemInstance item) {
+    public static boolean send(User pc, CItem item) {
         return pc != null && send(pc.getNetConnection(), item);
     }
 
-    public static boolean send(CUserSocket client, L1ItemInstance item) {
+    public static boolean send(CUserSocket client, CItem item) {
         if (client == null || !client.isConnected()) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;

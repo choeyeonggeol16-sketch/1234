@@ -1,9 +1,9 @@
 package l1j.server.server.model.character.skill.core;
 
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 
 public enum RecastPolicy {
@@ -15,7 +15,7 @@ public enum RecastPolicy {
      * @return true면 효과 시간만 갱신하고
      *         이번 타겟의 이후 계산을 건너뛴다.
      */
-    public boolean refreshAndSkipFurther(final L1SkillUse su, final L1Character target) {
+    public boolean refreshAndSkipFurther(final CSkillUse su, final CCreature target) {
 
         if (su == null || target == null) {
             return false;
@@ -23,12 +23,12 @@ public enum RecastPolicy {
 
         final int skillId =  su.hdSkillId();
         // Re-read the authoritative clan timer on the recipient owner.
-        if (target instanceof L1PcInstance && skillId >= L1SkillId.CLAN_BUFF1 && skillId <= L1SkillId.CLAN_BUFF4) return false;
-        if ((skillId == L1SkillId.ICE_LANCE || skillId == L1SkillId.NPC_MURYAN_HOLD)
+        if (target instanceof User && skillId >= CSkillId.CLAN_BUFF1 && skillId <= CSkillId.CLAN_BUFF4) return false;
+        if ((skillId == CSkillId.ICE_LANCE || skillId == CSkillId.NPC_MURYAN_HOLD)
                 && target.hasSkillEffect(skillId)) {
             return true;
         }
-        if ((skillId == L1SkillId.ARMOR_BRAKE && su.hdUser() instanceof L1PcInstance)
+        if ((skillId == CSkillId.ARMOR_BRAKE && su.hdUser() instanceof User)
                 || SkillUseHelper.isRecastSkipRefresh(skillId)) {
             return false;
         }
@@ -52,6 +52,6 @@ public enum RecastPolicy {
          */
         su.exAddMagicList(target, true);
 
-        return skillId != L1SkillId.SHAPE_CHANGE;
+        return skillId != CSkillId.SHAPE_CHANGE;
     }
 }

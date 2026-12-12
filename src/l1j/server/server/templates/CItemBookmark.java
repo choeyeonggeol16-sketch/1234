@@ -11,7 +11,7 @@ import java.util.List;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.character.bookmark.CUserBookmark;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
@@ -19,8 +19,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.utils.SQLUtil;
 
 public class CItemBookmark {
@@ -129,13 +129,13 @@ public class CItemBookmark {
 
     /** Replace the owner's bookmarks and consume the physical storage orb in
      * one receipt. Never clear the live list before the SQL is confirmed. */
-    public static void UseBookmarkItem(L1PcInstance pc, L1ItemInstance item) {
+    public static void UseBookmarkItem(User pc, CItem item) {
         if (pc == null || item == null || item.getItemId() != 700023 || item.getCount() != 1
                 || pc.isItemTransferBusy() || pc.getTradeID() != 0 || pc.isTradeResolving()) return;
         final int charId = pc.getId(), objectId = item.getId(), limit = pc.getMark_count();
         final ArrayList<BookmarkSlot> prepared = new ArrayList<>();
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc,
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc,
                     l1j.server.server.storage.CacheD.accountOrderKey("bookmark:" + charId))) {
             if (!tx.debit(item, 1)) return;
             tx.sql(con -> prepared.addAll(ReplaceItemSlots(con, charId, limit, objectId)));
@@ -213,12 +213,12 @@ public class CItemBookmark {
 
     private static final int MAX_ORBS_PER_QUERY = 64;
 
-    public static void LoadItemSlots(L1PcInstance pc, L1ItemInstance item) {
+    public static void LoadItemSlots(User pc, CItem item) {
         loadSavedOrbSlots(List.of(item));
     }
 
     /** Hydrate detached physical bookmark orbs before they are published on CIO. */
-    public static void loadSavedOrbSlots(List<L1ItemInstance> items) {
+    public static void loadSavedOrbSlots(List<CItem> items) {
         if (items.isEmpty()) return;
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
             for (int first = 0; first < items.size(); first += MAX_ORBS_PER_QUERY) {
@@ -234,7 +234,7 @@ public class CItemBookmark {
         }
     }
 
-    private static void loadSavedOrbBatch(Connection con, List<L1ItemInstance> items,
+    private static void loadSavedOrbBatch(Connection con, List<CItem> items,
                                          int first, int count) throws SQLException {
         final String sql = "SELECT item_id,id,speed_id,name,locx,locy,mapid,randomX,randomY "
                 + "FROM character_teleport_item WHERE item_id IN (" + "?,".repeat(count - 1) + "?) "
@@ -265,7 +265,7 @@ public class CItemBookmark {
         }
 
         for (int i = first; i < first + count; i++) {
-            final L1ItemInstance item = items.get(i);
+            final CItem item = items.get(i);
             final ArrayList<CItemBookmark> bookmarks = item.getBookMark();
             final ArrayList<CItemBookmark> loaded = byOrb.get(item.getId());
             bookmarks.clear();
@@ -276,7 +276,7 @@ public class CItemBookmark {
 
     /** L1-specific bookmark export: the physical token, new orb and every
      * destination row belong to the same durable inventory receipt. */
-    public static void SaveItemSlots(L1PcInstance pc, L1ItemInstance source) {
+    public static void SaveItemSlots(User pc, CItem source) {
         if (pc == null || source == null || source.getItemId() != 3000208
                 || pc.isLogoutStarted() || pc.isDead() || pc.isGhost()
                 || pc.isItemTransferBusy() || pc.getTradeID() != 0 || pc.isTradeResolving()
@@ -285,10 +285,10 @@ public class CItemBookmark {
         if (slots.length == 0 || slots.length > CUserBookmark.MAX_SLOT) return;
         Arrays.sort(slots, Comparator.comparingInt(BookmarkSlot::getTemp_id)
                 .thenComparingInt(BookmarkSlot::getId));
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc,
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc,
                 CacheD.accountOrderKey("bookmark:" + pc.getId()))) {
             if (!tx.debit(source, 1)) return;
-            final L1ItemInstance grant = tx.grant(700023, 1);
+            final CItem grant = tx.grant(700023, 1);
             if (grant == null || grant.isStackable() || grant.getCount() != 1)
                 throw new IllegalStateException("Saved bookmark orb must be a unique item");
             final int objectId = grant.getId();
@@ -309,7 +309,7 @@ public class CItemBookmark {
             });
             tx.onFailure(() -> pc.sendPackets("기억 저장에 실패했습니다. 구슬은 소비되지 않았습니다."));
             tx.commit(() -> {
-                L1ItemInstance item = pc.getInventory().GetByServerID(objectId);
+                CItem item = pc.getInventory().GetByServerID(objectId);
                 if (item != null && item.getItemId() == 700023) {
                     item.getBookMark().clear();
                     item.getBookMark().addAll(rows);

@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -54,7 +54,7 @@ public final class SC_NOTIFICATION_MESSAGE_NOT extends ProtoPacket {
         w.sint32(1, _suffileNumber).string(2, _message).bytes(3, _rgb).sint32(4, _duration);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _suffileNumber, String _message, byte[] _rgb, int _duration) {
+    public static boolean sendFields(User recipient, int _suffileNumber, String _message, byte[] _rgb, int _duration) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _suffileNumber, _message, _rgb, _duration);
     }
 
@@ -93,13 +93,13 @@ public final class SC_NOTIFICATION_MESSAGE_NOT extends ProtoPacket {
         return sendCtor(protoRecipient, suffileNumber, message, rgb, duration);
     }
 
-    public static boolean sendOf(L1PcInstance protoRecipient, int suffileNumber, String message, int duration, byte[] rgb) {
+    public static boolean sendOf(User protoRecipient, int suffileNumber, String message, int duration, byte[] rgb) {
         return sendOf(protoRecipient == null ? null : protoRecipient.getNetConnection(), suffileNumber, message, duration, rgb);
     }
     public static boolean sendConstructed(
             CUserSocket protoRecipient, int suffileNumber, String message, byte[] rgb, int duration) { return sendCtor(protoRecipient, suffileNumber, message, rgb, duration); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int suffileNumber, String message, byte[] rgb, int duration) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), suffileNumber, message, rgb, duration); }
+            User protoRecipient, int suffileNumber, String message, byte[] rgb, int duration) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), suffileNumber, message, rgb, duration); }
 
 }

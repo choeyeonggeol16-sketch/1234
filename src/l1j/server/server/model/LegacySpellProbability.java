@@ -1,25 +1,25 @@
 package l1j.server.server.model;
 
-import static l1j.server.server.model.character.skill.L1SkillId.RETURN_TO_NATURE;
-import static l1j.server.server.model.character.skill.L1SkillId.TAMING_MONSTER;
-import static l1j.server.server.model.character.skill.L1SkillId.WIND_SHACKLE;
+import static l1j.server.server.model.character.skill.CSkillId.RETURN_TO_NATURE;
+import static l1j.server.server.model.character.skill.CSkillId.TAMING_MONSTER;
+import static l1j.server.server.model.character.skill.CSkillId.WIND_SHACKLE;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 import l1j.server.server.utils.eKind;
 
 /** Dice and specialist formulas for spell IDs outside the ordinary probability catalog. */
 final class LegacySpellProbability {
     private LegacySpellProbability() {}
 
-    static int calculate(CSkillDB definitions, L1Character caster, L1Character target, int skillId,
+    static int calculate(CSkillDB definitions, CCreature caster, CCreature target, int skillId,
             int leverage, boolean applyLegacyResistance) {
-        final L1PcInstance player = caster instanceof L1PcInstance pc ? pc : null;
-        final L1Skills skill = player != null ? definitions.getTemplate(skillId) : definitions.getNpcTemplate(skillId);
+        final User player = caster instanceof User pc ? pc : null;
+        final CSkillData skill = player != null ? definitions.getTemplate(skillId) : definitions.getNpcTemplate(skillId);
         int probability = switch (skillId) {
             case WIND_SHACKLE -> windShackle(caster, target);
             case RETURN_TO_NATURE -> returnToNature(skill, caster, target);
@@ -37,7 +37,7 @@ final class LegacySpellProbability {
         return probability;
     }
 
-    private static int windShackle(L1Character caster, L1Character target) {
+    private static int windShackle(CCreature caster, CCreature target) {
         int attackLevel = caster.getLevel();
         final int pierce = caster.GetSpecialPierce(eKind.SPIRIT) + caster.GetSpecialPierce(eKind.ALL);
         if (pierce > 0) attackLevel += Math.round((double) pierce / Config.WIND_SHACKLET);
@@ -45,13 +45,13 @@ final class LegacySpellProbability {
         return Math.max(30, 33 + difference * (difference >= 0 ? 2 : 3));
     }
 
-    private static int returnToNature(L1Skills skill, L1Character caster, L1Character target) {
-        final int defenseLevel = target instanceof L1SummonInstance summon ? summon.getMaster().getLevel() : target.getLevel();
+    private static int returnToNature(CSkillData skill, CCreature caster, CCreature target) {
+        final int defenseLevel = target instanceof CSummon summon ? summon.getMaster().getLevel() : target.getLevel();
         return (int) ((skill.getProbabilityDice() / 10D) * (caster.getLevel() - defenseLevel))
                 + skill.getProbabilityValue();
     }
 
-    private static int rollDice(L1Skills skill, L1Character caster, L1Character target, L1PcInstance player,
+    private static int rollDice(CSkillData skill, CCreature caster, CCreature target, User player,
             int skillId, int leverage) {
         final int sides = skill.getProbabilityDice();
         int count = caster.GetStatBaseSp();

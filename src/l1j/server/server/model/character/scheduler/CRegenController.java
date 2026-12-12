@@ -4,15 +4,15 @@ import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
 import l1j.server.Config;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.world.residence.L1HouseLocation;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.world.residence.CHouseLocation;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1DollInstance;
+import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CDollHandler;
-import l1j.server.server.model.Instance.L1EffectInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CEffect;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 
@@ -48,7 +48,7 @@ public final class CRegenController {
     private static final int LIND_ARMOR_FX_GFX = 763;
     private static final int PAPU_ARMOR_FX_GFX = 2245;
 
-    private final L1PcInstance actor;
+    private final User actor;
 
     // These two can be touched by packet/action/damage paths outside the heartbeat callback.
     private volatile long lastMoveMs;
@@ -68,7 +68,7 @@ public final class CRegenController {
     private int valaMpTicks;
     private int dragonFxTicks;
 
-    public CRegenController(L1PcInstance actor) {
+    public CRegenController(User actor) {
         if (actor == null) {
             throw new NullPointerException("actor");
         }
@@ -109,7 +109,7 @@ public final class CRegenController {
      * Called only by the actor's CIOThread creature heartbeat.
      */
     public void TimerExpired() {
-        final L1PcInstance pc = actor;
+        final User pc = actor;
         if (isPcCk(pc)) {
             return;
         }
@@ -180,7 +180,7 @@ public final class CRegenController {
         regenMp(actor);
     }
 
-    private int calcHpIntervalTicks(L1PcInstance pc, long nowMs) {
+    private int calcHpIntervalTicks(User pc, long nowMs) {
         final long attack = lastAttackMs;
         if (attack > 0L && nowMs - attack <= 4_000L) {
             return HP_ATK_TICKS;
@@ -200,7 +200,7 @@ public final class CRegenController {
         return HP_IDLE_TICKS;
     }
 
-    private int calcMpIntervalTicks(L1PcInstance pc, long nowMs) {
+    private int calcMpIntervalTicks(User pc, long nowMs) {
         final long attack = lastAttackMs;
         if (attack > 0L && nowMs - attack <= 4_000L) {
             return MP_ATK_TICKS;
@@ -220,31 +220,31 @@ public final class CRegenController {
         return MP_IDLE_TICKS;
     }
 
-    private static void regenMp(L1PcInstance pc) {
+    private static void regenMp(User pc) {
         if (isPcCk(pc)) return;
         if (pc.getCurrentMp() >= pc.getMaxMp()) return;
-        if (pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) return;
+        if (pc.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER)) return;
 
         int baseMpr = pc.GetStatMPRegen();
 
-        if (pc.hasSkillEffect(L1SkillId.STATUS_BLUE_POTION2)) baseMpr += 1;
-        else if (pc.hasSkillEffect(L1SkillId.STATUS_BLUE_POTION))
+        if (pc.hasSkillEffect(CSkillId.STATUS_BLUE_POTION2)) baseMpr += 1;
+        else if (pc.hasSkillEffect(CSkillId.STATUS_BLUE_POTION))
             baseMpr += CPCParamDB.bluePotionRegen(pc.GetTotalStatWis(), pc.GetStatWis());
 
-        if (pc.hasSkillEffect(L1SkillId.비욘드)) {
+        if (pc.hasSkillEffect(CSkillId.비욘드)) {
             baseMpr += Config.메디테이션엠피1 + (pc.getMaxMp() * (Config.메디테이션엠피 * 0.01));
         }
-        if (pc.hasSkillEffect(L1SkillId.MEDITATION))
+        if (pc.hasSkillEffect(CSkillId.MEDITATION))
             baseMpr += Config.메디테이션엠피1;
-        if (pc.hasSkillEffect(L1SkillId.CONCENTRATION)) baseMpr += 4;
+        if (pc.hasSkillEffect(CSkillId.CONCENTRATION)) baseMpr += 4;
 
-        if (L1HouseLocation.isInHouse(pc.getX(), pc.getY(), pc.getMapId())) baseMpr += 3;
+        if (CHouseLocation.isInHouse(pc.getX(), pc.getY(), pc.getMapId())) baseMpr += 3;
 
-        if (pc.hasSkillEffect(L1SkillId.COOKING_1_2_N) || pc.hasSkillEffect(L1SkillId.COOKING_1_2_S)) baseMpr += 3;
-        if (pc.hasSkillEffect(L1SkillId.COOKING_1_20_N) || pc.hasSkillEffect(L1SkillId.COOKING_1_20_S)) baseMpr += 2;
-        if (pc.hasSkillEffect(L1SkillId.COOKING_1_12_N) || pc.hasSkillEffect(L1SkillId.COOKING_1_12_S)) baseMpr += 2;
+        if (pc.hasSkillEffect(CSkillId.COOKING_1_2_N) || pc.hasSkillEffect(CSkillId.COOKING_1_2_S)) baseMpr += 3;
+        if (pc.hasSkillEffect(CSkillId.COOKING_1_20_N) || pc.hasSkillEffect(CSkillId.COOKING_1_20_S)) baseMpr += 2;
+        if (pc.hasSkillEffect(CSkillId.COOKING_1_12_N) || pc.hasSkillEffect(CSkillId.COOKING_1_12_S)) baseMpr += 2;
 
-        if (pc.hasSkillEffect(L1SkillId.STATUS_CASHSCROLL2)) baseMpr += 4;
+        if (pc.hasSkillEffect(CSkillId.STATUS_CASHSCROLL2)) baseMpr += 4;
 
         if (isInn(pc)) {
             baseMpr += 5;
@@ -255,7 +255,7 @@ public final class CRegenController {
             baseMpr += 20;
         }
 
-        if (L1HouseLocation.isRegenLoc(pc, pc.getX(), pc.getY(), pc.getMapId())) baseMpr += 3;
+        if (CHouseLocation.isRegenLoc(pc, pc.getX(), pc.getY(), pc.getMapId())) baseMpr += 3;
 
         int itemMpr = pc.getMpr();
 
@@ -268,9 +268,9 @@ public final class CRegenController {
         pc.setCurrentMp(newMp);
     }
 
-    private static void regenHp(L1PcInstance pc) {
+    private static void regenHp(User pc) {
         if (isPcCk(pc)) return;
-        if (pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) return;
+        if (pc.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER)) return;
 
         if (pc.getCurrentHp() >= pc.getMaxHp() && !isUnderwater(pc)) return;
 
@@ -285,17 +285,17 @@ public final class CRegenController {
 
         int bonus = GameRandom.nextInt(maxBonus) + 1;
 
-        if (pc.hasSkillEffect(L1SkillId.NATURES_TOUCH)) bonus += 15;
-        if (L1HouseLocation.isInHouse(pc.getX(), pc.getY(), pc.getMapId())) bonus += 5;
+        if (pc.hasSkillEffect(CSkillId.NATURES_TOUCH)) bonus += 15;
+        if (CHouseLocation.isInHouse(pc.getX(), pc.getY(), pc.getMapId())) bonus += 5;
 
-        if (pc.hasSkillEffect(L1SkillId.COOKING_1_12_N) || pc.hasSkillEffect(L1SkillId.COOKING_1_12_S)) bonus += 2;
-        if (pc.hasSkillEffect(L1SkillId.COOKING_1_19_N) || pc.hasSkillEffect(L1SkillId.COOKING_1_19_S)) bonus += 2;
+        if (pc.hasSkillEffect(CSkillId.COOKING_1_12_N) || pc.hasSkillEffect(CSkillId.COOKING_1_12_S)) bonus += 2;
+        if (pc.hasSkillEffect(CSkillId.COOKING_1_19_N) || pc.hasSkillEffect(CSkillId.COOKING_1_19_S)) bonus += 2;
 
-        if (pc.hasSkillEffect(L1SkillId.STATUS_CASHSCROLL)) bonus += 4;
+        if (pc.hasSkillEffect(CSkillId.STATUS_CASHSCROLL)) bonus += 4;
         if (isInn(pc)) {
             bonus += 5;
         }
-        if (L1HouseLocation.isRegenLoc(pc, pc.getX(), pc.getY(), pc.getMapId())) bonus += 5;
+        if (CHouseLocation.isRegenLoc(pc, pc.getX(), pc.getY(), pc.getMapId())) bonus += 5;
 
         boolean inLifeStream = false;
         if (isPlayerInLifeStream(pc)) {
@@ -303,7 +303,7 @@ public final class CRegenController {
             bonus += 3;
         }
 
-        if (pc.get_food() < 40 || pc.hasSkillEffect(L1SkillId.BERSERKERS)) {
+        if (pc.get_food() < 40 || pc.hasSkillEffect(CSkillId.BERSERKERS)) {
             bonus = 0;
             basebonus = 0;
             equipHpr = 0;
@@ -344,12 +344,12 @@ public final class CRegenController {
         }
     }
 
-    private static void applyDollActionTick(L1PcInstance pc) {
+    private static void applyDollActionTick(User pc) {
         if (pc == null || pc.getDollList() == null || pc.getDollList().isEmpty()) {
             return;
         }
 
-        L1DollInstance doll = pc.getDollList().values().iterator().next();
+        CMagicDoll doll = pc.getDollList().values().iterator().next();
         if (doll == null) return;
 
         final int actionId =
@@ -365,7 +365,7 @@ public final class CRegenController {
                 actionId);
     }
 
-    private static void applyValakasMpTick(L1PcInstance pc) {
+    private static void applyValakasMpTick(User pc) {
         if (pc == null) return;
         final var triggers = pc.getEquipment().getItemTriggerSkills();
         if (triggers == null || !triggers.hasValakasArmor()) return;
@@ -375,7 +375,7 @@ public final class CRegenController {
         pc.setCurrentMp(newMp);
     }
 
-    private static void playDragonArmorFxIfNeeded(L1PcInstance pc) {
+    private static void playDragonArmorFxIfNeeded(User pc) {
         if (pc == null) return;
 
         final var triggers = pc.getEquipment().getItemTriggerSkills();
@@ -387,7 +387,7 @@ public final class CRegenController {
         }
     }
 
-    private static void applyDollHpTick(L1PcInstance pc) {
+    private static void applyDollHpTick(User pc) {
         int add = pc.getDollHpRegenTick();
         if (add <= 0) return;
 
@@ -398,7 +398,7 @@ public final class CRegenController {
         sendSkillSound(pc, pc.getId(), 1608);
     }
 
-    private static void applyDollMpTick(L1PcInstance pc) {
+    private static void applyDollMpTick(User pc) {
         int add = pc.getDollMpRegenTick();
         if (add <= 0) return;
 
@@ -409,17 +409,17 @@ public final class CRegenController {
         sendSkillSound(pc, pc.getId(), 6321);
     }
 
-    private static void sendMeSkillSound(L1PcInstance pc, int objId, int gfx) {
+    private static void sendMeSkillSound(User pc, int objId, int gfx) {
         SC_SkillSound.send(pc, objId, gfx);
     }
 
-    private static void sendSkillSound(L1PcInstance pc, int objId, int gfx) {
+    private static void sendSkillSound(User pc, int objId, int gfx) {
         final long s = SC_SkillSound.pack(objId, gfx);
         SC_SkillSound.sendPacked(pc, s);
         SC_SkillSound.broadcastPacked(pc, s);
     }
 
-    private static boolean isPcCk(L1PcInstance pc) {
+    private static boolean isPcCk(User pc) {
         return pc == null
                 || pc.isDead()
                 || pc.getNetConnection() == null
@@ -428,17 +428,17 @@ public final class CRegenController {
                 || pc.isNoPlayerck2();
     }
 
-    private static boolean isUnderwater(L1PcInstance pc) {
+    private static boolean isUnderwater(User pc) {
         return pc.getMap().isUnderwater()
-                && !pc.hasSkillEffect(L1SkillId.STATUS_UNDERWATER_BREATH)
+                && !pc.hasSkillEffect(CSkillId.STATUS_UNDERWATER_BREATH)
                 && !pc.getInventory().IsEquippedByClassIDCached(22207)
                 && !pc.getEquipment().hasWaterBreathingEquipment();
     }
 
-    private static boolean isOverWeight(L1PcInstance pc) {
-        if (pc.hasSkillEffect(L1SkillId.EXOTIC_VITALIZE)
-                || pc.hasSkillEffect(L1SkillId.ADDITIONAL_FIRE)
-                || pc.hasSkillEffect(L1SkillId.SCALES_WATER_DRAGON)) {
+    private static boolean isOverWeight(User pc) {
+        if (pc.hasSkillEffect(CSkillId.EXOTIC_VITALIZE)
+                || pc.hasSkillEffect(CSkillId.ADDITIONAL_FIRE)
+                || pc.hasSkillEffect(CSkillId.SCALES_WATER_DRAGON)) {
             return false;
         }
 
@@ -448,29 +448,29 @@ public final class CRegenController {
         return 50 <= pc.getInventory().getWeight100();
     }
 
-    private static boolean isLv50Quest(L1PcInstance pc) {
+    private static boolean isLv50Quest(User pc) {
         int mapId = pc.getMapId();
         return mapId == 2000 || mapId == 2001;
     }
 
-    private static void clanbuff(L1PcInstance pc) {
+    private static void clanbuff(User pc) {
         try {
             if (isPcCk(pc)) return;
 
-            L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+            CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
             if (clan == null) return;
 
             if (pc.getClanid() == 0) return;
             boolean enoughOnline = clan.hasAtLeastOnlineMembers(Config.CLAN_COUNT);
             if (enoughOnline && !pc.isClanBuff()) {
 
-                pc.setSkillEffect(L1SkillId.CLANBUFF_YES, 0);
+                pc.setSkillEffect(CSkillId.CLANBUFF_YES, 0);
                 SC_PacketBox.send(pc, SC_PacketBox.UNLIMITED_ICON1, 450, true);
                 pc.setClanBuff(true);
 
             } else if (!enoughOnline && pc.isClanBuff()) {
 
-                pc.killSkillEffectTimer(L1SkillId.CLANBUFF_YES);
+                pc.killSkillEffectTimer(CSkillId.CLANBUFF_YES);
                 SC_PacketBox.send(pc, SC_PacketBox.UNLIMITED_ICON1, 450, false);
                 pc.setClanBuff(false);
             }
@@ -478,12 +478,12 @@ public final class CRegenController {
         }
     }
 
-    private static boolean isPlayerInLifeStream(L1PcInstance pc) {
+    private static boolean isPlayerInLifeStream(User pc) {
         try {
             for (CWorldObject object : pc.getKnownObjects()) {
-                if (!(object instanceof L1EffectInstance)) continue;
+                if (!(object instanceof CEffect)) continue;
 
-                L1EffectInstance effect = (L1EffectInstance) object;
+                CEffect effect = (CEffect) object;
                 if (effect.getNpcId() == 81169
                         && effect.getTileLineDistance(pc) < 4) {
 
@@ -496,7 +496,7 @@ public final class CRegenController {
         return false;
     }
 
-    private static boolean isInn(L1PcInstance pc) {
+    private static boolean isInn(User pc) {
         int mapId = pc.getMapId();
         return mapId == 16384 || mapId == 16896 || mapId == 17408 || mapId == 17492 || mapId == 17820
                 || mapId == 17920 || mapId == 18432 || mapId == 18944 || mapId == 19456 || mapId == 19968
@@ -504,7 +504,7 @@ public final class CRegenController {
                 || mapId == 23040 || mapId == 23552 || mapId == 24064 || mapId == 24576 || mapId == 25088;
     }
 
-    private static int safeLocKey(L1PcInstance pc) {
+    private static int safeLocKey(User pc) {
         int map = pc.getMapId() & 0xFFFF;
         int x = pc.getX() & 0x0FFF;
         int y = pc.getY() & 0x0FFF;

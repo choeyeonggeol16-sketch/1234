@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.TimerTask;
 
 import l1j.server.server.model.world.instance.CInstanceEvents;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.world.instance.raid.RaidObject;
 import l1j.server.server.model.world.instance.raid.RaidType;
@@ -18,7 +18,7 @@ import l1j.server.server.shared.GameRandom;
 public class RaidFafurion extends RaidObject{
 	private static final int[] s_startMessages = {1657, 1658, 1659, 1660, 1661, 1662};
 	private static final String s_lastMessage = "시스템 메세지 : 파푸리온을 공략 하실수 있습니다.";
-	public RaidFafurion(L1PcInstance owner, RaidType type){
+	public RaidFafurion(User owner, RaidType type){
 		super(owner, type);
 	}
 
@@ -117,11 +117,11 @@ public class RaidFafurion extends RaidObject{
 	}
 	
 	class SpawnProductTask extends TimerTask{
-		ArrayList<L1NpcInstance> 	_pearlList;
-		ArrayList<L1NpcInstance> 	_torList;
-		L1NpcInstance 				_mystPearl;
-		L1NpcInstance 				_sael1;
-		L1NpcInstance 				_sael2;
+		ArrayList<CNPC> 	_pearlList;
+		ArrayList<CNPC> 	_torList;
+		CNPC 				_mystPearl;
+		CNPC 				_sael1;
+		CNPC 				_sael2;
 		
 		public SpawnProductTask(){
 			int mid				= getCopyMapId();
@@ -143,7 +143,7 @@ public class RaidFafurion extends RaidObject{
 			if((_state & RS_START) == 0 || _boss == null || _boss.isDead())
 				return;
 			
-			L1NpcInstance npc = null;
+			CNPC npc = null;
 			if(_pearlList != null){
 				int size = _pearlList.size();
 				for(int i=0; i<size; i++){

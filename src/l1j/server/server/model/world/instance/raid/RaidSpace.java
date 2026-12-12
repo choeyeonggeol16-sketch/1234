@@ -7,8 +7,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.model.CSetting;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
@@ -64,7 +64,7 @@ public final class RaidSpace {
         if (raid != null) raid.failRaid();
     }
 
-    public boolean isInInstance(L1PcInstance pc) { return isInInstance(pc.getMapId()); }
+    public boolean isInInstance(User pc) { return isInInstance(pc.getMapId()); }
 
     public boolean isInInstance(int id) {
         int first = RaidLoadManager.MRS_COPYMAP_START_ID;
@@ -72,7 +72,7 @@ public final class RaidSpace {
                 || rooms.get(id) != null;
     }
 
-    public void getBackPc(L1PcInstance pc) {
+    public void getBackPc(User pc) {
         final int mapId = pc.getMapId();
         if (!isInInstance(mapId)) return;
         final RaidType type = getRaidType(mapId);
@@ -83,7 +83,7 @@ public final class RaidSpace {
     }
 
     /** The restart path resolves the raid exit without moving the published character. */
-    public long getRestartPoint(CSetting settings, L1PcInstance pc, int mapId) {
+    public long getRestartPoint(CSetting settings, User pc, int mapId) {
         if (!isInInstance(mapId)) return settings.GetRestartPoint(pc);
         final RaidType type = getRaidType(mapId);
         final int x = type == null ? RaidLoadManager.MRS_ERRBACK_X : type.getOutX();
@@ -118,7 +118,7 @@ public final class RaidSpace {
         return rooms.values().stream().map(RaidObject::getCopyMapId).toList();
     }
 
-    public static void startEffect(L1NpcInstance caster, Runnable effect) {
+    public static void startEffect(CNPC caster, Runnable effect) {
         RaidObject raid = INSTANCE.rooms.get(caster.getMapId());
         if (raid != null) raid.startEffect(caster, effect);
     }

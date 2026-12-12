@@ -2,7 +2,7 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.character.skill.acquire.CSkillBook;
 import l1j.server.server.model.character.skill.acquire.CSkillAcquireDB.Book;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 
 import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
 
@@ -10,16 +10,16 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.passive.PassiveLoader;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.templates.CSkillData;
 import l1j.server.server.utils.ItemPresentOutStream;
 
 
@@ -69,7 +69,7 @@ public final class SpellBookItems {
             ItemPresentOutStream out) {
         final int skillId = AdvancedAbilityItems.restoredSpellBookSkill(itemId);
         if (skillId == 0) return false;
-        final int classType = L1SkillId.restoredActiveSkillClass(skillId);
+        final int classType = CSkillId.restoredActiveSkillClass(skillId);
         final int minimumLevel = Math.max(templateMinLevel, CSkillBook.minimumLearningLevel(skillId));
         writeRequirements(1 << classType, minimumLevel > 1 ? minimumLevel : 0, scripted, out);
         return true;
@@ -80,7 +80,7 @@ public final class SpellBookItems {
     public static final int DISPLAY_USE_LEVEL = 4;
 
     /** Adds the missing native metadata using the rules for this item's ordinary use path. */
-    public static boolean writeLearningTooltip(L1Item template, int scripted, ItemPresentOutStream out) {
+    public static boolean writeLearningTooltip(CItemConstInfo template, int scripted, ItemPresentOutStream out) {
         final int itemId = template.getItemId();
         // ExtendedItemActions checks mapped passive books before it enters general item dispatch.
         final var passive = PassiveLoader.findLoadedBook(itemId);
@@ -104,7 +104,7 @@ public final class SpellBookItems {
         if (family == null && !UnlistedItemRouter.isWarriorBook(itemId)) return false;
         final var catalog = CSkillDB.getInstance().acquireDB();
         if (family == null) {
-            final L1Skills skill = catalog.findWarriorBook(itemId);
+            final CSkillData skill = catalog.findWarriorBook(itemId);
             if (skill == null || skill.getSkillLevel() < 1 || skill.getSkillLevel() > 29) return false;
             writeRequirements(1 << 7, Math.max(template.getMinLevel(),
                     CSkillBook.minimumLearningLevel(skill.getSkillId())), scripted, out);
@@ -114,7 +114,7 @@ public final class SpellBookItems {
 
         final var matches = catalog.findBook(family, template);
         if (matches.isEmpty()) return false;
-        final L1Skills skill = matches.getLast();
+        final CSkillData skill = matches.getLast();
         final int minimum = Math.max(template.getMinLevel(), CSkillBook.minimumLearningLevel(skill.getSkillId()));
         final int level = skill.getSkillLevel();
         final boolean spiritCrystal = family == Book.ELF;
@@ -126,10 +126,10 @@ public final class SpellBookItems {
         writeRequirements(classMask(family, level), spiritCrystal ? 0 : minimum, scripted, out);
         if (spiritCrystal) {
             final int attribute = switch (skill.getAttr()) {
-                case L1Skills.ATTR_FIRE -> 1;
-                case L1Skills.ATTR_WATER -> 2;
-                case L1Skills.ATTR_WIND -> 3;
-                case L1Skills.ATTR_EARTH -> 4;
+                case CSkillData.ATTR_FIRE -> 1;
+                case CSkillData.ATTR_WATER -> 2;
+                case CSkillData.ATTR_WIND -> 3;
+                case CSkillData.ATTR_EARTH -> 4;
                 default -> 0;
             };
             if (attribute != 0) out.writeAttr(attribute);
@@ -164,16 +164,16 @@ public final class SpellBookItems {
         }
     }
 
-    static void learnRestored(L1PcInstance pc, L1ItemInstance item, int skillId) {
+    static void learnRestored(User pc, CItem item, int skillId) {
         if (pc.HaveSkill(skillId)) {
             SC_SystemMessage.send(pc, "이미 배운 마법입니다.");
             return;
         }
-        if (pc.getType() != L1SkillId.restoredActiveSkillClass(skillId) || pc.getLevel() < 1) {
+        if (pc.getType() != CSkillId.restoredActiveSkillClass(skillId) || pc.getLevel() < 1) {
             SC_SystemMessage.send(pc, "이 스킬을 배울 수 없는 직업 또는 레벨입니다.");
             return;
         }
-        final L1Skills skill = CSkillDB.getInstance().getTemplate(skillId);
+        final CSkillData skill = CSkillDB.getInstance().getTemplate(skillId);
         if (skill == null || skill.getSkillLevel() < 1 || skill.getSkillLevel() > 29) {
             SC_SystemMessage.send(pc, "습득할 수 있는 스킬을 찾지 못했습니다.");
             return;
@@ -183,47 +183,47 @@ public final class SpellBookItems {
         CSkillBook.commitLearning(pc, item, skill, levels, 224);
     }
 
-	public static void useSpellBook(L1PcInstance pc, L1ItemInstance item, int itemId) {
+	public static void useSpellBook(User pc, CItem item, int itemId) {
         GeneralSpellbookConsumable.useSpellBook(pc, item, itemId);
     }
 
-	public static void useElfSpellBook(L1PcInstance pc, L1ItemInstance item, int itemId) {
+	public static void useElfSpellBook(User pc, CItem item, int itemId) {
         ElfSpellbookConsumable.useElfSpellBook(pc, item, itemId);
     }
 	
 
-	public static void SpellBook(L1PcInstance pc, L1ItemInstance item, boolean isLawful) {
+	public static void SpellBook(User pc, CItem item, boolean isLawful) {
         GeneralSpellbookLearning.SpellBook(pc, item, isLawful);
     }
 
-	public static void SpellBook1(L1PcInstance pc, L1ItemInstance l1iteminstance, CUserSocket clientthread) {
-        CSkillBook.learn(pc, l1iteminstance, Book.DARK_ELF);
+	public static void SpellBook1(User pc, CItem itemInstance, CUserSocket clientthread) {
+        CSkillBook.learn(pc, itemInstance, Book.DARK_ELF);
     }
 
-	public static void SpellBook2(L1PcInstance pc, L1ItemInstance l1iteminstance) {
-        CSkillBook.learn(pc, l1iteminstance, Book.ELF);
+	public static void SpellBook2(User pc, CItem itemInstance) {
+        CSkillBook.learn(pc, itemInstance, Book.ELF);
     }
 
-	public static void SpellBook3(L1PcInstance pc, L1ItemInstance l1iteminstance, CUserSocket clientthread) {
-        CSkillBook.learn(pc, l1iteminstance, Book.KNIGHT);
+	public static void SpellBook3(User pc, CItem itemInstance, CUserSocket clientthread) {
+        CSkillBook.learn(pc, itemInstance, Book.KNIGHT);
     }
 
-	public static void SpellBook4(L1PcInstance pc, L1ItemInstance l1iteminstance, CUserSocket clientthread) {
-        CSkillBook.learn(pc, l1iteminstance, Book.PRINCE);
+	public static void SpellBook4(User pc, CItem itemInstance, CUserSocket clientthread) {
+        CSkillBook.learn(pc, itemInstance, Book.PRINCE);
     }
 
-	public static void SpellBook5(L1PcInstance pc, L1ItemInstance l1iteminstance, CUserSocket clientthread) {
-        CSkillBook.learn(pc, l1iteminstance, Book.DRAGON_KNIGHT);
+	public static void SpellBook5(User pc, CItem itemInstance, CUserSocket clientthread) {
+        CSkillBook.learn(pc, itemInstance, Book.DRAGON_KNIGHT);
     }
 
-	public static void SpellBook6(L1PcInstance pc, L1ItemInstance l1iteminstance, CUserSocket clientthread) {
-        CSkillBook.learn(pc, l1iteminstance, Book.ILLUSIONIST);
+	public static void SpellBook6(User pc, CItem itemInstance, CUserSocket clientthread) {
+        CSkillBook.learn(pc, itemInstance, Book.ILLUSIONIST);
     }
 
     /** Dispatch only; leave learning, receipts, and tooltip metadata to existing handlers. */
     static ItemActionResult useClassBook(ItemActionContext use, Book family) {
-        final L1PcInstance pc = use.player();
-        final L1ItemInstance item = use.item();
+        final User pc = use.player();
+        final CItem item = use.item();
         final int itemId = use.itemId();
         if (family == Book.GENERAL) {
             useSpellBook(pc, item, itemId);
@@ -285,8 +285,8 @@ public final class SpellBookItems {
     }
 
     static ItemActionResult useWarriorBook(ItemActionContext use) {
-        final L1PcInstance pc = use.player();
-        final L1ItemInstance item = use.item();
+        final User pc = use.player();
+        final CItem item = use.item();
         final int itemId = use.itemId();
         if (pc.isWarrior()) {
             final boolean active = (itemId == 210121 && pc.getLevel() >= 1)

@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.L1Location;
+import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class CS_CallPlayer {
@@ -18,7 +18,7 @@ public final class CS_CallPlayer {
             return;
         }
 
-        final L1PcInstance pc =
+        final User pc =
                 client.getActiveChar();
 
         if (pc == null
@@ -33,7 +33,7 @@ public final class CS_CallPlayer {
             return;
         }
 
-        final L1PcInstance target =
+        final User target =
                 CWorld
                         .getInstance()
                         .getPlayer(name);
@@ -42,7 +42,7 @@ public final class CS_CallPlayer {
             return;
         }
 
-        final L1Location loc =
+        final CLocation loc =
                 target.randomLocation(1, 2, false);
 
         pc.TeleportToLocation(

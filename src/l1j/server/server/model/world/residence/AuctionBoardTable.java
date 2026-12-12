@@ -30,7 +30,7 @@ public class AuctionBoardTable {
 	}
 
     public static void reload() {
-        L1AuctionTransaction.reloadTables(() -> {
+        CAuctionTransaction.reloadTables(() -> {
             final AuctionBoardTable loaded;
             synchronized (AuctionBoardTable.class) {
                 _instance = loaded = new AuctionBoardTable();
@@ -39,7 +39,7 @@ public class AuctionBoardTable {
         });
     }
 
-	private final java.util.concurrent.ConcurrentHashMap<Integer,L1AuctionBoard> _boards = new java.util.concurrent.ConcurrentHashMap<>();
+	private final java.util.concurrent.ConcurrentHashMap<Integer,CAuctionBoardData> _boards = new java.util.concurrent.ConcurrentHashMap<>();
 
 	private Calendar timestampToCalendar(Timestamp ts) {
 		if (ts == null) {
@@ -56,7 +56,7 @@ public class AuctionBoardTable {
 
 	private void load() {
 		// This is a constructor-only load. Never publish a partial DB image.
-		final java.util.HashMap<Integer, L1AuctionBoard> loaded = new java.util.HashMap<>();
+		final java.util.HashMap<Integer, CAuctionBoardData> loaded = new java.util.HashMap<>();
 		String sql = "SELECT house_id,house_name,house_area,deadline,price,location,old_owner,old_owner_id,bidder,bidder_id,"
                 + "auction_id,opening_price,seller_clan_id,bidder_clan_id FROM board_auction ORDER BY house_id";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
@@ -64,7 +64,7 @@ public class AuctionBoardTable {
 			 ResultSet rs = pstm.executeQuery()) {
 			
 			while (rs.next()) {
-				L1AuctionBoard board = new L1AuctionBoard();
+				CAuctionBoardData board = new CAuctionBoardData();
 				board.setHouseId(rs.getInt(1));
 				board.setHouseName(rs.getString(2));
 				board.setHouseArea(rs.getInt(3));
@@ -79,7 +79,7 @@ public class AuctionBoardTable {
                 board.setOpeningPrice(rs.getInt("opening_price"));
                 board.setSellerClanId(rs.getInt("seller_clan_id"));
                 board.publishBid(new AuctionInfo(price, bidder, bidderId, rs.getInt("bidder_clan_id")));
-                if (!L1AuctionTransaction.validRound(board) || loaded.put(board.getHouseId(), board) != null)
+                if (!CAuctionTransaction.validRound(board) || loaded.put(board.getHouseId(), board) != null)
                     throw new SQLException("Invalid auction round for house " + board.getHouseId());
 			}
 		} catch (SQLException e) {
@@ -89,23 +89,23 @@ public class AuctionBoardTable {
 		_boards.putAll(loaded);
 	}
 
-	public Collection<L1AuctionBoard> getAuctionBoardTableList() {
+	public Collection<CAuctionBoardData> getAuctionBoardTableList() {
 		return new java.util.ArrayList<>(_boards.values());
 	}
 
-	public L1AuctionBoard getAuctionBoardTable(int houseId) {
+	public CAuctionBoardData getAuctionBoardTable(int houseId) {
 		return _boards.get(houseId);
 	}
 
     // Advisory check only. The transaction repeats it under the database locks.
     boolean isInAuction(int payerId, int clanId) {
-        for (L1AuctionBoard board : _boards.values()) {
+        for (CAuctionBoardData board : _boards.values()) {
             if (board.currentBid().matches(payerId, clanId)) return true;
         }
         return false;
     }
 
-    void putCommitted(L1AuctionBoard board) {
+    void putCommitted(CAuctionBoardData board) {
         _boards.put(board.getHouseId(), board);
         CWorldAgitTimer.auctionChanged(board.getHouseId());
     }

@@ -1,22 +1,22 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.item.function.SpecialConsumableRouter.Result;
 
 final class MaanSkillConsumables {
     private MaanSkillConsumables() {}
 
-    static Result useLifeMaanOnce(L1PcInstance pc, L1ItemInstance item) {
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, item.getId())) {
+    static Result useLifeMaanOnce(User pc, CItem item) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, item.getId())) {
             if (!tx.debit(item, 1)) return Result.RETURN;
             tx.onFailure(() -> SC_SystemMessage.send(pc, "아이템 사용이 확정되지 않았습니다."));
             tx.commitAfterInventoryRelease(() -> {
-                castSelf(pc, L1SkillId.LIFE_MAAN);
+                castSelf(pc, CSkillId.LIFE_MAAN);
                 pc.getSharedReuseDelaysOfItems().UseDelayShareItem(item);
             });
         } catch (IllegalStateException failure) {
@@ -26,8 +26,8 @@ final class MaanSkillConsumables {
     }
 
     static void castAndTouch(
-            L1PcInstance pc,
-            L1ItemInstance item,
+            User pc,
+            CItem item,
             int skillId) {
 
         castSelf(pc, skillId);
@@ -35,10 +35,10 @@ final class MaanSkillConsumables {
     }
 
     static void castSelf(
-            L1PcInstance pc,
+            User pc,
             int skillId) {
 
-        L1SkillUse.cast(
+        CSkillUse.cast(
                 pc,
                 skillId,
                 pc.getId(),
@@ -46,6 +46,6 @@ final class MaanSkillConsumables {
                 pc.getY(),
                 null,
                 0,
-                L1SkillUse.TYPE_GMBUFF);
+                CSkillUse.TYPE_GMBUFF);
     }
 }

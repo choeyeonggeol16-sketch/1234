@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -10,16 +10,16 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 public final class SC_Party {
     private SC_Party() {}
 
-    public static boolean sendHypertext(L1PcInstance receiver, String htmlId, int objId) {
+    public static boolean sendHypertext(User receiver, String htmlId, int objId) {
         return sendHypertext0(receiver, htmlId, objId, "", "", 0);
     }
 
-    public static boolean sendHypertext(L1PcInstance receiver, String htmlId, int objId,
+    public static boolean sendHypertext(User receiver, String htmlId, int objId,
                                         String partyName, String partyMembers) {
         return sendHypertext0(receiver, htmlId, objId, partyName, partyMembers, 1);
     }
 
-    private static boolean sendHypertext0(L1PcInstance receiver, String htmlId, int objId,
+    private static boolean sendHypertext0(User receiver, String htmlId, int objId,
                                           String partyName, String partyMembers, int type) {
         if (receiver == null) return false;
         final CUserSocket socket = receiver.getNetConnection();
@@ -58,7 +58,7 @@ public final class SC_Party {
     }
 
 
-    public static boolean sendNameColor(L1PcInstance receiver, L1PcInstance subject, int color) {
+    public static boolean sendNameColor(User receiver, User subject, int color) {
         if (receiver == null || color < 0 || color > 2) return false;
         final CUserSocket socket = receiver.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;

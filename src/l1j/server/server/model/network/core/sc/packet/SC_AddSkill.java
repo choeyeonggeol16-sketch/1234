@@ -4,12 +4,12 @@ import l1j.server.server.Opcodes;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public final class SC_AddSkill {
     private SC_AddSkill() {}
 
-    public static boolean send(L1PcInstance pc, int level, int id) {
+    public static boolean send(User pc, int level, int id) {
         final int headerType = level >= 8 && level <= 9 && id > 0 ? 100
                 : level >= 4 && level <= 7 && id > 0 ? 50 : 22;
         if (pc == null) return false;
@@ -34,11 +34,11 @@ public final class SC_AddSkill {
         }
     }
 
-    public static boolean send(L1PcInstance pc, int[] levels) {
+    public static boolean send(User pc, int[] levels) {
         return pc != null && send(pc, levels, pc.getElfAttr());
     }
 
-    public static boolean send(L1PcInstance pc, int[] levels, int elf) {
+    public static boolean send(User pc, int[] levels, int elf) {
         if (pc == null) return false;
         final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;
@@ -65,7 +65,7 @@ public final class SC_AddSkill {
         }
     }
 
-    public static boolean send(L1PcInstance pc,
+    public static boolean send(User pc,
             int p0,
             int p1,
             int p2,

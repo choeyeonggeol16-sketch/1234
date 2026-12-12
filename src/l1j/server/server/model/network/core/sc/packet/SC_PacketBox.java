@@ -6,11 +6,11 @@ import java.util.TimeZone;
 
 import l1j.server.Config;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CUserEquipment;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.config.CIOConfig;
@@ -221,144 +221,144 @@ public static void broadcastGreen(String message) {
 
     public static void broadcastGreenMap(int mapId, String message) {
         CSharedBroadcast.sendWrittenMapBestEffort(
-                L1WorldMap.getInstance().findMap(mapId), nativeGreenWriter(message));
+                CWorldMap.getInstance().findMap(mapId), nativeGreenWriter(message));
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode) {
+    public static boolean send(User receiver, int subCode) {
         if (subCode == CALL_SOMETHING) return SendConnectedUserList(receiver, 1) > 0;
         return sendEncoded(receiver,
                 1, subCode, 0, 0, 0, 0, false, null, null, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int time, boolean ck, boolean ck2) {
+    public static boolean send(User receiver, int time, boolean ck, boolean ck2) {
         return sendEncoded(receiver,
                 2, 0x56, time, 0, 0, 0, ck, null, null, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, L1PcInstance pc, L1ItemInstance weapon) {
+    public static boolean send(User receiver, int subCode, User pc, CItem weapon) {
         return sendEncoded(receiver,
                 3, subCode, 0, 0, 0, 0, false, null, null, weapon, pc, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, int range, int type, boolean bow, L1PcInstance pc) {
+    public static boolean send(User receiver, int subCode, int range, int type, boolean bow, User pc) {
         return sendEncoded(receiver,
                 4, subCode, range, type, 0, 0, bow, null, null, null, pc, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, int time1, int time2, int time3, int time4) {
+    public static boolean send(User receiver, int subCode, int time1, int time2, int time3, int time4) {
         return sendEncoded(receiver,
                 5, subCode, time1, time2, time3, time4, false, null, null, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, L1PcInstance pc) {
+    public static boolean send(User receiver, int subCode, User pc) {
         return sendEncoded(receiver,
                 6, subCode, 0, 0, 0, 0, false, null, null, null, pc, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, int value) {
+    public static boolean send(User receiver, int subCode, int value) {
         if (subCode == ER_UpDate && receiver != null && value == receiver.getTotalER()
                 && CUserEquipment.deferPresetUi(receiver, CUserEquipment.PRESET_UI_ER)) return true;
         return sendEncoded(receiver,
                 7, subCode, value, 0, 0, 0, false, null, null, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, int type, int time, boolean second, boolean temp) {
+    public static boolean send(User receiver, int subCode, int type, int time, boolean second, boolean temp) {
         return sendEncoded(receiver,
                 8, subCode, type, time, 0, 0, second, null, null, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, int time, int gfxid, int type) {
+    public static boolean send(User receiver, int subCode, int time, int gfxid, int type) {
         return sendEncoded(receiver,
                 9, subCode, time, gfxid, type, 0, false, null, null, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, int type, int time) {
+    public static boolean send(User receiver, int subCode, int type, int time) {
         return sendEncoded(receiver,
                 10, subCode, type, time, 0, 0, false, null, null, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int time, int val, boolean ck, boolean ck2) {
+    public static boolean send(User receiver, int time, int val, boolean ck, boolean ck2) {
         return sendEncoded(receiver,
                 11, EMERALD_ICON, time, val, 0, 0, ck, null, null, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int i, int time, boolean ck, boolean ck2, boolean ck3) {
+    public static boolean send(User receiver, int i, int time, boolean ck, boolean ck2, boolean ck3) {
         return sendEncoded(receiver,
                 12, EMERALD_ICON, i, time, 0, 0, ck, null, null, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, String name) {
+    public static boolean send(User receiver, int subCode, String name) {
         return sendEncoded(receiver,
                 13, subCode, 0, 0, 0, 0, false, name, null, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, int id, String name, String clanName) {
+    public static boolean send(User receiver, int subCode, int id, String name, String clanName) {
         return sendEncoded(receiver,
                 14, subCode, id, 0, 0, 0, false, name, clanName, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, L1ItemInstance item, int type) {
+    public static boolean send(User receiver, int subCode, CItem item, int type) {
         return sendEncoded(receiver,
                 15, subCode, type, 0, 0, 0, false, null, null, item, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode1, int subCode2, String name) {
+    public static boolean send(User receiver, int subCode1, int subCode2, String name) {
         return sendEncoded(receiver,
                 16, subCode1, subCode2, 0, 0, 0, false, name, null, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, int range, int type, boolean bow) {
+    public static boolean send(User receiver, int subCode, int range, int type, boolean bow) {
         return sendEncoded(receiver,
                 17, subCode, range, type, 0, 0, bow, null, null, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, Object[] names) {
+    public static boolean send(User receiver, int subCode, Object[] names) {
         return sendEncoded(receiver,
                 18, subCode, 0, 0, 0, 0, false, null, null, null, null, names, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, String[] names, int type) {
+    public static boolean send(User receiver, int subCode, String[] names, int type) {
         return sendEncoded(receiver,
                 19, subCode, type, 0, 0, 0, false, null, null, null, null, null, names, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, L1ItemInstance item) {
+    public static boolean send(User receiver, int subCode, CItem item) {
         return sendEncoded(receiver,
                 20, subCode, 0, 0, 0, 0, false, null, null, item, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, L1PcInstance pc, int value1, int value2) {
+    public static boolean send(User receiver, int subCode, User pc, int value1, int value2) {
         return sendEncoded(receiver,
                 21, subCode, value1, value2, 0, 0, false, null, null, null, pc, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, L1PcInstance pc, int subCode) {
+    public static boolean send(User receiver, User pc, int subCode) {
         return sendEncoded(receiver,
                 22, subCode, 0, 0, 0, 0, false, null, null, null, pc, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, String name, int mapid, int x, int y, int Mid) {
+    public static boolean send(User receiver, int subCode, String name, int mapid, int x, int y, int Mid) {
         return sendEncoded(receiver,
                 23, subCode, mapid, x, y, Mid, false, name, null, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, int value, boolean show) {
+    public static boolean send(User receiver, int subCode, int value, boolean show) {
         return sendEncoded(receiver,
                 24, subCode, value, 0, 0, 0, show, null, null, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, boolean show) {
+    public static boolean send(User receiver, int subCode, boolean show) {
         return sendEncoded(receiver,
                 25, subCode, 0, 0, 0, 0, show, null, null, null, null, null, null, null);
     }
 
-    public static boolean send(L1PcInstance receiver, int subCode, int itemid, String name, List<BookmarkSlot> list) {
+    public static boolean send(User receiver, int subCode, int itemid, String name, List<BookmarkSlot> list) {
         return sendEncoded(receiver,
                 26, subCode, itemid, 0, 0, 0, false, name, null, null, null, null, null, list);
     }
 
 
-    private static boolean sendEncoded(L1PcInstance receiver, int _constructorType, int _subCode, int _val1, int _val2, int _val3, int _val4, boolean _bool1, String _strVal1, String _strVal2, L1ItemInstance _item, L1PcInstance _pc, Object[] _objs, String[] _strs, List<BookmarkSlot> _bookmarks) {
+    private static boolean sendEncoded(User receiver, int _constructorType, int _subCode, int _val1, int _val2, int _val3, int _val4, boolean _bool1, String _strVal1, String _strVal2, CItem _item, User _pc, Object[] _objs, String[] _strs, List<BookmarkSlot> _bookmarks) {
         if (receiver == null) return false;
         final CUserSocket socket = receiver.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
@@ -380,7 +380,7 @@ public static void broadcastGreen(String message) {
         }
     }
 
-    private static int estimateFrameCapacity(int _constructorType, int _subCode, int _val1, int _val2, int _val3, int _val4, boolean _bool1, String _strVal1, String _strVal2, L1ItemInstance _item, L1PcInstance _pc, Object[] _objs, String[] _strs, List<BookmarkSlot> _bookmarks) {
+    private static int estimateFrameCapacity(int _constructorType, int _subCode, int _val1, int _val2, int _val3, int _val4, boolean _bool1, String _strVal1, String _strVal2, CItem _item, User _pc, Object[] _objs, String[] _strs, List<BookmarkSlot> _bookmarks) {
         if (_constructorType == 1 && _subCode == CALL_SOMETHING) {
             return CIOConfig.MAX_WIRE_PACKET_SIZE;
         }
@@ -394,8 +394,8 @@ public static void broadcastGreen(String message) {
         }
         if (_objs != null) {
             for (Object obj : _objs) {
-                if (obj instanceof L1PcInstance) {
-                    final String name = ((L1PcInstance) obj).getName();
+                if (obj instanceof User) {
+                    final String name = ((User) obj).getName();
                     if (name != null) size += ((long) name.length() << 1) + 4;
                 }
             }
@@ -410,7 +410,7 @@ public static void broadcastGreen(String message) {
         return size > Integer.MAX_VALUE ? -1 : (int) size;
     }
 
-	private static void writePayload(Assemble buffer, int _constructorType, int _subCode, int _val1, int _val2, int _val3, int _val4, boolean _bool1, String _strVal1, String _strVal2, L1ItemInstance _item, L1PcInstance _pc, Object[] _objs, String[] _strs, List<BookmarkSlot> _bookmarks) {
+	private static void writePayload(Assemble buffer, int _constructorType, int _subCode, int _val1, int _val2, int _val3, int _val4, boolean _bool1, String _strVal1, String _strVal2, CItem _item, User _pc, Object[] _objs, String[] _strs, List<BookmarkSlot> _bookmarks) {
 		buffer.writeC(Opcodes.S_EVENT);
 		buffer.writeC(_subCode);
 
@@ -868,7 +868,7 @@ public static void broadcastGreen(String message) {
 					buffer.writeH(_objs.length);
 					for (Object name : _objs) {
 						if (name == null) continue;
-						L1PcInstance memberPc = (L1PcInstance) name;
+						User memberPc = (User) name;
 						buffer.writeS(memberPc.getName());
 						buffer.writeC(0);
 					}
@@ -1039,13 +1039,13 @@ public static void broadcastGreen(String message) {
 
     /** One requested page per native window. Returns total pages, zero on send
      * failure, or the negative page count for an out-of-range request. */
-    public static int SendConnectedUserList(L1PcInstance receiver, int page) {
+    public static int SendConnectedUserList(User receiver, int page) {
         if (receiver == null || page < 1) return 0;
-        final L1PcInstance[] users = new L1PcInstance[USER_PAGE_SIZE];
+        final User[] users = new User[USER_PAGE_SIZE];
         final long skip = (long) (page - 1) * USER_PAGE_SIZE;
         int total = 0, count = 0;
         // Capture before reserving FIFO. Count the same iteration that supplies the rows.
-        for (L1PcInstance user : CWorld.getInstance().getAllPlayers()) {
+        for (User user : CWorld.getInstance().getAllPlayers()) {
             if (total >= skip && count < users.length) users[count++] = user;
             total++;
         }
@@ -1061,7 +1061,7 @@ public static void broadcastGreen(String message) {
                 ? TimeZone.getDefault() : TimeZone.getTimeZone(zone));
         buffer.writeC(count);
         for (int i = 0; i < count; i++) {
-            final L1PcInstance pc = (L1PcInstance) users[i];
+            final User pc = (User) users[i];
             final long last = pc.GetLastActiveTime();
             int time = 0;
             if (last != 0L) {

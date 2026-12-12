@@ -10,7 +10,7 @@ import java.util.logging.Logger;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.set.hash.TIntHashSet;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 /** Immutable lookup snapshot of the existing polymorph table. */
 public final class CTransformDB {
@@ -101,7 +101,7 @@ public final class CTransformDB {
     public boolean isPolyEvent() { return polyEvent; }
     public void setPolyEvent(boolean enabled) { polyEvent = enabled; }
 
-    public static String resolveClassName(L1PcInstance pc, String name) {
+    public static String resolveClassName(User pc, String name) {
         if (name == null || pc.getType() < 0 || pc.getType() > 7) return name;
         boolean male = pc.get_sex() == 0;
         int index = pc.getType() * 2 + (male ? 0 : 1);

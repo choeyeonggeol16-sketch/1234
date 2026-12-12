@@ -14,8 +14,8 @@ import java.util.regex.Pattern;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.storage.cached.CItem;
-import l1j.server.server.storage.cached.CItem.ItemSnapshot;
+import l1j.server.server.storage.cached.CCachedItem;
+import l1j.server.server.storage.cached.CCachedItem.ItemSnapshot;
 
 /**
  * SQL settlement half of a transaction. Game state remains owned by the game
@@ -299,10 +299,10 @@ public final class CTransaction {
             // A plain INSERT verifies absence through the primary key. A
             // locking read of the missing row would take a gap lock and can
             // deadlock with an unrelated move inserting in the same gap.
-            CItem.insertTradeSnapshot(con, snapshot);
+            CCachedItem.insertTradeSnapshot(con, snapshot);
             return;
         }
-        CItem.updateWarehouseSnapshot(con, snapshot, previousCount);
+        CCachedItem.updateWarehouseSnapshot(con, snapshot, previousCount);
     }
 
     public static void deleteCharacterMoveRow(Connection con, int id, int ownerId,
@@ -392,14 +392,14 @@ public final class CTransaction {
             final int[] priorOwners = lockAndVerify(con, writes, deletes, firstOwner, secondOwner);
             for (int i = 0; i < writes.length; i++) {
                 if (priorOwners[i] == 0)
-                    CItem.insertTradeSnapshot(con, writes[i]);
+                    CCachedItem.insertTradeSnapshot(con, writes[i]);
                 else
-                    CItem.updateTradeSnapshot(con, writes[i], priorOwners[i]);
+                    CCachedItem.updateTradeSnapshot(con, writes[i], priorOwners[i]);
             }
             for (int i = 0; i < deletes.length; i++) {
                 final int previousOwner = priorOwners[writes.length + i];
                 if (previousOwner > 0)
-                    CItem.deleteTradeSnapshot(con, deletes[i], previousOwner);
+                    CCachedItem.deleteTradeSnapshot(con, deletes[i], previousOwner);
             }
         } });
     }

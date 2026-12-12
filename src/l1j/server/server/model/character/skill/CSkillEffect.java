@@ -2,24 +2,24 @@ package l1j.server.server.model.character.skill;
 
 import java.util.Iterator;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.effect.paralysis.CurseParalysis;
 
 /** Shared execution contract for the separate cast, lifetime and stat stages. */
 interface CSkillEffect {
-    default CSkillEffectActivation.HandlerResult instant(L1SkillUse cast, L1Character target,
+    default CSkillEffectActivation.HandlerResult instant(CSkillUse cast, CCreature target,
             int undeadType, Iterator<?> targets) {
         return CSkillEffectActivation.HandlerResult.NOT_HANDLED;
     }
 
-    default boolean checkPumpCondition(L1Character target) { return true; }
+    default boolean checkPumpCondition(CCreature target) { return true; }
 
     default void pump(long captured, SkillEffectContainer.CCreatureSkillMod modifiers) { }
 
-    default void pumpStart(L1PcInstance target, int skillId, int duration) { }
+    default void pumpStart(User target, int skillId, int duration) { }
 
-    default CSkillEffectPumpEnd.StopResult pumpEnd(L1Character target, int skillId) {
+    default CSkillEffectPumpEnd.StopResult pumpEnd(CCreature target, int skillId) {
         return CSkillEffectPumpEnd.StopResult.NOT_HANDLED;
     }
 
@@ -57,7 +57,7 @@ interface CSkillEffect {
                 default -> { }
             }
         }
-            @Override public boolean checkPumpCondition(L1Character target) { return true; }
+            @Override public boolean checkPumpCondition(CCreature target) { return true; }
         },
         ER { @Override public void pump(long captured, SkillEffectContainer.CCreatureSkillMod out) {
             out.er += (int) captured;
@@ -141,13 +141,13 @@ interface CSkillEffect {
                     out.specialPierce, (int) captured);
         }};
 
-        @Override public boolean checkPumpCondition(L1Character target) { return target instanceof L1PcInstance; }
+        @Override public boolean checkPumpCondition(CCreature target) { return target instanceof User; }
     }
 
     /** Signed, independent resistance penalty. Captures the kind and delta at boot. */
     record SpecialPenalty(int kindIndex, int amount) implements CSkillEffect {
-        @Override public boolean checkPumpCondition(L1Character target) {
-            return target instanceof L1PcInstance;
+        @Override public boolean checkPumpCondition(CCreature target) {
+            return target instanceof User;
         }
 
         @Override public void pump(long captured, SkillEffectContainer.CCreatureSkillMod out) {
@@ -162,7 +162,7 @@ interface CSkillEffect {
     }
 
     record Fixed(Bonus bonus, long amount) implements CSkillEffect {
-        @Override public boolean checkPumpCondition(L1Character target) {
+        @Override public boolean checkPumpCondition(CCreature target) {
             return bonus.checkPumpCondition(target);
         }
 
@@ -172,7 +172,7 @@ interface CSkillEffect {
     }
 
     record UpperWord(Bonus bonus) implements CSkillEffect {
-        @Override public boolean checkPumpCondition(L1Character target) { return bonus.checkPumpCondition(target); }
+        @Override public boolean checkPumpCondition(CCreature target) { return bonus.checkPumpCondition(target); }
 
         @Override public void pump(long captured, SkillEffectContainer.CCreatureSkillMod out) {
             bonus.pump(captured >>> 32, out);
@@ -180,7 +180,7 @@ interface CSkillEffect {
     }
 
     record DamagePoison(int interval, int damage, boolean activeEffect, int duration) implements CSkillEffectActivation.SkillHandler {
-        @Override public CSkillEffectActivation.HandlerResult handle(L1SkillUse cast, L1Character target,
+        @Override public CSkillEffectActivation.HandlerResult handle(CSkillUse cast, CCreature target,
                 int undeadType, Iterator<?> targets) {
             if (target != null) l1j.server.server.model.character.effect.poison.DamagePoison.doInfection(cast.hdUser(), target, interval, damage, activeEffect, duration);
             return CSkillEffectActivation.HandlerResult.HANDLED;
@@ -190,10 +190,10 @@ interface CSkillEffect {
     enum Paralysis implements CSkillEffectActivation.SkillHandler {
         CURSE, PETRIFY;
 
-        @Override public CSkillEffectActivation.HandlerResult handle(L1SkillUse cast, L1Character target,
+        @Override public CSkillEffectActivation.HandlerResult handle(CSkillUse cast, CCreature target,
                 int undeadType, Iterator<?> targets) {
             if (target == null) return CSkillEffectActivation.HandlerResult.HANDLED;
-            if (this == CURSE || (!target.hasSkillEffect(L1SkillId.MOB_COCA) && !target.hasSkillEffect(L1SkillId.MOB_BASILL))) {
+            if (this == CURSE || (!target.hasSkillEffect(CSkillId.MOB_COCA) && !target.hasSkillEffect(CSkillId.MOB_BASILL))) {
                 CurseParalysis.curse(target, cast.hdSkillId());
             }
             return CSkillEffectActivation.HandlerResult.HANDLED;
@@ -201,9 +201,9 @@ interface CSkillEffect {
     }
 
     record RestoreMana(int amount) implements CSkillEffectActivation.SkillHandler {
-        @Override public CSkillEffectActivation.HandlerResult handle(L1SkillUse cast, L1Character target,
+        @Override public CSkillEffectActivation.HandlerResult handle(CSkillUse cast, CCreature target,
                 int undeadType, Iterator<?> targets) {
-            if (target instanceof L1PcInstance pc) pc.setCurrentMp(pc.getCurrentMp() + amount);
+            if (target instanceof User pc) pc.setCurrentMp(pc.getCurrentMp() + amount);
             return CSkillEffectActivation.HandlerResult.HANDLED;
         }
     }
@@ -239,7 +239,7 @@ interface CSkillEffect {
             this.stopMessage = stopMessage;
         }
 
-        long capture(L1PcInstance target) {
+        long capture(User target) {
             final double percent = target.getLevel() / levelDivisor;
             return (int) Math.round(target.getBaseMaxHp() * (percent * 0.01));
         }

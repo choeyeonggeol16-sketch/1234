@@ -5,26 +5,26 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
-import l1j.server.server.model.Instance.L1FurnitureInstance;
+import l1j.server.server.model.Instance.CFurniture;
 
 /** Published furniture by backing item, in the same unsigned ID order as the object factory. */
 final class CWorldFurniture {
-    private final ConcurrentHashMap<Integer, List<L1FurnitureInstance>> byItem = new ConcurrentHashMap<>();
-    private final IdentityHashMap<L1FurnitureInstance, Integer> installedKeys = new IdentityHashMap<>();
+    private final ConcurrentHashMap<Integer, List<CFurniture>> byItem = new ConcurrentHashMap<>();
+    private final IdentityHashMap<CFurniture, Integer> installedKeys = new IdentityHashMap<>();
 
-    synchronized void install(L1FurnitureInstance furniture) {
+    synchronized void install(CFurniture furniture) {
         int itemId = furniture.getItemObjId();
         Integer old = installedKeys.put(furniture, itemId);
         if (old != null) {
             if (old == itemId) return;
             unlink(old, furniture);
         }
-        List<L1FurnitureInstance> previous = byItem.get(itemId);
+        List<CFurniture> previous = byItem.get(itemId);
         if (previous == null) {
             byItem.put(itemId, List.of(furniture));
             return;
         }
-        ArrayList<L1FurnitureInstance> updated = new ArrayList<>(previous.size() + 1);
+        ArrayList<CFurniture> updated = new ArrayList<>(previous.size() + 1);
         updated.addAll(previous);
         int index = 0;
         while (index < updated.size()
@@ -33,27 +33,27 @@ final class CWorldFurniture {
         byItem.put(itemId, List.copyOf(updated));
     }
 
-    synchronized void rekey(L1FurnitureInstance furniture) {
+    synchronized void rekey(CFurniture furniture) {
         if (installedKeys.containsKey(furniture)) install(furniture);
     }
 
-    synchronized void remove(L1FurnitureInstance furniture) {
+    synchronized void remove(CFurniture furniture) {
         Integer old = installedKeys.remove(furniture);
         if (old != null) unlink(old, furniture);
     }
 
-    private void unlink(int itemId, L1FurnitureInstance furniture) {
-        List<L1FurnitureInstance> previous = byItem.get(itemId);
+    private void unlink(int itemId, CFurniture furniture) {
+        List<CFurniture> previous = byItem.get(itemId);
         if (previous.size() == 1) {
             byItem.remove(itemId);
         } else {
-            ArrayList<L1FurnitureInstance> updated = new ArrayList<>(previous);
+            ArrayList<CFurniture> updated = new ArrayList<>(previous);
             updated.removeIf(value -> value == furniture);
             byItem.put(itemId, List.copyOf(updated));
         }
     }
 
-    List<L1FurnitureInstance> find(int itemId) {
+    List<CFurniture> find(int itemId) {
         return byItem.getOrDefault(itemId, List.of());
     }
 }

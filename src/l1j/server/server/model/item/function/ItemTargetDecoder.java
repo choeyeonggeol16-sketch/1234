@@ -1,6 +1,6 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
 
 /** Legacy target decoding and pre-admission selection UI; explicit-ID rules precede use-type rules. */
@@ -59,7 +59,7 @@ final class ItemTargetDecoder {
         };
     }
 
-    static boolean showSelection(L1PcInstance pc, int itemId, String name) {
+    static boolean showSelection(User pc, int itemId, String name) {
         if (itemId == 140088) {
             if (name != null) return true;
             TransformationListItems.showNeigeSelection(pc);

@@ -4,10 +4,10 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_CharTitle;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -27,7 +27,7 @@ public final class CS_Title {
             return;
         }
 
-        final L1PcInstance pc =
+        final User pc =
                 client.getActiveChar();
 
         if (pc == null
@@ -56,7 +56,7 @@ public final class CS_Title {
         final CWorld world =
                 CWorld.getInstance();
 
-        final L1PcInstance target =
+        final User target =
                 world.getPlayer(
                         charName);
 
@@ -67,9 +67,9 @@ public final class CS_Title {
         if (Config.수배온오프) {
 
             if (target.hasSkillEffect(
-                        L1SkillId.USER_WANTED)
+                        CSkillId.USER_WANTED)
                     || target.hasSkillEffect(
-                        L1SkillId.USER_WANTED1)) {
+                        CSkillId.USER_WANTED1)) {
 
                 pc.sendPackets(
                         "수배 중에는 호칭을 변경할 수 없습니다.");
@@ -136,7 +136,7 @@ public final class CS_Title {
                     target,
                     title);
 
-            final L1Clan clan =
+            final CPledge clan =
                     world.getClan(
                             pc.getClanid());
 
@@ -144,7 +144,7 @@ public final class CS_Title {
 
                 try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
        SC_ServerMessage.nativeWriter(203,pc.getName(),charName,title),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-for (L1PcInstance clanPc :
+for (User clanPc :
                         clan.getOnlineClanMember()) {
 
                     if (clanPc == null) {
@@ -202,8 +202,8 @@ for (L1PcInstance clanPc :
     }
 
     private static boolean hasTitleManagementPermission(
-            L1PcInstance pc,
-            L1PcInstance target) {
+            User pc,
+            User target) {
 
         if (pc.getClanid() <= 0
                 || pc.getClanid()
@@ -230,8 +230,8 @@ for (L1PcInstance clanPc :
                         .getLeaderId();
 
         final boolean guardianOrSubLeader =
-                rank == L1Clan.수호
-                || rank == L1Clan.부군주
+                rank == CPledge.수호
+                || rank == CPledge.부군주
                 || rank == 6;
 
         return leader
@@ -239,7 +239,7 @@ for (L1PcInstance clanPc :
     }
 
     private static void changeTitle(
-            L1PcInstance pc,
+            User pc,
             String title) {
 
         final int objectId =
@@ -254,16 +254,16 @@ for (L1PcInstance clanPc :
         if (Config.수배온오프) {
 
             if (pc.hasSkillEffect(
-                    L1SkillId.USER_WANTED)) {
+                    CSkillId.USER_WANTED)) {
 
                 broadcastTitle =
-                        L1PcInstance.WANTED_TITLE;
+                        User.WANTED_TITLE;
 
             } else if (pc.hasSkillEffect(
-                    L1SkillId.USER_WANTED1)) {
+                    CSkillId.USER_WANTED1)) {
 
                 broadcastTitle =
-                        L1PcInstance.WANTED_TITLE1;
+                        User.WANTED_TITLE1;
             }
         }
 

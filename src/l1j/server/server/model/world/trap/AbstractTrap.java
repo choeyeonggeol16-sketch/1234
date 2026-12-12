@@ -6,7 +6,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collection;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public abstract class AbstractTrap {
 	public static final int TRAP_TYPE_DISPLAY_EFFECT = 0;
@@ -67,8 +67,8 @@ public abstract class AbstractTrap {
 		return _asset_id;
 	}
 	
-	public abstract void do_trap(L1PcInstance pc);
-	public abstract void do_traps(L1PcInstance[] pc_array);
-	public abstract void do_traps(Collection<L1PcInstance> pc_collections);
+	public abstract void do_trap(User pc);
+	public abstract void do_traps(User[] pc_array);
+	public abstract void do_traps(Collection<User> pc_collections);
 	
 }

@@ -5,12 +5,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.jctools.queues.MpmcArrayQueue;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CNpcMaker;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CEquipmentTimer;
 import l1j.server.server.model.character.action.CCreatureController;
 import l1j.server.server.model.npc.ai.CNPCServer;
@@ -192,13 +192,13 @@ public final class CThreadLocalTimer {
     private static boolean isStaleDistantTimer(Node node) {
         if (node.kind == KIND_ITEM) {
             final Object object = CWorld.getInstance().findObjectBySmartId(node.l0);
-            return !(object instanceof L1ItemInstance item) || !item.isItemTimerCurrent(node.p0, node.p1);
+            return !(object instanceof CItem item) || !item.isItemTimerCurrent(node.p0, node.p1);
         }
         if (node.kind == KIND_NPC_MAKER) {
             return !((CNpcMaker) node.payload).isNpcMakerTimerCurrent(node.p0, node.p1);
         }
         if (node.kind == KIND_NPC_TIMER) {
-            return !(CWorld.getInstance().findObjectBySmartId(node.l0) instanceof L1NpcInstance);
+            return !(CWorld.getInstance().findObjectBySmartId(node.l0) instanceof CNPC);
         }
         return node.kind == KIND_GENERIC && node.payload instanceof NetworkTimeoutTask timeout
                 && timeout.isCancelled();
@@ -265,7 +265,7 @@ public final class CThreadLocalTimer {
         return true;
     }
 
-    synchronized boolean scheduleVioletBoy(long delayMs, L1PcInstance pc, int session, long phaseDeadlineMs) {
+    synchronized boolean scheduleVioletBoy(long delayMs, User pc, int session, long phaseDeadlineMs) {
         if (closed || !owner.running || !CServerTimer.ownerSignalsOpen()) return false;
         final Node node = obtainNode(delayMs);
         node.kind = KIND_PC_VIOLET;
@@ -370,7 +370,7 @@ public final class CThreadLocalTimer {
 
 	synchronized void scheduleCharacterSkill(
 			long delayMs,
-			L1Character actor,
+			CCreature actor,
 			int generation) {
 
 		final Node node =
@@ -379,7 +379,7 @@ public final class CThreadLocalTimer {
 		node.kind = KIND_CHARACTER_SKILL;
 		node.payload = actor;
 		node.p0 = generation;
-		if (actor instanceof L1PcInstance pc) node.p1 = pc.getSessionStamp();
+		if (actor instanceof User pc) node.p1 = pc.getSessionStamp();
         publish(node);
     }
 
@@ -424,7 +424,7 @@ public final class CThreadLocalTimer {
 			try {
 				if (cur.kind == KIND_ACTION) {
 					final CCreatureController controller = (CCreatureController) cur.payload;
-					final L1PcInstance pc = controller == null ? null : controller.actor();
+					final User pc = controller == null ? null : controller.actor();
 					if (pc != null && pc.getSessionStamp() == (int) cur.l0
 							&& controller.actor() == pc
 							&& controller.ownerShardIndex() == owner.idx) {
@@ -432,7 +432,7 @@ public final class CThreadLocalTimer {
 					}
                 } else if (cur.kind == KIND_ITEM) {
                     final Object item = CWorld.getInstance().findObjectBySmartId(cur.l0);
-                    if (item instanceof L1ItemInstance live
+                    if (item instanceof CItem live
                             && live.isItemTimerCurrent(cur.p0, cur.p1)) {
                         // Saturation: keep the same timer node for next tick.
                         // CWorld rechecks identity and the tile rechecks generation.
@@ -488,7 +488,7 @@ public final class CThreadLocalTimer {
         }
 
         case KIND_PC_VIOLET: {
-            final L1PcInstance pc = (L1PcInstance) node.payload;
+            final User pc = (User) node.payload;
             if (!CServerTimer.ownerSignalsOpen() || !pc.VioletBoyTimerCurrent(node.p0, node.l0)) return false;
             final CCreatureController controller = pc.getCreatureController();
             return controller != null && controller.actor() == pc
@@ -500,7 +500,7 @@ public final class CThreadLocalTimer {
 
         case KIND_PC_TELEPORT: {
             final Object obj = CWorld.getInstance().findObjectBySmartId(node.l0);
-            if (obj instanceof L1PcInstance pc && pc.getSessionStamp() == node.p0
+            if (obj instanceof User pc && pc.getSessionStamp() == node.p0
                     && pc.teleportTimerEpoch() == node.p1
                     && CIOThreadCallback.getInstance().shardOf(pc) == owner) {
                 final CCreatureController controller = pc.getCreatureController();
@@ -516,9 +516,9 @@ public final class CThreadLocalTimer {
 							.findObjectBySmartId(
 									node.l0);
 
-            if (obj instanceof L1NpcInstance) {
+            if (obj instanceof CNPC) {
                 final CNPCServer npcServer = CNPCServer.getInstance();
-                return npcServer.isRunning() && !npcServer.postNpcTimer((L1NpcInstance) obj,
+                return npcServer.isRunning() && !npcServer.postNpcTimer((CNPC) obj,
                         node.l0, node.p0, node.p1);
             }
             return false;
@@ -538,15 +538,15 @@ public final class CThreadLocalTimer {
 
 
 		case KIND_CHARACTER_SKILL: {
-			final L1Character actor =
-					(L1Character) node.payload;
+			final CCreature actor =
+					(CCreature) node.payload;
 
 			final int generation =
 					node.p0;
 
             if (actor == null || owner == null
                     || !actor.skillEffectHeartbeatValid(generation)) return false;
-            if (actor instanceof L1PcInstance pc) {
+            if (actor instanceof User pc) {
                 if (pc.getSessionStamp() != node.p1
                         || CIOThreadCallback.getInstance().shardOf(pc) != owner) return false;
                 final CCreatureController controller = pc.getCreatureController();
@@ -554,11 +554,11 @@ public final class CThreadLocalTimer {
                         && !controller.AddExecutableSkillHeartbeat(pc, node.p1, generation);
             }
 
-            if (actor instanceof L1NpcInstance) {
+            if (actor instanceof CNPC) {
                 // Do not release the heartbeat generation merely because
                 // the NPC event pool is saturated: retry this SAME wheel node.
                 final CNPCServer npcServer = CNPCServer.getInstance();
-                if (npcServer.postNpcSkillHeartbeat((L1NpcInstance) actor, generation)) return false;
+                if (npcServer.postNpcSkillHeartbeat((CNPC) actor, generation)) return false;
                 if (npcServer.isRunning()) return true;
                 actor.skillEffectHeartbeatRelease(generation);
                 return false;

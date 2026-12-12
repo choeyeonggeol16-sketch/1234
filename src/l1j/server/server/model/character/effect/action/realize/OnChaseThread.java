@@ -3,20 +3,20 @@ package l1j.server.server.model.character.effect.action.realize;
 import l1j.server.server.shared.GameRandom;
 
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.effect.action.EffectModel;
 
 public final class OnChaseThread extends OnEffectThread {
-    private L1PcInstance target;
+    private User target;
     private int count;
     private boolean initialDelayElapsed;
-    public OnChaseThread(EffectModel model, L1NpcInstance owner) { super(model, owner); }
+    public OnChaseThread(EffectModel model, CNPC owner) { super(model, owner); }
 
     @Override protected void initializePattern() {
         if (players == null || players.isEmpty()) return;
         for (int i = 0; i < 10; i++) {
-            final L1PcInstance pc = players.get(GameRandom.nextInt(players.size()));
+            final User pc = players.get(GameRandom.nextInt(players.size()));
             if (pc != null && !pc.isDead() && pc.getMapId() == owner.getMapId()) {
                 target = pc;
                 return;

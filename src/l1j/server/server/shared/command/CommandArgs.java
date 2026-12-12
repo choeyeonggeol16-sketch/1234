@@ -1,13 +1,13 @@
 package l1j.server.server.shared.command;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.shared.exception.CommandArgsIndexException;
 
 public class CommandArgs {
-	private L1PcInstance 	_owner;
+	private User 	_owner;
 	private String[]		_args;
 	private int				_idx;
-	public CommandArgs setOwner(L1PcInstance pc){
+	public CommandArgs setOwner(User pc){
 		_owner = pc;
 		return this;
 	}
@@ -18,7 +18,7 @@ public class CommandArgs {
 		return this;
 	}
 	
-	public L1PcInstance getOwner(){
+	public User getOwner(){
 		return _owner;
 	}
 	

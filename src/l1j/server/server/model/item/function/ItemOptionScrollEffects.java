@@ -9,8 +9,8 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.util.logging.Logger;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 
 
 
@@ -18,7 +18,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 
 
@@ -60,7 +60,7 @@ final class ItemOptionScrollEffects {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private ItemOptionScrollEffects() {}
 
-    static void 옵션부여(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+    static void 옵션부여(User pc, CItem scroll, CItem target,
             CEnchantOptionDB options) {
     if (!isOwnedScrollTarget(pc, scroll, target)) return;
     if (target.getBless() >= 128) {
@@ -78,8 +78,8 @@ final class ItemOptionScrollEffects {
     final boolean success = GameRandom.nextInt(100) < options.setting("랜덤부여주문서");
     final int nextLevel = success ? 10 + GameRandom.nextInt(17) : 0;
     final String name = target.getLogName();
-    try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-            User.CheckAndSetPendingUseETCItem(pc,
+    try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+            CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                     l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
         if (!tx.debit(scroll, 1)) return;
         if (success) tx.change(target, image -> {
@@ -109,7 +109,7 @@ final class ItemOptionScrollEffects {
     }
 }
 
-    static void 품질부여주문서(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+    static void 품질부여주문서(User pc, CItem scroll, CItem target,
             CEnchantOptionDB options) {
     if (!isOwnedScrollTarget(pc, scroll, target)) return;
     if (target.getBless() >= 128) {
@@ -129,8 +129,8 @@ final class ItemOptionScrollEffects {
     final int nextQuality = bonus < 0 ? -1 : GameRandom.nextInt(20) + bonus;
     final boolean success = nextQuality >= 0 && nextQuality > target.get_bless_level2();
     final String name = target.getLogName();
-    try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-            User.CheckAndSetPendingUseETCItem(pc,
+    try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+            CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                     l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
         if (!tx.debit(scroll, 1)) return;
         if (success) tx.change(target, image -> image.set_bless_level2(nextQuality));

@@ -24,20 +24,20 @@ final class CClanRegistry {
     private static final Comparator<String> NAME_ORDER = Comparator.comparingInt(String::length)
             .thenComparing(String.CASE_INSENSITIVE_ORDER);
 
-    private final L1IntRegistry<L1Clan> byId = new L1IntRegistry<>();
-    private final L1IntRegistry<L1Clan> activeBlessings = new L1IntRegistry<>();
-    private final L1IntRegistry<L1Clan[]> houseOwners = new L1IntRegistry<>();
+    private final CIntRegistry<CPledge> byId = new CIntRegistry<>();
+    private final CIntRegistry<CPledge> activeBlessings = new CIntRegistry<>();
+    private final CIntRegistry<CPledge[]> houseOwners = new CIntRegistry<>();
     // Leader IDs cover the character ID space. This compact index is only read with CLAN_LOCK.
-    private final TIntObjectHashMap<L1Clan[]> clanLeaders = new TIntObjectHashMap<>();
-    private final Collection<L1Clan> blessings = Collections.unmodifiableCollection(activeBlessings.values());
-    private final Collection<L1Clan> clans = Collections.unmodifiableCollection(byId.values());
+    private final TIntObjectHashMap<CPledge[]> clanLeaders = new TIntObjectHashMap<>();
+    private final Collection<CPledge> blessings = Collections.unmodifiableCollection(activeBlessings.values());
+    private final Collection<CPledge> clans = Collections.unmodifiableCollection(byId.values());
     private volatile ConcurrentSkipListMap<String, NameMatches> byName = new ConcurrentSkipListMap<>(NAME_ORDER);
     private final AtomicReferenceArray<NameMatches> castleOwners =
-            new AtomicReferenceArray<>(L1CastleLocation.DIAD_CASTLE_ID + 1);
-    private final L1IntRegistry<War> wars = new L1IntRegistry<>();
+            new AtomicReferenceArray<>(CCastleLocation.DIAD_CASTLE_ID + 1);
+    private final CIntRegistry<War> wars = new CIntRegistry<>();
     private final WeakReference<CClanRegistry> owner = new WeakReference<>(this);
 
-    void store(L1Clan clan) {
+    void store(CPledge clan) {
         synchronized (CLAN_LOCK) {
             final CClanRegistry previousOwner = clan.clanRegistry();
             if (previousOwner == this) return;
@@ -46,8 +46,8 @@ final class CClanRegistry {
         }
     }
 
-    private void storeLocked(L1Clan clan) {
-        final L1Clan replaced = byId.put(clan.getClanId(), clan);
+    private void storeLocked(CPledge clan) {
+        final CPledge replaced = byId.put(clan.getClanId(), clan);
         clan.setClanRegistry(owner);
         updateCastleOwnerLocked(clan, replaced);
         if (replaced != null) activeBlessings.remove(clan.getClanId(), replaced);
@@ -65,17 +65,17 @@ final class CClanRegistry {
         addName(clan);
     }
 
-    void remove(L1Clan clan) {
+    void remove(CPledge clan) {
         synchronized (CLAN_LOCK) {
             removeLocked(clan);
         }
     }
 
-    private void removeLocked(L1Clan clan) {
+    private void removeLocked(CPledge clan) {
         if (byId.remove(clan.getClanId(), clan)) detachName(clan);
     }
 
-    private void detachName(L1Clan clan) {
+    private void detachName(CPledge clan) {
         activeBlessings.remove(clan.getClanId(), clan);
         removeResidenceLocked(clan);
         removeName(clan);
@@ -85,7 +85,7 @@ final class CClanRegistry {
 
     void clear() {
         synchronized (CLAN_LOCK) {
-            for (L1Clan clan : clans) clan.setClanRegistry(null);
+            for (CPledge clan : clans) clan.setClanRegistry(null);
             byId.clear();
             for (int castleId = 1; castleId < castleOwners.length(); castleId++)
                 castleOwners.set(castleId, null);
@@ -96,13 +96,13 @@ final class CClanRegistry {
         }
     }
 
-    L1Clan find(String name) {
+    CPledge find(String name) {
         Objects.requireNonNull(name, "clanName");
         final NameMatches matches = byName.get(name);
         return matches == null ? null : matches.first;
     }
 
-    L1Clan findCastleOwner(int castleId) {
+    CPledge findCastleOwner(int castleId) {
         if (!isCastleId(castleId)) return null;
         final NameMatches matches = castleOwners.get(castleId);
         return matches == null ? null : matches.first;
@@ -119,7 +119,7 @@ final class CClanRegistry {
         return matches != null && matches.duplicates != null;
     }
 
-    static void changeCastleId(L1Clan clan, int castleId) {
+    static void changeCastleId(CPledge clan, int castleId) {
         synchronized (CLAN_LOCK) {
             if (clan.getCastleId() == castleId) return;
             final CClanRegistry registry = clan.clanRegistry();
@@ -133,7 +133,7 @@ final class CClanRegistry {
         return castleId > 0 && castleId < castleOwners.length();
     }
 
-    private void updateCastleOwnerLocked(L1Clan clan, L1Clan replaced) {
+    private void updateCastleOwnerLocked(CPledge clan, CPledge replaced) {
         final int castleId = clan.getCastleId();
         if (replaced != null && castleId == replaced.getCastleId()) {
             if (isCastleId(castleId)) castleOwners.get(castleId).replace(replaced, clan);
@@ -143,7 +143,7 @@ final class CClanRegistry {
         addCastleOwnerLocked(clan);
     }
 
-    private void addCastleOwnerLocked(L1Clan clan) {
+    private void addCastleOwnerLocked(CPledge clan) {
         final int castleId = clan.getCastleId();
         if (!isCastleId(castleId)) return;
         final NameMatches matches = castleOwners.get(castleId);
@@ -151,7 +151,7 @@ final class CClanRegistry {
         else matches.add(clan);
     }
 
-    private void removeCastleOwnerLocked(L1Clan clan) {
+    private void removeCastleOwnerLocked(CPledge clan) {
         final int castleId = clan.getCastleId();
         if (!isCastleId(castleId)) return;
         final NameMatches matches = castleOwners.get(castleId);
@@ -159,48 +159,48 @@ final class CClanRegistry {
         else matches.remove(clan);
     }
 
-    L1Clan get(int id) {
+    CPledge get(int id) {
         return byId.get(id);
     }
 
-    Collection<L1Clan> clans() {
+    Collection<CPledge> clans() {
         return clans;
     }
 
-    Collection<L1Clan> activeBlessings() { return blessings; }
+    Collection<CPledge> activeBlessings() { return blessings; }
 
-    L1Clan findHouseOwner(int houseId) {
+    CPledge findHouseOwner(int houseId) {
         if (houseId == 0) {
             // Zero is the unowned value, so it has no retained index bucket.
-            for (L1Clan clan : clans) if (clan.getHouseId() == 0) return clan;
+            for (CPledge clan : clans) if (clan.getHouseId() == 0) return clan;
         }
-        L1Clan[] owners = houseOwners.get(houseId);
+        CPledge[] owners = houseOwners.get(houseId);
         return owners == null ? null : owners[0];
     }
 
-    List<L1Clan> auctionClans(int houseId, int bidderId) {
+    List<CPledge> auctionClans(int houseId, int bidderId) {
         synchronized (CLAN_LOCK) {
-            L1Clan[] owners = houseOwners.get(houseId);
-            L1Clan[] leaders = bidderId > 0 ? clanLeaders.get(bidderId) : null;
+            CPledge[] owners = houseOwners.get(houseId);
+            CPledge[] leaders = bidderId > 0 ? clanLeaders.get(bidderId) : null;
             if (houseId != 0) {
                 if (owners == null) return leaders == null ? List.of() : List.of(leaders);
                 if (leaders == null) return List.of(owners);
             }
-            var candidates = new ArrayList<L1Clan>();
+            var candidates = new ArrayList<CPledge>();
             if (houseId == 0) {
-                for (L1Clan clan : clans) if (clan.getHouseId() == 0) candidates.add(clan);
+                for (CPledge clan : clans) if (clan.getHouseId() == 0) candidates.add(clan);
             } else {
                 Collections.addAll(candidates, owners);
             }
             if (leaders != null) {
-                for (L1Clan clan : leaders) if (clan.getHouseId() != houseId) candidates.add(clan);
+                for (CPledge clan : leaders) if (clan.getHouseId() != houseId) candidates.add(clan);
                 candidates.sort((a, b) -> Integer.compareUnsigned(a.getClanId(), b.getClanId()));
             }
             return candidates;
         }
     }
 
-    static void changeHouseId(L1Clan clan, int houseId) {
+    static void changeHouseId(CPledge clan, int houseId) {
         synchronized (CLAN_LOCK) {
             int oldHouseId = clan.getHouseId();
             if (oldHouseId == houseId) return;
@@ -211,7 +211,7 @@ final class CClanRegistry {
         }
     }
 
-    static void changeLeaderId(L1Clan clan, int leaderId) {
+    static void changeLeaderId(CPledge clan, int leaderId) {
         synchronized (CLAN_LOCK) {
             int oldLeaderId = clan.getLeaderId();
             if (oldLeaderId == leaderId) return;
@@ -222,12 +222,12 @@ final class CClanRegistry {
         }
     }
 
-    private void updateResidenceLocked(L1Clan clan, L1Clan replaced) {
+    private void updateResidenceLocked(CPledge clan, CPledge replaced) {
         int houseId = clan.getHouseId();
         if (replaced != null && replaced.getHouseId() == houseId) {
             // Keep the owner continuously visible when a reload replaces the same clan in place.
             if (houseId != 0) {
-                L1Clan[] updated = houseOwners.get(houseId).clone();
+                CPledge[] updated = houseOwners.get(houseId).clone();
                 for (int i = 0; i < updated.length; i++) {
                     if (updated[i] != replaced) continue;
                     updated[i] = clan;
@@ -243,72 +243,72 @@ final class CClanRegistry {
         addLeaderLocked(clan.getLeaderId(), clan);
     }
 
-    private void removeResidenceLocked(L1Clan clan) {
+    private void removeResidenceLocked(CPledge clan) {
         removeHouseOwnerLocked(clan.getHouseId(), clan);
         removeLeaderLocked(clan.getLeaderId(), clan);
     }
 
-    private void addHouseOwnerLocked(int houseId, L1Clan clan) {
+    private void addHouseOwnerLocked(int houseId, CPledge clan) {
         if (houseId != 0) houseOwners.put(houseId, addMatch(houseOwners.get(houseId), clan));
     }
 
-    private void removeHouseOwnerLocked(int houseId, L1Clan clan) {
-        L1Clan[] matches = houseOwners.get(houseId);
+    private void removeHouseOwnerLocked(int houseId, CPledge clan) {
+        CPledge[] matches = houseOwners.get(houseId);
         if (matches == null) return;
-        L1Clan[] remaining = removeMatch(matches, clan);
+        CPledge[] remaining = removeMatch(matches, clan);
         if (remaining == null) houseOwners.remove(houseId);
         else houseOwners.put(houseId, remaining);
     }
 
-    private void addLeaderLocked(int leaderId, L1Clan clan) {
+    private void addLeaderLocked(int leaderId, CPledge clan) {
         if (leaderId > 0) clanLeaders.put(leaderId, addMatch(clanLeaders.get(leaderId), clan));
     }
 
-    private void removeLeaderLocked(int leaderId, L1Clan clan) {
-        L1Clan[] matches = clanLeaders.get(leaderId);
+    private void removeLeaderLocked(int leaderId, CPledge clan) {
+        CPledge[] matches = clanLeaders.get(leaderId);
         if (matches == null) return;
-        L1Clan[] remaining = removeMatch(matches, clan);
+        CPledge[] remaining = removeMatch(matches, clan);
         if (remaining == null) clanLeaders.remove(leaderId);
         else clanLeaders.put(leaderId, remaining);
     }
 
     // Duplicates remain visible to settlement. Single-owner reads use the old world ID order.
-    private static L1Clan[] addMatch(L1Clan[] matches, L1Clan added) {
-        if (matches == null) return new L1Clan[] {added};
+    private static CPledge[] addMatch(CPledge[] matches, CPledge added) {
+        if (matches == null) return new CPledge[] {added};
         int index = 0;
         while (index < matches.length && Integer.compareUnsigned(matches[index].getClanId(), added.getClanId()) < 0) index++;
-        L1Clan[] updated = Arrays.copyOf(matches, matches.length + 1);
+        CPledge[] updated = Arrays.copyOf(matches, matches.length + 1);
         System.arraycopy(matches, index, updated, index + 1, matches.length - index);
         updated[index] = added;
         return updated;
     }
 
-    private static L1Clan[] removeMatch(L1Clan[] matches, L1Clan removed) {
+    private static CPledge[] removeMatch(CPledge[] matches, CPledge removed) {
         for (int i = 0; i < matches.length; i++) {
             if (matches[i] != removed) continue;
             if (matches.length == 1) return null;
-            L1Clan[] updated = Arrays.copyOf(matches, matches.length - 1);
+            CPledge[] updated = Arrays.copyOf(matches, matches.length - 1);
             System.arraycopy(matches, i + 1, updated, i, matches.length - i - 1);
             return updated;
         }
         return matches;
     }
 
-    static void blessingChanged(L1Clan clan) {
+    static void blessingChanged(CPledge clan) {
         synchronized (CLAN_LOCK) {
             CClanRegistry registry = clan.clanRegistry();
             if (registry != null) registry.updateBlessingLocked(clan);
         }
     }
 
-    private void updateBlessingLocked(L1Clan clan) {
+    private void updateBlessingLocked(CPledge clan) {
         int id = clan.getClanId();
         if (byId.get(id) != clan) return;
         if (clan.getBless() != 0) activeBlessings.put(id, clan);
         else activeBlessings.remove(id, clan);
     }
 
-    static void changeId(L1Clan clan, int id) {
+    static void changeId(CPledge clan, int id) {
         synchronized (CLAN_LOCK) {
             if (clan.getClanId() == id) return;
             final CClanRegistry registry = clan.clanRegistry();
@@ -318,7 +318,7 @@ final class CClanRegistry {
         }
     }
 
-    static void rename(L1Clan clan, String name) {
+    static void rename(CPledge clan, String name) {
         synchronized (CLAN_LOCK) {
             final String previousName = clan.getClanName();
             if (Objects.equals(previousName, name)) return;
@@ -330,7 +330,7 @@ final class CClanRegistry {
         }
     }
 
-    private void addName(L1Clan clan) {
+    private void addName(CPledge clan) {
         final String name = clan.getClanName();
         if (name == null) return;
         final NameMatches matches = byName.get(name);
@@ -338,7 +338,7 @@ final class CClanRegistry {
         else matches.add(clan);
     }
 
-    private void removeName(L1Clan clan) {
+    private void removeName(CPledge clan) {
         final String name = clan.getClanName();
         if (name == null) return;
         final NameMatches matches = byName.get(name);
@@ -359,15 +359,15 @@ final class CClanRegistry {
     }
 
     private static final class NameMatches {
-        private volatile L1Clan first;
+        private volatile CPledge first;
         // Old ID iteration selected the lowest unsigned ID. Duplicate keys need an ordered bucket.
-        private volatile TreeMap<Integer, L1Clan> duplicates;
+        private volatile TreeMap<Integer, CPledge> duplicates;
 
-        private NameMatches(L1Clan clan) {
+        private NameMatches(CPledge clan) {
             first = clan;
         }
 
-        private void add(L1Clan clan) {
+        private void add(CPledge clan) {
             if (duplicates == null) {
                 duplicates = new TreeMap<>(Integer::compareUnsigned);
                 duplicates.put(first.getClanId(), first);
@@ -376,13 +376,13 @@ final class CClanRegistry {
             if (Integer.compareUnsigned(clan.getClanId(), first.getClanId()) < 0) first = clan;
         }
 
-        private void remove(L1Clan clan) {
+        private void remove(CPledge clan) {
             duplicates.remove(clan.getClanId());
             if (first == clan) first = duplicates.firstEntry().getValue();
             if (duplicates.size() == 1) duplicates = null;
         }
 
-        private void replace(L1Clan previous, L1Clan replacement) {
+        private void replace(CPledge previous, CPledge replacement) {
             if (duplicates != null) duplicates.put(replacement.getClanId(), replacement);
             if (first == previous) first = replacement;
         }

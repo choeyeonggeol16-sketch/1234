@@ -1,6 +1,6 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeCharName;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -11,7 +11,7 @@ final class NameChangeRequestItemUse {
     private NameChangeRequestItemUse() {}
 
     static ItemActionResult handleRequestNameChange(ItemActionContext use) {
-        L1PcInstance pc = use.player();
+        User pc = use.player();
         if (pc.is_combat_field() || !pc.getSafetyZone() || StadiumManager.getInstance().is_on_stadium(pc.getMapId())) {
             pc.sendPackets("해당 지역에서는 사용할 수 없습니다.");
             return ItemActionResult.STOP;

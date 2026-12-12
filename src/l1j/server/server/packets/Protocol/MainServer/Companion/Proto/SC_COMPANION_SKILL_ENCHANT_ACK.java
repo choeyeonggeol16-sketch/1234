@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -42,7 +42,7 @@ public final class SC_COMPANION_SKILL_ENCHANT_ACK extends ProtoPacket {
     }
 
     /** 구 static send 시그니처 동일 */
-    public static void send(L1PcInstance pc, int skillId, eResult result) {
+    public static void send(User pc, int skillId, eResult result) {
         if (pc == null || result == null) return;
         int ackWire_skillId = 0;
         eResult ackWire_result = null;
@@ -77,7 +77,7 @@ public final class SC_COMPANION_SKILL_ENCHANT_ACK extends ProtoPacket {
             if (_result != null) w.enumV(2, _result.toInt());
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _skillId, eResult _result) {
+    public static boolean sendFields(User recipient, int _skillId, eResult _result) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _skillId, _result);
     }
 
@@ -110,11 +110,11 @@ public final class SC_COMPANION_SKILL_ENCHANT_ACK extends ProtoPacket {
         return sendCtor(protoRecipient);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient) {
+    public static boolean sendNewInstance(User protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 }

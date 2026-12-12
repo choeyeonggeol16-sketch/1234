@@ -5,7 +5,7 @@ import java.util.HashSet;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.npc.ai.CNpcSpecialAction.AIClass;
 
@@ -45,7 +45,7 @@ public final class CNPCAIManager {
         classes.put(npcId, action);
     }
 
-    static boolean HandleEvent(L1NpcInstance npc, CNpcSpecialAction.Event event) {
+    static boolean HandleEvent(CNPC npc, CNpcSpecialAction.Event event) {
         return EVENTS.InterlockedHandleEvent(npc, event);
     }
 

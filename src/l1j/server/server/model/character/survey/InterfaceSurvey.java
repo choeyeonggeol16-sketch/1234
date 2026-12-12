@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.survey;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public interface InterfaceSurvey {
-	public void survey(L1PcInstance pc, int num, boolean isYes);
+	public void survey(User pc, int num, boolean isYes);
 }

@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CItem;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.무기축복;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.무기축복100;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.악세인챈;
@@ -16,7 +16,7 @@ import static l1j.server.server.model.item.function.SpecialEnchantScrolls.집행
 final class SpecialEnchantmentItems {
     private SpecialEnchantmentItems() {}
 
-    static void use(L1PcInstance pc, L1ItemInstance item, L1ItemInstance targetItem, int itemId) {
+    static void use(User pc, CItem item, CItem targetItem, int itemId) {
         switch (itemId) {
             case 7010 -> 무기축복(pc, item, targetItem);
             case 7011 -> 무기축복100(pc, item, targetItem);

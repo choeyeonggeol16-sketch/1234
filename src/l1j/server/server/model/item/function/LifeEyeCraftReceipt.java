@@ -2,11 +2,11 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import static l1j.server.server.model.item.function.WeaponTransformationTables.*;
 
@@ -14,10 +14,10 @@ import static l1j.server.server.model.item.function.WeaponTransformationTables.*
 final class LifeEyeCraftReceipt {
     private LifeEyeCraftReceipt() {}
 
-    static void craftLifeEye(L1PcInstance pc, L1ItemInstance fragment) {
+    static void craftLifeEye(User pc, CItem fragment) {
         if (pc == null || fragment == null || fragment.getItemId() != 3000150
                 || pc.getInventory().GetByServerID(fragment.getId()) != fragment) return;
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, fragment.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, fragment.getId())) {
             if (!tx.debit(3000150, 100)) {
                 SC_SystemMessage.send(pc, "생명의마안 조각 이 부족합니다.");
                 return;

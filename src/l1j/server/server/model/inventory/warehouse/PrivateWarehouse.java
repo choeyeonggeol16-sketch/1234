@@ -9,7 +9,7 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.storage.cached.CTransaction;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.utils.SQLUtil;
@@ -58,7 +58,7 @@ public class PrivateWarehouse extends Warehouse {
     }
 
     /** Read detached items only; no warehouse/world mutation or JDBC writes. */
-    public static java.util.List<L1ItemInstance> readDetachedSnapshot(ResultSet rs) throws SQLException {
+    public static java.util.List<CItem> readDetachedSnapshot(ResultSet rs) throws SQLException {
         return readWarehouseRows(rs, PRIVATE_ROWS);
     }
 
@@ -69,7 +69,7 @@ public class PrivateWarehouse extends Warehouse {
         final String name, hotel, account;
         final ItemTime used, end;
 
-        Row(String account, L1ItemInstance item) {
+        Row(String account, CItem item) {
             this.account = account;
             id = item.getId();
             itemId = item.getItemId();
@@ -210,7 +210,7 @@ public class PrivateWarehouse extends Warehouse {
     }
 
     @Override
-    public synchronized void insertItem(L1ItemInstance item) {
+    public synchronized void insertItem(CItem item) {
         assertWarehouseLoaded();
         if (item == null || item.getId() <= 0 || item.getCount() <= 0) {
             throw new IllegalArgumentException("Invalid warehouse item");
@@ -222,7 +222,7 @@ public class PrivateWarehouse extends Warehouse {
     }
 
     @Override
-    public synchronized void updateItem(L1ItemInstance item) {
+    public synchronized void updateItem(CItem item) {
         assertWarehouseLoaded();
         if (item == null || item.getId() <= 0 || item.getCount() <= 0) {
             throw new IllegalArgumentException("Invalid warehouse item count");
@@ -237,7 +237,7 @@ public class PrivateWarehouse extends Warehouse {
                 () -> updateRow(account, id, count));
     }
 
-    synchronized void preparePrivateTransferDelete(L1ItemInstance item) {
+    synchronized void preparePrivateTransferDelete(CItem item) {
         assertWarehouseActive();
         if (item == null || GetByServerID(item.getId()) != item)
             throw new IllegalStateException("Private warehouse move stale source");
@@ -249,7 +249,7 @@ public class PrivateWarehouse extends Warehouse {
     }
 
     @Override
-    public synchronized void deleteItem(L1ItemInstance item) {
+    public synchronized void deleteItem(CItem item) {
         assertWarehouseLoaded();
         if (item == null || GetByServerID(item.getId()) != item) {
             throw new IllegalArgumentException("Warehouse item is not owned by account=" + getName());

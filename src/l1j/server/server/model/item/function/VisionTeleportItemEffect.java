@@ -1,8 +1,8 @@
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.L1SkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.L1SkillId.SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
+import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
+import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
@@ -29,8 +29,8 @@ import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
 import static l1j.server.server.model.item.function.TransformationItems.*;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -41,7 +41,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 final class VisionTeleportItemEffect {
     private VisionTeleportItemEffect() {}
 	
-	public static void 비전텔레포트(L1PcInstance pc, int spellsc_x, int spellsc_y ) {
+	public static void 비전텔레포트(User pc, int spellsc_x, int spellsc_y ) {
 	int tx = spellsc_x;
 	int ty = spellsc_y;
 	if (!pc.glanceCheck(tx, ty) ) {
@@ -67,8 +67,8 @@ final class VisionTeleportItemEffect {
 		SC_SystemMessage.send(pc, "\\fY거리가 멀어서 사용할 수 없습니다.");
 		return;
 	}
-	if (pc.hasSkillEffect(L1SkillId.비전텔레포트)) {
-		int n = pc.getSkillEffectTimeSec(L1SkillId.비전텔레포트);
+	if (pc.hasSkillEffect(CSkillId.비전텔레포트)) {
+		int n = pc.getSkillEffectTimeSec(CSkillId.비전텔레포트);
 		SC_SystemMessage.send(pc, "\\fY비전 텔레포트 대기시간 : " + n + "초 후에 사용가능합니다.");
 		return;
 	}
@@ -82,7 +82,7 @@ final class VisionTeleportItemEffect {
 	}
 	
 	if (pc.getType() == 3 || pc.isGm()) {
-	pc.setSkillEffect(L1SkillId.비전텔레포트, Config.비전대기시간 * 1000);
+	pc.setSkillEffect(CSkillId.비전텔레포트, Config.비전대기시간 * 1000);
 	pc.setCurrentMp(pc.getCurrentMp() - Config.비전엠피);
 	pc.TeleportToLocation(spellsc_x, spellsc_y, pc.getMapId(), pc.getHeading(), 169, false, pc.getAutoHunt());
 	SC_EffectLocation.send(pc, pc.getX(), pc.getY(), 2235);

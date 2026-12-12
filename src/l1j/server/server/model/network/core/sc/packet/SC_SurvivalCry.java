@@ -5,11 +5,11 @@ import java.util.Collection;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.datatables.AdenShopTable;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.templates.L1AdenShopItem;
+import l1j.server.server.templates.CAdenShopItem;
 
 public final class SC_SurvivalCry {
     public static final int LIST = 0;
@@ -26,19 +26,19 @@ public final class SC_SurvivalCry {
 
     private SC_SurvivalCry() {}
 
-    public static boolean send(L1PcInstance pc, int value) {
+    public static boolean send(User pc, int value) {
         return pc != null && send(pc.getNetConnection(), pc, value);
     }
 
-    public static boolean send(CUserSocket client, L1PcInstance pc, int value) {
+    public static boolean send(CUserSocket client, User pc, int value) {
         if (client == null || !client.isConnected()) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
-        final Collection<L1AdenShopItem> collection = value == LIST
+        final Collection<CAdenShopItem> collection = value == LIST
                 ? AdenShopTable.getInstance().toArray() : null;
-        final L1AdenShopItem[] list = collection == null ? null : collection.toArray(new L1AdenShopItem[0]);
+        final CAdenShopItem[] list = collection == null ? null : collection.toArray(new CAdenShopItem[0]);
         final int max = list == null ? 0 : list.length;
-        final L1AdenShopItem[] selected = value == LIST ? new L1AdenShopItem[max] : null;
+        final CAdenShopItem[] selected = value == LIST ? new CAdenShopItem[max] : null;
         final String[] names = value == LIST ? new String[max] : null;
         final int[] lengths = value == LIST ? new int[max << 1] : null;
         int count = 0;
@@ -54,7 +54,7 @@ public final class SC_SurvivalCry {
         }
         if (value == 0) {
             for (int i = 0; i < max; ++i) {
-                final L1AdenShopItem item = list[i];
+                final CAdenShopItem item = list[i];
                 if (item == null || item.getItem() == null) continue;
                 String name = item.getItem().getName();
                 if (item.getPackCount() > 1) name += "(" + item.getPackCount() + ")";
@@ -94,7 +94,7 @@ public final class SC_SurvivalCry {
                     buffer.writeH(AdenShopTable.data_length);
                     buffer.writeH(AdenShopTable.data_length);
                     for (int i = 0; i < count; ++i) {
-                        final L1AdenShopItem item = selected[i];
+                        final CAdenShopItem item = selected[i];
                         buffer.writeD(item.getItemId());
                         buffer.writeH(item.getItem().getGfxId());
                         buffer.writeH(0);

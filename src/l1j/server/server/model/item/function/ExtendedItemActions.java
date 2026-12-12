@@ -1,10 +1,10 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.item.pride.PrideLoadManager;
-import l1j.server.server.model.Instance.L1ClanJoinInstance;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CClanJoin;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.listener.ActionListenerLinkageLoader;
 import l1j.server.server.model.character.companion.basic.potion.CompanionPotionInfo;
 import l1j.server.server.model.character.skill.passive.PassiveLoader;
@@ -21,7 +21,7 @@ import l1j.server.server.utils.IntRange;
 public final class ExtendedItemActions {
     private ExtendedItemActions() {}
 
-    public static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance item,
+    public static void use(CUserSocket client, User pc, CItem item,
             int itemObjectId, int targetId, int x, int y, String name, int skillId) {
         int itemId = item.getItem().getItemId();
         // Retired legacy spell items: keep stored inventory templates loadable, but never execute or consume them.
@@ -45,7 +45,7 @@ public final class ExtendedItemActions {
             return;
         }
 
-        if(L1CompanionInstance.use_item(pc, item))
+        if(CCompanion.use_item(pc, item))
             return;
         CompanionPotionInfo pInfo = CompanionPotionInfo.get_potion_info(item.getItemId());
         if(pInfo != null){
@@ -62,7 +62,7 @@ public final class ExtendedItemActions {
         if (ActionListenerLinkageLoader.getInstance().use_item(pc, item))
             return;
 
-        if (L1ClanJoinInstance.use_item(pc, item))
+        if (CClanJoin.use_item(pc, item))
             return;
 
         if (DesignatedTeleportLoader.getInstance().use_item(pc, item))

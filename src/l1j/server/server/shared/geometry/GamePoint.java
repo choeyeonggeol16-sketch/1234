@@ -1,12 +1,12 @@
 package l1j.server.server.shared.geometry;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.shared.GameRandom;
 
 public class GamePoint {
-	public static boolean isValidPosition(L1Map m, int x, int y){
+	public static boolean isValidPosition(CMap m, int x, int y){
 		return m.isInMap(x, y) && m.isPassable(x, y);
 	}
 	
@@ -19,7 +19,7 @@ public class GamePoint {
 			return new GamePoint().setX(x).setY(y).setMapId(mapid);
 		
 		int cx = 0, cy = 0, current_try = 0;
-		L1Map m	= L1WorldMap.getInstance().getMap(mapid);
+		CMap m	= CWorldMap.getInstance().getMap(mapid);
 		do{
 			cx = x + (GameRandom.isBoolean() ? GameRandom.next(r) : -GameRandom.next(r));
 			cy = y + (GameRandom.isBoolean() ? GameRandom.next(r) : -GameRandom.next(r));
@@ -66,11 +66,11 @@ public class GamePoint {
 		return GamePoint.newInstance().setX(x).setY(y).setMapId(mapId);
 	}
 	
-	public void do_teleport(L1PcInstance pc){
+	public void do_teleport(User pc){
 		do_teleport(pc, mapId);
 	}
 	
-	public void do_teleport(L1PcInstance pc, short mId){
+	public void do_teleport(User pc, short mId){
 		pc.TeleportImmediately(x, y, mId);
 	}
 	

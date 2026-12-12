@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -45,7 +45,7 @@ public final class SC_CRITERIA_UPDATE_NOTI extends ProtoPacket {
             w.uint64(2, _quantity);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _criteriaId, long _quantity) {
+    public static boolean sendFields(User recipient, int _criteriaId, long _quantity) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _criteriaId, _quantity);
     }
 
@@ -80,12 +80,12 @@ public final class SC_CRITERIA_UPDATE_NOTI extends ProtoPacket {
         return sendCtor(protoRecipient, p.get_criteria_id(), p.get_quantity());
     }
 
-    public static boolean sendOf(L1PcInstance protoRecipient, CriteriaProgress p) {
+    public static boolean sendOf(User protoRecipient, CriteriaProgress p) {
         return sendOf(protoRecipient == null ? null : protoRecipient.getNetConnection(), p);
     }
     public static boolean sendConstructed(CUserSocket protoRecipient, int criteriaId, long quantity) { return sendCtor(protoRecipient, criteriaId, quantity); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int criteriaId, long quantity) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), criteriaId, quantity); }
+            User protoRecipient, int criteriaId, long quantity) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), criteriaId, quantity); }
 
 }

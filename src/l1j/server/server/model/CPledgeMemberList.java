@@ -10,8 +10,8 @@ import java.util.RandomAccess;
 import java.util.Spliterator;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan.ClanMember;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge.ClanMember;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CPledgeMemberService;
 
@@ -36,7 +36,7 @@ final class CPledgeMemberList extends AbstractList<ClanMember> implements Random
         return Collections.unmodifiableList(Arrays.asList(snapshot()));
     }
 
-    synchronized boolean isOnlineMember(L1Clan clan, ClanMember member) {
+    synchronized boolean isOnlineMember(CPledge clan, ClanMember member) {
         return memberById.get(member.memberId) == member
                 && member.FindOnlineMember(CWorld.getInstance(), clan.getClanId()) != null;
     }
@@ -51,9 +51,9 @@ final class CPledgeMemberList extends AbstractList<ClanMember> implements Random
         if (current != null && current.revision == index.revision() && current.roster == rosterRevision
                 && current.clanId == clanId) return current;
 
-        final L1PcInstance[] players = index.players();
+        final User[] players = index.players();
         for (int i = 0; i < players.length; i++) {
-            final L1PcInstance pc = players[i];
+            final User pc = players[i];
             if (pc == null) continue;
             final ClanMember member = memberById.get(pc.getId());
             if (member != null) member.m_nOnlineIndex = i;
@@ -64,9 +64,9 @@ final class CPledgeMemberList extends AbstractList<ClanMember> implements Random
         // world identity. A partial or racing publication uses the uncached path.
         for (int i = 0; i < count; i++) {
             final ClanMember member = entries[i];
-            final L1PcInstance pc = member.FindOnlineMember(world, clanId);
+            final User pc = member.FindOnlineMember(world, clanId);
             final int position = member.m_nOnlineIndex;
-            final L1PcInstance candidate = position < players.length ? players[position] : null;
+            final User candidate = position < players.length ? players[position] : null;
             if (pc == null) {
                 if (candidate != null && candidate.getId() == member.memberId) return null;
                 continue;
@@ -81,7 +81,7 @@ final class CPledgeMemberList extends AbstractList<ClanMember> implements Random
         return current;
     }
 
-    void ServeForAllMember(L1Clan clan, CPledgeMemberService service, L1PcInstance speaker,
+    void ServeForAllMember(CPledge clan, CPledgeMemberService service, User speaker,
             int channel, CAsyncSendConstBuffer shared) {
         final CWorld world = CWorld.getInstance();
         final int clanId = clan.getClanId();
@@ -96,15 +96,15 @@ final class CPledgeMemberList extends AbstractList<ClanMember> implements Random
         // partially served audience when membership changes mid-send.
         if (order == null) {
             for (ClanMember member : snapshot()) {
-                final L1PcInstance pc = member.FindOnlineMember(world, clanId);
+                final User pc = member.FindOnlineMember(world, clanId);
                 if (pc != null && GetDbMember(member.memberId) == member)
                     service.Serve(clan, pc, speaker, channel, shared);
             }
             return;
         }
-        final L1PcInstance[] players = index.players();
+        final User[] players = index.players();
         for (int position : order.positions) {
-            final L1PcInstance pc = players[position];
+            final User pc = players[position];
             if (clan.isOnlineMember(pc)) service.Serve(clan, pc, speaker, channel, shared);
         }
     }
@@ -246,7 +246,7 @@ final class CPledgeMemberList extends AbstractList<ClanMember> implements Random
         }
     }
 
-    synchronized long getMemberCounts(L1Clan clan) {
+    synchronized long getMemberCounts(CPledge clan) {
         final int clanId = clan.getClanId();
         final CWorld world = CWorld.getInstance();
         final long revision = world.getOnlineClanCandidates(clanId).revision();
@@ -276,7 +276,7 @@ final class CPledgeMemberList extends AbstractList<ClanMember> implements Random
             return Math.min(limit, (int) countedMembers);
         int online = 0;
         if (clanId != 0 && indexed.players().length < count) {
-            for (L1PcInstance pc : indexed.players()) {
+            for (User pc : indexed.players()) {
                 final ClanMember member = memberById.get(pc.getId());
                 if (member != null && member.FindOnlineMember(world, clanId) == pc && ++online == limit)
                     break;

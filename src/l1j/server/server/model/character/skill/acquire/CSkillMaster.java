@@ -5,13 +5,13 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.character.skill.passive.PassiveInfo;
 import l1j.server.server.model.character.skill.passive.PassiveLoader;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_AddSkill;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -19,7 +19,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ADD_ACTIVE_SPELL_EX_NOTI;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 
 public final class CSkillMaster {
     private static final Logger LOG = Logger.getLogger(CSkillMaster.class.getName());
@@ -36,7 +36,7 @@ public final class CSkillMaster {
 
     private CSkillMaster() {}
 
-    public static void Grant(L1PcInstance gm, L1PcInstance target) {
+    public static void Grant(User gm, User target) {
         CUserSocket session = target.getNetConnection();
         CIOThreadCallback.getInstance().completeSession(session, () -> {
             if (session.getActiveChar() != target || !session.ownsReadyGameSession())
@@ -50,17 +50,17 @@ public final class CSkillMaster {
         });
     }
 
-    private static void grantOnOwner(L1PcInstance gm, L1PcInstance pc) {
+    private static void grantOnOwner(User gm, User pc) {
         int type = pc.getType();
         if (type < 0 || type >= SKILL_RANGES.length) return;
-        try (L1InventoryTransaction tx = L1InventoryTransaction.beginCharacterStat(pc)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.beginCharacterStat(pc)) {
             CSkillDB definitions = CSkillDB.getInstance();
             int[] ranges = SKILL_RANGES[type];
-            List<L1Skills> skills = new ArrayList<>();
+            List<CSkillData> skills = new ArrayList<>();
             for (int i = 0; i < ranges.length; i += 2) {
                 for (int id = ranges[i]; id <= ranges[i + 1]; id++) {
-                    if (L1SkillId.isRetiredPlayerActiveSkill(id)) continue;
-                    L1Skills skill = definitions.getTemplate(id);
+                    if (CSkillId.isRetiredPlayerActiveSkill(id)) continue;
+                    CSkillData skill = definitions.getTemplate(id);
                     if (skill != null && !pc.HaveSkill(id)) skills.add(skill);
                 }
             }
@@ -78,8 +78,8 @@ public final class CSkillMaster {
                 pc.addPassives(passives);
                 for (PassiveInfo passive : passives) {
                     if (passive.getPassiveId() == PassiveID.DOUBLE_BREAK_DESTINY.toInt()
-                            && pc.hasSkillEffect(L1SkillId.DOUBLE_BRAKE)) {
-                        pc.removeSkillEffect(L1SkillId.DOUBLE_BRAKE);
+                            && pc.hasSkillEffect(CSkillId.DOUBLE_BRAKE)) {
+                        pc.removeSkillEffect(CSkillId.DOUBLE_BRAKE);
                         break;
                     }
                 }
@@ -95,12 +95,12 @@ public final class CSkillMaster {
         }
     }
 
-    private static void sendLegacySpellList(L1PcInstance pc, int type) {
+    private static void sendLegacySpellList(User pc, int type) {
         int elfAttr = pc.getElfAttr();
         switch (type) {
             case 0 -> SC_AddSkill.send(pc, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             case 1 -> SC_AddSkill.send(pc, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 192,
-                    7 | learnedSkillBit(pc, L1SkillId.PRIDE), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+                    7 | learnedSkillBit(pc, CSkillId.PRIDE), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             // Element group 18 keeps Clear Mind and omits retired active spell 138 (bit 2).
             case 2 -> SC_AddSkill.send(pc, 255, 255, 127, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 127, 1, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, elfAttr);
             case 3 -> SC_AddSkill.send(pc, 255, 255, 127, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
@@ -109,14 +109,14 @@ public final class CSkillMaster {
             case 5 -> SC_AddSkill.send(pc, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 0, 0, 0, 0, 0, 0);
             case 6 -> SC_AddSkill.send(pc, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 0, 0, 0);
             case 7 -> SC_AddSkill.send(pc, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 192, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                    0, 0, 0, learnedSkillBit(pc, L1SkillId.GIGANTIC), 0, 0);
+                    0, 0, 0, learnedSkillBit(pc, CSkillId.GIGANTIC), 0, 0);
             default -> { }
         }
     }
 
-    private static int learnedSkillBit(L1PcInstance pc, int skillId) {
+    private static int learnedSkillBit(User pc, int skillId) {
         if (!pc.HaveSkill(skillId)) return 0;
-        L1Skills skill = CSkillDB.getInstance().getTemplate(skillId);
+        CSkillData skill = CSkillDB.getInstance().getTemplate(skillId);
         return skill == null ? 0 : skill.getId();
     }
 }

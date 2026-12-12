@@ -6,8 +6,8 @@ import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.world.instance.raid.RaidMessage;
 import l1j.server.server.model.world.instance.raid.RaidType;
@@ -65,7 +65,7 @@ public class RaidCreator {
 		return true;
 	}
 	
-	public void create(L1PcInstance pc, L1ItemInstance item){
+	public void create(User pc, CItem item){
 		if(item == null || item.getItemId() != _needItemId || _needCount <= 0 || item.getCount() < _needCount){
 			RaidMessage.RAID_OPEN_FAIL_INVALID_ITEM.sendMessage(pc);
 			return;
@@ -82,7 +82,7 @@ public class RaidCreator {
             RaidMessage.RAID_OPEN_FAIL_INVALID_ITEM.sendMessage(pc);
             return false;
         })) return;
-        ArrayList<L1PcInstance> pcs = new ArrayList<L1PcInstance>();
+        ArrayList<User> pcs = new ArrayList<User>();
 		pcs.addAll(CWorld.getInstance().getAllPlayers());
 		RaidMessage.RAID_OPEN_SUCCESS_MESSAGE.sendMessage(pcs);
 		pcs.clear();

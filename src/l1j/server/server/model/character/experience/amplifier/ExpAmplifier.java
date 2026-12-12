@@ -1,6 +1,6 @@
 package l1j.server.server.model.character.experience.amplifier;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public class ExpAmplifier {
 	private int		_id;
@@ -48,7 +48,7 @@ public class ExpAmplifier {
 		return _magnifier + td;
 	}
 	
-	public boolean isIn(L1PcInstance pc){
+	public boolean isIn(User pc){
 		return pc.getMap().getBaseMapId() == _mapid;
 	}
 }

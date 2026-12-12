@@ -22,10 +22,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.storage.CacheD;
 
@@ -34,7 +34,7 @@ public class ClanWarehouse extends Warehouse {
 	private volatile int _warehouse;
     private long warehouseUserLease;
     private CUserSocket warehouseUserSession;
-    private L1PcInstance warehouseUserPc;
+    private User warehouseUserPc;
 	public ClanWarehouse(String clan) {
 		super(clan);
 	}
@@ -58,7 +58,7 @@ public class ClanWarehouse extends Warehouse {
         }
     }
 
-    static java.util.List<L1ItemInstance> readDetachedSnapshot(ResultSet rows) throws SQLException {
+    static java.util.List<CItem> readDetachedSnapshot(ResultSet rows) throws SQLException {
         return readWarehouseRows(rows, CLAN_ROWS);
     }
 
@@ -69,19 +69,19 @@ public class ClanWarehouse extends Warehouse {
     }
 
 	@Override
-	public synchronized void insertItem(L1ItemInstance item) {
+	public synchronized void insertItem(CItem item) {
         assertWarehouseActive();
         submitWarehouseInsert(CLAN_ROWS, item);
 	}
 
 	@Override
-	public synchronized void updateItem(L1ItemInstance item) {
+	public synchronized void updateItem(CItem item) {
         assertWarehouseActive();
         submitWarehouseUpdate(CLAN_ROWS, item);
 	}
 
 	@Override
-	public synchronized void deleteItem(L1ItemInstance item) {
+	public synchronized void deleteItem(CItem item) {
         assertWarehouseActive();
         if (item == null || GetByServerID(item.getId()) != item) {
             throw new IllegalArgumentException("Warehouse item is not owned: " + getName());
@@ -100,7 +100,7 @@ public class ClanWarehouse extends Warehouse {
 
     // All lease transitions share the existing warehouse mutation monitor.
     // No socket or inventory monitor is acquired here.
-    public synchronized boolean AcquireWarehouseUser(L1PcInstance pc, CUserSocket session, long lease) {
+    public synchronized boolean AcquireWarehouseUser(User pc, CUserSocket session, long lease) {
         if (!ItemsLoaded() || pc == null || session == null || lease <= 0L
                 || pc.getId() <= 0 || pc.isLogoutStarted() || pc.isDead()
                 || pc.getNetConnection() != session || session.getActiveChar() != pc
@@ -123,7 +123,7 @@ public class ClanWarehouse extends Warehouse {
         return true;
     }
 
-    public synchronized boolean OwnsWarehouseUser(L1PcInstance pc, CUserSocket session, long lease) {
+    public synchronized boolean OwnsWarehouseUser(User pc, CUserSocket session, long lease) {
         return ItemsLoaded() && lease > 0L && warehouseUserLease == lease
                 && warehouseUserSession == session && warehouseUserPc == pc
                 && pc != null && _warehouse == pc.getId() && CanWithdraw(pc);
@@ -136,7 +136,7 @@ public class ClanWarehouse extends Warehouse {
     }
 
     /** Death/teleport cleanup must not release another incarnation of the same character ID. */
-    public synchronized boolean ReleaseWarehouseUser(L1PcInstance pc) {
+    public synchronized boolean ReleaseWarehouseUser(User pc) {
         if (pc == null || warehouseUserPc != pc) return false;
         ClearWarehouseUser();
         return true;
@@ -152,18 +152,18 @@ public class ClanWarehouse extends Warehouse {
         return true;
     }
 
-    boolean HasPledgeMember(L1PcInstance pc) {
+    boolean HasPledgeMember(User pc) {
         return GetPledgeMember(pc) != null;
     }
 
-    private boolean CanWithdraw(L1PcInstance pc) {
-        final L1Clan.ClanMember member = GetPledgeMember(pc);
-        return member != null && pc.getLevel() >= 5 && member.rank != L1Clan.수련
-                && pc.getClanRank() != L1Clan.수련 && !pc.hasSkillEffect(L1SkillId.SetBuff);
+    private boolean CanWithdraw(User pc) {
+        final CPledge.ClanMember member = GetPledgeMember(pc);
+        return member != null && pc.getLevel() >= 5 && member.rank != CPledge.수련
+                && pc.getClanRank() != CPledge.수련 && !pc.hasSkillEffect(CSkillId.SetBuff);
     }
 
-    private L1Clan.ClanMember GetPledgeMember(L1PcInstance pc) {
-        final L1Clan clan = pc.getClan();
+    private CPledge.ClanMember GetPledgeMember(User pc) {
+        final CPledge clan = pc.getClan();
         return clan != null && !clan.IsDismissed() && getName().equals(clan.getClanName())
                 ? clan.GetDbMember(pc.getId()) : null;
     }

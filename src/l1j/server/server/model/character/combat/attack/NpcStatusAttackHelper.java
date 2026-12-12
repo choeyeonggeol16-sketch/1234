@@ -3,8 +3,8 @@ package l1j.server.server.model.character.combat.attack;
 import l1j.server.server.shared.GameRandom;
 
 
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.character.effect.poison.DamagePoison;
 import l1j.server.server.model.character.effect.poison.ParalysisPoison;
 import l1j.server.server.model.character.effect.poison.SilencePoison;
@@ -35,14 +35,14 @@ public final class NpcStatusAttackHelper {
      * @param target   타겟
      * @return true면 어떤 상태이상이든 "시도 성공(감염/발동)" 했음
      */
-    public static boolean tryApplyNpcStatusAttack(L1NpcInstance npc, L1Character attacker, L1Character target) {
+    public static boolean tryApplyNpcStatusAttack(CNPC npc, CCreature attacker, CCreature target) {
         return tryApplyNpcStatusAttack(npc, attacker, target, 15);
     }
 
     /**
      * @param chancePct 0~100
      */
-    public static boolean tryApplyNpcStatusAttack(L1NpcInstance npc, L1Character attacker, L1Character target, int chancePct) {
+    public static boolean tryApplyNpcStatusAttack(CNPC npc, CCreature attacker, CCreature target, int chancePct) {
         if (npc == null || attacker == null || target == null) return false;
 
         final int poisonAtk = npc.getNpcTemplate().get_poisonatk();
@@ -53,7 +53,7 @@ public final class NpcStatusAttackHelper {
         return false;
     }
 
-    private static boolean applyPoisonAtk(int poisonAtk, L1Character attacker, L1Character target) {
+    private static boolean applyPoisonAtk(int poisonAtk, CCreature attacker, CCreature target) {
         switch (poisonAtk) {
             case POISON_NORMAL:
                 DamagePoison.doInfection(attacker, target, NORMAL_TICK_MS, NORMAL_DMG, false, NORMAL_DUR_MS);

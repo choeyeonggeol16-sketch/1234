@@ -1,22 +1,22 @@
 package l1j.server.server.model.character.companion.instance;
 
-import static l1j.server.server.model.character.skill.L1SkillId.DRAGON_SKIN;
-import static l1j.server.server.model.character.skill.L1SkillId.IllUSION_AVATAR;
-import static l1j.server.server.model.character.skill.L1SkillId.PHANTASM;
-import static l1j.server.server.model.character.skill.L1SkillId.REDUCTION_ARMOR;
+import static l1j.server.server.model.character.skill.CSkillId.DRAGON_SKIN;
+import static l1j.server.server.model.character.skill.CSkillId.IllUSION_AVATAR;
+import static l1j.server.server.model.character.skill.CSkillId.PHANTASM;
+import static l1j.server.server.model.character.skill.CSkillId.REDUCTION_ARMOR;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1SkillFunc;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CSkillFunc;
 import l1j.server.server.model.character.action.CAttackAction.AttackTargetDataType;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.companion.CompanionSettings;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillEffect;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillStats;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -29,17 +29,17 @@ public final class CompanionAttackHandler {
 	// so an ordinary attack needs neither a temporary effect nor a shared writer.
 	private static final CompanionSkillStats NO_SKILL = CompanionSkillEffect.newInstance();
 
-	public static int do_calculate_hit(AttackTargetDataType attack_object, L1Character attacker, L1Character target) {
-		if(attacker instanceof L1CompanionInstance){
-			return GetHitRatio((L1CompanionInstance)attacker, target);
+	public static int do_calculate_hit(AttackTargetDataType attack_object, CCreature attacker, CCreature target) {
+		if(attacker instanceof CCompanion){
+			return GetHitRatio((CCompanion)attacker, target);
 		}
 		return 0;
 	}
 
 
-	public static void on_hit_notify(AttackTargetDataType attack_object, L1Character attacker, L1Character target, boolean is_hit) {
-		if(attacker instanceof L1CompanionInstance){
-			L1CompanionInstance companion = (L1CompanionInstance)attacker;
+	public static void on_hit_notify(AttackTargetDataType attack_object, CCreature attacker, CCreature target, boolean is_hit) {
+		if(attacker instanceof CCompanion){
+			CCompanion companion = (CCompanion)attacker;
 			if(is_hit && companion.get_is_combo_time()){
 				companion.increase_combo_count();
 			}else{
@@ -48,25 +48,25 @@ public final class CompanionAttackHandler {
 		}
 	}
 
-	public static int do_calculate_damage(AttackTargetDataType attack_object, L1Character attacker, L1Character target) {
+	public static int do_calculate_damage(AttackTargetDataType attack_object, CCreature attacker, CCreature target) {
 		int damage = 0;
-		if(attacker instanceof L1CompanionInstance){
-			L1CompanionInstance companion = (L1CompanionInstance)attacker;
+		if(attacker instanceof CCompanion){
+			CCompanion companion = (CCompanion)attacker;
 			damage = CalcFinalDamage(attack_object, companion, target);
 			companion.on_attacked();
 		}
 		return damage;
 	}
 	
-	private static int GetHitRatio(L1CompanionInstance attacker, L1Character target){
-		if(!(target instanceof L1MonsterInstance) && target.getZoneType() == -1)
+	private static int GetHitRatio(CCompanion attacker, CCreature target){
+		if(!(target instanceof CMonster) && target.getZoneType() == -1)
 			return 0;
 		
 		double hit = attacker.getLevel() * CompanionSettings.HIT_BY_LEVEL;
 		hit += ((attacker.getLevel() - target.getLevel()) * CompanionSettings.HIT_BY_LEVEL_DIFF);
 		hit += attacker.get_melee_hit();
 
-		if(target instanceof L1PcInstance){
+		if(target instanceof User){
 			hit += (target.getAc() * 0.01);	
 		}
 		
@@ -75,7 +75,7 @@ public final class CompanionAttackHandler {
 			target_dodge = (target_dodge * (Config.PER_DODGE * 0.02D));
 			hit -= (hit * target_dodge * 0.01D);
 		}
-		if(target.hasSkillEffect(L1SkillId.ANTA_MAAN) || target.hasSkillEffect(L1SkillId.BIRTH_MAAN) || target.hasSkillEffect(L1SkillId.SHAPE_MAAN)){
+		if(target.hasSkillEffect(CSkillId.ANTA_MAAN) || target.hasSkillEffect(CSkillId.BIRTH_MAAN) || target.hasSkillEffect(CSkillId.SHAPE_MAAN)){
 			if(GameRandom.isWinning(100, 15))
 				hit -= 5;
 		}
@@ -83,7 +83,7 @@ public final class CompanionAttackHandler {
 		return IntRange.ensure((int)Math.round(hit), CompanionSettings.MINIMUM_HIT, CompanionSettings.MAXIMUM_HIT);
 	}
 	
-	private static int CalcFinalDamage(AttackTargetDataType attack_object, L1CompanionInstance attacker, L1Character target){
+	private static int CalcFinalDamage(AttackTargetDataType attack_object, CCompanion attacker, CCreature target){
 		if (!CCreatureSkillMod.CanGetDamageFromCompanion(target)) return 0;
 
 		double dmg = attacker.getLevel() * CompanionSettings.DMG_BY_LEVEL;
@@ -119,7 +119,7 @@ public final class CompanionAttackHandler {
 			attacker.setCurrentHp(attacker.getCurrentHp() + heal);
 			dmg += heal;
 		}
-		dmg = L1SkillFunc.ApplyBonusToAttackDamage(dmg, attacker, target, skill);
+		dmg = CSkillFunc.ApplyBonusToAttackDamage(dmg, attacker, target, skill);
 		final int fire = attacker.get_fire_elemental_dmg() + skill.get_fire_elemental_dmg();
 		final int water = attacker.get_water_elemental_dmg() + skill.get_water_elemental_dmg();
 		final int air = attacker.get_air_elemental_dmg() + skill.get_air_elemental_dmg();
@@ -131,7 +131,7 @@ public final class CompanionAttackHandler {
 		if (earth > 0) dmg += Math.max(1, earth - target.GetEarthResist() * CompanionSettings.REDUCTION_BY_ELEMENTAL);
 		if (light > 0) dmg += Math.max(1, light - target.GetWindResist() * CompanionSettings.REDUCTION_BY_ELEMENTAL);
 
-		if (target instanceof L1PcInstance pc) {
+		if (target instanceof User pc) {
 			final int ignore = attacker.get_ignore_reduction() + skill.get_ignore_reduction();
 			dmg -= Math.max(do_calculate_damage_reduction(pc, dmg) - ignore, 0);
 			dmg = dmg * CompanionSettings.MAGNIFICATION_BY_PET_TO_PC;
@@ -150,12 +150,12 @@ public final class CompanionAttackHandler {
 		return Math.clamp(Math.round(dmg), low + roll, GameRandom.isBoolean() ? high : high - roll);
 	}
 
-	private static double do_calculate_damage_reduction(L1PcInstance target, double source_damage){
+	private static double do_calculate_damage_reduction(User target, double source_damage){
 		int reduction = 0;
 
 		reduction += target.getDamageReductionByArmor();
 		reduction += target.getDamageReduction();
-		if (target.hasSkillEffect(L1SkillId.메티스축복주문서)) {
+		if (target.hasSkillEffect(CSkillId.메티스축복주문서)) {
 			reduction += 3;
 		}
 		// 전사스킬 : 아머가드 - 캐릭의 AC/10의 데미지감소 효과를 얻는다.
@@ -168,7 +168,7 @@ public final class CompanionAttackHandler {
 			reduction += (lvl - 50) / 5 + 1;
 		}
 
-		if (target.hasSkillEffect(L1SkillId.MAJESTY)) {
+		if (target.hasSkillEffect(CSkillId.MAJESTY)) {
 			/*원본
 			int lvl = Math.max(60, target.getLevel());
 			if(lvl < 60){

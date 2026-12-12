@@ -1,8 +1,8 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -20,7 +20,7 @@ public class OmanAmuletHandler {
 
     private OmanAmuletHandler() {}
 
-    public void clickItem(L1PcInstance pc, int itemId) {
+    public void clickItem(User pc, int itemId) {
         // 1. 기본 안전성 체크
         if (pc == null) return;
         if (CCreatureSkillMod.IsParalyzedOrAsleep(pc) || pc.isDead()) return;
@@ -56,14 +56,14 @@ public class OmanAmuletHandler {
         }
     }
 
-    private boolean isTeleportBlocked(L1PcInstance pc) {
-        return pc.hasSkillEffect(L1SkillId.쉐도우제약) || 
-               pc.hasSkillEffect(L1SkillId.버닝샷);
+    private boolean isTeleportBlocked(User pc) {
+        return pc.hasSkillEffect(CSkillId.쉐도우제약) ||
+               pc.hasSkillEffect(CSkillId.버닝샷);
     }
     
     // 필요 시 동상 좌표 체크 로직 활성화 가능
     /*
-    private boolean isNearStatue(L1PcInstance pc) {
+    private boolean isNearStatue(User pc) {
         return (pc.getX() >= 33926 && pc.getX() <= 33930 && pc.getY() >= 33342 && pc.getY() <= 33347);
     }
     */

@@ -5,14 +5,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
 import l1j.server.server.model.character.slot.SwapSlotItems;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.inventory.warehouse.WarehouseManager;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.CUserDb;
 import l1j.server.server.storage.cached.CAccount;
@@ -28,16 +28,16 @@ public final class CDB {
 
     // The existing transaction writes through CacheD. Its callback is invoked
     // after durable commit and inventory replay on the original CIO owner.
-    public static void RequestUseItem(L1PcInstance pc, L1InventoryTransaction tx,
+    public static void RequestUseItem(User pc, CInventoryTransaction tx,
             Runnable afterCommitted) {
         // Effects can unequip gear, start a new receipt or save character
         // progression. Run them on the validated CIO owner only AFTER both the
         // inventory reservation and CacheD's owner-apply barrier are retired.
-        tx.commitAfterInventoryRelease(() -> User.OnReplyUseItemPacket(pc, afterCommitted));
+        tx.commitAfterInventoryRelease(() -> CUserPacketHandler.OnReplyUseItemPacket(pc, afterCommitted));
     }
 
     /** True means the snapshot was accepted, unchanged or skipped during stat reset. */
-    public static boolean SendSaveCharacterInfo(L1PcInstance pc) {
+    public static boolean SendSaveCharacterInfo(User pc) {
         pc.lockUserState();
         try {
             if (pc.rst != null && pc.getReturnStat() != 0) return true;
@@ -47,10 +47,10 @@ public final class CDB {
         }
     }
 
-    public static L1PcInstance RequestLoadCharacter(String name, LoginVitals vitals) throws SQLException {
-        final L1PcInstance pc = CUserDb.getInstance().GetUser(name, vitals);
+    public static User RequestLoadCharacter(String name, LoginVitals vitals) throws SQLException {
+        final User pc = CUserDb.getInstance().GetUser(name, vitals);
         if (pc == null) return null;
-        final L1Map map = L1WorldMap.getInstance().getMap(pc.getMapId());
+        final CMap map = CWorldMap.getInstance().getMap(pc.getMapId());
         if (map == null || !map.isInMap(pc.getX(), pc.getY())) {
             pc.setX(33087);
             pc.setY(33396);
@@ -59,19 +59,19 @@ public final class CDB {
         return pc;
     }
 
-    public static ArrayList<L1ItemInstance> RequestLoadItems(int characterId) throws Exception {
+    public static ArrayList<CItem> RequestLoadItems(int characterId) throws Exception {
         return CWareHouse.LoadItems(characterId);
     }
 
-    public static ArrayList<L1ItemInstance> RequestLoadItemSnapshot(int characterId) throws Exception {
+    public static ArrayList<CItem> RequestLoadItemSnapshot(int characterId) throws Exception {
         return CWareHouse.loadItemSnapshot(characterId);
     }
 
-    public static boolean SaveCharacterSlotInfo(L1PcInstance pc) {
+    public static boolean SaveCharacterSlotInfo(User pc) {
         return pc.SaveInventorySlotIndex();
     }
 
-    public static boolean RequestSaveInventorySlotIndex(L1PcInstance pc, SwapSlotItems slots, int mask) {
+    public static boolean RequestSaveInventorySlotIndex(User pc, SwapSlotItems slots, int mask) {
         final int id = pc.getId();
         return CacheD.getInstance().submitSessionDbJobRetryOrdered(id, pc.getCacheDSessionEpoch(), () -> {
             final int firstCount = (mask & 1) == 0 ? 0 : slots.getSlotRaw(0).size();
@@ -86,11 +86,11 @@ public final class CDB {
         });
     }
 
-    public static void RestoreCharacterSlots(L1PcInstance pc, int[] slots) {
+    public static void RestoreCharacterSlots(User pc, int[] slots) {
         if (pc != null) pc.RestoreCharacterSlots(slots);
     }
 
-    static void RequestCreateCharacter(L1PcInstance pc, CTransaction.Mutation initialState,
+    static void RequestCreateCharacter(User pc, CTransaction.Mutation initialState,
             Consumer<Throwable> failed, Consumer<CacheD.WarehouseMove> committed) {
         final int accountLane = CacheD.accountOrderKey(pc.getAccountName());
         try (var move = CacheD.beginEconomyMove(accountLane, CHARACTER_IDENTITY_LANE)) {
@@ -114,7 +114,7 @@ public final class CDB {
         return CUserDb.getInstance().DeleteExpiredChar(accountName, candidate);
     }
 
-    public static boolean RequestRenameCharacter(L1PcInstance pc, String newName,
+    public static boolean RequestRenameCharacter(User pc, String newName,
             Runnable committed, Runnable failed) {
         final CUserKillDeathDB killDeath = CUserKillDeathDB.getLoadedInstance();
         if (killDeath == null) return reserveCharacterRename(pc, newName, committed, failed, null);
@@ -123,7 +123,7 @@ public final class CDB {
         }
     }
 
-    private static boolean reserveCharacterRename(L1PcInstance pc, String newName,
+    private static boolean reserveCharacterRename(User pc, String newName,
             Runnable committed, Runnable failed, CUserKillDeathDB killDeath) {
         final String oldName = pc.getName();
         final String account = pc.getAccountName();
@@ -132,7 +132,7 @@ public final class CDB {
         final CUserDb users = CUserDb.getInstance();
         boolean killDeathFenced = false;
         boolean submitted = false;
-        try (var tx = L1InventoryTransaction.beginOrderedResource(pc, CHARACTER_IDENTITY_LANE,
+        try (var tx = CInventoryTransaction.beginOrderedResource(pc, CHARACTER_IDENTITY_LANE,
                 renameOrderKeys(id, accountLane))) {
             if (!tx.debit(408991, 1)) return false;
             if (killDeath != null) {
@@ -170,11 +170,11 @@ public final class CDB {
         return new int[] {Math.min(killDeathLane, accountLane), Math.max(killDeathLane, accountLane)};
     }
 
-    public static List<L1ItemInstance> RestoreInventory(L1PcInstance pc, List<L1ItemInstance> loadedItems) {
+    public static List<CItem> RestoreInventory(User pc, List<CItem> loadedItems) {
         if (loadedItems == null) {
             throw new IllegalStateException("Missing character inventory snapshot: " + pc.getName());
         }
-        final ArrayList<L1ItemInstance> loadedEquipment = new ArrayList<>(16);
+        final ArrayList<CItem> loadedEquipment = new ArrayList<>(16);
         long warehouseLease = 0L;
         try {
             warehouseLease = pc.beginWarehouseCacheLease();
@@ -196,14 +196,14 @@ public final class CDB {
     public static final class LoginVitals {
         private int savedHp, savedMp, initialHp, initialMp;
 
-        public void capture(int hp, int mp, L1PcInstance pc) {
+        public void capture(int hp, int mp, User pc) {
             savedHp = hp;
             savedMp = mp;
             initialHp = pc.getCurrentHp();
             initialMp = pc.getCurrentMp();
         }
 
-        public void restore(L1PcInstance pc) {
+        public void restore(User pc) {
             int hp = Math.max(0, Math.min(savedHp, pc.getMaxHp()) - initialHp);
             int mp = Math.max(0, Math.min(savedMp, pc.getMaxMp()) - initialMp);
             savedHp = savedMp = 0;

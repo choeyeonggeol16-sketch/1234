@@ -5,43 +5,43 @@ import java.util.function.BiPredicate;
 
 import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 
 public enum SkillTargetListBuilder {
     INSTANCE;
 
-    private static final BiPredicate<L1SkillUse, L1Character> AREA_TARGET = INSTANCE::addAreaTarget;
+    private static final BiPredicate<CSkillUse, CCreature> AREA_TARGET = INSTANCE::addAreaTarget;
 
-    public void build(L1SkillUse su) {
+    public void build(CSkillUse su) {
         if (su == null) return;
 
-        final L1Skills skill = su.tlSkill();
+        final CSkillData skill = su.tlSkill();
         if (skill == null) return;
 
         // ===== TYPE_LOGIN: 무조건 자기 자신 =====
-        if (su.tlType() == L1SkillUse.TYPE_LOGIN) {
+        if (su.tlType() == CSkillUse.TYPE_LOGIN) {
             su.tlAddTarget(su.tlUser(), true);
             return;
         }
 
         // ===== TARGET_TO_ME + 공격스킬 아니면 자기 자신 =====
-        if (skill.getTargetTo() == L1Skills.TARGET_TO_ME
-                && (skill.getType() & L1Skills.TYPE_ATTACK) != L1Skills.TYPE_ATTACK) {
+        if (skill.getTargetTo() == CSkillData.TARGET_TO_ME
+                && (skill.getType() & CSkillData.TYPE_ATTACK) != CSkillData.TYPE_ATTACK) {
             su.tlAddTarget(su.tlUser(), true);
             return;
         }
 
-        final L1Character user = su.tlUser();
-        final L1Character target = su.tlTarget();
+        final CCreature user = su.tlUser();
+        final CCreature target = su.tlTarget();
         if (user == null || target == null) return;
 
         // ===== 사거리/스크린 체크 =====
@@ -62,14 +62,14 @@ public enum SkillTargetListBuilder {
         }
 
         // ===== LIGHTNING: 선형 타겟 =====
-        if (su.tlSkillId() == L1SkillId.LIGHTNING) {
+        if (su.tlSkillId() == CSkillId.LIGHTNING) {
             final CWorld world = CWorld.getInstance();
             final List<CWorldObject> objects = world.borrowVisibleLineObjects(user, target);
             if (objects == null) return;
 
             try {
                 for (int i = 0, n = objects.size(); i < n; i++) {
-                    if (objects.get(i) instanceof L1Character character && su.tlIsTarget(character))
+                    if (objects.get(i) instanceof CCreature character && su.tlIsTarget(character))
                         su.tlAddTarget(character, true);
                 }
             } finally {
@@ -79,14 +79,14 @@ public enum SkillTargetListBuilder {
         }
 
         // ===== IMMUNE_TO_HARM: glance 필수 =====
-        if (su.tlSkillId() == L1SkillId.IMMUNE_TO_HARM) {
+        if (su.tlSkillId() == CSkillId.IMMUNE_TO_HARM) {
             if (!user.glanceCheck(target.getX(), target.getY())) return;
         }
 
         // ===== 단일(AREA==0) =====
         if (skill.getArea() == 0) {
             if (!user.glanceCheck(target.getX(), target.getY())) {
-                if ((skill.getType() & L1Skills.TYPE_ATTACK) == L1Skills.TYPE_ATTACK) {
+                if ((skill.getType() & CSkillData.TYPE_ATTACK) == CSkillData.TYPE_ATTACK) {
                     su.tlAddTarget(target, false);
                     return;
                 }
@@ -100,18 +100,18 @@ public enum SkillTargetListBuilder {
         buildAreaTargets(su, skill.getArea(), isAttackSkill);
     }
 
-    private static int aoeCap(L1SkillUse su) {
+    private static int aoeCap(CSkillUse su) {
         final int sid = su.tlSkillId();
-        if (sid == L1SkillId.LIGHTNING_STORM) return 48;
+        if (sid == CSkillId.LIGHTNING_STORM) return 48;
         return 64;
     }
 
-    private void buildAreaTargets(L1SkillUse su, int area, boolean isAttackSkill) {
-        final L1Skills skill = su.tlSkill();
+    private void buildAreaTargets(CSkillUse su, int area, boolean isAttackSkill) {
+        final CSkillData skill = su.tlSkill();
         if (skill == null) return;
 
-        final L1Character user = su.tlUser();
-        final L1Character target = su.tlTarget();
+        final CCreature user = su.tlUser();
+        final CCreature target = su.tlTarget();
         if (user == null || target == null) return;
 
         final int skillId = su.tlSkillId();
@@ -132,49 +132,49 @@ public enum SkillTargetListBuilder {
                 area == -1 ? user : target, area, su, AREA_TARGET);
     }
 
-    private boolean addAreaTarget(L1SkillUse su, L1Character candidate) {
+    private boolean addAreaTarget(CSkillUse su, CCreature candidate) {
         if (!isSpecialAreaTargetAllowed(su.tlSkillId(), candidate)
                 || su.tlAlreadyInList(candidate) || !su.tlIsTarget(candidate)) return false;
         su.tlAddTarget(candidate, true);
         return su.exTargetCount() >= aoeCap(su);
     }
 
-    private boolean isSpecialAreaTargetAllowed(int skillId, L1Character cha) {
+    private boolean isSpecialAreaTargetAllowed(int skillId, CCreature cha) {
         if (cha == null) {
             return false;
         }
 
         // 블리자드: 몬스터만
-        if (skillId == L1SkillId.BLIZZARD) {
-            return cha instanceof L1MonsterInstance;
+        if (skillId == CSkillId.BLIZZARD) {
+            return cha instanceof CMonster;
         }
 
         // 카운터 디텍션
-        if (skillId == L1SkillId.COUNTER_DETECTION) {
+        if (skillId == CSkillId.COUNTER_DETECTION) {
             // 세이프존은 타겟 포함 안 함
             if (AreaBasedRule.isSafetyZone(cha)) {
                 return false;
             }
 
             // 인비 상태일 때만
-            if (cha instanceof L1PcInstance) {
-                return ((L1PcInstance) cha).isInvisble();
+            if (cha instanceof User) {
+                return ((User) cha).isInvisble();
             }
 
             // 일반 NPC 제외
-            if (!(cha instanceof L1MonsterInstance)) {
+            if (!(cha instanceof CMonster)) {
                 return false;
             }
 
             // 몬스터: 숨은(SINK) 상태만
-            final L1NpcInstance npc = (L1NpcInstance) cha;
-            return npc.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_SINK;
+            final CNPC npc = (CNPC) cha;
+            return npc.getHiddenStatus() == CNPC.HIDDEN_STATUS_SINK;
         }
 
         return true;
     }
 
-    private boolean isInRangeOrScreen(L1SkillUse su, L1Character from, L1Character to) {
+    private boolean isInRangeOrScreen(CSkillUse su, CCreature from, CCreature to) {
         try {
             final int ranged = su.tlSkill().getRanged();
             if (ranged != -1) {
@@ -186,20 +186,20 @@ public enum SkillTargetListBuilder {
         }
     }
 
-    private boolean shouldAoEBecomeSingleInSiege(L1SkillUse su) {
-        final L1Skills skill = su.tlSkill();
+    private boolean shouldAoEBecomeSingleInSiege(CSkillUse su) {
+        final CSkillData skill = su.tlSkill();
         if (skill == null) return false;
         if (skill.getArea() <= 0) return false;
         if (!su.tlIsAttackSkill()) return false;
 
-        final L1Character user = su.tlUser();
-        if (!(user instanceof L1PcInstance)) return false;
+        final CCreature user = su.tlUser();
+        if (!(user instanceof User)) return false;
 
-        final L1PcInstance pc = (L1PcInstance) user;
+        final User pc = (User) user;
 
         final int castleId;
         try {
-            castleId = L1CastleLocation.getCastleIdByArea(pc);
+            castleId = CCastleLocation.getCastleIdByArea(pc);
         } catch (Throwable t) {
             return false;
         }

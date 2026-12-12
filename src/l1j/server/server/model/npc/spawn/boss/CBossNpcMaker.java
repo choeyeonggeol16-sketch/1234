@@ -14,9 +14,9 @@ import l1j.server.Config;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.world.instance.dungeon.tower.bosscontroller.CDominanceSpawn;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
@@ -97,7 +97,7 @@ public final class CBossNpcMaker {
     }
 
     private static Runnable spawnForCalendar(CNpcSpawnDefine define) {
-        L1MonsterInstance npc = publishBoss(define.getX(), define.getY(), (short) define.getMap(),
+        CMonster npc = publishBoss(define.getX(), define.getY(), (short) define.getMap(),
                 define.getNpcId(), define.getRndLoc(), BOSS_LIFETIME_MS);
         if (npc == null) return null;
         return () -> announceBoss(define, npc, define.isMent(), define.isYn(), define.get_display_effect());
@@ -118,14 +118,14 @@ public final class CBossNpcMaker {
 
     private static final class BossEvent {
 
-        final L1NpcInstance npc;
+        final CNPC npc;
         final int bossType;
         final int startTime;
         final int endTime;
         final long sequence;
 
         BossEvent(
-                L1NpcInstance npc,
+                CNPC npc,
                 int bossType,
                 int startTime,
                 int endTime,
@@ -155,7 +155,7 @@ public final class CBossNpcMaker {
     private static volatile SC_ActionUI.ShopEntry generalShop = new SC_ActionUI.ShopEntry(
             SC_ActionUI.EVENT_GENERAL_SHOP, "잡화 상점", null);
 
-    public static void handleShopAlarmCommand(L1PcInstance gm, String param) {
+    public static void handleShopAlarmCommand(User gm, String param) {
         if (gm == null) return;
         final String[] args = (param == null ? "" : param.trim()).split("\\s+");
         final String action = args.length == 0 ? "" : args[0];
@@ -172,7 +172,7 @@ public final class CBossNpcMaker {
         }
         if ("끔".equals(action)) {
             shopAlarmsEnabled = false;
-            for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
+            for (User pc : CWorld.getInstance().getAllPlayers()) {
                 if (pc != null) SC_ActionUI.removeShopEvents(pc);
             }
             broadcastBossEventSnapshot();
@@ -187,7 +187,7 @@ public final class CBossNpcMaker {
                 SC_SystemMessage.send(gm, "[이벤트상점] NPC 템플릿 번호를 입력하세요.");
                 return;
             }
-            final L1NpcInstance npc = CWorld.getInstance().findNpcByNpcId(npcTemplateId);
+            final CNPC npc = CWorld.getInstance().findNpcByNpcId(npcTemplateId);
             if (npc == null || npc.isDestroyed() || npc.isDead()) {
                 SC_SystemMessage.send(gm, "[이벤트상점] 월드에 살아 있는 NPC를 찾지 못했습니다: " + npcTemplateId);
                 return;
@@ -223,7 +223,7 @@ public final class CBossNpcMaker {
         final List<BossEvent> snapshot = getBossEventSnapshot();
         final SC_ActionUI.ShopEntry aden = shopAlarmsEnabled ? adenShop : null;
         final SC_ActionUI.ShopEntry general = shopAlarmsEnabled ? generalShop : null;
-        for (final L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
+        for (final User pc : CWorld.getInstance().getAllPlayers()) {
             if (pc != null) {
                 try {
                     sendPendingBossEvents(pc, snapshot, aden, general);
@@ -239,7 +239,7 @@ public final class CBossNpcMaker {
      * A null snapshot denotes login: capture it under the session monitor
      * so an overlapping spawn cannot fall between initialization and publication.
      */
-    private static void sendPendingBossEvents(L1PcInstance pc, List<BossEvent> snapshot,
+    private static void sendPendingBossEvents(User pc, List<BossEvent> snapshot,
             SC_ActionUI.ShopEntry aden, SC_ActionUI.ShopEntry general) {
         if (pc == null) return;
         final CUserSocket session = pc.getNetConnection();
@@ -273,7 +273,7 @@ public final class CBossNpcMaker {
         }
     }
 
-    private static void sendBossEventSystem(final L1NpcInstance npc) {
+    private static void sendBossEventSystem(final CNPC npc) {
         if (npc == null || Config.STANDBY_SERVER) return;
         synchronized (BOSS_EVENTS) {
             final BossEvent previous = BOSS_EVENTS.get(npc.getId());
@@ -287,17 +287,17 @@ public final class CBossNpcMaker {
         broadcastBossEventSnapshot();
     }
 
-    public static void sendBossEventSnapshot(final L1PcInstance pc) {
+    public static void sendBossEventSnapshot(final User pc) {
         sendPendingBossEvents(pc, null, shopAlarmsEnabled ? adenShop : null,
                 shopAlarmsEnabled ? generalShop : null);
     }
 
-    static L1MonsterInstance publishBoss(int x, int y, short map, int npcId,
+    static CMonster publishBoss(int x, int y, short map, int npcId,
             int range, int deleteMs) {
-        L1NpcInstance created = null;
+        CNPC created = null;
         try {
             created = CObjectDB.CreateNPC(npcId);
-            if (!(created instanceof L1MonsterInstance monster)) {
+            if (!(created instanceof CMonster monster)) {
                 if (created != null) created.dispose();
                 _log.warning("Invalid boss monster template npcId=" + npcId);
                 return null;
@@ -306,13 +306,13 @@ public final class CBossNpcMaker {
             monster.setMap(map);
             return enterBoss(monster, x, y, range, deleteMs);
         } catch (RuntimeException failure) {
-            if (created instanceof L1MonsterInstance monster) discardFailedSpawn(monster, failure);
+            if (created instanceof CMonster monster) discardFailedSpawn(monster, failure);
             _log.log(Level.WARNING, "Boss creation failed npcId=" + npcId, failure);
             return null;
         }
     }
 
-    static L1MonsterInstance enterBoss(L1MonsterInstance npc, int x, int y, int range, int lifetimeMs) {
+    static CMonster enterBoss(CMonster npc, int x, int y, int range, int lifetimeMs) {
         final int npcId = npc.getNpcId();
         try {
             if (!placeBoss(npc, x, y, range))
@@ -337,7 +337,7 @@ public final class CBossNpcMaker {
         return npc;
     }
 
-    static void announceBoss(CNpcSpawnDefine b, L1MonsterInstance npc, boolean ment, boolean ynment, int display_effect) {
+    static void announceBoss(CNpcSpawnDefine b, CMonster npc, boolean ment, boolean ynment, int display_effect) {
         final int npcId = npc.getNpcId();
         try {
             announceSpawn(npc, b, ment, ynment, display_effect);
@@ -346,13 +346,13 @@ public final class CBossNpcMaker {
         }
         try {
             npc.refreshLight();
-            npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE);
+            npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
         } catch (RuntimeException failure) {
             _log.log(Level.WARNING, "Boss appearance failed npcId=" + npcId, failure);
         }
     }
 
-    static boolean placeBoss(L1MonsterInstance npc, int x, int y, int range) {
+    static boolean placeBoss(CMonster npc, int x, int y, int range) {
         final var map = npc.getMap();
         npc.SetPos(x, y);
         // Fixed definitions may deliberately stand on a non-walkable tile.
@@ -373,7 +373,7 @@ public final class CBossNpcMaker {
         return map.isInMap(x, y) && map.isPassable(x, y);
     }
 
-    private static void discardFailedSpawn(L1MonsterInstance npc, RuntimeException failure) {
+    private static void discardFailedSpawn(CMonster npc, RuntimeException failure) {
         final CWorld world = CWorld.getInstance();
         try {
             npc.deleteMe();
@@ -389,13 +389,13 @@ public final class CBossNpcMaker {
         }
     }
 
-    private static void announceSpawn(L1MonsterInstance npc, CNpcSpawnDefine define, boolean announce,
+    private static void announceSpawn(CMonster npc, CNpcSpawnDefine define, boolean announce,
             boolean invite, int displayEffect) {
         int npcId = npc.getNpcId();
         if (npcId == 900007 || npcId == 900015 || npcId == 900036 || npcId == 900219) {
             try (var action = new CAsyncSendConstBuffer(SC_DoActionGFX.nativeWriter(npc.getId(),
                     ActionCodes.ACTION_AxeWalk), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-                for (L1PcInstance pc : CWorld.getInstance().getVisiblePlayerFast(npc)) {
+                for (User pc : CWorld.getInstance().getVisiblePlayerFast(npc)) {
                     npc.onPerceive(pc);
                     CSharedBroadcast.sendRecipientBestEffort(action, pc);
                 }

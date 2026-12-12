@@ -2,26 +2,26 @@ package l1j.server.server.model.shop;
 
 import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.templates.L1ShopItem;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.templates.CShopItem;
 
 final class ShopDelivery {
     private ShopDelivery() {}
 
-    static L1ItemInstance create(int npcId, ShopPolicy policy, L1ShopItem offer, int count) {
+    static CItem create(int npcId, ShopPolicy policy, CShopItem offer, int count) {
         int id = offer.getItemId();
         if (ShopPolicy.isRace(npcId)) {
             var ticket = CBugRace.getInstance().find_ticket_info(id);
             if (ticket != null) id = ticket.converter_itemid;
         }
-        L1Item template = CObjectDB.GetItem(id);
+        CItemConstInfo template = CObjectDB.GetItem(id);
         if (template == null) throw new IllegalStateException("Missing shop item template " + id);
 
         // The receipt allocates a world object ID only if a new row is needed.
-        L1ItemInstance item = new L1ItemInstance(template, count);
+        CItem item = new CItem(template, count);
         item.setBless(template.getBless());
         item.setIdentified(policy.delivery != ShopPolicy.Delivery.UNIDENTIFIED && npcId != 7310126);
         item.setPackage(policy.delivery == ShopPolicy.Delivery.PACKAGED);

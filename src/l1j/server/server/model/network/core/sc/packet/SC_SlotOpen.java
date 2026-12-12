@@ -2,9 +2,9 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -14,11 +14,11 @@ public final class SC_SlotOpen {
     private SC_SlotOpen() {}
 
     /** Full persisted unlock mask; a new slot must not hide previously opened slots. */
-    public static boolean sendCurrent(L1PcInstance pc) {
+    public static boolean sendCurrent(User pc) {
         return pc != null && send(pc, SC_ReturnedStat.SUBTYPE_RING, computeSlotOpenStatus(pc));
     }
 
-    private static int computeSlotOpenStatus(L1PcInstance pc) {
+    private static int computeSlotOpenStatus(User pc) {
         int slotStatus = 0;
         if (pc.getQuest().isEnd(CQuestSystem.QUEST_SLOT76))   slotStatus |= SC_ReturnedStat.OPEN_SLOT_LRING;
         if (pc.getQuest().isEnd(CQuestSystem.QUEST_SLOT81))   slotStatus |= SC_ReturnedStat.OPEN_SLOT_RRING;
@@ -55,7 +55,7 @@ public final class SC_SlotOpen {
         }
     }
 
-    public static boolean send(L1PcInstance pc, int subType, int value) {
+    public static boolean send(User pc, int subType, int value) {
         return pc != null && send(pc.getNetConnection(), subType, value);
     }
 

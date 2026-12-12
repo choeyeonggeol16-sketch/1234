@@ -4,10 +4,10 @@ import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSki
 import l1j.server.server.shared.GameRandom;
 
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -27,7 +27,7 @@ public final class TitanProcEngine {
     private TitanProcEngine() {}
 
     /** true: proc succeeded and caller must cancel the incoming HP commit. */
-    public static boolean tryProc(L1Character attacker, L1PcInstance defender, Mode mode, int chance) {
+    public static boolean tryProc(CCreature attacker, User defender, Mode mode, int chance) {
         if (attacker == null || defender == null || mode == null || attacker == defender
                 || defender.isDead() || !CCreatureSkillMod.CanGetDamageHP(defender)
                 || SkillUseHelper.isSkillBlock(defender)) return false;
@@ -79,7 +79,7 @@ public final class TitanProcEngine {
         }
         if (!consumed) return false;
 
-        final L1ItemInstance weapon = defender.getWeapon();
+        final CItem weapon = defender.getWeapon();
         int damage = 0;
         if (weapon != null) {
             damage = (int) Math.round((weapon.getItem().getDmgLarge()
@@ -87,9 +87,9 @@ public final class TitanProcEngine {
                     + weapon.getItem().getDmgModifier()) * 2.0);
             if (damage < 0) damage = 0;
         }
-        if (attacker instanceof L1PcInstance pc) {
+        if (attacker instanceof User pc) {
             pc.receiveCounterBarrierDamage(defender, damage);
-        } else if (attacker instanceof L1NpcInstance npc) {
+        } else if (attacker instanceof CNPC npc) {
             npc.receiveCounterBarrierDamage(defender, damage);
         } else {
             attacker.receiveDamageWithMotion(defender, damage);

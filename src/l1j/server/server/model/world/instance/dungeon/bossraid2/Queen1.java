@@ -8,12 +8,12 @@ import l1j.server.server.model.world.instance.CInstanceEvents;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.dungeon.ice.CIceCaveSpawn;
 import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
@@ -36,7 +36,7 @@ public final class Queen1 {
 
 	private int Time = 3600;
 	private final int clanId;
-	private L1NpcInstance finalBoss;
+	private CNPC finalBoss;
 
 	
 
@@ -96,7 +96,7 @@ public final class Queen1 {
 	private void First() {
 		if (_list1.size() > 0) {
 			for (int i = _list1.size() - 1; i >= 0; i--) {
-				L1NpcInstance npc = _list1.get(i);
+				CNPC npc = _list1.get(i);
 				if (npc.getCurrentHp() <= 0) {
 					_list1.remove(i);
 				}
@@ -114,7 +114,7 @@ public final class Queen1 {
 	private void Second() {
 		if (_list2.size() > 0) {
 			for (int i = _list2.size() - 1; i >= 0; i--) {
-				L1NpcInstance npc = _list2.get(i);
+				CNPC npc = _list2.get(i);
 				if (npc.getCurrentHp() <= 0) {
 					_list2.remove(i);
 				}
@@ -132,15 +132,15 @@ public final class Queen1 {
 	private void Third() {
 		if (_list3.size() > 0) {
 			for (int i = _list3.size() - 1; i >= 0; i--) {
-				L1NpcInstance npc = _list3.get(i);
+				CNPC npc = _list3.get(i);
 				if (npc.getCurrentHp() <= 0) {
 					_list3.remove(i);
 				}
 			}
 		} else {
 			for (CWorldObject obj : CWorld.getInstance().getMapObjects(_map)) {
-				if (obj instanceof L1PcInstance) {
-					L1PcInstance pc = (L1PcInstance) obj;
+				if (obj instanceof User) {
+					User pc = (User) obj;
 					String clanname = pc.getClanname();
 					SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, clanname +" : 우리는 강하다! 우리의 힘을 보여주자! ");
 				}
@@ -154,7 +154,7 @@ public final class Queen1 {
 	private void Fourth() {
 		if (_list4.size() > 0) {
 			for (int i = _list4.size() - 1; i >= 0; i--) {
-				L1NpcInstance npc = _list4.get(i);
+				CNPC npc = _list4.get(i);
 				if (npc.getCurrentHp() <= 0) {
 					_list4.remove(i);
 				}
@@ -172,7 +172,7 @@ public final class Queen1 {
 	private void Boss() {
 		if (_list5.size() > 0) {
 			for (int i = _list5.size() - 1; i >= 0; i--) {
-				L1NpcInstance npc = _list5.get(i);
+				CNPC npc = _list5.get(i);
 				if (npc.getCurrentHp() <= 0) {
 					_list5.remove(i);
 				}
@@ -188,7 +188,7 @@ public final class Queen1 {
 	}
     private void CheckClanId() {
         if (finalBoss == null || !finalBoss.isDead()) return;
-        final L1Clan clan = CWorld.getInstance().getClan(clanId);
+        final CPledge clan = CWorld.getInstance().getClan(clanId);
         if (clan != null) {
             final int elapsed = 3600 - Time;
             if (clan.getRankTime() == 0 || clan.getRankTime() > elapsed) {
@@ -220,7 +220,7 @@ public final class Queen1 {
 
 
     private void openDoor(int doorId) {
-        for (L1NpcInstance npc : _list0) {
+        for (CNPC npc : _list0) {
             if (npc instanceof CDoor door && npc.getNpcId() == doorId
                     && door.getOpenStatus() == ActionCodes.ACTION_Close) {
                 door.Open();
@@ -233,14 +233,14 @@ public final class Queen1 {
 		End = true;
 	}
 
-	private final ArrayList<L1NpcInstance> _list0 = new ArrayList<L1NpcInstance>();
-	private final ArrayList<L1NpcInstance> _list1 = new ArrayList<L1NpcInstance>();
-	private final ArrayList<L1NpcInstance> _list2 = new ArrayList<L1NpcInstance>();
-	private final ArrayList<L1NpcInstance> _list3 = new ArrayList<L1NpcInstance>();
-	private final ArrayList<L1NpcInstance> _list4 = new ArrayList<L1NpcInstance>();
-	private final ArrayList<L1NpcInstance> _list5 = new ArrayList<L1NpcInstance>();
+	private final ArrayList<CNPC> _list0 = new ArrayList<CNPC>();
+	private final ArrayList<CNPC> _list1 = new ArrayList<CNPC>();
+	private final ArrayList<CNPC> _list2 = new ArrayList<CNPC>();
+	private final ArrayList<CNPC> _list3 = new ArrayList<CNPC>();
+	private final ArrayList<CNPC> _list4 = new ArrayList<CNPC>();
+	private final ArrayList<CNPC> _list5 = new ArrayList<CNPC>();
 
-    private ArrayList<L1NpcInstance> roomList(int room) {
+    private ArrayList<CNPC> roomList(int room) {
         return switch (room) {
             case 0 -> _list0;
             case 1 -> _list1;
@@ -305,7 +305,7 @@ public final class Queen1 {
 	}
 
     private void spawn(int x, int y, short mapId, int heading, int npcId, int radius, int room) {
-        final L1NpcInstance npc = CIceCaveSpawn.spawn(x, y, mapId, heading, npcId, radius);
+        final CNPC npc = CIceCaveSpawn.spawn(x, y, mapId, heading, npcId, radius);
         roomList(room).add(npc);
         if (room == 5 && npcId == 81163) finalBoss = npc;
     }

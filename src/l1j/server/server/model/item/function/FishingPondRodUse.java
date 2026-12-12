@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.character.fishing.CFishingController;
@@ -15,11 +15,11 @@ final class FishingPondRodUse {
     private static final int TILE_WATER = 28;
 
     public static void clickItem1(
-            L1PcInstance pc,
+            User pc,
             int itemId,
             int fishX,
             int fishY,
-            L1ItemInstance item,
+            CItem item,
             int itemObjectId) {
 
         if (pc == null || item == null) {

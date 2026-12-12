@@ -4,10 +4,10 @@ import java.sql.PreparedStatement;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.Account;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
 
@@ -22,7 +22,7 @@ final class CardAlchemyReceipt {
 
     private CardAlchemyReceipt() {}
 
-    static boolean submit(L1PcInstance pc, Account account, int cost, int resultItemId,
+    static boolean submit(User pc, Account account, int cost, int resultItemId,
             int tier, int cardA, int cardB, int cardC, int cardD,
             int selectedCount, Runnable afterCommit) {
         if (pc == null || account == null || pc.getAccount() != account || cost <= 0
@@ -53,7 +53,7 @@ final class CardAlchemyReceipt {
                 || account.getInfo_card_d() != selectionD) return false;
         final String accountName = account.getName();
 
-        try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc,
+        try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey(accountName))) {
             // The selection and balances above were read before the inventory
             // owner gate was acquired. A menu action or another account session

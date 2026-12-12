@@ -12,13 +12,13 @@ import javax.swing.ImageIcon;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.L1Npc;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CNPCClassConst;
+import l1j.server.server.templates.CSkillData;
 import l1j.server.server.utils.SQLUtil;
 
 public class infomation extends javax.swing.JFrame {
@@ -28,7 +28,7 @@ public class infomation extends javax.swing.JFrame {
 	private ImageIcon king_e;
 	
     /** Creates new form NewJFrame */
-    public infomation(L1PcInstance pcc) {
+    public infomation(User pcc) {
         initComponents(pcc);
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);	
         this.setSize(274, this.getHeight()); // 274
@@ -36,7 +36,7 @@ public class infomation extends javax.swing.JFrame {
 		this.setResizable(false);
 		this.setVisible(true);
         requestPrivateWarehouseView(pcc.getAccountName());
-        final L1Clan clan = pcc.getClan();
+        final CPledge clan = pcc.getClan();
         if (clan != null) requestClanWarehouseView(clan.getClanName());
     }
 
@@ -177,7 +177,7 @@ public class infomation extends javax.swing.JFrame {
      */
     @SuppressWarnings({ "unchecked", "serial" })
 
-    private void initComponents(L1PcInstance pc) {
+    private void initComponents(User pc) {
 
         popup = new javax.swing.JPopupMenu();
         jMenuItem1 = new javax.swing.JMenuItem();
@@ -589,7 +589,7 @@ public class infomation extends javax.swing.JFrame {
         jLabel6.setText("혈맹이름 : ");
         jLabel6.setBounds(10, 10, 70, 15);
         jLayeredPane2.add(jLabel6, javax.swing.JLayeredPane.DEFAULT_LAYER);
-        L1Clan clan = null;        
+        CPledge clan = null;
        if (pc.getClanname() != null){
             clan = CWorld.getInstance().getClan(pc.getClanid());
        }
@@ -709,7 +709,7 @@ public class infomation extends javax.swing.JFrame {
 		Object[][] layta = new Object[180][4];		
 		int p = -1;
 			for (Object itemObject : pc.getInventory().getItems()) {
-			L1ItemInstance itemf = (L1ItemInstance) itemObject;	
+			CItem itemf = (CItem) itemObject;
 		    layta[++p][0] = itemf.getName();			
 			layta[p][1] = itemf.getEnchantLevel();
 			if(itemf.getItem().getBless() == 0){layta[p][2] = true;
@@ -873,13 +873,13 @@ private String mesod(String id) {
 		return bong;
 	}
 
-    private String[][] skills(L1PcInstance pc) {
+    private String[][] skills(User pc) {
         int[] ids = pc.CopyAcquiredSkills();
         String[][] result = new String[Math.max(100, ids.length)][2];
         CSkillDB definitions = CSkillDB.getInstance();
         for (int i = 0; i < ids.length; i++) {
             int id = ids[i];
-            L1Skills skill = definitions.getTemplate(id);
+            CSkillData skill = definitions.getTemplate(id);
             result[i][0] = skill == null ? String.valueOf(id) : skill.getName();
             if (id >= 1 && id <= 80) result[i][1] = "일반마법";
             else if (id >= 87 && id <= 91) result[i][1] = "기사마법";

@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.IntUnaryOperator;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 /**
@@ -56,14 +56,14 @@ public final class SC_PARTY_SYNC_PERIODIC_INFO extends ProtoPacket {
         }
     }
 
-    public static byte[] encodeConnectedMembers(L1PcInstance[] members, Map<Integer, Integer> marks) {
+    public static byte[] encodeConnectedMembers(User[] members, Map<Integer, Integer> marks) {
         return encodeConnectedMembers(members, i -> marks.getOrDefault(members[i].getId(), 0));
     }
 
-    public static byte[] encodeConnectedMembers(L1PcInstance[] members, IntUnaryOperator marks) {
+    public static byte[] encodeConnectedMembers(User[] members, IntUnaryOperator marks) {
         try (ProtoWriter writer = ProtoWriter.borrow()) {
             for (int i = 0; i < members.length; i++) {
-                L1PcInstance member = members[i];
+                User member = members[i];
                 if (member == null || member.getNetConnection() == null) continue;
                 writer.msg(1);
                 SC_PARTY_MEMBER_STATUS.writeFrom(writer, member, marks.applyAsInt(i), false);
@@ -73,7 +73,7 @@ public final class SC_PARTY_SYNC_PERIODIC_INFO extends ProtoPacket {
         }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, List<MemberStatus> _members) {
+    public static boolean sendFields(User recipient, List<MemberStatus> _members) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _members);
     }
 
@@ -103,7 +103,7 @@ public final class SC_PARTY_SYNC_PERIODIC_INFO extends ProtoPacket {
     }
     public static boolean sendConstructed(CUserSocket protoRecipient, List<MemberStatus> members) { return sendCtor(protoRecipient, members); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient, List<MemberStatus> members) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), members); }
+    public static boolean sendConstructed(User protoRecipient, List<MemberStatus> members) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), members); }
 
 
     private static int capacityFor(List<MemberStatus> members) {

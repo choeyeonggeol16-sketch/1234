@@ -8,7 +8,7 @@ import java.util.TimeZone;
 
 import l1j.server.Config;
 import l1j.server.server.auth.captcha.Captcha;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_Ability;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -93,11 +93,11 @@ public class CaptchaLoadManager implements Command{
 		}
 	}
 	
-	public boolean is_in_assert(L1PcInstance pc){
+	public boolean is_in_assert(User pc){
 		return pc.getMapId() == CAPTCHA_TELEPORT_INFO[2];
 	}
 
-	public void do_assert(L1PcInstance pc){
+	public void do_assert(User pc){
 		if(pc == null)
 			return;
 //		Calendar rightNow = Calendar.getInstance();
@@ -141,7 +141,7 @@ public class CaptchaLoadManager implements Command{
 		pc.TeleportImmediately(CAPTCHA_TELEPORT_INFO[0], CAPTCHA_TELEPORT_INFO[1], CAPTCHA_TELEPORT_INFO[2]);
 	}
 	
-	public boolean do_auth_captcha(L1PcInstance pc, String text){
+	public boolean do_auth_captcha(User pc, String text){
 		Captcha captcha = pc.get_captcha();
 		if(captcha == null)
 			captcha = pc.create_captcha();
@@ -171,7 +171,7 @@ public class CaptchaLoadManager implements Command{
 			@Override
 			protected void to_handle_command(CommandArgs args) throws Exception{
 				String character_name = args.nextString();
-				L1PcInstance pc = CWorld.getInstance().getPlayer(character_name);
+				User pc = CWorld.getInstance().getPlayer(character_name);
 				if(pc == null){
 					args.notify("케릭터 이름 %s을(를) 찾을 수 없습니다.");
 					return;
@@ -195,10 +195,10 @@ public class CaptchaLoadManager implements Command{
 			@Override
 			protected void to_handle_command(CommandArgs args) throws Exception{
 				CWorld.getInstance().getAllPlayerStream()
-				.filter((L1PcInstance pc) ->{
+				.filter((User pc) ->{
 					return pc != null;
 				})
-				.forEach((L1PcInstance pc) ->{
+				.forEach((User pc) ->{
 					Captcha captcha = pc.get_captcha();
 					if(captcha != null){
 						captcha

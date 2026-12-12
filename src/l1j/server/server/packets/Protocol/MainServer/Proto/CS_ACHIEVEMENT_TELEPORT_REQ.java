@@ -3,7 +3,7 @@ package l1j.server.server.packets.Protocol.MainServer.Proto;
 import l1j.server.server.model.monsterbook.MonsterBookCard;
 import l1j.server.server.model.monsterbook.MonsterBookScript;
 import l1j.server.server.model.monsterbook.MonsterBookManager;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ACHIEVEMENT_TELEPORT_ACk.eResultCode;
@@ -40,7 +40,7 @@ public final class CS_ACHIEVEMENT_TELEPORT_REQ {
         if (!hasAchievementId) return;
 
         try {
-            L1PcInstance pc = client.getActiveChar();
+            User pc = client.getActiveChar();
             if (pc == null) return;
 
             if (!MonsterBookManager.BQS_IS_ONUPDATE_BOOKS) {

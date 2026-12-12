@@ -3,7 +3,7 @@ package l1j.server.server.model.network.core.sc.packet;
 import java.nio.charset.Charset;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.world.community.CCommunity.Article;
 
@@ -31,7 +31,7 @@ public final class SC_BoardRead {
                 + date.getBytes(MS949).length + body;
     }
 
-    public static boolean sendArticle(L1PcInstance pc, Article article) {
+    public static boolean sendArticle(User pc, Article article) {
         final var socket = pc.getNetConnection();
         if (socket == null || !socket.isClientConnected()
                 || article.content().length() > CIOConfig.MAX_WIRE_PACKET_SIZE) return false;

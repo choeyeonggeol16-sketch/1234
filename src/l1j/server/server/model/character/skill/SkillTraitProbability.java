@@ -1,6 +1,6 @@
 package l1j.server.server.model.character.skill;
 
-import static l1j.server.server.model.character.skill.L1SkillId.*;
+import static l1j.server.server.model.character.skill.CSkillId.*;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import java.util.regex.Pattern;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.utils.eKind;
 
@@ -48,14 +48,14 @@ public final class SkillTraitProbability {
                 SkillTraitProbability::parseCatalog);
     }
 
-    public static int calculateBasisPoints(Definition definition, L1Character attacker,
-                                           L1Character target, int baseBonusBp) {
+    public static int calculateBasisPoints(Definition definition, CCreature attacker,
+                                           CCreature target, int baseBonusBp) {
         return applyTraitBasisPoints(definition.trait(), attacker, target,
                 baseWithLevel(definition, attacker.getLevel(), target.getLevel(), baseBonusBp),
                 definition.minBasisPoints(), definition.maxBasisPoints());
     }
 
-    public static int applyTraitBasisPoints(eKind trait, L1Character attacker, L1Character target,
+    public static int applyTraitBasisPoints(eKind trait, CCreature attacker, CCreature target,
                                             long baseBasisPoints, int minimum, int maximum) {
         int pierce = attacker.GetSpecialPierce(trait);
         int resist = target.GetSpecialResistance(trait);

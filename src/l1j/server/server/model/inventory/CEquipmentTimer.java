@@ -22,8 +22,8 @@ import java.util.Arrays;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 
@@ -32,9 +32,9 @@ public final class CEquipmentTimer {
     private static final Logger LOG = Logger.getLogger(CEquipmentTimer.class.getName());
     private static final long TICK_MILLIS = 1_000L;
 
-    private final L1PcInstance pc;
+    private final User pc;
     private final int sessionStamp;
-    private L1ItemInstance[] items = new L1ItemInstance[4];
+    private CItem[] items = new CItem[4];
     private long[] deadlines = new long[4];
     private long[] registrations = new long[4];
     private int size;
@@ -46,7 +46,7 @@ public final class CEquipmentTimer {
     private volatile boolean admissionFailed;
     private boolean retiring;
 
-    public CEquipmentTimer(L1PcInstance pc, int sessionStamp) {
+    public CEquipmentTimer(User pc, int sessionStamp) {
         this.pc = pc;
         this.sessionStamp = sessionStamp;
     }
@@ -55,7 +55,7 @@ public final class CEquipmentTimer {
         return sessionStamp == stamp;
     }
 
-    public synchronized boolean register(L1ItemInstance item) {
+    public synchronized boolean register(CItem item) {
         if (closed || admissionFailed) return false;
         if (!currentSession()) {
             cancel();
@@ -91,7 +91,7 @@ public final class CEquipmentTimer {
         return true;
     }
 
-    public synchronized void unregister(L1ItemInstance item) {
+    public synchronized void unregister(CItem item) {
         for (int i = 0; i < size; i++) {
             if (items[i] != item) continue;
             remove(i);
@@ -153,7 +153,7 @@ public final class CEquipmentTimer {
     private void processDue(CUserInventory inventory, CUserSocket session, long dueAt,
             int limit, long registrationCutoff) {
         for (int i = 0; i < limit && currentSession() && pc.getNetConnection() == session; i++) {
-            final L1ItemInstance item;
+            final CItem item;
             final long registration;
             synchronized (this) {
                 if (closed || i >= size) return;
@@ -260,7 +260,7 @@ public final class CEquipmentTimer {
     private void retireFailedItems(CUserInventory inventory) {
         int index = 0;
         while (currentSession()) {
-            final L1ItemInstance item;
+            final CItem item;
             final long registration;
             synchronized (this) {
                 if (closed || index >= size) return;
@@ -301,7 +301,7 @@ public final class CEquipmentTimer {
         return !pc.isLogoutStarted() && pc.getSessionStamp() == sessionStamp;
     }
 
-    private static boolean isWorn(CUserInventory inventory, L1ItemInstance item) {
+    private static boolean isWorn(CUserInventory inventory, CItem item) {
         return item.isEquipped() && inventory.GetByServerID(item.getId()) == item;
     }
 

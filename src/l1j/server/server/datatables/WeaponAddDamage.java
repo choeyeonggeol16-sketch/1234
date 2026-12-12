@@ -8,7 +8,7 @@ import it.unimi.dsi.fastutil.ints.Int2LongMap;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 
 import l1j.server.server.model.item.ItemScript;
-import l1j.server.server.templates.L1Weapon;
+import l1j.server.server.templates.CWeapon;
 
 /** Hidden PvP weapon adjustments from one immutable script snapshot. */
 public final class WeaponAddDamage {
@@ -58,7 +58,7 @@ public final class WeaponAddDamage {
             ItemScript.readRows(source, reader, fields -> {
                 ItemScript.requireFields(fields, 3);
                 final int id = Integer.parseInt(fields[0]);
-                if (id <= 0 || !(templates.getTemplate(id) instanceof L1Weapon))
+                if (id <= 0 || !(templates.getTemplate(id) instanceof CWeapon))
                     throw new IllegalArgumentException("Unknown weapon item_id " + id);
                 if (rows.containsKey(id))
                     throw new IllegalArgumentException("Duplicate weapon item_id " + id);

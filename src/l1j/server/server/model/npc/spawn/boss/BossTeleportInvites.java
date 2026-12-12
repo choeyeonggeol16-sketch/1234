@@ -6,9 +6,9 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CS_Attr;
@@ -27,7 +27,7 @@ public final class BossTeleportInvites {
     private BossTeleportInvites() {}
 
     private record Spawn(CWorld world, long smartId, CBossSpawnKey key, CNpcSpawnDefine definition, int x, int y,
-            L1Map map, long expiresAt) {
+            CMap map, long expiresAt) {
         boolean expired(long now) {
             return now - expiresAt >= 0;
         }
@@ -38,7 +38,7 @@ public final class BossTeleportInvites {
 
         boolean isLive() {
             return !expired(System.nanoTime()) && isCurrent()
-                    && world.findObjectBySmartId(smartId) instanceof L1MonsterInstance live
+                    && world.findObjectBySmartId(smartId) instanceof CMonster live
                     && !live.isDead() && !live.isDestroyed() && live.getCurrentHp() > 0
                     && live.getMap() == map;
         }
@@ -61,11 +61,11 @@ public final class BossTeleportInvites {
         }
     }
 
-    static void announce(CNpcSpawnDefine definition, L1MonsterInstance npc, int displayEffect) {
+    static void announce(CNpcSpawnDefine definition, CMonster npc, int displayEffect) {
         if (displayEffect <= 0 || Config.STANDBY_SERVER) return;
         final CWorld world = CWorld.getInstance();
         final long smartId = world.smartIdOf(npc);
-        final L1Map map = npc.getMap();
+        final CMap map = npc.getMap();
         if (smartId == 0 || map == null || map.getId() != definition.getMap()) return;
         // Preserve the configured meeting point, including for bosses that
         // spawn at a random offset or move before the player answers.
@@ -78,7 +78,7 @@ public final class BossTeleportInvites {
              var question = new CAsyncSendConstBuffer(
                      SC_MessageYN.nativeIndexedWriter(CS_Attr.MSGCODE_622_BOSS, 622, definition.getYnMessage()),
                      Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (L1PcInstance pc : world.getAllPlayers()) {
+            for (User pc : world.getAllPlayers()) {
                 if (!spawn.isCurrent() || spawn.expired(System.nanoTime())) break;
                 if (pc == null) continue;
                 final CUserSocket session = pc.getNetConnection();
@@ -90,15 +90,15 @@ public final class BossTeleportInvites {
         }
     }
 
-    private static boolean eligible(L1PcInstance pc, CUserSocket session, int stamp) {
-        final L1Map map = pc.getMap();
+    private static boolean eligible(User pc, CUserSocket session, int stamp) {
+        final CMap map = pc.getMap();
         return session != null && pc.getNetConnection() == session && pc.getSessionStamp() == stamp
                 && session.getActiveChar() == pc && session.ownsReadyGameSession() && pc.is_world()
                 && !pc.isPrivateShop() && pc.isBossNotify() && map != null && map.isEscapable();
     }
 
     private static void offer(Spawn spawn, CAsyncSendConstBuffer question,
-            L1PcInstance pc, CUserSocket session, int stamp) {
+            User pc, CUserSocket session, int stamp) {
         // Use the same session boundary as the ActionUI ingress. A response
         // may arrive before a foreign broadcast caller returns from SEND.
         synchronized (session) {
@@ -116,7 +116,7 @@ public final class BossTeleportInvites {
         }
     }
 
-    private static boolean send(CAsyncSendConstBuffer buffer, L1PcInstance pc, CUserSocket session) {
+    private static boolean send(CAsyncSendConstBuffer buffer, User pc, CUserSocket session) {
         try {
             return buffer.sendBestEffort(session, pc.getId());
         } catch (RuntimeException failure) {
@@ -125,15 +125,15 @@ public final class BossTeleportInvites {
         }
     }
 
-    public static void answer(L1PcInstance pc, CUserSocket session, boolean accepted) {
+    public static void answer(User pc, CUserSocket session, boolean accepted) {
         respond(pc, session, accepted, true);
     }
 
-    public static void teleportFromActionUi(L1PcInstance pc, CUserSocket session) {
+    public static void teleportFromActionUi(User pc, CUserSocket session) {
         respond(pc, session, true, false);
     }
 
-    private static void respond(L1PcInstance pc, CUserSocket session, boolean accepted, boolean popup) {
+    private static void respond(User pc, CUserSocket session, boolean accepted, boolean popup) {
         final int stamp = pc.getSessionStamp();
         if (!eligible(pc, session, stamp)) return;
         if (pc.getLevel() < Config.YN_pclevel) {
@@ -152,7 +152,7 @@ public final class BossTeleportInvites {
         teleport(pc, session, stamp, invitation.spawn, popup);
     }
 
-    private static boolean consume(L1PcInstance pc, CUserSocket session, int stamp,
+    private static boolean consume(User pc, CUserSocket session, int stamp,
             Invitation invitation, boolean accepted) {
         synchronized (session) {
             if (!invitation.isFor(session, stamp) || !invitation.delivered || !eligible(pc, session, stamp)) {
@@ -166,7 +166,7 @@ public final class BossTeleportInvites {
         }
     }
 
-    private static void teleport(L1PcInstance pc, CUserSocket session, int stamp, Spawn spawn, boolean popup) {
+    private static void teleport(User pc, CUserSocket session, int stamp, Spawn spawn, boolean popup) {
         int x = spawn.x;
         int y = spawn.y;
         for (int attempt = 0; attempt < 99; attempt++) {

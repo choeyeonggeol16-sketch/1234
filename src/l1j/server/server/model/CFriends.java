@@ -2,7 +2,7 @@ package l1j.server.server.model;
 
 import java.util.Arrays;
 import java.util.HashMap;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.storage.CUserDb;
 
 /** One character's committed friend relationships. Small, lazy parallel arrays. */
@@ -138,9 +138,9 @@ public class CFriends {
     }
 
     /** Resolve by object ID, then confirm membership in the existing online index. */
-    public static L1PcInstance FindOnlineFriend(int id) {
+    public static User FindOnlineFriend(int id) {
         CWorld world = CWorld.getInstance();
-        if (world.findObject(id) instanceof L1PcInstance pc && world.getPlayer(pc.getName()) == pc)
+        if (world.findObject(id) instanceof User pc && world.getPlayer(pc.getName()) == pc)
             return pc;
         return null;
     }
@@ -150,7 +150,7 @@ public class CFriends {
         if (friends.ids().length == 0) return "";
         StringBuilder result = new StringBuilder();
         for (int id : friends.ids()) {
-            L1PcInstance pc = FindOnlineFriend(id);
+            User pc = FindOnlineFriend(id);
             if (pc != null) result.append(pc.getName()).append(' ');
         }
         return result.toString();

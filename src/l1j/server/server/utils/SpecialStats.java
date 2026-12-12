@@ -1,6 +1,6 @@
 package l1j.server.server.utils;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 /**
  * 아이템 보유 특수 저항/관통 옵션 컨테이너.
@@ -27,7 +27,7 @@ public final class SpecialStats {
     }
 
     /** 장착(+1)/해제(-1) — 캐릭터 Resistance에 그대로 흘려보냄 */
-    public void equipTo(L1PcInstance pc, int sign) {
+    public void equipTo(User pc, int sign) {
         for (eKind k : eKind.values()) {
             int v = _resist[k.value()];
             if (v != 0) pc.AddSpecialResistance(k, v * sign);

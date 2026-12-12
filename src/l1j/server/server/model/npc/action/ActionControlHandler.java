@@ -18,16 +18,16 @@ import java.util.Map;
 import l1j.server.Config;
 import l1j.server.server.model.world.event.CFieldCycleSystem;
 import l1j.server.server.model.item.teleport.NeigeTower;
-import l1j.server.server.model.L1NeigeSaveChar;
+import l1j.server.server.model.CNeigeSaveChar;
 import l1j.server.server.model.SeasonRewardHandler;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.item.Card.L1CardCollection;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.Card.CCardCollection;
 import l1j.server.server.model.item.Card.CCardFusion;
 import l1j.server.server.model.item.Card.command.NeigeMorph;
-import l1j.server.server.model.item.Card.L1SkillTree;
+import l1j.server.server.model.item.Card.CSkillTree;
 
 /**
  * 게임 내 NPC 대화창 및 아이템 액션 통합 핸들러
@@ -41,7 +41,7 @@ public class ActionControlHandler {
 
     @FunctionalInterface
     interface GameAction {
-        boolean run(L1PcInstance pc);
+        boolean run(User pc);
     }
 
     private ActionControlHandler() {
@@ -63,9 +63,9 @@ public class ActionControlHandler {
         _actionMap.put("neifirmy", pc -> { if (pc.isItemTransferBusy()) return true; CCardFusion.reset(pc.getAccount()); CCardFusion.MYTH.open(pc); return true; });
 
         // --- 캐릭터 정보 저장 관련 ---
-        _actionMap.put("savecharm1", pc -> { L1NeigeSaveChar.CharInfo(pc, pc.getFindchar()); return true; });
-        _actionMap.put("savecharm2", pc -> { L1NeigeSaveChar.CharInventory(pc, pc.getFindchar()); return true; });
-        _actionMap.put("savecharm3", pc -> { L1NeigeSaveChar.CharSkill(pc, pc.getFindchar()); return true; });
+        _actionMap.put("savecharm1", pc -> { CNeigeSaveChar.CharInfo(pc, pc.getFindchar()); return true; });
+        _actionMap.put("savecharm2", pc -> { CNeigeSaveChar.CharInventory(pc, pc.getFindchar()); return true; });
+        _actionMap.put("savecharm3", pc -> { CNeigeSaveChar.CharSkill(pc, pc.getFindchar()); return true; });
         _actionMap.put("request oman book", pc -> { NeigeTower.Create(pc); return false; });
 
         // --- 특수 변신 (Kir 포함) ---
@@ -132,27 +132,27 @@ public class ActionControlHandler {
 
         // --- 기타 메뉴 및 게시판 ---
         _actionMap.put("neigeguide", pc -> { openBoardUI(pc, 4200015); return false; });
-        _actionMap.put("neitrees",   pc -> { L1SkillTree.Info4(pc); return true; });
+        _actionMap.put("neitrees",   pc -> { CSkillTree.Info4(pc); return true; });
         _actionMap.put("neiherot",   pc -> { CCardFusion.HERO.showCollection(pc); return false; });
         _actionMap.put("neilegendt", pc -> { CCardFusion.LEGEND.showCollection(pc); return false; });
         _actionMap.put("neimytht",   pc -> { CCardFusion.MYTH.showCollection(pc); return false; });
         _actionMap.put("neiyuilt",   pc -> { CCardFusion.showUnique(pc, true); return false; });
-        _actionMap.put("neicolle",   pc -> { L1CardCollection.Info(pc); return true; });
-        _actionMap.put("neicolle2",  pc -> { L1CardCollection.Info2(pc); return true; });
+        _actionMap.put("neicolle",   pc -> { CCardCollection.Info(pc); return true; });
+        _actionMap.put("neicolle2",  pc -> { CCardCollection.Info2(pc); return true; });
         _actionMap.put("neihelp",    pc -> { SeasonRewardHandler.showSeasonInfo(pc); return true; });
         _actionMap.put("prisondef5", pc -> { SeasonRewardHandler.claimLevelReward(pc); return true; });
         _actionMap.put("prisondef6", pc -> { SC_SkillSound.send(pc, pc.getId(), 21178); openBoardUI(pc, 4200013); return true; });
         _actionMap.put("a1-1",       pc -> { openBoardUI(pc, 4200015); return false; });
         
         // 스킬 트리 관련 추가
-        _actionMap.put("neigetreem01", pc -> { L1SkillTree.Info(pc); return true; });
-        _actionMap.put("neigetreem02", pc -> { L1SkillTree.Info2(pc); return true; });
-        _actionMap.put("neigetreem03", pc -> { L1SkillTree.Info3(pc); return true; });
-        _actionMap.put("neigetreem04", pc -> { L1SkillTree.Info5(pc); return true; });
+        _actionMap.put("neigetreem01", pc -> { CSkillTree.Info(pc); return true; });
+        _actionMap.put("neigetreem02", pc -> { CSkillTree.Info2(pc); return true; });
+        _actionMap.put("neigetreem03", pc -> { CSkillTree.Info3(pc); return true; });
+        _actionMap.put("neigetreem04", pc -> { CSkillTree.Info5(pc); return true; });
     }
 
     /** 메인 실행 진입점 */
-    public boolean handleAction(L1PcInstance pc, String actionStr) {
+    public boolean handleAction(User pc, String actionStr) {
         if (pc == null) return false;
         if (pc.isGm()) SC_SystemMessage.send(pc, "실행 명령: " + actionStr);
 
@@ -167,13 +167,13 @@ public class ActionControlHandler {
 
     // --- 비즈니스 로직 헬퍼 메서드 ---
 
-    private boolean applySimplePoly(L1PcInstance pc, int authCheck, int polyId) {
+    private boolean applySimplePoly(User pc, int authCheck, int polyId) {
         if (authCheck != 0 && pc.Transform(polyId, 7200, TransformType.ITEM_MAGIC, true))
             soundAndBroadcast(pc, 6082);
         return false;
     }
 
-    private boolean handleKirPolyAction(L1PcInstance pc) {
+    private boolean handleKirPolyAction(User pc) {
         if (!pc.getInventory().HaveItemByClassId(875640379, 1)) {
             SC_ChatPacket.sendDirect(pc, pc, "변신주문서가 부족합니다.");
             return false;
@@ -189,19 +189,19 @@ public class ActionControlHandler {
         return false;
     }
 
-    private boolean directTele(L1PcInstance pc, int x, int y, int map) {
+    private boolean directTele(User pc, int x, int y, int map) {
         pc.TeleportToLocation(x, y, map, pc.getHeading(), 169, true, pc.getAutoHunt());
         return false;
     }
 
-    private boolean rndTele(L1PcInstance pc, int x, int y, int map, int range) {
+    private boolean rndTele(User pc, int x, int y, int map, int range) {
         int tx = x + GameRandom.nextInt(range);
         int ty = y + GameRandom.nextInt(range);
         pc.TeleportToLocation(tx, ty, map, pc.getHeading(), 169, true, pc.getAutoHunt());
         return false;
     }
 
-    private boolean configTele(L1PcInstance pc, int timedNpc, int x, int y, int map, String name, int range) {
+    private boolean configTele(User pc, int timedNpc, int x, int y, int map, String name, int range) {
         if (CFieldCycleSystem.IsOpen(timedNpc)) {
             CFieldCycleSystem.Enter(pc, timedNpc, x + GameRandom.nextInt(range),
                     y + GameRandom.nextInt(range), map);
@@ -211,18 +211,18 @@ public class ActionControlHandler {
         return false;
     }
 
-    private void openBoardUI(L1PcInstance pc, int npcId) {
-        L1NpcInstance board = CWorld.getInstance().findNpcByNpcId(npcId);
+    private void openBoardUI(User pc, int npcId) {
+        CNPC board = CWorld.getInstance().findNpcByNpcId(npcId);
         if (board != null) CCommunity.RequestBBSOpenRemote(pc, board);
     }
 
-    private void soundAndBroadcast(L1PcInstance pc, int soundId) {
+    private void soundAndBroadcast(User pc, int soundId) {
         SC_SkillSound.send(pc, pc.getId(), soundId);
         SC_SkillSound.broadcast(pc, pc.getId(), soundId);
     }
 
     /** 복잡한 요일별 스케줄 로직 */
-    private boolean handleScheduleMenu(L1PcInstance pc) {
+    private boolean handleScheduleMenu(User pc) {
         ArrayList<String> res = new ArrayList<>();
         int day = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
         

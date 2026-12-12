@@ -1,15 +1,14 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1DollInstance;
+import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.utils.CommonUtil;
 
 import l1j.server.Config;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 
 
 
@@ -18,7 +17,7 @@ final class DollPotentialTransactions {
             java.util.logging.Logger.getLogger(DollPotentialTransactions.class.getName());
     private DollPotentialTransactions() {}
 
-    static void useDollPotential(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance doll) {
+    static void useDollPotential(User pc, CItem scroll, CItem doll) {
         if (pc == null || scroll == null || doll == null || scroll == doll) return;
         final int mode = scroll.getItemId();
         if (mode != 300001 && mode != 400001 && mode != 500001
@@ -26,8 +25,8 @@ final class DollPotentialTransactions {
         if (pc.getInventory().GetByServerID(scroll.getId()) != scroll
                 || pc.getInventory().GetByServerID(doll.getId()) != doll || doll.isEquipped()) return;
         for (Object value : pc.getDollList().values()) {
-            if (value instanceof L1DollInstance
-                    && ((L1DollInstance) value).getItemObjId() == doll.getId()) {
+            if (value instanceof CMagicDoll
+                    && ((CMagicDoll) value).getItemObjId() == doll.getId()) {
                 SC_SystemMessage.send(pc, "소환중인 인형은 강화할 수 없습니다.");
                 return;
             }
@@ -108,7 +107,7 @@ final class DollPotentialTransactions {
         final boolean announceLegend = mode == 300001 && previous <= 130
                 && legendary && Config.잠재력성공1;
 
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, scroll.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, scroll.getId())) {
             // 300001 may be stored in several stacks; the original rule checks
             // total template count, so debit the full amount across those stacks.
             final boolean debited = mode == 300001 ? tx.debit(300001, count) : tx.debit(scroll, 1);

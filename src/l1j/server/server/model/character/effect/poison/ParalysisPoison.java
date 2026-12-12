@@ -3,9 +3,9 @@ package l1j.server.server.model.character.effect.poison;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.datatables.MonsterParalyzeDelay;
 import l1j.server.server.datatables.MonsterParalyzeDelay.MonsterParalyze;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eDurationShowType;
@@ -23,17 +23,17 @@ public final class ParalysisPoison extends PoisonEffect {
     private int stage = PENDING;
     private volatile int effectId = 1;
 
-    private ParalysisPoison(L1Character target, MonsterParalyze paralyze) {
+    private ParalysisPoison(CCreature target, MonsterParalyze paralyze) {
         super(target);
         this.delay = paralyze.paralyze_delay;
         this.duration = paralyze.paralyze_millis;
     }
 
-    public static boolean doInfection(L1Character target, int skillId) {
+    public static boolean doInfection(CCreature target, int skillId) {
         return doInfection(target, MonsterParalyzeDelay.getInstance().get_paralyze(skillId));
     }
 
-    public static boolean doInfection(L1Character target, MonsterParalyze paralyze) {
+    public static boolean doInfection(CCreature target, MonsterParalyze paralyze) {
         return paralyze != null && isValidTarget(target)
                 && new ParalysisPoison(target, paralyze).install();
     }
@@ -42,8 +42,8 @@ public final class ParalysisPoison extends PoisonEffect {
     protected long onApply() {
         sendMessageIfPlayer(target, 212);
         target.setPoisonEffect(1);
-        if (target instanceof L1PcInstance pc) {
-            target.setSkillEffect(L1SkillId.STATUS_POISON_PARALYZING, 0);
+        if (target instanceof User pc) {
+            target.setSkillEffect(CSkillId.STATUS_POISON_PARALYZING, 0);
             sendStartNotice(pc, delay / 1000, 212);
             return Math.max(1L, delay);
         }
@@ -57,25 +57,25 @@ public final class ParalysisPoison extends PoisonEffect {
         stage = PARALYZED;
         effectId = 2;
         target.setPoisonEffect(2);
-        if (target instanceof L1PcInstance pc) {
+        if (target instanceof User pc) {
             if (pc.isDead()) return STOP;
             sendStartNotice(pc, duration / 1000, 213);
             SC_Paralysis.send(pc, SC_Paralysis.TYPE_FREEZE, true);
-            target.setSkillEffect(L1SkillId.STATUS_POISON_PARALYZED, 0);
+            target.setSkillEffect(CSkillId.STATUS_POISON_PARALYZED, 0);
             target.setPoisonParalyzed(true);
             return Math.max(1L, duration);
         }
         return KEEP;
     }
 
-    private static void sendStartNotice(L1PcInstance pc, int seconds, int tooltipId) {
-        SC_SPELL_BUFF_NOTI.sendFields(pc, eNotiType.RESTAT, L1SkillId.CURSE_PARALYZE,
+    private static void sendStartNotice(User pc, int seconds, int tooltipId) {
+        SC_SPELL_BUFF_NOTI.sendFields(pc, eNotiType.RESTAT, CSkillId.CURSE_PARALYZE,
                 seconds, eDurationShowType.TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC,
                 5270, 5270, 10, tooltipId, 0, 0, false, 0, 0, 0, START_NOTICE_BITS);
     }
 
-    private static void sendEndNotice(L1PcInstance pc) {
-        SC_SPELL_BUFF_NOTI.sendFields(pc, eNotiType.END, L1SkillId.CURSE_PARALYZE,
+    private static void sendEndNotice(User pc) {
+        SC_SPELL_BUFF_NOTI.sendFields(pc, eNotiType.END, CSkillId.CURSE_PARALYZE,
                 0, eDurationShowType.TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC,
                 0, 0, 0, 0, 0, 0, false, 0, 0, 0, END_NOTICE_BITS);
     }
@@ -83,9 +83,9 @@ public final class ParalysisPoison extends PoisonEffect {
     @Override
     protected void onCure() {
         target.setPoisonParalyzed(false);
-        target.killSkillEffectTimer(L1SkillId.STATUS_POISON_PARALYZING);
-        target.killSkillEffectTimer(L1SkillId.STATUS_POISON_PARALYZED);
-        if (target instanceof L1PcInstance pc) {
+        target.killSkillEffectTimer(CSkillId.STATUS_POISON_PARALYZING);
+        target.killSkillEffectTimer(CSkillId.STATUS_POISON_PARALYZED);
+        if (target instanceof User pc) {
             sendEndNotice(pc);
             if (!pc.isDead() && !pc.isParalyzed()
                     && !CCreatureSkillMod.HasSkillFreeze(pc, -1))

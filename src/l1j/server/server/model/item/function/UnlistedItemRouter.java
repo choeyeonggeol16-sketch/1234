@@ -2,16 +2,16 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.character.skill.acquire.CSkillAcquireDB.Book;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.model.item.cooking.L1Cooking;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.item.cooking.CCooking;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.templates.L1EtcItem;
+import l1j.server.server.templates.CEtcItem;
 import static l1j.server.server.model.item.function.CreatureItemActions.cancelAbsoluteBarrier;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 import static l1j.server.server.model.item.function.WarriorSkillBookItems.전사스킬;

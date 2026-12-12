@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -42,7 +42,7 @@ public final class SC_ACHIEVEMENT_TELEPORT_ACk extends ProtoPacket {
         _achievementId = achievementId;
     }
 
-    public static void send(L1PcInstance pc, int achievementId, eResultCode result) {
+    public static void send(User pc, int achievementId, eResultCode result) {
         SC_ACHIEVEMENT_TELEPORT_ACk.sendConstructed(pc, result, achievementId);
     }
 
@@ -63,7 +63,7 @@ public final class SC_ACHIEVEMENT_TELEPORT_ACk extends ProtoPacket {
             w.uint32(2, _achievementId);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _result, int _achievementId) {
+    public static boolean sendFields(User recipient, int _result, int _achievementId) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _result, _achievementId);
     }
 
@@ -97,6 +97,6 @@ public final class SC_ACHIEVEMENT_TELEPORT_ACk extends ProtoPacket {
             CUserSocket protoRecipient, eResultCode result, int achievementId) { return sendCtor(protoRecipient, result, achievementId); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, eResultCode result, int achievementId) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), result, achievementId); }
+            User protoRecipient, eResultCode result, int achievementId) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), result, achievementId); }
 
 }

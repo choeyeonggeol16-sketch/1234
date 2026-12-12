@@ -1,6 +1,6 @@
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.character.skill.L1SkillId.SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
@@ -29,14 +29,14 @@ import static l1j.server.server.model.item.function.TransformationItems.*;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.world.effect.L1EffectSpawn;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.world.effect.CEffectSpawn;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
@@ -50,9 +50,9 @@ import l1j.server.server.shared.GameRandom;
 final class CrownAreaStunItemEffect {
     private CrownAreaStunItemEffect() {}
 
-    public static void 군주광역스턴(L1PcInstance pc) {
+    public static void 군주광역스턴(User pc) {
         if (pc.isCrown() || pc.isGm()) {
-            if (pc.hasSkillEffect(L1SkillId.DELAY)) { // 딜레이
+            if (pc.hasSkillEffect(CSkillId.DELAY)) { // 딜레이
                 SC_SystemMessage.send(pc, "아직 광역 스턴을 사용할 수 없습니다.");
                 return;
             }
@@ -75,7 +75,7 @@ final class CrownAreaStunItemEffect {
             }
             pc.setCurrentMp(pc.getCurrentMp() - 30);
             SC_SystemMessage.send(pc, "광역 스턴을 시전 합니다.");
-            pc.setSkillEffect(L1SkillId.DELAY, 10 * 1000);
+            pc.setSkillEffect(CSkillId.DELAY, 10 * 1000);
             SC_SkillIconGFX.send(pc, 74, 3);
 
             int actionId = ActionCodes.ACTION_SkillBuff;
@@ -96,25 +96,25 @@ final class CrownAreaStunItemEffect {
 
                 if (probability < 50) {
                     final int _shockStunDuration = stunDuration;
-                    if (obj instanceof L1PcInstance) {
-                        L1PcInstance target = (L1PcInstance) obj;
-                        L1PcInstance.OnVioletAction(target, pc);
+                    if (obj instanceof User) {
+                        User target = (User) obj;
+                        User.OnVioletAction(target, pc);
                         if ((pc.getClanid() > 0 && (pc.getClanid() == target.getClanid())) || target.isGm()) {
                         } else {
                             if (CCreatureSkillMod.CanReceiveCrownStun(target)) {
-                                L1EffectSpawn.getInstance().spawnEffect(81162, _shockStunDuration, target.getX(), target.getY(), target.getMapId());
+                                CEffectSpawn.getInstance().spawnEffect(81162, _shockStunDuration, target.getX(), target.getY(), target.getMapId());
                                 SC_Paralysis.send(target, SC_Paralysis.TYPE_STUN, true);
                                 target.setSkillEffect(SHOCK_STUN, _shockStunDuration);
                                 SC_SkillSound.send(target, target.getId(), 15101); // 스턴
                                 SC_SkillSound.broadcast(target, target.getId(), 15101);
                             }
                         }
-                    } else if (obj instanceof L1MonsterInstance || obj instanceof L1SummonInstance) {
-                        L1NpcInstance targetnpc = (L1NpcInstance) obj;
+                    } else if (obj instanceof CMonster || obj instanceof CSummon) {
+                        CNPC targetnpc = (CNPC) obj;
                         if (!targetnpc.trySetSkillEffect(SHOCK_STUN, _shockStunDuration)) {
                             throw new java.util.concurrent.RejectedExecutionException("NPC SHOCK_STUN admission exhausted");
                         }
-                        L1EffectSpawn.getInstance().spawnEffect(81162, _shockStunDuration, targetnpc.getX(),
+                        CEffectSpawn.getInstance().spawnEffect(81162, _shockStunDuration, targetnpc.getX(),
                                 targetnpc.getY(), targetnpc.getMapId());
                         SC_SkillSound.broadcast(targetnpc, obj.getId(), 15101);
                     }

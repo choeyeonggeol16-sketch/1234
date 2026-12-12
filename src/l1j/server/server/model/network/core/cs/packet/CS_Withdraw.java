@@ -1,9 +1,9 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -32,7 +32,7 @@ public final class CS_Withdraw {
                 return;
             }
 
-            final L1PcInstance pc =
+            final User pc =
                     client.getActiveChar();
 
             if (pc == null
@@ -44,7 +44,7 @@ public final class CS_Withdraw {
             final CWorld world =
                     CWorld.getInstance();
 
-            final L1Clan clan =
+            final CPledge clan =
                     world.getClan(
                             pc.getClanid());
 
@@ -78,7 +78,7 @@ public final class CS_Withdraw {
              * 군주 권한 검증.
              */
             if (pc.getClanRank()
-                        != L1Clan.군주
+                        != CPledge.군주
                     || !pc.isCrown()
                     || pc.getId()
                         != clan.getLeaderId()) {
@@ -102,9 +102,9 @@ public final class CS_Withdraw {
                 return;
             }
 
-            try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                    l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, CCastleSiegeManager.TREASURY_ORDER_KEY)) {
-                if (tx.grant(L1ItemId.ADENA, drawAmount) == null) return;
+            try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                    l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, CCastleSiegeManager.TREASURY_ORDER_KEY)) {
+                if (tx.grant(CItemId.ADENA, drawAmount) == null) return;
                 final Runnable treasury = business.stageTreasury(tx, castleId, -drawAmount);
                 tx.commit(() -> {
                     treasury.run();

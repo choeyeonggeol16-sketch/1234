@@ -14,19 +14,19 @@ import l1j.server.server.IdFactory;
 import l1j.server.server.model.world.instance.CInstanceWork;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.world.cleanup.MapCleaner;
 import l1j.server.server.packets.Protocol.MainServer.Indun.Proto.GludioDungeonPackets;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
 /** The Orim/Gludio instance room, battle and map lifetime; the existing server owns all execution. */
 public final class GludioInstanceDungeon {
@@ -40,9 +40,9 @@ public final class GludioInstanceDungeon {
 
     public static final class Member {
         public final int charId;
-        public final L1PcInstance pc;
+        public final User pc;
         public boolean ready, gameInfoSent;
-        Member(L1PcInstance pc, boolean ready) {
+        Member(User pc, boolean ready) {
             this.charId = pc.getId(); this.pc = pc; this.ready = ready;
         }
     }
@@ -53,18 +53,18 @@ public final class GludioInstanceDungeon {
         public boolean boost, closed;
         public String title, password;
         public final ArrayList<Member> members = new ArrayList<>(6);
-        public final ArrayList<L1NpcInstance> npcs = new ArrayList<>(256);
+        public final ArrayList<CNPC> npcs = new ArrayList<>(256);
         public final int[] entryX = new int[6], entryY = new int[6];
         public boolean admitting, started, ended, entryChecked;
         private boolean idleExpired;
         private CInstantZone<Room> zone;
         public int mapId, wave, introStep, phase, kaspaWave;
         public long enteredAt, battleAt, nextEventAt, nextKaspaAt, exitAt;
-        public L1NpcInstance crystal, boss, exitCircle;
-        public final L1NpcInstance[] guards = new L1NpcInstance[27];
-        public final L1NpcInstance[] family = new L1NpcInstance[4];
+        public CNPC crystal, boss, exitCircle;
+        public final CNPC[] guards = new CNPC[27];
+        public final CNPC[] family = new CNPC[4];
         public CServerTimer idle;
-        Room(int id, int kind, L1PcInstance owner, int minLevel, boolean boost,
+        Room(int id, int kind, User owner, int minLevel, boolean boost,
              boolean closed, String title, String password, int maximum, int fee, int distribution) {
             this.id=id;this.kind=kind;this.ownerId=owner.getId();this.minLevel=minLevel;
             this.boost=boost;this.closed=closed;this.title=title;this.password=password;
@@ -139,7 +139,7 @@ public final class GludioInstanceDungeon {
         return r==null?new Member[0]:r.members.toArray(new Member[0]);
     }
 
-    public synchronized Room create(L1PcInstance owner,int kind,int minLevel,boolean boost,
+    public synchronized Room create(User owner,int kind,int minLevel,boolean boost,
             boolean closed,String title,String password,int max,int fee,int distribution) {
         // The lobby must be creatable even if combat spawn data has not loaded yet.
         // Dungeon readiness is checked when START is requested, before key debit.
@@ -155,10 +155,10 @@ public final class GludioInstanceDungeon {
         rooms.put(r.id,r);memberRooms.put(owner.getId(),r);
         return r;
     }
-    public synchronized boolean join(L1PcInstance pc,int id,String password) {
+    public synchronized boolean join(User pc,int id,String password) {
         return join0(pc,id,password,false);
     }
-    private boolean join0(L1PcInstance pc,int id,String password,boolean invited) {
+    private boolean join0(User pc,int id,String password,boolean invited) {
         Room r=rooms.get(id);
         if(pc==null || r==null || r.started || r.admitting || r.ended || memberRooms.containsKey(pc.getId())
                 || r.members.size()>=r.maximum || pc.getLevel()<r.minLevel
@@ -168,14 +168,14 @@ public final class GludioInstanceDungeon {
         pendingInvites.remove(pc.getId());
         return true;
     }
-    public synchronized boolean invite(L1PcInstance owner,int roomId,String guestName) {
+    public synchronized boolean invite(User owner,int roomId,String guestName) {
         Room r=rooms.get(roomId);
         if(owner==null || r==null || r.ended || r.started || r.admitting
                 || r.ownerId!=owner.getId() || memberRooms.get(owner.getId())!=r
                 || guestName==null || guestName.isBlank() || guestName.length()>24
                 || r.members.size()>=r.maximum) return false;
         final CWorld world = CWorld.getInstance();
-        final L1PcInstance guest = world.getPlayer(guestName);
+        final User guest = world.getPlayer(guestName);
         if(guest==null || guest==owner || guest.isLogoutStarted() || memberRooms.containsKey(guest.getId())
                 || guest.getLevel()<r.minLevel || !guest.getInventory().HaveItemByClassId(KEY_ITEM,r.keyCount())
                 || guest.getNetConnection()==null || !guest.getNetConnection().isConnected()) return false;
@@ -191,7 +191,7 @@ public final class GludioInstanceDungeon {
         }
         return true;
     }
-    public synchronized Room answerInvite(L1PcInstance guest,boolean accept) {
+    public synchronized Room answerInvite(User guest,boolean accept) {
         if (guest == null || guest.isLogoutStarted()) return null;
         final int guestId = guest.getId();
         final Invite invite = pendingInvites.get(guestId);
@@ -203,13 +203,13 @@ public final class GludioInstanceDungeon {
         if(rooms.get(r.id)!=r || r.ended || r.started || r.admitting) return null;
         return join0(guest,r.id,"",true)?r:null;
     }
-    public synchronized boolean ready(L1PcInstance pc,int id,boolean ready) {
+    public synchronized boolean ready(User pc,int id,boolean ready) {
         Room r=rooms.get(id);
         if(pc==null || r==null || r.started || r.admitting || r.ended || memberRooms.get(pc.getId())!=r) return false;
         for(Member m:r.members) if(m.pc==pc) {m.ready=ready;return true;}
         return false;
     }
-    public synchronized boolean change(L1PcInstance pc,int id,String title,Integer minLevel,
+    public synchronized boolean change(User pc,int id,String title,Integer minLevel,
             Boolean closed,String password,Integer max,Integer distribution,Boolean boost) {
         Room r=rooms.get(id);
         if(pc==null || r==null || r.started || r.admitting || r.ended || pc.getId()!=r.ownerId) return false;
@@ -228,7 +228,7 @@ public final class GludioInstanceDungeon {
         if(distribution!=null) r.distribution=distribution;
         return true;
     }
-    public synchronized boolean kick(L1PcInstance owner,int id,int charId) {
+    public synchronized boolean kick(User owner,int id,int charId) {
         Room r=rooms.get(id);
         if(owner==null || r==null || r.started || r.admitting || r.ended || owner.getId()!=r.ownerId
                 || charId==r.ownerId) return false;
@@ -237,7 +237,7 @@ public final class GludioInstanceDungeon {
         }
         return false;
     }
-    public synchronized boolean leave(L1PcInstance pc,int id) {
+    public synchronized boolean leave(User pc,int id) {
         Room r=rooms.get(id);
         if(pc==null || r==null || r.ended || r.admitting || memberRooms.get(pc.getId())!=r) return false;
         if(r.started) {finish(r,"던전에서 퇴장했습니다.");return true;}
@@ -261,7 +261,7 @@ public final class GludioInstanceDungeon {
     /** All 1..6 participants' keys are debited in a single durable CacheD economy
      * receipt. A failed or uncertain commit never initiates a dungeon teleport.
      */
-    public synchronized boolean start(L1PcInstance owner,int id) {
+    public synchronized boolean start(User owner,int id) {
         Room r=rooms.get(id);
         if(owner==null || r==null || r.started || r.admitting || r.ended || r.zone != null) return false;
         if(!available()) initialize();
@@ -269,7 +269,7 @@ public final class GludioInstanceDungeon {
                 || r.ownerId!=owner.getId() || r.members.isEmpty() || r.members.size()>6
                 || (r.kind==NORMAL && r.members.size()<2)) return false;
         final int terrain=r.kind==NORMAL?731:730;
-        final L1WorldMap maps=L1WorldMap.getInstance();
+        final CWorldMap maps=CWorldMap.getInstance();
         if(maps.getMap((short)terrain).isNull()) return false;
         for(Member m:r.members) if(m.pc==null || !m.ready || m.pc.getNetConnection()==null
                 || !m.pc.getNetConnection().isConnected() || m.pc.getLevel()<r.minLevel
@@ -300,13 +300,13 @@ public final class GludioInstanceDungeon {
             spawnWalls(r);
             // No item is spent if map generation, initial NPC spawn or receipt prepare fails.
             final int count = r.members.size();
-            final L1PcInstance[] players = new L1PcInstance[count];
+            final User[] players = new User[count];
             for (int i = 0; i < count; i++) players[i] = r.members.get(i).pc;
-            try(L1InventoryTransaction tx = count == 1
-                    ? L1InventoryTransaction.begin(owner, KEY_ITEM)
-                    : count == 2 ? L1InventoryTransaction.begin(owner, players[1])
-                    : L1InventoryTransaction.beginParty(players)) {
-                for (L1PcInstance member : players) {
+            try(CInventoryTransaction tx = count == 1
+                    ? CInventoryTransaction.begin(owner, KEY_ITEM)
+                    : count == 2 ? CInventoryTransaction.begin(owner, players[1])
+                    : CInventoryTransaction.beginParty(players)) {
+                for (User member : players) {
                     if (!tx.debit(member, KEY_ITEM, r.keyCount())) {
                         releaseMap(r);return false;
                     }
@@ -371,7 +371,7 @@ public final class GludioInstanceDungeon {
         // SC_Teleport, not the separate HIBREED reconnect (0x0071).
         GludioDungeonPackets.sendRoomResult(r.members.get(0).pc, GludioDungeonPackets.SC_ARENACO_BYPASS_INDUN_GAME_START_ACK, 1, r.id);
         for(Member m:r.members) {
-            L1PcInstance pc=m.pc;
+            User pc=m.pc;
             if(pc!=null && pc.getNetConnection()!=null && pc.getNetConnection().isConnected()) {
                 // The original game leaves the lobby through a separate server
                 // transition. Here the same socket remains open: close the old
@@ -394,7 +394,7 @@ public final class GludioInstanceDungeon {
     // The local port uses distinct slots for up to six members and never
     // debits keys or teleports a member onto an unwalkable tile.
     private boolean assignEntryPositions(Room r) {
-        final L1Map map=L1WorldMap.getInstance().getMap((short)r.mapId);
+        final CMap map=CWorldMap.getInstance().getMap((short)r.mapId);
         if(map.isNull()) return false;
         final WorldCollisionHash collision=WorldCollisionHash.getInstance();
         final short mapId=(short)r.mapId;
@@ -445,10 +445,10 @@ public final class GludioInstanceDungeon {
         for(int i=13;i<20;i++) r.guards[i]=spawn(r,50000221,32796+i-13,32875,0,null,null);
         for(int i=20;i<27;i++) r.guards[i]=spawn(r,50000221,32787,32860+i-20,0,null,null);
     }
-    private L1NpcInstance spawn(Room r,int id,int x,int y,int heading,String location,L1NpcInstance target) {
-        L1Npc tpl=CObjectDB.GetNPC(id);
+    private CNPC spawn(Room r,int id,int x,int y,int heading,String location,CNPC target) {
+        CNPCClassConst tpl=CObjectDB.GetNPC(id);
         if(tpl==null) return null;
-        L1NpcInstance npc=CObjectDB.CreateNPC(id);
+        CNPC npc=CObjectDB.CreateNPC(id);
         if(npc==null) return null;
         npc.setId(IdFactory.getInstance().nextId());
         npc.setMap((short)r.mapId);
@@ -459,13 +459,13 @@ public final class GludioInstanceDungeon {
         r.npcs.add(npc);
         CWorld.getInstance().storeAndEnterWorld(npc);
         npc.refreshLight();
-        if(npc instanceof L1MonsterInstance) {
+        if(npc instanceof CMonster) {
             npc.onNpcAI();
             if(target!=null && !target.isDead()) npc.attackTarget(target);
         }
         return npc;
     }
-    private void spawnRows(Room r,int type,int attr,int multiple,boolean doubled,L1NpcInstance target) {
+    private void spawnRows(Room r,int type,int attr,int multiple,boolean doubled,CNPC target) {
         Spawn[] data=spawns;
         if(data==null) return;
         for(Spawn s:data) if(s.type==type && s.attr==attr) {
@@ -476,7 +476,7 @@ public final class GludioInstanceDungeon {
     }
     private void removeWalls(Room r) {
         for(int i=0;i<r.guards.length;i++) {
-            final L1NpcInstance wall=r.guards[i];
+            final CNPC wall=r.guards[i];
             if(wall!=null) {
                 if(!wall._destroyed) wall.deleteMe();
                 r.guards[i]=null;
@@ -508,7 +508,7 @@ public final class GludioInstanceDungeon {
     private static boolean elementActive(Room r,int attr) {
         if(r.kind!=NORMAL || r.family[0]==null) return true;
         final int index = attr==1?0:attr==2?1:attr==3?3:2;
-        final L1NpcInstance npc = r.family[index];
+        final CNPC npc = r.family[index];
         return npc==null || (!npc._destroyed && !npc.isDead());
     }
 
@@ -521,7 +521,7 @@ public final class GludioInstanceDungeon {
                 // SC_ARENA_PLAY_STATUS_NOTI follow successful map arrival,
                 // never the earlier start-teleport request.
                 for(Member m:r.members) {
-                    final L1PcInstance pc=m.pc;
+                    final User pc=m.pc;
                     if(!m.gameInfoSent && pc!=null && pc.getMapId()==r.mapId
                             && !pc.get_teleport() && pc.getNetConnection()!=null
                             && pc.getNetConnection().isConnected()) {
@@ -535,7 +535,7 @@ public final class GludioInstanceDungeon {
                 if (!r.entryChecked && now-r.enteredAt >= 3*SECOND) {
                     r.entryChecked=true;
                     for(Member m:r.members) {
-                        final L1PcInstance pc=m.pc;
+                        final User pc=m.pc;
                         if(pc!=null && (pc.getMapId()!=r.mapId || pc.get_teleport()
                                 || !pc.getMap().isPassable(pc.getX(),pc.getY())))
                             LOG.warning("[Gludio-Indun] Entry movement state pc="+pc.getId()
@@ -645,7 +645,7 @@ public final class GludioInstanceDungeon {
                     LOG.log(Level.WARNING,"[Gludio-Indun] finish status source room="+r.id,failure);
                 }
                 for(Member m:r.members) {
-                    final L1PcInstance pc=m.pc;
+                    final User pc=m.pc;
                     if(pc==null)continue;
                     // Keep each participant's status -> teleport ordering on
                     // success; isolate a SEND failure from gameplay cleanup.
@@ -683,7 +683,7 @@ public final class GludioInstanceDungeon {
         synchronized(this) {
             if(r.mapId==0) return;
             for(CWorldObject obj:CWorld.getInstance().getMapObjects(r.mapId))
-                if(obj instanceof L1PcInstance) {
+                if(obj instanceof User) {
                     LOG.warning("[Gludio-Indun] Player still on map; cleanup deferred="+r.mapId);
                     scheduleCleanup(r,15000L);return;
                 }
@@ -691,7 +691,7 @@ public final class GludioInstanceDungeon {
         }
     }
     private static void clearNpcs(Room r) {
-        for(L1NpcInstance npc:r.npcs) {
+        for(CNPC npc:r.npcs) {
             if (npc == null || CInstantZoneManager.isPlayerCompanion(npc)) continue;
             try {
                 if (!npc.isDestroyed()) npc.deleteMe();

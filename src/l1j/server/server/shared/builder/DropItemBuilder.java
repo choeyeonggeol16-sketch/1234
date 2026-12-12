@@ -2,12 +2,12 @@ package l1j.server.server.shared.builder;
 
 import l1j.server.server.datatables.CObjectDB;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.inventory.L1GroundInventory;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.inventory.CGroundInventory;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.L1Location;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.CLocation;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.shared.GameRandom;
 
 public class DropItemBuilder {
@@ -57,21 +57,21 @@ public class DropItemBuilder {
 		return GameRandom.nextInt(100000 / division) <= (_dice);
 	}
 	
-    public L1ItemInstance build(int x, int y, L1Map map) {
+    public CItem build(int x, int y, CMap map) {
         if (map == null || _min <= 0 || _max < _min || _max_enchant < _min_enchant) return null;
         try {
             var template = CObjectDB.GetItem(_itemId);
             if (template == null) return null;
             int enchant = _min_enchant == _max_enchant ? 0 : GameRandom.next(_min_enchant, _max_enchant);
             int count = GameRandom.next(_min, _max);
-            return L1GroundInventory.dropNewItem(new L1Location(x, y, map), template, count, enchant);
+            return CGroundInventory.dropNewItem(new CLocation(x, y, map), template, count, enchant);
         } catch (RuntimeException failure) {
             failure.printStackTrace();
             return null;
         }
     }
 
-	public L1ItemInstance build(int x, int y, L1Map m, int range){
+	public CItem build(int x, int y, CMap m, int range){
 		int cx 	= 0;
 		int cy 	= 0;
 		int idx	= 0;
@@ -90,15 +90,15 @@ public class DropItemBuilder {
 		return build(cx, cy, m);
 	}
 	
-	public L1ItemInstance build(int x, int y, short mapId, int range){
-		return build(x, y, L1WorldMap.getInstance().getMap(mapId), range);
+	public CItem build(int x, int y, short mapId, int range){
+		return build(x, y, CWorldMap.getInstance().getMap(mapId), range);
 	}
 	
-	public L1ItemInstance build(CWorldObject obj, int range){
+	public CItem build(CWorldObject obj, int range){
 		return build(obj.getX(), obj.getY(), obj.getMapId(), range);
 	}
 	
-	public L1ItemInstance build(int left, int top, int right, int bottom, short mapId){
+	public CItem build(int left, int top, int right, int bottom, short mapId){
 		int xw = (right - left) / 2;
 		int yh = (bottom - top) / 2;
 		return build(xw + left, yh + top, mapId, (xw + yh) / 2);

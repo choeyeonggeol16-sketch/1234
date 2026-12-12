@@ -11,10 +11,10 @@ import java.util.logging.Logger;
 
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_BookMarkLoad;
 import l1j.server.server.model.network.core.sc.packet.SC_Bookmarks;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -106,12 +106,12 @@ public final class CUserBookmark {
         }
     }
 
-    private static boolean active(L1PcInstance pc) {
+    private static boolean active(User pc) {
         return pc != null && !pc.isGhost() && !pc.isLogoutStarted()
                 && pc.getNetConnection() != null && pc.getNetConnection().getActiveChar() == pc;
     }
 
-    private boolean ready(L1PcInstance pc) {
+    private boolean ready(User pc) {
         if (!active(pc)) return false;
         if (pc.isItemTransferBusy() || pc.getTradeID() != 0 || pc.isTradeResolving()) {
             SC_SystemMessage.send(pc, "기억 장소 처리 중입니다. 잠시 후 다시 시도해 주세요.");
@@ -124,18 +124,18 @@ public final class CUserBookmark {
         return s != null && !s.isEmpty() && s.length() <= 45 && s.indexOf('\0') < 0;
     }
 
-    public static boolean CanSaveBookmark(L1PcInstance pc) {
+    public static boolean CanSaveBookmark(User pc) {
         return active(pc) && !pc.isDead() && AreaBasedRule.canMarkCurrentLocation(pc);
     }
 
     public static boolean IsValidLocation(int x, int y, short mapId) {
-        final L1Map map = L1WorldMap.getInstance().getMap(mapId);
+        final CMap map = CWorldMap.getInstance().getMap(mapId);
         return map != null && map.getId() == mapId && map.isInMap(x, y) && map.isPassable(x, y);
     }
 
     /** L1 requests use the coordinate triple, not the L2 slot-ID packet.
      * Match the owned row first, then validate the current geodata. */
-    public boolean CanUseBookmark(L1PcInstance pc, int x, int y, short mapId) {
+    public boolean CanUseBookmark(User pc, int x, int y, short mapId) {
         if (pc == null || pc.isDead() || pc.isGhost() || pc.isLogoutStarted()) return false;
         for (int i = 0, n = slots.size(); i < n; i++) {
             BookmarkSlot b = slots.get(i);
@@ -145,7 +145,7 @@ public final class CUserBookmark {
         return false;
     }
 
-    public void SaveSlot(L1PcInstance pc, String name) {
+    public void SaveSlot(User pc, String name) {
         if (!ready(pc) || !validTitle(name)) return;
         if (!CanSaveBookmark(pc)) {
             SC_ServerMessage.send(pc, 214);
@@ -160,13 +160,13 @@ public final class CUserBookmark {
         save(pc, name, x, y, mapId, 0, 0);
     }
 
-    public void SaveItemSlot(L1PcInstance pc, CItemBookmark item) {
+    public void SaveItemSlot(User pc, CItemBookmark item) {
         if (!ready(pc) || !validTitle(item.getName())) return;
         save(pc, item.getName(), item.getLocX(), item.getLocY(),
                 item.getMapId(), item.getRandomX(), item.getRandomY());
     }
 
-    private void save(L1PcInstance pc, String name, int x, int y, short mapId, int rx, int ry) {
+    private void save(User pc, String name, int x, int y, short mapId, int rx, int ry) {
         final int limit = Math.clamp(pc.getMark_count(), 0, MAX_SLOT);
         final int count = slots.size();
         if (count >= limit) {
@@ -226,12 +226,12 @@ public final class CUserBookmark {
         return false;
     }
 
-    private static void RejectDuplicateTitle(L1PcInstance pc) {
+    private static void RejectDuplicateTitle(User pc) {
         SC_ServerMessage.send(pc, 1655);
         resync(pc);
     }
 
-    public void DeleteSlot(L1PcInstance pc, String name) {
+    public void DeleteSlot(User pc, String name) {
         if (!ready(pc)) return;
         final BookmarkSlot b = FindSlot(name);
         if (b == null) return;
@@ -254,7 +254,7 @@ public final class CUserBookmark {
         });
     }
 
-    public void DeleteAllSlots(L1PcInstance pc) {
+    public void DeleteAllSlots(User pc) {
         if (!ready(pc) || slots.isEmpty()) return;
         final int owner = pc.getId(), count = slots.size();
         mutate(pc, con -> {
@@ -266,7 +266,7 @@ public final class CUserBookmark {
         }, () -> { slots.clear(); shortcuts.clear(); resync(pc); });
     }
 
-    public void ModifySlot(L1PcInstance pc, int[] wireIds, String[] names) {
+    public void ModifySlot(User pc, int[] wireIds, String[] names) {
         if (!ready(pc) || wireIds == null || names == null
                 || wireIds.length != names.length || wireIds.length == 0
                 || wireIds.length > slots.size() || wireIds.length > MAX_SLOT) return;
@@ -307,7 +307,7 @@ public final class CUserBookmark {
 
     /** Parse every field before touching any live row. Keep wire IDs stable
      * until a full list resync; num_id persists display order, not wire ID. */
-    public void ChangeSlot(L1PcInstance pc, byte[] packet) {
+    public void ChangeSlot(User pc, byte[] packet) {
         if (!ready(pc)) return;
         final int n = slots.size(), limit = Math.clamp(pc.getMark_count(), 0, MAX_SLOT);
         final int[] layout = DecodeLayout(packet, n, limit);
@@ -415,16 +415,16 @@ public final class CUserBookmark {
         if (actual != expected.length) throw new SQLException("Bookmark preimage changed");
     }
 
-    private void mutate(L1PcInstance pc, CTransaction.Mutation work, Runnable apply) {
+    private void mutate(User pc, CTransaction.Mutation work, Runnable apply) {
         mutate(pc, false, work, apply);
     }
 
-    private void mutate(L1PcInstance pc, boolean adding, CTransaction.Mutation work, Runnable apply) {
+    private void mutate(User pc, boolean adding, CTransaction.Mutation work, Runnable apply) {
         final int owner = pc.getId(), count = slots.size(), limit = pc.getMark_count();
         final int[] expected = new int[count];
         for (int i = 0; i < count; i++) expected[i] = slots.get(i).getId();
         java.util.Arrays.sort(expected);
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc,
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc,
                 CacheD.accountOrderKey("bookmark:" + owner))) {
             tx.sql(con -> {
                 CTransaction.requireTransactionalTables(con, "characters", "character_teleport");
@@ -443,7 +443,7 @@ public final class CUserBookmark {
         }
     }
 
-    private static void resync(L1PcInstance pc) {
+    private static void resync(User pc) {
         if (!active(pc)) return;
         if (!SC_BookMarkLoad.send(pc)) {
             // Fail closed rather than retain stale client slot indices.

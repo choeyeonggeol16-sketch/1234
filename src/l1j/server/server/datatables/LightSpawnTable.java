@@ -8,8 +8,8 @@ import java.util.logging.Logger;
 
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1FieldObjectInstance;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.model.Instance.CFieldObject;
+import l1j.server.server.templates.CNPCClassConst;
 
 public class LightSpawnTable {
 	private static final Logger _log = Logger.getLogger(LightSpawnTable.class.getName());
@@ -36,10 +36,10 @@ public class LightSpawnTable {
 			
 			while (rs.next()) {
 				int npcId = rs.getInt(2);
-				L1Npc l1npc = CObjectDB.GetNPC(npcId);
-				if (l1npc != null) {
+				CNPCClassConst npcTemplate = CObjectDB.GetNPC(npcId);
+				if (npcTemplate != null) {
 					try {
-						L1FieldObjectInstance field = (L1FieldObjectInstance) CObjectDB.DirectNPCConstructor(l1npc).get();
+						CFieldObject field = (CFieldObject) CObjectDB.DirectNPCConstructor(npcTemplate).get();
 						field.setId(IdFactory.getInstance().nextId());
 						field.setX(rs.getInt("locx"));
 						field.setY(rs.getInt("locy"));
@@ -47,7 +47,7 @@ public class LightSpawnTable {
 						field.setHomeX(field.getX());
 						field.setHomeY(field.getY());
 						field.setHeading(0);
-						field.setLightSize(l1npc.getLightSize());
+						field.setLightSize(npcTemplate.getLightSize());
 
 						CWorld.getInstance().storeAndEnterWorld(field);
 					} catch (Exception e) {

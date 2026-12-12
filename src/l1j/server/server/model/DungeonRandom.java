@@ -23,12 +23,12 @@ import java.util.logging.Logger;
 
 import gnu.trove.map.hash.TLongObjectHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.shared.GameRandom;
 
 // Referenced classes of package l1j.server.server.model:
-// L1Teleport, L1PcInstance
+// L1Teleport, User
 
 public class DungeonRandom {
 
@@ -92,7 +92,7 @@ public class DungeonRandom {
 
 	private record NewDungeonRandom(int[] x, int[] y, short[] mapId, int heading) {}
 
-	public boolean dg(int locX, int locY, int mapId, L1PcInstance pc) {
+	public boolean dg(int locX, int locY, int mapId, User pc) {
 		final var portals = portalsByMap.get(mapId);
 		if (portals == null) return false;
 		final var portal = portals.get(tileKey(locX, locY));

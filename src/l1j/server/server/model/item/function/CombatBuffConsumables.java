@@ -1,10 +1,10 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.cs.packet.CS_Attr;
 import l1j.server.server.model.network.core.sc.packet.SC_CurseBlind;
 import l1j.server.server.model.network.core.sc.packet.SC_Karma;
@@ -14,10 +14,10 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.character.effect.poison.DamagePoison;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FLOATING_EYE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_MITHRIL_POWDER;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_WATER;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_WATER_OF_EVA;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FLOATING_EYE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_MITHRIL_POWDER;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER_OF_EVA;
 import static l1j.server.server.model.item.function.CombatAbilityItems.블레이즈스턴;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 import static l1j.server.server.model.item.function.PcRoomPassTransactions.피씨방코인;
@@ -30,19 +30,19 @@ final class CombatBuffConsumables {
     private CombatBuffConsumables() {}
 
     static ItemActionResult handleCastGmBuff(ItemActionContext use) {
-        L1PcInstance pc = use.player();
+        User pc = use.player();
         int itemId = use.itemId();
         {
             int buffId = itemId - 34243;
-            L1SkillUse.cast(pc, buffId, pc.getId(), pc.getX(), pc.getY(), null, 0,
-                    L1SkillUse.TYPE_GMBUFF);
+            CSkillUse.cast(pc, buffId, pc.getId(), pc.getX(), pc.getY(), null, 0,
+                    CSkillUse.TYPE_GMBUFF);
         }
             return ItemActionResult.COMPLETE;
     }
 
     static ItemActionResult handleDragonPearl(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        if (pc.hasSkillEffect(L1SkillId.잠재력진주)) {
+        User pc = use.player();
+        if (pc.hasSkillEffect(CSkillId.잠재력진주)) {
             SC_SystemMessage.send(pc, "3단 가속 효과가 이미 적용 중입니다.");
             return ItemActionResult.STOP;
         }
@@ -52,13 +52,13 @@ final class CombatBuffConsumables {
     }
 
     static ItemActionResult handleComaCoin(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         {
             UseDurableConsume(pc, item, () -> {
                 try {
-                    L1SkillUse.cast(pc, 50007, pc.getId(), pc.getX(), pc.getY(),
-                            null, 0, L1SkillUse.TYPE_SPELLSC);
+                    CSkillUse.cast(pc, 50007, pc.getId(), pc.getX(), pc.getY(),
+                            null, 0, CSkillUse.TYPE_SPELLSC);
                 } finally {
                     ItemActionCompletion.finishCommittedConsumable(pc, item);
                 }
@@ -68,19 +68,19 @@ final class CombatBuffConsumables {
     }
 
     static ItemActionResult handleBlessWeaponScroll(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
-        if (pc.hasSkillEffect(L1SkillId.BLESS_WEAPON)) {
+        User pc = use.player();
+        CItem item = use.item();
+        if (pc.hasSkillEffect(CSkillId.BLESS_WEAPON)) {
             SC_SystemMessage.send(pc, "블레스웨폰 스킬이 적용중입니다.");
             return ItemActionResult.STOP;
         }
         UseDurableConsume(pc, item, () -> {
             try {
-                if (pc.hasSkillEffect(L1SkillId.ENCHANT_WEAPON)) {
-                    pc.removeSkillEffect(L1SkillId.ENCHANT_WEAPON);
+                if (pc.hasSkillEffect(CSkillId.ENCHANT_WEAPON)) {
+                    pc.removeSkillEffect(CSkillId.ENCHANT_WEAPON);
                 }
-                L1SkillUse.cast(pc, L1SkillId.ENCHANT_WEAPON, pc.getId(), pc.getX(), pc.getY(),
-                        null, 0, L1SkillUse.TYPE_GMBUFF);
+                CSkillUse.cast(pc, CSkillId.ENCHANT_WEAPON, pc.getId(), pc.getX(), pc.getY(),
+                        null, 0, CSkillUse.TYPE_GMBUFF);
             } finally {
                 ItemActionCompletion.finishCommittedConsumable(pc, item);
             }
@@ -89,8 +89,8 @@ final class CombatBuffConsumables {
     }
 
     static ItemActionResult handleDragonSkill(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         int spellTargetId = use.spellTargetId();
         if(Config.Neige_Myth_Skill == 2){
         if(pc.getCurrentSpriteId() == 19082 || pc.getCurrentSpriteId() == 18942

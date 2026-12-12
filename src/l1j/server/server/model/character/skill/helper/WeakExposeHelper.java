@@ -3,14 +3,14 @@ package l1j.server.server.model.character.skill.helper;
 import l1j.server.server.shared.GameRandom;
 
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.action.CActiveMultiHit;
 import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 
 /**
@@ -29,20 +29,20 @@ public final class WeakExposeHelper {
     // stage(0~4) -> skillId
     private static final int[] STAGE_SKILL = {
             0,
-            L1SkillId.CHAINSWORD1,
-            L1SkillId.CHAINSWORD2,
-            L1SkillId.CHAINSWORD3,
-            L1SkillId.CHAINSWORD4
+            CSkillId.CHAINSWORD1,
+            CSkillId.CHAINSWORD2,
+            CSkillId.CHAINSWORD3,
+            CSkillId.CHAINSWORD4
     };
 
     // =====================================================
     // 메인: 스택 누적 + 포우 추가데미지 계산
     // =====================================================
-    public static int WeakExpose(L1Character caster, L1Character target, int addChance) {
-        if (!(caster instanceof L1PcInstance)) return 0;
+    public static int WeakExpose(CCreature caster, CCreature target, int addChance) {
+        if (!(caster instanceof User)) return 0;
         if (target == null) return 0;
 
-        final L1PcInstance pc = (L1PcInstance) caster;
+        final User pc = (User) caster;
 
         // =====================================================
         // 0) 포우(멀티히트) 진행 중
@@ -103,7 +103,7 @@ public final class WeakExposeHelper {
         return 0;
     }
 
-    private static int getCurrentStage(L1PcInstance pc) {
+    private static int getCurrentStage(User pc) {
         if (pc.hasSkillEffect(STAGE_SKILL[4])) return 4;
         if (pc.hasSkillEffect(STAGE_SKILL[3])) return 3;
         if (pc.hasSkillEffect(STAGE_SKILL[2])) return 2;
@@ -111,7 +111,7 @@ public final class WeakExposeHelper {
         return 0;
     }
 
-    private static void applyStage(L1PcInstance pc, int stage) {
+    private static void applyStage(User pc, int stage) {
         pc.setSkillEffect(STAGE_SKILL[stage], DURATION_MS);
         SC_PacketBox.send(pc, SC_PacketBox.SPOT, stage);
     }
@@ -119,25 +119,25 @@ public final class WeakExposeHelper {
     // =====================================================
     // 포우슬레이어 시전 즉시 스택/아이콘 삭제
     // =====================================================
-    public static void consumeAllNowOnFouCast(L1PcInstance pc) {
+    public static void consumeAllNowOnFouCast(User pc) {
         if (pc == null) return;
         clearAllStagesAndIcon(pc);
     }
 
-    private static void clearAllStagesAndIcon(L1PcInstance pc) {
-        pc.removeSkillEffect(L1SkillId.CHAINSWORD1);
-        pc.removeSkillEffect(L1SkillId.CHAINSWORD2);
-        pc.removeSkillEffect(L1SkillId.CHAINSWORD3);
-        pc.removeSkillEffect(L1SkillId.CHAINSWORD4);
+    private static void clearAllStagesAndIcon(User pc) {
+        pc.removeSkillEffect(CSkillId.CHAINSWORD1);
+        pc.removeSkillEffect(CSkillId.CHAINSWORD2);
+        pc.removeSkillEffect(CSkillId.CHAINSWORD3);
+        pc.removeSkillEffect(CSkillId.CHAINSWORD4);
         SC_PacketBox.send(pc, SC_PacketBox.SPOT, 0);
     }
 
     // =====================================================
     // Attack에서 호출
     // =====================================================
-    public static int applyPowExposeOnHit(L1PcInstance pc,
-                                         L1Character target,
-                                         L1ItemInstance weapon,
+    public static int applyPowExposeOnHit(User pc,
+                                         CCreature target,
+                                         CItem weapon,
                                          int weaponType,
                                          int dmg) {
         if (pc == null || target == null) return 0;
@@ -148,7 +148,7 @@ public final class WeakExposeHelper {
 
         final int weaponId = (weapon != null ? weapon.getItemId() : 0);
         final int addChance =
-                (weaponId == L1ItemId.섬멸자_체인소드 || weaponId == L1ItemId.축복_섬멸자_체인소드) ? 4 : 0;
+                (weaponId == CItemId.섬멸자_체인소드 || weaponId == CItemId.축복_섬멸자_체인소드) ? 4 : 0;
 
         return WeakExpose(pc, target, addChance);
     }

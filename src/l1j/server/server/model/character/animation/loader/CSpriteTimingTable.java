@@ -20,7 +20,7 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.animation.CActionTiming;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.animation.CSpriteTiming;
@@ -239,7 +239,7 @@ public final class CSpriteTimingTable {
         return replacement == null ? held : replacement;
     }
 
-    public long getUseSpellInterval(L1PcInstance pc, int skillId) {
+    public long getUseSpellInterval(User pc, int skillId) {
         TIntLongMap delays = spellDelays;
         if (delays == null || !delays.containsKey(skillId)) return 0L;
         return (long) ActionIntervalDecoratorFactory.PC_NON_ATTACK_DECORATOR.decoration(pc, delays.get(skillId));

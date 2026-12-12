@@ -7,8 +7,8 @@ import java.util.Calendar;
 import java.util.GregorianCalendar;
 import java.util.Locale;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_Attack;
 import l1j.server.server.shared.GameRandom;
 
@@ -79,7 +79,7 @@ public class CommonUtil {
 	 * @param item
 	 * @param minute
 	 */
-	public static void SetTodayDeleteTime(L1ItemInstance item, int minute) {
+	public static void SetTodayDeleteTime(CItem item, int minute) {
 		item.SetEndTimeMillis(System.currentTimeMillis() + (60000 * minute));
 	}	
 	
@@ -88,7 +88,7 @@ public class CommonUtil {
 	 * @param item
 	 * @param townname
 	 */
-	public static void SetHotelTownName(L1ItemInstance item, String townname) {
+	public static void SetHotelTownName(CItem item, String townname) {
 		item.setHotel_Town(townname);;
 	}
 
@@ -96,7 +96,7 @@ public class CommonUtil {
 	 * 2011.08.31 아이템 종료 시간 지정(오늘 남은 시간 계산) - 로또 시스템
 	 * @param item
 	 */
-	public static void SetTodayDeleteTime(L1ItemInstance item) {
+	public static void SetTodayDeleteTime(CItem item) {
 		int hour = Integer.parseInt(dateFormat("HH"));
 		int minute = Integer.parseInt(dateFormat("mm"));
 		int time = 0;
@@ -161,7 +161,7 @@ public class CommonUtil {
 		}
 	}
 	// Pass the hit-time geometry unchanged to both packet writers.
-	public static void sendKeyLinkTo(final L1PcInstance pc, final int targetId, final int effect, final boolean isHit,
+	public static void sendKeyLinkTo(final User pc, final int targetId, final int effect, final boolean isHit,
 			final int heading, final int startX, final int startY, final int endX, final int endY) {
 		SC_Attack.sendAndBroadcastFast(pc, targetId, effect, isHit, heading, startX, startY, endX, endY);
 	}

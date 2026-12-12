@@ -5,8 +5,8 @@ import l1j.server.server.model.world.instance.CInstanceEvents;
 import java.util.ArrayList;
 
 import l1j.server.server.model.world.instance.CInstantZone;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -18,15 +18,15 @@ public class ValakasReady {
 	private static final int WAIT_RAID = 2;
 	private static final int END = 3;
 
-	private L1NpcInstance death;
+	private CNPC death;
 
-	private L1PcInstance pc;
+	private User pc;
 
 	private boolean Running = false;
 
-	public ArrayList<L1NpcInstance> BasicNpcList;
+	public ArrayList<CNPC> BasicNpcList;
 
-	ValakasReady(CInstantZone<ValakasReady> zone, L1PcInstance pc) {
+	ValakasReady(CInstantZone<ValakasReady> zone, User pc) {
 		this.zone = zone;
 		_map = (short) zone.mapId();
 		this.pc = pc;
@@ -106,7 +106,7 @@ public class ValakasReady {
 		}
 	}
 
-    void enter(L1PcInstance entrant) {
+    void enter(User entrant) {
         if (pc != entrant) return;
         zone.enter(() -> {
             try {
@@ -121,7 +121,7 @@ public class ValakasReady {
 
 
     /** Shared exit warnings only. Zone cleanup runs after the event, and each caller owns teleport. */
-    static void exitCountdown(L1PcInstance pc, short map) throws InterruptedException {
+    static void exitCountdown(User pc, short map) throws InterruptedException {
         if(pc.getMapId() == map){ 
         	SC_SystemMessage.send(pc, "시스템 메시지: 30초 후에 텔레포트 합니다.");
         }
@@ -145,7 +145,7 @@ public class ValakasReady {
     }
 
 	private void setting(){
-		for(L1NpcInstance npc : BasicNpcList){
+		for(CNPC npc : BasicNpcList){
 			if(npc != null){
 				if(npc.getName().equalsIgnoreCase("진데스나이트")){
 					death = npc;

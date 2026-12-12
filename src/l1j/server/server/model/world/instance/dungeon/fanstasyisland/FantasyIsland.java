@@ -9,28 +9,28 @@ import java.util.logging.Logger;
 import l1j.server.server.model.world.instance.CInstanceEvents;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.inventory.L1GroundInventory;
+import l1j.server.server.model.inventory.CGroundInventory;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1Location;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CLocation;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.utils.L1SpawnUtil;
+import l1j.server.server.utils.CSpawnUtil;
 
 public final class FantasyIsland implements Runnable {
     private static final Logger LOG = Logger.getLogger(FantasyIsland.class.getName());
     private final CInstantZone<FantasyIsland> zone;
     private final short _map;
-    private final L1Map entranceMap;
+    private final CMap entranceMap;
     private final int sessionStamp;
     private boolean began;
     private boolean started;
@@ -46,14 +46,14 @@ public final class FantasyIsland implements Runnable {
 
 	private int[] bossInt = {14905, 14907, 7200020};
 	private int _status;
-	private L1NpcInstance unicorn;
-	private L1NpcInstance boss;
-	private final L1PcInstance pc;
+	private CNPC unicorn;
+	private CNPC boss;
+	private final User pc;
 
-    private ArrayList<L1NpcInstance> BasicNpcList;
-    private ArrayList<L1NpcInstance> NpcList;
+    private ArrayList<CNPC> BasicNpcList;
+    private ArrayList<CNPC> NpcList;
 
-    FantasyIsland(CInstantZone<FantasyIsland> zone, L1PcInstance pc) {
+    FantasyIsland(CInstantZone<FantasyIsland> zone, User pc) {
         this.zone = zone;
         this._map = (short) zone.mapId();
         this.pc = pc;
@@ -119,23 +119,23 @@ public final class FantasyIsland implements Runnable {
 					SC_PacketBox.send(pc, SC_PacketBox.ROUND, 1, 4);
 					//적들이 몰려오고 있습니다.
 					//11시 방향 스폰 포르시스, 베네보스
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 5);
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 5);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 5);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 5);
 					stage = 2;
 					break;
 				case FIRST_STEP:
 					Sleep(10000);
 					//1시방향 스폰 스콜피온+ 메두사
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 5);
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 5);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 5);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 5);
 					Sleep(10000);
 					//5시방향 코트룻+페르페르 스폰
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 5);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 5);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 5);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 5);
 					Sleep(10000);
 					//7시방향 메가+비아
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 5);
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 5);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 5);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 5);
 					//땅의 대정령이 나타났습니다!!!
 					SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "$17944");
 					stage = 3;
@@ -150,24 +150,24 @@ public final class FantasyIsland implements Runnable {
 					SC_SystemMessage.send(pc, "$17948");
 					Sleep(5000);
 					//11시 포르시스, 베네보스
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
 					//1시방향 메두사+스콜피온 + 땅의대정령
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200018, 0, 0, 1);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 7);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 7);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200018, 0, 0, 1);
 					Sleep(10000);
 					//5시 코트룻+페르페르
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 7);
 					Sleep(20000);
 					//7시 메가+비아
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 7);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 7);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 7);
 					Sleep(5000);
 					//11시 포르시스, 베네보스
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
 					Sleep(5000);
 					SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "$17942");
 					//바람의 대정령이 나타났습니다!!!
@@ -182,32 +182,32 @@ public final class FantasyIsland implements Runnable {
 					pc.getInventory().CreateOrAddItem(810006, 1);
 					SC_SystemMessage.send(pc, "$17948");
 					//7시 메가+비아
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 7);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 7);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 7);
 					Sleep(3000);
 					//11시 포르시스, 베네보스
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
 					Sleep(5000);
 					//1시 메두사+스콜피온, 5시 코트룻+페르페르 스폰, 바람의대정령
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200016, 0, 0, 1);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 7);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200016, 0, 0, 1);
 					Sleep(10000);
 					//7시 메가+비아
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 7);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 7);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 7);
 
 					Sleep(5000);
 					//11시, 1시, 5시
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 7);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 7);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 7);
 
 					stage = 5;
 					break;
@@ -223,55 +223,55 @@ public final class FantasyIsland implements Runnable {
 					//얼마 남지 않았습니다. 조금만 더 버텨주세요
 
 					//4군대 동시 스폰
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 7);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 7);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 7);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 7);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 7);
 					Sleep(5000);
 					//4군대 동시 스폰 + 바람의대정령
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200016, 0, 0, 1);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 7);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 7);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 7);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200016, 0, 0, 1);
 					Sleep(5000);
 					//4군대 동시 스폰
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 7);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 7);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 7);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 7);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 7);
 					Sleep(15000);
 					SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "$17995 : $17713");
 					//유니콘을 빼앗아가려고? 그렇게 놔둘 순 없지!!
 					Sleep(5000);
 					//몽환의 지배자+ 4군대 스폰
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 7);
-					L1SpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 7);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200008, 0, 0, 7);
+					CSpawnUtil.spawnCount(32799, 32852, _map, 7200012, 0, 0, 7);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200009, 0, 0, 7);
+					CSpawnUtil.spawnCount(32810, 32863, _map, 7200013, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200010, 0, 0, 7);
+					CSpawnUtil.spawnCount(32801, 32873, _map, 7200014, 0, 0, 7);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200011, 0, 0, 7);
+					CSpawnUtil.spawnCount(32789, 32861, _map, 7200015, 0, 0, 7);
 					int chance = GameRandom.nextInt(100) ;
 					if(chance <= 30) {
-						boss = L1SpawnUtil.spawnCount(32789, 32861, _map, bossInt[0], 0, 0, 1);
+						boss = CSpawnUtil.spawnCount(32789, 32861, _map, bossInt[0], 0, 0, 1);
 					}else if(chance > 30 && chance <= 70) {
-						boss = L1SpawnUtil.spawnCount(32789, 32861, _map, bossInt[1], 0, 0, 1);
+						boss = CSpawnUtil.spawnCount(32789, 32861, _map, bossInt[1], 0, 0, 1);
 					}else {
-						boss = L1SpawnUtil.spawnCount(32789, 32861, _map, bossInt[2], 0, 0, 1);
+						boss = CSpawnUtil.spawnCount(32789, 32861, _map, bossInt[2], 0, 0, 1);
 					}
 					stage = 6;
 					break;
@@ -323,10 +323,10 @@ public final class FantasyIsland implements Runnable {
 						} else if (rnd < 682) { itemId = 1136; //악몽의 장궁
 						} else if (rnd < 684) { itemId = 1137; //진노의 크로우
 						}
-                        var rewardLocation = new L1Location(unicorn.getX(), unicorn.getY(), unicorn.getMap());
-                        L1GroundInventory.dropNewItem(rewardLocation, CObjectDB.GetItem(810010), 1, 0);
+                        var rewardLocation = new CLocation(unicorn.getX(), unicorn.getY(), unicorn.getMap());
+                        CGroundInventory.dropNewItem(rewardLocation, CObjectDB.GetItem(810010), 1, 0);
                         if (itemId != 0) {
-                            L1GroundInventory.dropNewItem(rewardLocation, CObjectDB.GetItem(itemId), 1, 0);
+                            CGroundInventory.dropNewItem(rewardLocation, CObjectDB.GetItem(itemId), 1, 0);
                         }
 
 						unicorn.deleteMe();
@@ -400,7 +400,7 @@ public final class FantasyIsland implements Runnable {
     }
 
 	private void setting(){
-		for(L1NpcInstance npc : BasicNpcList){
+		for(CNPC npc : BasicNpcList){
 			if(npc != null){
 				if(npc.getName().equalsIgnoreCase("유니콘")){
 					unicorn = npc;
@@ -457,10 +457,10 @@ public final class FantasyIsland implements Runnable {
         for (CWorldObject object : CWorld.getInstance().snapshotZoneOccupants(zone.map())) {
             if (object == null || object.getMap() != zone.map()) continue;
             try {
-                if (object instanceof L1ItemInstance item) {
+                if (object instanceof CItem item) {
                     CInventory ground = CWorld.getInstance().findGroundInventory(item.getX(), item.getY(), _map);
                     if (ground != null && ground.getMap() == zone.map()) ground.DeleteItemAmount(item);
-                } else if (object instanceof L1NpcInstance npc && !CInstantZoneManager.isPlayerCompanion(npc)) {
+                } else if (object instanceof CNPC npc && !CInstantZoneManager.isPlayerCompanion(npc)) {
                     npc.deleteMe();
                 }
             } catch (RuntimeException failure) {

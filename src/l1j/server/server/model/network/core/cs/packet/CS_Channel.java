@@ -21,12 +21,12 @@ import l1j.server.server.Account;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.datatables.ReportTable;
 import l1j.server.server.logd.CLogD;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.CMerchant;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.packet.CServerPacket;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeCharName;
@@ -92,7 +92,7 @@ public final class CS_Channel {
             return;
         }
 
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
 
         if (pc == null) {
             switch (type) {
@@ -312,11 +312,11 @@ public final class CS_Channel {
         }
     }
 
-    private static void handleAutoReport(L1PcInstance pc, int objid) {
+    private static void handleAutoReport(User pc, int objid) {
         if (pc == null || pc.getNetConnection() == null) return;
         final CWorldObject obj = CWorld.getInstance().findObject(objid);
-        if (!(obj instanceof L1PcInstance)) return;
-        final L1PcInstance target = (L1PcInstance) obj;
+        if (!(obj instanceof User)) return;
+        final User target = (User) obj;
         if (target.isGm()) {
             SC_SystemMessage.send(pc, "신고 대상이 존재하지 않습니다.");
             return;
@@ -352,7 +352,7 @@ public final class CS_Channel {
        SC_SystemMessage.nativeWriter("\\fY 피신고자 : " + targetName),Integer.MIN_VALUE,Integer.MAX_VALUE);
  var shared2=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
        SC_SystemMessage.nativeWriter("\\fY해당 유저를 소환하여 취조하길 바랍니다."),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-for (L1PcInstance gm : CWorld.getInstance().getGameMasters()) {
+for (User gm : CWorld.getInstance().getGameMasters()) {
                         if (gm.isGm()) {
                             l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared0,gm);
                             l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared1,gm);
@@ -368,7 +368,7 @@ for (L1PcInstance gm : CWorld.getInstance().getGameMasters()) {
         }
     }
 
-    private static void handleMarketSearch(L1PcInstance pc, String itemname) {
+    private static void handleMarketSearch(User pc, String itemname) {
         if (pc == null || itemname == null) return;
         // /시세 searches substrings across actual open shops, not item templates.
         AppCenterService.registerMarketSearch(pc,itemname);
@@ -377,12 +377,12 @@ for (L1PcInstance gm : CWorld.getInstance().getGameMasters()) {
     private static final int[] MERCHANT_DX = {0,1,1,1,0,-1,-1,-1};
     private static final int[] MERCHANT_DY = {-1,-1,0,1,1,1,0,-1};
 
-    private static void handleFindMerchant(L1PcInstance pc, String name) {
+    private static void handleFindMerchant(User pc, String name) {
         if (pc == null || name == null || pc.getMapId()!=800 || pc.isDead()
                 || pc.isGhost() || pc.isItemTransferBusy() || pc.isTradeResolving()) return;
         String seller=name.strip();
         if (seller.isEmpty() || seller.length()>32) return;
-        final L1PcInstance merchant=CWorld.getInstance().getPlayer(seller);
+        final User merchant=CWorld.getInstance().getPlayer(seller);
         final CWorldObject target;
         if (merchant!=null && merchant!=pc && merchant.getMapId()==800
                 && merchant.isPrivateShop()) {
@@ -399,7 +399,7 @@ for (L1PcInstance gm : CWorld.getInstance().getGameMasters()) {
         // Do not use a random +/-1 tile: that can hit a blocked wall,
         // an occupied merchant tile, or a monster reservation.
         final int x=target.getX(), y=target.getY();
-        final l1j.server.server.model.map.L1Map map=target.getMap();
+        final l1j.server.server.model.map.CMap map=target.getMap();
         final l1j.server.server.model.character.TileOccupancy.TileOccupancy occ=
                 l1j.server.server.model.character.TileOccupancy.TileOccupancy.getInstance();
         for(int n=0;n<8;n++){
@@ -413,7 +413,7 @@ for (L1PcInstance gm : CWorld.getInstance().getGameMasters()) {
         SC_SystemMessage.send(pc,"상인찾기 : 상인 주변에 빈자리가 없습니다.");
     }
 
-    private static void handleShopOpenCount(L1PcInstance pc) {
+    private static void handleShopOpenCount(User pc) {
         if (pc == null
                 || pc.getNetConnection() == null
                 || pc.getNetConnection().getAccount() == null) {
@@ -426,16 +426,16 @@ for (L1PcInstance gm : CWorld.getInstance().getGameMasters()) {
                         pc.getNetConnection().getAccount().Shop_open_count);
     }
 
-    private static void handleBookmarkColor(L1PcInstance pc, BookmarkColorPayload payload) {
+    private static void handleBookmarkColor(User pc, BookmarkColorPayload payload) {
         if (pc != null && payload != null)
             pc.getUserBookmark().ModifySlot(pc, payload.numIds, payload.names);
     }
 
-    private static void handleBookmarkSave(L1PcInstance pc, byte[] data) {
+    private static void handleBookmarkSave(User pc, byte[] data) {
         if (pc != null) pc.getUserBookmark().ChangeSlot(pc, data);
     }
 
-    private static void handleBookmarkLoadingSave(L1PcInstance pc, int itemId) {
+    private static void handleBookmarkLoadingSave(User pc, int itemId) {
         if (pc == null) {
             return;
         }
@@ -452,14 +452,14 @@ for (L1PcInstance gm : CWorld.getInstance().getGameMasters()) {
             return;
         }
 
-        final L1ItemInstance useItem = pc.getInventory().GetByServerID(itemId);
+        final CItem useItem = pc.getInventory().GetByServerID(itemId);
 
         if (useItem != null) {
             CItemBookmark.SaveItemSlots(pc, useItem);
         }
     }
 
-    private static void handleEmblem(L1PcInstance pc, int emblemStatus) {
+    private static void handleEmblem(User pc, int emblemStatus) {
         if (pc == null) {
             return;
         }
@@ -468,7 +468,7 @@ for (L1PcInstance gm : CWorld.getInstance().getGameMasters()) {
             return;
         }
 
-        final L1Clan clan = pc.getClan();
+        final CPledge clan = pc.getClan();
 
         if (clan != null) {
             clan.setEmblemStatus(emblemStatus);
@@ -476,7 +476,7 @@ for (L1PcInstance gm : CWorld.getInstance().getGameMasters()) {
 
             try(var emblemShared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
 SC_PacketBox.nativeEmblemStatusWriter(emblemStatus),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-for (L1PcInstance member : clan.getOnlineClanMember()) {
+for (User member : clan.getOnlineClanMember()) {
                 if (member != null) {
                     l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(emblemShared,member);
                 }
@@ -486,7 +486,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
     }
 
     private static void handleTownTeleport(
-            L1PcInstance pc,
+            User pc,
             int mapIndex,
             int point) {
 
@@ -553,7 +553,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
     }
 
     private static void handleMiniMapSend(
-            L1PcInstance pc,
+            User pc,
             String targetName,
             int mapid,
             int x,
@@ -564,7 +564,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
             return;
         }
 
-        final L1PcInstance target = CWorld.getInstance().getPlayer(targetName);
+        final User target = CWorld.getInstance().getPlayer(targetName);
 
         if (target == null) {
             SC_ServerMessage.send(pc, 1782);
@@ -588,7 +588,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 
     private static void handleCharNameChanged(
             CUserSocket client,
-            L1PcInstance pc,
+            User pc,
             String sourceName,
             String destinationName) {
 

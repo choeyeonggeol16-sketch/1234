@@ -7,11 +7,11 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import l1j.server.server.utils.L1SpawnUtil;
+import l1j.server.server.utils.CSpawnUtil;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.templates.CNPCClassConst;
 
 public class HadinSpawn {
 	
@@ -30,12 +30,12 @@ public class HadinSpawn {
 		fillSpawnTable(mapid, type, false);
 	}
 
-	public ArrayList<L1NpcInstance> fillSpawnTable(int mapid, int type, boolean RT) {
-		L1Npc l1npc = null;
-		L1NpcInstance field = null;
-		ArrayList<L1NpcInstance> list = null;
+	public ArrayList<CNPC> fillSpawnTable(int mapid, int type, boolean RT) {
+		CNPCClassConst npcTemplate = null;
+		CNPC field = null;
+		ArrayList<CNPC> list = null;
 		if(RT)
-			list = new ArrayList<L1NpcInstance>();
+			list = new ArrayList<CNPC>();
 
 		try (var rs = CDefinitionScript.open("spawnlist_hadin")) {
 			int count = 0;
@@ -47,11 +47,11 @@ public class HadinSpawn {
 					count = 0;
 				for(int i = 0 ; i <= count; i++){
 
-				l1npc = CObjectDB.GetNPC(rs.getInt("npc_id"));
-				if (l1npc != null) {
+				npcTemplate = CObjectDB.GetNPC(rs.getInt("npc_id"));
+				if (npcTemplate != null) {
 					try {
 						field = CObjectDB.CreateNPC(rs.getInt("npc_id"));
-						L1SpawnUtil.initializeDungeonSpawn(field, l1npc, rs, mapid, true, 0, 0);
+						CSpawnUtil.initializeDungeonSpawn(field, npcTemplate, rs, mapid, true, 0, 0);
 						if(field instanceof CDoor){
 							CDoor fi = (CDoor) field;
 							fi.setDoorId(rs.getInt("npc_id"));
@@ -73,7 +73,7 @@ public class HadinSpawn {
 						e.printStackTrace();
 					}
 				}
-				l1npc = null;
+				npcTemplate = null;
 				}
 			}
 		} catch (SQLException e) {
@@ -87,28 +87,28 @@ public class HadinSpawn {
 		return list;
 	}
 
-	public ArrayList<L1NpcInstance> fillSpawnTable(int x, int y, int mapid, int type) {
-		L1Npc l1npc = null;
-		L1NpcInstance field = null;
-		ArrayList<L1NpcInstance> list = null;
-		list = new ArrayList<L1NpcInstance>();
+	public ArrayList<CNPC> fillSpawnTable(int x, int y, int mapid, int type) {
+		CNPCClassConst npcTemplate = null;
+		CNPC field = null;
+		ArrayList<CNPC> list = null;
+		list = new ArrayList<CNPC>();
 		try (var rs = CDefinitionScript.open("spawnlist_hadin")) {
 			while(rs.next()){
 				if (type != rs.getInt("type")) continue;
 				for(int i = 0 ; i <= 1; i++){
 
-				l1npc = CObjectDB.GetNPC(rs.getInt("npc_id"));
-				if (l1npc != null) {
+				npcTemplate = CObjectDB.GetNPC(rs.getInt("npc_id"));
+				if (npcTemplate != null) {
 					try {
 						field = CObjectDB.CreateNPC(rs.getInt("npc_id"));
-						L1SpawnUtil.initializeDungeonSpawn(field, l1npc, rs, mapid, false, x, y);
+						CSpawnUtil.initializeDungeonSpawn(field, npcTemplate, rs, mapid, false, x, y);
 						CWorld.getInstance().storeAndEnterWorld(field);
 						list.add(field);
 					} catch (Exception e) {
 						e.printStackTrace();
 					}
 				}
-				l1npc = null;
+				npcTemplate = null;
 				}
 			}
 		} catch (SQLException e) {
@@ -121,20 +121,20 @@ public class HadinSpawn {
 		return list;
 	}
 
-	public HashMap<String, L1NpcInstance> fillSpawnTable2(int mapid, int type) {
-		L1Npc l1npc = null;
-		L1NpcInstance field = null;
-		HashMap<String, L1NpcInstance> list = null;
-		list = new HashMap<String, L1NpcInstance>();
+	public HashMap<String, CNPC> fillSpawnTable2(int mapid, int type) {
+		CNPCClassConst npcTemplate = null;
+		CNPC field = null;
+		HashMap<String, CNPC> list = null;
+		list = new HashMap<String, CNPC>();
 		try (var rs = CDefinitionScript.open("spawnlist_hadin")) {
 			//int count = 0;
 			while(rs.next()){
 				if (type != rs.getInt("type")) continue;
-				l1npc = CObjectDB.GetNPC(rs.getInt("npc_id"));
-				if (l1npc != null) {
+				npcTemplate = CObjectDB.GetNPC(rs.getInt("npc_id"));
+				if (npcTemplate != null) {
 					try {
 						field = CObjectDB.CreateNPC(rs.getInt("npc_id"));
-						L1SpawnUtil.initializeDungeonSpawn(field, l1npc, rs, mapid, true, 0, 0);
+						CSpawnUtil.initializeDungeonSpawn(field, npcTemplate, rs, mapid, true, 0, 0);
 						if(field instanceof CDoor){
 							CDoor fi = (CDoor) field;
 							fi.setDoorId(rs.getInt("npc_id"));
@@ -149,7 +149,7 @@ public class HadinSpawn {
 						e.printStackTrace();
 					}
 				}
-				l1npc = null;
+				npcTemplate = null;
 			}
 		} catch (SQLException e) {
 			e.printStackTrace();

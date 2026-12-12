@@ -15,7 +15,7 @@ public final class CS_ItemUse {
     public static void handle(CUserSocket client, int itemObjid, int targetId,
             int x, int y, String name, int skillId, Disassemble request) {
         if (client == null) return;
-        User.OnUseItemPacket(client, itemObjid, targetId, x, y, name, skillId, request);
+        CUserPacketHandler.OnUseItemPacket(client, itemObjid, targetId, x, y, name, skillId, request);
     }
 
     /** Compact tower use carries the menu index immediately after the item object ID. */

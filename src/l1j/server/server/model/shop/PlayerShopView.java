@@ -3,7 +3,7 @@ package l1j.server.server.model.shop;
 import java.util.Arrays;
 
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 /** The wire indices shown to one customer. Retains no shop or item objects. */
@@ -19,7 +19,7 @@ public final class PlayerShopView {
     private int[] rows;
     private int size;
 
-    public PlayerShopView(L1PcInstance viewer, L1PcInstance shop, boolean purchase, int capacity) {
+    public PlayerShopView(User viewer, User shop, boolean purchase, int capacity) {
         final CWorld world = CWorld.getInstance();
         viewerIdentity = world.smartIdOf(viewer);
         viewerStamp = viewer.getSessionStamp();
@@ -52,13 +52,13 @@ public final class PlayerShopView {
         return shopObjectId == objectId && this.purchase == purchase;
     }
 
-    public boolean currentFor(CUserSocket client, L1PcInstance viewer) {
+    public boolean currentFor(CUserSocket client, User viewer) {
         return viewer != null && client != null && client.getActiveChar() == viewer
                 && client.ownsReadyGameSession() && viewer.getSessionStamp() == viewerStamp
                 && CWorld.getInstance().findObjectBySmartId(viewerIdentity) == viewer;
     }
 
-    public boolean matches(L1PcInstance shop, boolean purchase) {
+    public boolean matches(User shop, boolean purchase) {
         return this.purchase == purchase && shop.isPrivateShop()
                 && shopVersion == shop.getPrivateShopVersion() && shopIdentity != 0
                 && CWorld.getInstance().findObjectBySmartId(shopIdentity) == shop;

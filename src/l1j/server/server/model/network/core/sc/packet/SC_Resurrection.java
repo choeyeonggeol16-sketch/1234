@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -32,17 +32,17 @@ public static boolean send(CUserSocket client, int targetId, int type, int userI
         }
     }
 
-    public static boolean send(L1PcInstance pc, int targetId, int type, int userId, int targetClassId) {
+    public static boolean send(User pc, int targetId, int type, int userId, int targetClassId) {
         return pc != null && send(pc.getNetConnection(), targetId, type, userId, targetClassId);
     }
 
-    public static boolean send(L1PcInstance pc, L1PcInstance target, L1PcInstance user, int type) {
+    public static boolean send(User pc, User target, User user, int type) {
         return send(pc, target != null ? target.getId() : 0, type,
                 user != null ? user.getId() : 0,
                 target != null ? target.getClassId() : 0);
     }
 
-    public static void broadcast(L1Character anchor, L1PcInstance target, L1PcInstance user, int type) {
+    public static void broadcast(CCreature anchor, User target, User user, int type) {
         if (anchor == null) return;
         final int targetId = target != null ? target.getId() : 0;
         final int userId = user != null ? user.getId() : 0;

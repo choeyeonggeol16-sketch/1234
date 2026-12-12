@@ -4,14 +4,14 @@ import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeName;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
-public class MessengerInstance extends L1NpcInstance{
+public class MessengerInstance extends CNPC{
 	private static final long serialVersionUID = 1L;
 
 	private String m_current_message;
 	private boolean m_is_ghost;
-	public MessengerInstance(L1Npc template) {
+	public MessengerInstance(CNPCClassConst template) {
 		super(template);
 		m_is_ghost = false;
 		m_current_message = "";
@@ -36,7 +36,7 @@ public class MessengerInstance extends L1NpcInstance{
 	}
 	
 	@Override
-	public void onPerceive(L1PcInstance perceivedFrom) {
+	public void onPerceive(User perceivedFrom) {
 		if (perceivedFrom == null)
 			return;
 
@@ -49,7 +49,7 @@ public class MessengerInstance extends L1NpcInstance{
 	}
 	
 	@Override
-	public void onAction(L1PcInstance pc) {
+	public void onAction(User pc) {
 		CAttackAction.hitAndSwing(pc, this);
 	}
 	
@@ -63,12 +63,12 @@ public class MessengerInstance extends L1NpcInstance{
 	}
 
 	@Override
-	public void onTalkAction(L1PcInstance player) {
+	public void onTalkAction(User player) {
 	}
 	@Override
-	public void onFinalAction(L1PcInstance player, String action) {
+	public void onFinalAction(User player, String action) {
 	}
 
-	public void doFinalAction(L1PcInstance player) {
+	public void doFinalAction(User player) {
 	}
 }

@@ -10,25 +10,25 @@ import l1j.server.Config;
 import l1j.server.server.Account;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.character.transform.CTransformDB;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CReplyChecker;
 import l1j.server.server.model.inventory.CTrade;
-import l1j.server.server.model.L1HauntedHouse;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.CHauntedHouse;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.character.transform.CTransform;
-import l1j.server.server.model.L1Racing;
+import l1j.server.server.model.CRacing;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathInfo;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.survey.SurveySystemLoader;
-import l1j.server.server.model.item.Card.L1CardAdd;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.Card.CCardAdd;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -62,16 +62,16 @@ public final class CS_Attr {
 	private CS_Attr() {
 	}
 
-    private static boolean unavailable(L1PcInstance pc) {
+    private static boolean unavailable(User pc) {
         return pc == null || pc.isItemTransferBusy() || pc.isTradeResolving() || pc.getTradeID() != 0;
     }
-    private static void confirmationFailed(L1PcInstance pc, RuntimeException failure) {
+    private static void confirmationFailed(User pc, RuntimeException failure) {
         java.util.logging.Logger.getLogger(CS_Attr.class.getName()).log(
                 java.util.logging.Level.WARNING, "Confirmation economy preparation failed", failure);
         SC_SystemMessage.send(pc, "처리를 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     }
 
-    private static void broadcastGazeAdded(L1Clan clan, String opposingName) {
+    private static void broadcastGazeAdded(CPledge clan, String opposingName) {
         final List<String> gaze = clan.getGazeList();
         final var announcement = SC_ClanAttention.nativeMentWriter(true, opposingName);
         final var roster = SC_ClanAttention.nativeListWriter(gaze.size(), gaze);
@@ -79,7 +79,7 @@ public final class CS_Attr {
                      : new CAsyncSendConstBuffer(announcement, Integer.MIN_VALUE, Integer.MAX_VALUE);
              var rosterFrame = roster == null ? null
                      : new CAsyncSendConstBuffer(roster, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (L1PcInstance member : clan.getOnlineClanMember()) {
+            for (User member : clan.getOnlineClanMember()) {
                 CSharedBroadcast.sendRecipient(announcementFrame, member);
                 CSharedBroadcast.sendRecipient(rosterFrame, member);
             }
@@ -89,7 +89,7 @@ public final class CS_Attr {
     /** Cost and persisted K/D image are committed together. Positive PVP events
      * that arrive while SQL is pending remain as deltas after the reset.
      */
-    public static void resetKillDeath(L1PcInstance pc, L1ItemInstance item,
+    public static void resetKillDeath(User pc, CItem item,
             boolean resetKill, boolean resetDeath) {
         if (unavailable(pc) || item == null || (!resetKill && !resetDeath)) return;
         final CUserKillDeathInfo record = pc.getKillDeathInfo();
@@ -103,7 +103,7 @@ public final class CS_Attr {
                         || ((!resetKill || beforeKill == 0) && (!resetDeath || beforeDeath == 0))
                         || !db.beginPaidReset(record)) return;
                 boolean submitted = false;
-                try (L1InventoryTransaction tx = L1InventoryTransaction.beginOrderedResource(
+                try (CInventoryTransaction tx = CInventoryTransaction.beginOrderedResource(
                         pc, CUserKillDeathDB.orderKey())) {
                     if (!tx.debit(item, 1)) return;
                     tx.requireTables("kda");
@@ -129,7 +129,7 @@ public final class CS_Attr {
             if (ps.executeUpdate() != 1) throw new SQLException("K/D reset before-image changed: " + owner);
         }
     }
-    private static void recoverExperience(L1PcInstance pc, boolean scroll) {
+    private static void recoverExperience(User pc, boolean scroll) {
         if (unavailable(pc) || Config.STANDBY_SERVER || pc.getExpRes() != 1) return;
         final int before = pc.getExp(), level = pc.getLevel(), owner = pc.getId();
         final int delta = (int) (ExpTable.getNeedExpNextLevel(level) * (scroll ? 0.05 : 0.025));
@@ -146,9 +146,9 @@ public final class CS_Attr {
             // Serialize the current character state before the economy receipt;
             // construct the immutable save directly, without pc.save's other I/O.
             CacheD.getInstance().saveCharacter(new CharacterSnapshot(pc));
-            try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc,
+            try (CInventoryTransaction tx = CInventoryTransaction.begin(pc,
                     CacheD.accountOrderKey("experience-recovery:" + owner))) {
-                if (!tx.debit(scroll ? 3000049 : L1ItemId.ADENA, scroll ? 1 : (int) cost)) {
+                if (!tx.debit(scroll ? 3000049 : CItemId.ADENA, scroll ? 1 : (int) cost)) {
                     SC_ServerMessage.send(pc, 189); return;
                 }
                 tx.requireTables("characters");
@@ -182,7 +182,7 @@ public final class CS_Attr {
 
 		if (client == null) return;
 
-		final L1PcInstance pc = client.getActiveChar();
+		final User pc = client.getActiveChar();
 		if (pc == null) return;
 
 		if (attrcode == 622) {
@@ -190,13 +190,13 @@ public final class CS_Attr {
 			case 2: // Retired dialog ID. Do not consume another pending confirmation.
 				return;
 			case MSGCODE_622_KDINIT:
-                L1ItemInstance resetItem = pc.getKillDeathInitializeItem();
+                CItem resetItem = pc.getKillDeathInitializeItem();
                 pc.setKillDeathInitializeItem(null);
                 if (c == MSGCODE_YES) resetKillDeath(pc, resetItem, true, true);
                 return;
 			case MSGCODE_622_Name:
 				if (c == MSGCODE_YES) {
-					L1ItemInstance item = pc.getNameInstance();
+					CItem item = pc.getNameInstance();
 					if (item != null) {
 						int[] MALE_LIST = new int[] { 0, 61, 138, 734, 2786, 6658, 6671, 12490 };
 						int[] FEMALE_LIST = new int[] { 1, 48, 37, 1186, 2796, 6661, 6650, 12494 };
@@ -218,19 +218,19 @@ public final class CS_Attr {
             // Confirmation packets must use the same durable item/account receipt
             // as direct item use. Never mutate Account or debit inventory here.
             case MSGCODE_622_Card2:
-                if (c == MSGCODE_YES) L1CardAdd.legend1(pc);
+                if (c == MSGCODE_YES) CCardAdd.legend1(pc);
                 else pc.setCollecItem(null);
                 return;
             case MSGCODE_622_Card3:
-                if (c == MSGCODE_YES) L1CardAdd.myth(pc);
+                if (c == MSGCODE_YES) CCardAdd.myth(pc);
                 else pc.setCollecItem(null);
                 return;
             case MSGCODE_622_Card:
-                if (c == MSGCODE_YES) L1CardAdd.hero1(pc);
+                if (c == MSGCODE_YES) CCardAdd.hero1(pc);
                 else pc.setCollecItem(null);
                 return;
             case MSGCODE_622_Tree:
-                if (c == MSGCODE_YES) L1CardAdd.SkillTree(pc);
+                if (c == MSGCODE_YES) CCardAdd.SkillTree(pc);
                 else pc.setCollecItem(null);
                 return;
             case MSGCODE_622_BOSS:
@@ -278,11 +278,11 @@ public final class CS_Attr {
 			if (c == 1) {
 				final CWorldObject requester = CWorld.getInstance().findObject(pc.getTempID());
 				pc.setTempID(0);
-				if (!(requester instanceof L1PcInstance gazePc)) return;
-				L1Clan targetClan = CWorld.getInstance().findClan(gazePc.getClanname());
+				if (!(requester instanceof User gazePc)) return;
+				CPledge targetClan = CWorld.getInstance().findClan(gazePc.getClanname());
 				if (targetClan == null) return;
 
-				L1Clan pcClan = CWorld.getInstance().findClan(pc.getClanname());
+				CPledge pcClan = CWorld.getInstance().findClan(pc.getClanname());
 				if (pcClan == null) return;
 
 				targetClan.addGazelist(pcClan.getClanName());
@@ -295,7 +295,7 @@ public final class CS_Attr {
 		case 217:
 		case 221:
 		case 222:
-			L1PcInstance enemyLeader = (L1PcInstance) CWorld.getInstance().findObject(pc.getTempID());
+			User enemyLeader = (User) CWorld.getInstance().findObject(pc.getTempID());
 			if (enemyLeader == null) return;
 			pc.setTempID(0);
 			String clanName = pc.getClanname();
@@ -307,8 +307,8 @@ public final class CS_Attr {
 					SC_ServerMessage.send(enemyLeader, 237, clanName);
 				}
 			} else if (c == 1) {
-				L1Clan defense = CWorld.getInstance().findClan(clanName);
-				L1Clan offense = CWorld.getInstance().findClan(enemyClanName);
+				CPledge defense = CWorld.getInstance().findClan(clanName);
+				CPledge offense = CWorld.getInstance().findClan(enemyClanName);
 				if(defense == null || offense == null) return;
 
 				if (attrcode == 217) {
@@ -330,7 +330,7 @@ public final class CS_Attr {
             break;
         }
         case 321:
-			L1PcInstance resusepc1 = (L1PcInstance) CWorld.getInstance().findObject(pc.getTempID());
+			User resusepc1 = (User) CWorld.getInstance().findObject(pc.getTempID());
 			pc.setTempID(0);
 			if (resusepc1 != null) {
 				if (c == 1) {
@@ -347,7 +347,7 @@ public final class CS_Attr {
 			}
 			break;
 		case 322:
-			L1PcInstance resusepc2 = (L1PcInstance) CWorld.getInstance().findObject(pc.getTempID());
+			User resusepc2 = (User) CWorld.getInstance().findObject(pc.getTempID());
 			pc.setTempID(0);
 			if (resusepc2 != null) {
 				if (c == 1) {
@@ -377,12 +377,12 @@ public final class CS_Attr {
 			if (name == null || name.isEmpty() || name.length() > 16) {
 				SC_ServerMessage.send(pc, 513);
 			} else {
-				L1Clan ownClan = pc.getClan();
+				CPledge ownClan = pc.getClan();
                 if (!pc.isCrown() || ownClan == null || ownClan.getLeaderId() != pc.getId()
                         || ownClan.getHouseId() != houseId) {
                     SC_SystemMessage.send(pc, "아지트 이름 변경 권한이 없습니다.");
                 } else {
-                    l1j.server.server.model.world.residence.L1AuctionTransaction.renameHouse(pc, houseId, name);
+                    l1j.server.server.model.world.residence.CAuctionTransaction.renameHouse(pc, houseId, name);
                 }
 			}
 			break;
@@ -396,7 +396,7 @@ public final class CS_Attr {
 			}
 			break;
 		case 654:
-			L1PcInstance partner = (L1PcInstance) CWorld.getInstance().findObject(pc.getTempID());
+			User partner = (User) CWorld.getInstance().findObject(pc.getTempID());
 			pc.setTempID(0);
 			if (partner != null) {
 				if (c == 0) {
@@ -428,46 +428,46 @@ public final class CS_Attr {
 		case 1256:
 			switch (c) {
 			case 0:
-				if (L1Racing.getInstance().contains(0, pc) && pc.getMapId() != 5143) {
-					L1Racing.getInstance().remove(0, pc);
-				} else if (L1HauntedHouse.getInstance().isMember(pc) && pc.getMapId() != 5140) {
-					L1HauntedHouse.getInstance().removeMember(pc);
+				if (CRacing.getInstance().contains(0, pc) && pc.getMapId() != 5143) {
+					CRacing.getInstance().remove(0, pc);
+				} else if (CHauntedHouse.getInstance().isMember(pc) && pc.getMapId() != 5140) {
+					CHauntedHouse.getInstance().removeMember(pc);
 				}
 				break;
 			case 1:
-				if (L1Racing.getInstance().contains(0, pc) && pc.getMapId() != 5143) {
-					if (L1Racing.getInstance().getGameStatus() == L1Racing.STATUS_NONE
-							|| L1Racing.getInstance().getGameStatus() == L1Racing.STATUS_READY) {
+				if (CRacing.getInstance().contains(0, pc) && pc.getMapId() != 5143) {
+					if (CRacing.getInstance().getGameStatus() == CRacing.STATUS_NONE
+							|| CRacing.getInstance().getGameStatus() == CRacing.STATUS_READY) {
 						int locx = 32767 + GameRandom.nextInt(2);
 						int locy = 32848 + GameRandom.nextInt(2);
 						
-						L1SkillUse.cast(
+						CSkillUse.cast(
 								pc,
-								L1SkillId.CANCELLATION,
+								CSkillId.CANCELLATION,
 								pc.getId(),
 								pc.getX(),
 								pc.getY(),
 								null,
 								0,
-								L1SkillUse.TYPE_LOGIN);
+								CSkillUse.TYPE_LOGIN);
 						
 						pc.TeleportToLocation(locx, locy, 5143, 5, 169, true, false);
 					}
-				} else if (L1HauntedHouse.getInstance().isMember(pc) && pc.getMapId() != 5140) {
-					if (L1HauntedHouse.getInstance().getHauntedHouseStatus() == L1HauntedHouse.STATUS_NONE
-							|| L1HauntedHouse.getInstance().getHauntedHouseStatus() == L1HauntedHouse.STATUS_READY) {
+				} else if (CHauntedHouse.getInstance().isMember(pc) && pc.getMapId() != 5140) {
+					if (CHauntedHouse.getInstance().getHauntedHouseStatus() == CHauntedHouse.STATUS_NONE
+							|| CHauntedHouse.getInstance().getHauntedHouseStatus() == CHauntedHouse.STATUS_READY) {
 						if (pc.isInParty()) {
 							pc.getParty().leaveMember(pc);
 						}
-						L1SkillUse.cast(
+						CSkillUse.cast(
 								pc,
-								L1SkillId.CANCELLATION,
+								CSkillId.CANCELLATION,
 								pc.getId(),
 								pc.getX(),
 								pc.getY(),
 								null,
 								0,
-								L1SkillUse.TYPE_LOGIN);
+								CSkillUse.TYPE_LOGIN);
 						
 						pc.Transform(6284, 600, TransformType.LOGIN, false);
 						pc.TeleportToLocation(32722, 32830, 5140, 2, 169, true, false);

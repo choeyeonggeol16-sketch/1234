@@ -1,13 +1,13 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
 final class DollPotentialItems {
     private DollPotentialItems() {}
 
-    static void apply(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance doll) {
+    static void apply(User pc, CItem scroll, CItem doll) {
         // Both objects must still be the same live inventory instances selected
         // by the client. A missing target must not crash the item handler.
         if (pc == null || scroll == null || doll == null || scroll == doll

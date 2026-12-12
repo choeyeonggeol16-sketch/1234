@@ -5,8 +5,8 @@ import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwne
 
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -16,7 +16,7 @@ final class AttributeEnchantScrollEffects {
     private AttributeEnchantScrollEffects() {}
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
 
-	static void AttrEnchant(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance weapon,
+	static void AttrEnchant(User pc, CItem scroll, CItem weapon,
 			CEnchantOptionDB options) {
 		if (!isOwnedScrollTarget(pc, scroll, weapon) || scroll.isEquipped()
 				|| weapon.getItem().getType2() != 1) return;

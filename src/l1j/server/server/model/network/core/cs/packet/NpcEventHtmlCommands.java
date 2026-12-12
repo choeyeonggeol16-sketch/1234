@@ -10,18 +10,18 @@ import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightH
 import l1j.server.server.model.world.instance.dungeon.ice.demon.DemonSystem;
 import l1j.server.server.model.world.instance.dungeon.ice.queen.QueenSystem;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CMerchant;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.L1TownLocation;
+import l1j.server.server.model.CTownLocation;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.action.listener.ActionListener;
 import l1j.server.server.model.character.action.listener.ActionListenerLoader;
 import l1j.server.server.model.character.classinfo.EClassesType;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
@@ -46,7 +46,7 @@ final class NpcEventHtmlCommands {
         return String.format(locale, "a%d", classId);
     }
 
-    static void handle(CUserSocket client, L1PcInstance pc, CWorldObject obj, int objid,
+    static void handle(CUserSocket client, User pc, CWorldObject obj, int objid,
             String s, String s2, String htmlid, int templateId) throws Exception {
         int[] materials = null;
         int[] counts = null;
@@ -83,36 +83,36 @@ final class NpcEventHtmlCommands {
             // 첩보원(욕망의 동굴측)
         } else if (templateId == 80067) {
             if (s.equalsIgnoreCase("n")) {
-                NpcQuestTransactions.spyStart(pc, client, (L1NpcInstance) obj, false);
+                NpcQuestTransactions.spyStart(pc, client, (CNPC) obj, false);
                 return;
             } else if (s.equalsIgnoreCase("d")) {
-                NpcQuestTransactions.spyDiscard(pc, (L1NpcInstance) obj, false);
+                NpcQuestTransactions.spyDiscard(pc, (CNPC) obj, false);
                 return;
                 // 「초기화한다」
             } else if (s.equalsIgnoreCase("k")) {
-                NpcQuestTransactions.spyReset(pc, (L1NpcInstance) obj, false);
+                NpcQuestTransactions.spyReset(pc, (CNPC) obj, false);
                 return;
             } else if (s.equalsIgnoreCase("e")) {
-                NpcQuestTransactions.spyComplete(pc, (L1NpcInstance) obj, false);
+                NpcQuestTransactions.spyComplete(pc, (CNPC) obj, false);
                 return;
                 // 선물을 받는다
             } else if (s.equalsIgnoreCase("g")) {
-                NpcQuestTransactions.spyGift(pc, (L1NpcInstance) obj, false);
+                NpcQuestTransactions.spyGift(pc, (CNPC) obj, false);
                 return;
             }
             /** 드루가 리뉴얼 **/
         } else if (templateId == 900005) { // 드루가
             if (s.equalsIgnoreCase("a") || s.equalsIgnoreCase("b")
                     || s.equalsIgnoreCase("c") || s.equalsIgnoreCase("d")) {
-                if (pc.getInventory().HaveItemByClassId(L1ItemId.DRUGA_POKET)) {
+                if (pc.getInventory().HaveItemByClassId(CItemId.DRUGA_POKET)) {
                     SC_NPCTalkReturn.send(pc, objid, "veil3");
                     return;
                 }
                 final int rewardId = s.equalsIgnoreCase("a") ? 14000000
                         : s.equalsIgnoreCase("b") ? 1400001
                         : s.equalsIgnoreCase("c") ? 1400002 : 1400003;
-                NpcQuestTransactions.npcSingleMaterialExchange(pc, (L1NpcInstance) obj,
-                        L1ItemId.ADENA, 10000000, rewardId, "veil8", "veil4", null);
+                NpcQuestTransactions.npcSingleMaterialExchange(pc, (CNPC) obj,
+                        CItemId.ADENA, 10000000, rewardId, "veil8", "veil4", null);
                 return;
             }
 
@@ -125,7 +125,7 @@ final class NpcEventHtmlCommands {
             htmlid = "";
         } else if (templateId == 900048) { // 수상한 요리사
             if (s.equalsIgnoreCase("0")) {
-                NpcQuestTransactions.npcSingleMaterialExchange(pc, (L1NpcInstance) obj,
+                NpcQuestTransactions.npcSingleMaterialExchange(pc, (CNPC) obj,
                         41921, 45, 410055, null, "suschef5", "$8538");
                 return;
             } else if (s.equalsIgnoreCase("1")) {
@@ -133,19 +133,19 @@ final class NpcEventHtmlCommands {
             }
 
         } else if (templateId == 900000) { // 슈에르메
-            L1ItemInstance item = null;
+            CItem item = null;
             // 60차: 표식 32개 + 100,000 아데나 교환 4종.
             if (s.equalsIgnoreCase("H")) {
-                NpcQuestTransactions.dragonEyeExchange(pc, (L1NpcInstance) obj, 410162, 32, 100000, 410034, "sherme10", false);
+                NpcQuestTransactions.dragonEyeExchange(pc, (CNPC) obj, 410162, 32, 100000, 410034, "sherme10", false);
                 return;
             } else if (s.equalsIgnoreCase("I")) {
-                NpcQuestTransactions.dragonEyeExchange(pc, (L1NpcInstance) obj, 410163, 32, 100000, 410032, "sherme10", false);
+                NpcQuestTransactions.dragonEyeExchange(pc, (CNPC) obj, 410163, 32, 100000, 410032, "sherme10", false);
                 return;
             } else if (s.equalsIgnoreCase("J")) {
-                NpcQuestTransactions.dragonEyeExchange(pc, (L1NpcInstance) obj, 410164, 32, 100000, 410035, "sherme10", false);
+                NpcQuestTransactions.dragonEyeExchange(pc, (CNPC) obj, 410164, 32, 100000, 410035, "sherme10", false);
                 return;
             } else if (s.equalsIgnoreCase("K")) {
-                NpcQuestTransactions.dragonEyeExchange(pc, (L1NpcInstance) obj, 410165, 32, 100000, 410033, "sherme10", false);
+                NpcQuestTransactions.dragonEyeExchange(pc, (CNPC) obj, 410165, 32, 100000, 410033, "sherme10", false);
                 return;
             // 61차: 봉인 마안 + 100,000 아데나 교환 4종.
             } else if (s.equalsIgnoreCase("A") || s.equalsIgnoreCase("B")
@@ -160,16 +160,16 @@ final class NpcEventHtmlCommands {
                     SC_NPCTalkReturn.send(pc, objid, "sherme0");
                     return;
                 }
-                NpcQuestTransactions.dragonEyeExchange(pc, (L1NpcInstance) obj, materialId, 1, 100000, rewardId, "sherme1", true);
+                NpcQuestTransactions.dragonEyeExchange(pc, (CNPC) obj, materialId, 1, 100000, rewardId, "sherme1", true);
                 return;
                 } else if (s.equalsIgnoreCase("E")) {
-                NpcQuestTransactions.dragonEyeUpgrade(pc, (L1NpcInstance) obj, 410034, 410032, 410036, 40);
+                NpcQuestTransactions.dragonEyeUpgrade(pc, (CNPC) obj, 410034, 410032, 410036, 40);
                 return;
             } else if (s.equalsIgnoreCase("F")) {
-                NpcQuestTransactions.dragonEyeUpgrade(pc, (L1NpcInstance) obj, 410036, 410033, 410037, 30);
+                NpcQuestTransactions.dragonEyeUpgrade(pc, (CNPC) obj, 410036, 410033, 410037, 30);
                 return;
             } else if (s.equalsIgnoreCase("G")) {
-                NpcQuestTransactions.dragonEyeUpgrade(pc, (L1NpcInstance) obj, 410037, 410035, 410038, 20);
+                NpcQuestTransactions.dragonEyeUpgrade(pc, (CNPC) obj, 410037, 410035, 410038, 20);
                 return;
             }
         } else if (templateId == 900105) { // 마에노브
@@ -180,7 +180,7 @@ final class NpcEventHtmlCommands {
                         : floor == 1 ? 32745 : floor == 5 ? 32737 : 32738;
                 final int y = floor <= 1 ? 32862 : floor <= 3 ? 32863
                         : floor == 5 ? 32797 : 32798;
-                NpcQuestTransactions.npcPaidFloorTeleport(pc, (L1NpcInstance) obj, 40104 + floor,
+                NpcQuestTransactions.npcPaidFloorTeleport(pc, (CNPC) obj, 40104 + floor,
                         x, y, 116 + floor * 10);
                 return;
             }
@@ -192,7 +192,7 @@ final class NpcEventHtmlCommands {
                                                                                     // ~
                                                                                     // 96
             if (s.equalsIgnoreCase("A")) {
-                NpcTravelCommands.towerUpperFloor(pc, objid, ((L1NpcInstance) obj).getNpcId());
+                NpcTravelCommands.towerUpperFloor(pc, objid, ((CNPC) obj).getNpcId());
                 return;
             }
 
@@ -209,10 +209,10 @@ final class NpcEventHtmlCommands {
         } else if (templateId == 70842) { // 마르바
             htmlid = NpcQuestTransactions.마르바(pc, obj, s);
         } else if (templateId == 70840) { //로빈후드
-            NpcQuestTransactions.moonbow(pc, (L1NpcInstance) obj, s, false);
+            NpcQuestTransactions.moonbow(pc, (CNPC) obj, s, false);
             return;
         } else if (templateId == 600005) {// 지브릴
-            NpcQuestTransactions.moonbow(pc, (L1NpcInstance) obj, s, true);
+            NpcQuestTransactions.moonbow(pc, (CNPC) obj, s, true);
             return;
         } else if (templateId == 71179) { // 디에츠(빛고목제작)
             if (s.equalsIgnoreCase("A")) {// 복원된 고대의 목걸이
@@ -260,32 +260,32 @@ final class NpcEventHtmlCommands {
         } else if (templateId == 81202) {
             // 「화가 나지만 승낙한다」
             if (s.equalsIgnoreCase("n")) {
-                NpcQuestTransactions.spyStart(pc, client, (L1NpcInstance) obj, true);
+                NpcQuestTransactions.spyStart(pc, client, (CNPC) obj, true);
                 return;
             } else if (s.equalsIgnoreCase("d")) {
-                NpcQuestTransactions.spyDiscard(pc, (L1NpcInstance) obj, true);
+                NpcQuestTransactions.spyDiscard(pc, (CNPC) obj, true);
                 return;
                 // 「초기화한다」
             } else if (s.equalsIgnoreCase("k")) {
-                NpcQuestTransactions.spyReset(pc, (L1NpcInstance) obj, true);
+                NpcQuestTransactions.spyReset(pc, (CNPC) obj, true);
                 return;
             } else if (s.equalsIgnoreCase("e")) {
-                NpcQuestTransactions.spyComplete(pc, (L1NpcInstance) obj, true);
+                NpcQuestTransactions.spyComplete(pc, (CNPC) obj, true);
                 return;
                 // 재빠르게 받는다
             } else if (s.equalsIgnoreCase("g")) {
-                NpcQuestTransactions.spyGift(pc, (L1NpcInstance) obj, true);
+                NpcQuestTransactions.spyGift(pc, (CNPC) obj, true);
                 return;
             }
             // 초보자 도우미
         } else if (templateId == 9274) {
             if (s.equals("A")) {
-                NpcQuestTransactions.tutorialArmor(pc, (L1NpcInstance) obj);
+                NpcQuestTransactions.tutorialArmor(pc, (CNPC) obj);
                 return;
             }
-        } else if(((L1NpcInstance) obj).getNpcTemplate().get_npcId() == DogFightSettings.CASTER_NPC_ID){
+        } else if(((CNPC) obj).getNpcTemplate().get_npcId() == DogFightSettings.CASTER_NPC_ID){
             if (s.equals("status")) {
-                DogFightHistory.getInstance().on_show_ticket_ration_view(pc, (L1NpcInstance) obj);
+                DogFightHistory.getInstance().on_show_ticket_ration_view(pc, (CNPC) obj);
             }
             // 버경 승률처리 start
         } else if (templateId == 70035
@@ -301,7 +301,7 @@ final class NpcEventHtmlCommands {
         } else if (templateId == 70000) { // 마빈
             htmlid = NpcExperienceCommands.marbin(pc, objid, s, htmlid);
         } else if (templateId == 70908) {
-            htmlid = NpcExchangeCommands.piers(pc, (L1NpcInstance) obj, objid, s, htmlid);
+            htmlid = NpcExchangeCommands.piers(pc, (CNPC) obj, objid, s, htmlid);
             // 시장 경비병/시장 중심지 이동
         } else if (templateId == 50025
                 || templateId == 50032
@@ -310,10 +310,10 @@ final class NpcEventHtmlCommands {
                 || templateId == 5067
                 || templateId == 5070) {
             if (s.equals("market-giran") || s.equals("teleport Mobjtele2")) {
-                int[] loc = L1TownLocation.getGetBackLoc(L1TownLocation.TOWNID_GIRAN);
+                int[] loc = CTownLocation.getGetBackLoc(CTownLocation.TOWNID_GIRAN);
                 pc.TeleportToLocation(loc[0], loc[1], loc[2], pc.getHeading(), 169, true, false);
             } else if (s.equals("EnterSeller")) {
-                L1PcInstance targetShop = CWorld.getInstance().getPlayer(s2);
+                User targetShop = CWorld.getInstance().getPlayer(s2);
                 if (targetShop != null && targetShop.isPrivateShop() && pc.getMapId() == targetShop.getMapId()) {
                    pc.setFindMerchantId(targetShop.getId());
                    pc.TeleportToLocation(targetShop.getX() - 1, targetShop.getY() + 1, targetShop.getMapId(), 1, 169, true, false);
@@ -340,7 +340,7 @@ final class NpcEventHtmlCommands {
             // 상아탑 첩보원
         } else if (templateId == 5086) {
             if (s.equalsIgnoreCase("a") || s.equalsIgnoreCase("b")) {
-                NpcQuestTransactions.iceCaveSupplies(pc, (L1NpcInstance) obj, s.equalsIgnoreCase("a"));
+                NpcQuestTransactions.iceCaveSupplies(pc, (CNPC) obj, s.equalsIgnoreCase("a"));
                 return;
             }
             // 스빈
@@ -348,17 +348,17 @@ final class NpcEventHtmlCommands {
             if (s.equalsIgnoreCase("a")) {
                 // NpcExchangeCommands.createNewItem(pc, npcName, 49031, 1, 0); // 얼음 결정체
                 // NpcExchangeCommands.createNewItem(pc, npcName, 21081, 1, 0); // 얼음 귀걸이
-                int[] loc = L1TownLocation.getGetBackLoc(L1TownLocation.TOWNID_OREN);
+                int[] loc = CTownLocation.getGetBackLoc(CTownLocation.TOWNID_OREN);
                 // pc.getHeading(), true);
                 pc.TeleportToLocation(loc[0], loc[1], loc[2], pc.getHeading(), 169, true, false);
                 htmlid = "";
             }
             // 베테르랑
         } else if (templateId == 5111) {
-            htmlid = NpcExchangeCommands.veteran(pc, (L1NpcInstance) obj, s, htmlid);
+            htmlid = NpcExchangeCommands.veteran(pc, (CNPC) obj, s, htmlid);
             // 캐릭터 지원단
         } else if (templateId == 5112) {
-            L1NpcInstance npc = (L1NpcInstance) obj;
+            CNPC npc = (CNPC) obj;
             String npcName = npc.getNpcTemplate().get_name();
             if (s.equals("a")) { // 1.레벨 상승(최대 75레벨)
                 if (pc.getLevel() < 51) {
@@ -369,18 +369,18 @@ final class NpcEventHtmlCommands {
                     htmlid = "lind_sm1";
                 }
             } else if (s.equals("b") || s.equals("c")) {
-                NpcQuestTransactions.veteranSupport(pc, (L1NpcInstance) obj, s.equals("b"));
+                NpcQuestTransactions.veteranSupport(pc, (CNPC) obj, s.equals("b"));
                 return;
             } else if (s.equals("d")) { // 1.드래곤의 혈흔(안타라스) 받기
                 SC_SkillSound.send(pc, pc.getId(), 7783);
-                pc.setSkillEffect(L1SkillId.ANTA_BUFF, 7200 * 1000);
+                pc.setSkillEffect(CSkillId.ANTA_BUFF, 7200 * 1000);
                 SC_OwnCharAttrDef.send(pc);
                 SC_PacketBox.send(pc, SC_PacketBox.DRAGONBLOOD, 82, 7200 / 60);
                 htmlid = "lind_sm8";
                 SC_NPCTalkReturn.send(pc, objid, "lind_sm8");
             } else if (s.equals("e")) { // 2.드래곤의 혈흔(파푸리온) 받기.
                 SC_SkillSound.send(pc, pc.getId(), 7783);
-                pc.setSkillEffect(L1SkillId.FAFU_BUFF, 7200 * 1000);
+                pc.setSkillEffect(CSkillId.FAFU_BUFF, 7200 * 1000);
                 SC_OwnCharAttrDef.send(pc);
                 SC_PacketBox.send(pc, SC_PacketBox.DRAGONBLOOD, 85, 7200 / 60);
                 htmlid = "lind_sm8";
@@ -390,7 +390,7 @@ final class NpcEventHtmlCommands {
             if (NpcQuestTransactions.unlockEquipmentSlot(pc, s)) return;
             // 안톤
         } else if (templateId == 70614) {
-            htmlid = NpcExchangeCommands.anton(pc, (L1NpcInstance) obj, s, htmlid);
+            htmlid = NpcExchangeCommands.anton(pc, (CNPC) obj, s, htmlid);
 
             // 카너스
         } else if (templateId == 5125) {
@@ -435,7 +435,7 @@ final class NpcEventHtmlCommands {
             NpcSpellScrollCommands.handle(pc, objid, s);
             return;
         } else {
-            int npcid = ((L1NpcInstance) obj).getNpcTemplate().get_npcId();
+            int npcid = ((CNPC) obj).getNpcTemplate().get_npcId();
 
             ActionListener listener = null;
             /** 액션 리스너에서 최대 레벨이 걸릴경우 **/

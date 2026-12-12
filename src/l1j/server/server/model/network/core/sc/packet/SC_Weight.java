@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CUserEquipment;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -36,10 +36,10 @@ public final class SC_Weight {
         }
     }
 
-    public static boolean send(L1PcInstance pc, int weight100, int weight, int maxWeight) {
+    public static boolean send(User pc, int weight100, int weight, int maxWeight) {
         return pc != null && send(pc.getNetConnection(), weight100, weight, maxWeight);
     }
-    public static boolean send(L1PcInstance pc) {
+    public static boolean send(User pc) {
         if (pc == null || pc.getInventory() == null) return false;
         if (pc.getInventory().IsInventoryUpdatePending()) return true;
         if (CUserEquipment.deferPresetUi(pc, CUserEquipment.PRESET_UI_WEIGHT)) return true;

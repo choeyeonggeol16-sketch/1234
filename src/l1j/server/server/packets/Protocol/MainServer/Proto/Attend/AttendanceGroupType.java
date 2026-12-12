@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto.Attend;
 
 import l1j.server.server.model.Attendance.VipAttendanceDB;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_BONUS_GROUP_INFO;
 
 public enum AttendanceGroupType{
@@ -38,7 +38,7 @@ public enum AttendanceGroupType{
         VipAttendanceDB.setGroupInfo(this, gInfo);
     }
 
-    public void send(L1PcInstance pc){
+    public void send(User pc){
         VipAttendanceDB.send(pc, this);
     }
 

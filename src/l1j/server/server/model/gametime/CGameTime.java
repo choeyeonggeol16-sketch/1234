@@ -8,7 +8,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1MonsterInstance;
+import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.npc.chat.NpcChatTable;
 import l1j.server.server.model.world.CWorldWork;
@@ -181,7 +181,7 @@ public final class CGameTime {
         CEventManager.getInstance().RetryTimers();
         CDoor.RetryPending();
         try {
-            L1MonsterInstance.RetryPendingPartyDrops();
+            CMonster.RetryPendingPartyDrops();
         } catch (RuntimeException | LinkageError failure) {
             LOG.log(Level.WARNING, "Party drop retry maintenance failed", failure);
         }

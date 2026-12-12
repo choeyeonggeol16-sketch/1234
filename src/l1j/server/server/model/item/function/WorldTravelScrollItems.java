@@ -4,24 +4,24 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.network.core.cs.packet.CS_Attr;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.L1NeigeItemBox;
+import l1j.server.server.model.CNeigeItemBox;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.L1SpawnUtil;
+import l1j.server.server.utils.CSpawnUtil;
 import l1j.server.server.model.network.core.sc.packet.SC_Sound;
 
 final class WorldTravelScrollItems {
     private WorldTravelScrollItems() {}
-    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId, L1ItemInstance l1iteminstance1) {
+    static void use(CUserSocket client, User pc, CItem itemInstance, int itemId, CItem otherItemInstance) {
         switch (itemId) {
 case 3000106:// 수련던전1층이동주문서
 			if (pc.getLevel() >= 90) {
@@ -33,7 +33,7 @@ case 3000106:// 수련던전1층이동주문서
 				int ry = GameRandom.nextInt(2);
 				int ux = 32809 + rx;
 				int uy = 32727 + ry;
-				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 25, pc.getAutoHunt(),
+				TeleportItemPayment.use(pc, itemInstance, ux, uy, 25, pc.getAutoHunt(),
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
@@ -47,7 +47,7 @@ case 3000354:// 에바의왕국 수중던전
 				int ry = GameRandom.nextInt(2);
 				int ux = 32734 + rx;
 				int uy = 32841 + ry;
-				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 63, false,
+				TeleportItemPayment.use(pc, itemInstance, ux, uy, 63, false,
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
@@ -61,7 +61,7 @@ case 3000394:// 화룡의 둥지
 				int ry = GameRandom.nextInt(2);
 				int ux = 33713 + rx;
 				int uy = 32301 + ry;
-				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 4, pc.getAutoHunt(),
+				TeleportItemPayment.use(pc, itemInstance, ux, uy, 4, pc.getAutoHunt(),
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
@@ -75,7 +75,7 @@ case 3000396:// 풍룡의 둥지
 				int ry = GameRandom.nextInt(2);
 				int ux = 34180 + rx;
 				int uy = 32857 + ry;
-				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 4, pc.getAutoHunt(),
+				TeleportItemPayment.use(pc, itemInstance, ux, uy, 4, pc.getAutoHunt(),
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
@@ -89,7 +89,7 @@ case 3000395:// 발라카스 둥지
 				int ry = GameRandom.nextInt(2);
 				int ux = 32779 + rx;
 				int uy = 32751 + ry;
-				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 2210, pc.getAutoHunt(),
+				TeleportItemPayment.use(pc, itemInstance, ux, uy, 2210, pc.getAutoHunt(),
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
@@ -103,7 +103,7 @@ case 40824:// 수련던전2층이동주문서
 				int ry = GameRandom.nextInt(2);
 				int ux = 32807 + rx;
 				int uy = 32747 + ry;
-				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 26, pc.getAutoHunt(),
+				TeleportItemPayment.use(pc, itemInstance, ux, uy, 26, pc.getAutoHunt(),
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
@@ -117,7 +117,7 @@ case 40825:// 수련던전3층이동주문서
 				int ry = GameRandom.nextInt(2);
 				int ux = 32810 + rx;
 				int uy = 32765 + ry;
-				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 27, pc.getAutoHunt(),
+				TeleportItemPayment.use(pc, itemInstance, ux, uy, 27, pc.getAutoHunt(),
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
@@ -140,7 +140,7 @@ case 40826:// 수련던전4층이동주문서
 				int ry = GameRandom.nextInt(2);
 				int ux = 32799 + rx;
 				int uy = 32798 + ry;
-				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 28, pc.getAutoHunt(),
+				TeleportItemPayment.use(pc, itemInstance, ux, uy, 28, pc.getAutoHunt(),
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			} else {
 				SC_ServerMessage.send(pc, 647);
@@ -153,8 +153,8 @@ case 40616:
 		case 40783:// 그림자의 신전 3층의 열쇠
 			if ((pc.getX() >= 32698 && pc.getX() <= 32702) && (pc.getY() >= 32894 && pc.getY() <= 32898)
 					&& pc.getMapId() == 523) {
-				pc.TeleportToLocation(l1iteminstance.getItem().get_locx(), l1iteminstance.getItem().get_locy(),
-						l1iteminstance.getItem().get_mapid(), 5, 169, true, pc.getAutoHunt());
+				pc.TeleportToLocation(itemInstance.getItem().get_locx(), itemInstance.getItem().get_locy(),
+						itemInstance.getItem().get_mapid(), 5, 169, true, pc.getAutoHunt());
 			} else {
 				SC_ServerMessage.send(pc, 79);
 			}
@@ -166,8 +166,8 @@ case 40692:// 완성된 보물의 지도
 				SC_ServerMessage.send(pc, 79);
 			} else if ((pc.getX() >= 32856 && pc.getX() <= 32858) && (pc.getY() >= 32857 && pc.getY() <= 32858)
 					&& pc.getMapId() == 443) { // 해적섬의
-				pc.TeleportToLocation(l1iteminstance.getItem().get_locx(), l1iteminstance.getItem().get_locy(),
-						l1iteminstance.getItem().get_mapid(), 5, 169, true, pc.getAutoHunt());
+				pc.TeleportToLocation(itemInstance.getItem().get_locx(), itemInstance.getItem().get_locy(),
+						itemInstance.getItem().get_mapid(), 5, 169, true, pc.getAutoHunt());
 			} else {
 				SC_ServerMessage.send(pc, 79);
 			}
@@ -176,8 +176,8 @@ case 40692:// 완성된 보물의 지도
 case 41208:// 사그러지는 영혼
 			if ((pc.getX() >= 32844 && pc.getX() <= 32845) && (pc.getY() >= 32693 && pc.getY() <= 32694)
 					&& pc.getMapId() == 550) {
-				pc.TeleportToLocation(l1iteminstance.getItem().get_locx(), l1iteminstance.getItem().get_locy(),
-						l1iteminstance.getItem().get_mapid(), 5, 169, true, pc.getAutoHunt());
+				pc.TeleportToLocation(itemInstance.getItem().get_locx(), itemInstance.getItem().get_locy(),
+						itemInstance.getItem().get_mapid(), 5, 169, true, pc.getAutoHunt());
 			} else {
 				SC_ServerMessage.send(pc, 79);
 			}
@@ -189,7 +189,7 @@ case 3000193:// 요던1층
 				int ux = 32805 + rx;
 				int uy = 32724 + rx;
 
-				TeleportItemPayment.use(pc, l1iteminstance, ux, uy, 19, pc.getAutoHunt(),
+				TeleportItemPayment.use(pc, itemInstance, ux, uy, 19, pc.getAutoHunt(),
 						() -> CreatureItemActions.cancelAbsoluteBarrier(pc));
 			}
 			break;

@@ -9,11 +9,11 @@ import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 public final class SC_SignboardPack {
     private SC_SignboardPack() {}
 
-    public static boolean send(L1PcInstance receiver, L1SignboardInstance signboard) {
+    public static boolean send(User receiver, CSignboard signboard) {
         return receiver != null && send(receiver.getNetConnection(), signboard);
     }
 
-    public static boolean send(CUserSocket client, L1SignboardInstance signboard) {
+    public static boolean send(CUserSocket client, CSignboard signboard) {
         if (client == null || !client.isConnected() || signboard == null ) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;

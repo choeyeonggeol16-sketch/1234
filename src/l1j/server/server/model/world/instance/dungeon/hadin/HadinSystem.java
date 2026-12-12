@@ -5,7 +5,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.CParty;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
@@ -22,7 +22,7 @@ public final class HadinSystem {
 
     public static HadinSystem getInstance() { return INSTANCE; }
 
-    public void startHadin(L1PcInstance pc) {
+    public void startHadin(User pc) {
         final CParty party = pc == null ? null : pc.getParty();
         if (party == null || !party.isLeader(pc) || activeParties.containsKey(party)) return;
         final CInstantZone<Hadin> zone = zones.tryOpen(BASE_MAP, BASE_MAP, BASE_MAP + 1, 9099);

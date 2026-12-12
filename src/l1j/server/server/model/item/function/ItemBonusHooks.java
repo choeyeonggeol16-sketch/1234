@@ -1,19 +1,19 @@
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.Exp.ExpBonusState;
 
 /** Legacy entrypoints retained for existing game callers. */
 public final class ItemBonusHooks {
     private ItemBonusHooks() {}
-    public static int calcMpTick(L1DollInstance doll) { return DollTickBonuses.calcMpTick(doll); }
-    public static int calcHpTick(L1DollInstance doll) { return DollTickBonuses.calcHpTick(doll); }
-    public static void onDollSpawned(L1PcInstance pc, L1DollInstance doll) { DollExperienceBonuses.onDollSpawned(pc, doll); }
-    public static void onDollRemoved(L1PcInstance pc, L1DollInstance doll) { DollExperienceBonuses.onDollRemoved(pc, doll); }
-    public static void onEquipChanged(L1PcInstance pc, L1ItemInstance item, boolean equipped) { EquipmentExperienceBonuses.onEquipChanged(pc, item, equipped); }
-    public static int equipmentExperiencePercent(L1ItemInstance item) {
+    public static int calcMpTick(CMagicDoll doll) { return DollTickBonuses.calcMpTick(doll); }
+    public static int calcHpTick(CMagicDoll doll) { return DollTickBonuses.calcHpTick(doll); }
+    public static void onDollSpawned(User pc, CMagicDoll doll) { DollExperienceBonuses.onDollSpawned(pc, doll); }
+    public static void onDollRemoved(User pc, CMagicDoll doll) { DollExperienceBonuses.onDollRemoved(pc, doll); }
+    public static void onEquipChanged(User pc, CItem item, boolean equipped) { EquipmentExperienceBonuses.onEquipChanged(pc, item, equipped); }
+    public static int equipmentExperiencePercent(CItem item) {
         return EquipmentExperienceBonuses.tooltipPercent(item);
     }
-    public static void onEnchantChanged(L1PcInstance pc, L1ItemInstance item) { EquipmentExperienceBonuses.onEnchantChanged(pc, item); }
+    public static void onEnchantChanged(User pc, CItem item) { EquipmentExperienceBonuses.onEnchantChanged(pc, item); }
 }

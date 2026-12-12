@@ -3,8 +3,8 @@ package l1j.server.server.model.network.core.sc.packet;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -23,27 +23,27 @@ public final class SC_RangeSkill {
 
     private SC_RangeSkill() {}
 
-    public static void sendAndBroadcastFast(L1Character caster, L1Character[] targets,
+    public static void sendAndBroadcastFast(CCreature caster, CCreature[] targets,
                                             int count, int gfx, int action, int type) {
         sendAndBroadcastFast(caster, targets, count, gfx, action, type, false);
     }
 
-    public static void sendAndBroadcastFast(L1Character caster, L1Character[] targets,
+    public static void sendAndBroadcastFast(CCreature caster, CCreature[] targets,
                                             int count, int gfx, int action, int type, boolean visualImpactOnly) {
         dispatch(caster, targets, count, gfx, action, type, true, visualImpactOnly);
     }
 
-    public static void broadcastFast(L1Character caster, L1Character[] targets,
+    public static void broadcastFast(CCreature caster, CCreature[] targets,
                                      int count, int gfx, int action, int type) {
         broadcastFast(caster, targets, count, gfx, action, type, false);
     }
 
-    public static void broadcastFast(L1Character caster, L1Character[] targets,
+    public static void broadcastFast(CCreature caster, CCreature[] targets,
                                      int count, int gfx, int action, int type, boolean visualImpactOnly) {
         dispatch(caster, targets, count, gfx, action, type, false, visualImpactOnly);
     }
 
-    private static void dispatch(L1Character caster, L1Character[] targets, int count,
+    private static void dispatch(CCreature caster, CCreature[] targets, int count,
                                  int gfx, int action, int type, boolean toSelf, boolean visualImpactOnly) {
         if (caster == null) return;
         final int x = caster.getX(), y = caster.getY(), id = caster.getId();
@@ -51,7 +51,7 @@ public final class SC_RangeSkill {
         int heading = caster.getHeading();
         if (type == TYPE_DIR) {
             for (int i = 0; i < limit; i++) {
-                final L1Character t = targets[i];
+                final CCreature t = targets[i];
                 if (t == null) continue;
                 heading = calcHeading(x, y, t.getX(), t.getY());
                 try { caster.setHeading(heading); } catch (Throwable ignored) {}
@@ -61,13 +61,13 @@ public final class SC_RangeSkill {
         final int[] ids = limit <= 0 ? EMPTY : new int[limit];
         int used = 0;
         for (int i = 0; i < limit; i++) {
-            final L1Character t = targets[i];
+            final CCreature t = targets[i];
             if (t != null) ids[used++] = t.getId();
         }
         final int seq = SEQUENCE.incrementAndGet();
         final byte targetFlags = visualImpactOnly ? VISUAL_IMPACT_ONLY : NO_HIT;
-        if (toSelf && caster instanceof L1PcInstance) {
-            send((L1PcInstance) caster, id, x, y, heading, seq, gfx, action, type, ids, used, targetFlags);
+        if (toSelf && caster instanceof User) {
+            send((User) caster, id, x, y, heading, seq, gfx, action, type, ids, used, targetFlags);
         }
         final int frozenHeading=heading, frozenCount=used;
         final long size=24L+6L*frozenCount;
@@ -95,7 +95,7 @@ public final class SC_RangeSkill {
         return 0;
     }
 
-    private static boolean send(L1PcInstance pc, int id, int x, int y, int heading,
+    private static boolean send(User pc, int id, int x, int y, int heading,
                                 int seq, int gfx, int action, int type, int[] ids, int count, byte targetFlags) {
         if (pc == null) return false;
         final CUserSocket client = pc.getNetConnection();

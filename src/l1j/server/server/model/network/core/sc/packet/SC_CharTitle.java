@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -30,11 +30,11 @@ public static boolean send(CUserSocket client, int objectId, String title) {
         }
     }
 
-    public static boolean send(L1PcInstance pc, int objectId, String title) {
+    public static boolean send(User pc, int objectId, String title) {
         return pc != null && send(pc.getNetConnection(), objectId, title);
     }
 
-    public static void broadcast(L1Character anchor, int objectId, String title) {
+    public static void broadcast(CCreature anchor, int objectId, String title) {
         if (anchor == null) return;
         CSharedBroadcast.sendWritten(anchor, b -> { b.put((byte)Opcodes.S_TITLE).putInt(objectId); CSharedBroadcast.writeMS949(b,title); b.put((byte)0); }, false, -1, null);
     }

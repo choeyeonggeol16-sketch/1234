@@ -1,13 +1,13 @@
 package l1j.server.server.model.item.function;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
@@ -25,15 +25,15 @@ public final class AdminItemPackages {
 
     private AdminItemPackages() {}
 
-    public static void open(L1PcInstance pc, L1ItemInstance packageItem) {
+    public static void open(User pc, CItem packageItem) {
         if (pc == null || !pc.isGm() || packageItem == null || packageItem.getItemId() != 123123
                 || pc.getInventory().GetByServerID(packageItem.getId()) != packageItem) return;
-        try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc,
+        try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(packageItem, 1)) return;
             final String[] rewardNames = new String[REWARD_ID.length];
             for (int i = 0; i < REWARD_ID.length; ++i) {
-                L1ItemInstance granted = tx.grant(REWARD_ID[i], REWARD_COUNT[i]);
+                CItem granted = tx.grant(REWARD_ID[i], REWARD_COUNT[i]);
                 if (granted == null) {
                     SC_ServerMessage.send(pc, 82);
                     return;

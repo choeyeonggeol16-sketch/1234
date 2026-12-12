@@ -7,12 +7,12 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -28,7 +28,7 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftOutputSFLi
 import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.eCraftMakeReqResultType;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 public final class CS_CRAFT_MAKE_REQ {
     private CS_CRAFT_MAKE_REQ() {}
@@ -36,7 +36,7 @@ public final class CS_CRAFT_MAKE_REQ {
     private static final int MAX_SLOTS = 255;
 
     public static void handleRequest(CUserSocket client, ProtoReader r) {
-        L1PcInstance pc = null;
+        User pc = null;
         try {
             int npcId = 0, craftId = 0, count = 0;
             boolean hasNpc = false, hasCraft = false, hasCount = false;
@@ -82,7 +82,7 @@ public final class CS_CRAFT_MAKE_REQ {
                 eCraftMakeReqResultType.RP_ERROR_INVALID_INPUT.sendCachedMessage(pc);
                 return;
             }
-            final L1NpcInstance npc = CraftRequestAccess.findNpc(npcId);
+            final CNPC npc = CraftRequestAccess.findNpc(npcId);
             if (npc == null) {
                 eCraftMakeReqResultType.RP_ERROR_INVALID_NPC.sendCachedMessage(pc);
                 return;
@@ -141,14 +141,14 @@ public final class CS_CRAFT_MAKE_REQ {
             }
         }
         if (enchant <= AccessoryEnchantCap.MAX_LEVEL) return true;
-        final L1Item template = CObjectDB.LoadItem().findCraftCachedItem(output);
+        final CItemConstInfo template = CObjectDB.LoadItem().findCraftCachedItem(output);
         return template == null || AccessoryEnchantCap.canCreate(template.getItemId(), enchant);
     }
 
     private static final class CraftAttempt {
         final CraftOutputItemResult output;
-        final L1ItemInstance reward;
-        CraftAttempt(CraftOutputItemResult output, L1ItemInstance reward) {
+        final CItem reward;
+        CraftAttempt(CraftOutputItemResult output, CItem reward) {
             this.output = output;
             this.reward = reward;
         }
@@ -157,23 +157,23 @@ public final class CS_CRAFT_MAKE_REQ {
     /** A multi-count request is one durable input/output batch, never a series
      * of half-committed material removals. Only pre-existing inputs are used.
      */
-    private static void makeBatch(CUserSocket session, L1PcInstance pc, L1NpcInstance npc, Craft craft,
+    private static void makeBatch(CUserSocket session, User pc, CNPC npc, Craft craft,
             List<CraftInputItemSlotInfo> slots, int craftId, int count, int probability) {
         final int stamp = pc.getSessionStamp();
         final long npcIdentity = CWorld.getInstance().smartIdOf(npc);
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc,
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc,
                 CacheD.accountOrderKey("craft:", pc.getId()))) {
             if (!CraftRequestAccess.stillAllowed(session, pc, stamp, npc, npcIdentity, craft)) return;
             final ArrayList<CraftAttempt> attempts = new ArrayList<>(count);
             final CUserInventory inventory = pc.getInventory();
-            final Int2ObjectOpenHashMap<L1ItemInstance[]> candidates = new Int2ObjectOpenHashMap<>(slots.size());
+            final Int2ObjectOpenHashMap<CItem[]> candidates = new Int2ObjectOpenHashMap<>(slots.size());
             final Int2IntOpenHashMap available = new Int2IntOpenHashMap();
             for (CraftInputItemSlotInfo slot : slots) {
                 final int descId = slot.get_item_name_id();
                 if (candidates.containsKey(descId)) continue;
-                final L1ItemInstance[] rows = inventory.GetItemListByDescID(descId);
+                final CItem[] rows = inventory.GetItemListByDescID(descId);
                 candidates.put(descId, rows);
-                for (L1ItemInstance item : rows) available.put(item.getId(), item.getCount());
+                for (CItem item : rows) available.put(item.getId(), item.getCount());
             }
             for (int attempt = 0; attempt < count; attempt++) {
                 if (!prepareInputs(tx, slots, candidates, available)) {
@@ -183,13 +183,13 @@ public final class CS_CRAFT_MAKE_REQ {
                 final CraftOutputItemResult output = craft.get_outputs().createOutputItem(probability, craftId);
                 if (output == null || (output.isSuccess && output.outputItem == null))
                     throw new IllegalStateException("Craft output configuration is missing");
-                L1ItemInstance result = null;
+                CItem result = null;
                 if (output.outputItem != null) {
                     CraftOutputItem outputItem = output.outputItem;
-                    L1Item template = CObjectDB.LoadItem().findCraftCachedItem(outputItem);
+                    CItemConstInfo template = CObjectDB.LoadItem().findCraftCachedItem(outputItem);
                     if (template == null || outputItem.get_count() <= 0)
                         throw new IllegalStateException("Craft result template/count is invalid");
-                    result = new L1ItemInstance();
+                    result = new CItem();
                     result.setId(IdFactory.getInstance().nextId());
                     result.setItem(template);
                     result.setCount(outputItem.get_count());
@@ -227,14 +227,14 @@ public final class CS_CRAFT_MAKE_REQ {
     /** Count exact matching instances across all slots/attempts. No selected
      * row can be spent twice, even when two recipe slots match the same item.
      */
-    private static boolean prepareInputs(L1InventoryTransaction tx,
+    private static boolean prepareInputs(CInventoryTransaction tx,
             List<CraftInputItemSlotInfo> slots,
-            Int2ObjectOpenHashMap<L1ItemInstance[]> candidates, Int2IntOpenHashMap available) {
+            Int2ObjectOpenHashMap<CItem[]> candidates, Int2IntOpenHashMap available) {
         for (CraftInputItemSlotInfo slot : slots) {
             slot.resetConsumedItem();
             int needed = slot.get_count();
             if (needed <= 0) return false;
-            for (L1ItemInstance item : candidates.get(slot.get_item_name_id())) {
+            for (CItem item : candidates.get(slot.get_item_name_id())) {
                 if (needed == 0) break;
                 if (item.isEquipped() || !slot.isInput(item)) continue;
                 int remaining = available.get(item.getId());
@@ -250,15 +250,15 @@ public final class CS_CRAFT_MAKE_REQ {
         return true;
     }
 
-    private static void applyInheritance(L1ItemInstance reward, CraftOutputItem output,
+    private static void applyInheritance(CItem reward, CraftOutputItem output,
             List<CraftInputItemSlotInfo> slots) {
         final int enchantSource = output.get_inheritEnchantFrom();
         final int elementSource = output.get_inheritElementalEnchantFrom();
-        L1ItemInstance elementalItem = null;
+        CItem elementalItem = null;
         boolean hasExplicitElementSource = false;
         boolean hasEnchantSource = false;
         for (CraftInputItemSlotInfo slot : slots) {
-            final L1ItemInstance consumed = slot.consumedItem();
+            final CItem consumed = slot.consumedItem();
             if (consumed == null) continue;
             final int desc = slot.get_item_name_id();
             if (!hasEnchantSource && enchantSource != 0 && desc == enchantSource) {

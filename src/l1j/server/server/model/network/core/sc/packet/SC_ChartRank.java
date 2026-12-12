@@ -7,7 +7,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathInfo;
 import l1j.server.server.model.character.combat.statistics.KdaLoadManager;
 import l1j.server.server.model.network.buffer.Assemble;
@@ -97,7 +97,7 @@ public final class SC_ChartRank {
         out.put((byte)value);
     }
 
-    public static boolean send(L1PcInstance pc, Snapshot snapshot) {
+    public static boolean send(User pc, Snapshot snapshot) {
         if (pc == null || snapshot == null) return false;
         final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;

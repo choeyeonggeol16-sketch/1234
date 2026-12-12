@@ -1,8 +1,8 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
@@ -11,10 +11,10 @@ final class WeaponEnchantTargetRules {
     private WeaponEnchantTargetRules() {}
 
     static ItemActionResult validate(ItemActionContext use) {
-        L1PcInstance pc = use.player();
+        User pc = use.player();
         CUserSocket client = use.client();
-        L1ItemInstance item = use.item();
-        L1ItemInstance targetItem = use.targetItem();
+        CItem item = use.item();
+        CItem targetItem = use.targetItem();
         int itemId = use.itemId();
         // BEGIN_ORIGINAL_WEAPONENCHANTTARGETRULES
                             if (targetItem == null || targetItem.getItem().getType2() != 1) {
@@ -29,13 +29,13 @@ final class WeaponEnchantTargetRules {
                             }
                             int weaponId = targetItem.getItem().getItemId();
                             if (weaponId >= 246 && weaponId <= 249) {
-                                if (itemId == L1ItemId.SCROLL_OF_ENCHANT_QUEST_WEAPON) {
+                                if (itemId == CItemId.SCROLL_OF_ENCHANT_QUEST_WEAPON) {
                                 } else {
                                     SC_ServerMessage.send(pc, 79);
                                     return ItemActionResult.STOP;
                                 }
                             }
-                            if (itemId == L1ItemId.SCROLL_OF_ENCHANT_QUEST_WEAPON) {
+                            if (itemId == CItemId.SCROLL_OF_ENCHANT_QUEST_WEAPON) {
 
                                 if (weaponId >= 246 && weaponId <= 249) {
                                 } else {
@@ -63,14 +63,14 @@ final class WeaponEnchantTargetRules {
                             }
 
                             if (weaponId >= 413000 && weaponId <= 413007) {
-                                if (itemId == L1ItemId.SCROLL_OF_ENCHANT_FANTASY_WEAPON) {
+                                if (itemId == CItemId.SCROLL_OF_ENCHANT_FANTASY_WEAPON) {
                                 } else {
                                     SC_ServerMessage.send(pc, 79);
 
                                     return ItemActionResult.STOP;
                                 }
                             }
-                            if (itemId == L1ItemId.SCROLL_OF_ENCHANT_FANTASY_WEAPON) {
+                            if (itemId == CItemId.SCROLL_OF_ENCHANT_FANTASY_WEAPON) {
                                 if (weaponId >= 413000 && weaponId <= 413007) {
 
                                 } else {
@@ -96,7 +96,7 @@ final class WeaponEnchantTargetRules {
                                     || weaponId == 120  || weaponId == 156 || weaponId == 174
                                     || weaponId == 9003 || weaponId == 175 || weaponId == 224 || weaponId == 203012
                                     || weaponId == 7000222) {
-                                if (itemId != L1ItemId.IVORYTOWER_WEAPON_SCROLL) {
+                                if (itemId != CItemId.IVORYTOWER_WEAPON_SCROLL) {
                                     SC_ServerMessage.send(pc, 79);
                                     return ItemActionResult.STOP;
                                 }

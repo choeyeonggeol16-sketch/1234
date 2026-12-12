@@ -15,7 +15,7 @@ import java.util.logging.Logger;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.datatables.TownTable;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.gametime.CDateTime;
 import l1j.server.server.model.gametime.CTimeListener;
 import l1j.server.server.model.gametime.CGameTime;
@@ -27,7 +27,7 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.ObjectWrapper;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
-import l1j.server.server.templates.L1Town;
+import l1j.server.server.templates.CTown;
 
 public final class CResidenceSettlement implements CTimeListener {
     private enum SettlementBoundary { DAILY, MONTHLY }
@@ -157,7 +157,7 @@ public final class CResidenceSettlement implements CTimeListener {
             }
             var date = LocalDate.of(time.get(Calendar.YEAR), time.get(Calendar.MONTH) + 1,
                     time.get(Calendar.DAY_OF_MONTH));
-            Map<Integer, L1Town> result = settle(date, monthly);
+            Map<Integer, CTown> result = settle(date, monthly);
             synchronized (this) {
                 lastDay = day;
                 if (monthly) lastMonth = month;
@@ -186,13 +186,13 @@ public final class CResidenceSettlement implements CTimeListener {
         }
     }
 
-    private Map<Integer, L1Town> settle(LocalDate date, boolean monthly) throws SQLException {
+    private Map<Integer, CTown> settle(LocalDate date, boolean monthly) throws SQLException {
         if (monthly) {
             settling = true;
             PERSISTENCE.writeLock().lock();
         }
         try {
-            var result = new ObjectWrapper<Map<Integer, L1Town>>();
+            var result = new ObjectWrapper<Map<Integer, CTown>>();
             CTransaction.persistEconomy(GameRandom.receiptId(), DB_LANE, 0, new CTransaction.Mutation[]{con -> {
                 CTransaction.requireTransactionalTables(con, "town", "index_stamp");
                 if (monthly) {
@@ -240,7 +240,7 @@ public final class CResidenceSettlement implements CTimeListener {
 
     private static void settleMonth(Connection con) throws SQLException {
         CTransaction.requireTransactionalTables(con, "town", "characters");
-        Map<Integer, L1Town> towns = TownTable.read(con, true);
+        Map<Integer, CTown> towns = TownTable.read(con, true);
         for (int id = FIRST_TOWN; id <= LAST_TOWN; id++) {
             if (!towns.containsKey(id)) throw new SQLException("Missing town " + id);
         }
@@ -297,7 +297,7 @@ public final class CResidenceSettlement implements CTimeListener {
 
     private static void flushMemberships(Connection con) throws SQLException {
         var pending = new TIntObjectHashMap<CTownMembership.Snapshot>();
-        for (L1PcInstance pc : CWorld.getInstance().getTownResidents()) {
+        for (User pc : CWorld.getInstance().getTownResidents()) {
             var data = pc.captureHomeTown();
             if (isTracked(data.townId())) pending.put(pc.getId(), data);
         }
@@ -327,17 +327,17 @@ public final class CResidenceSettlement implements CTimeListener {
         }
     }
 
-    private static void publishLeaders(Map<Integer, L1Town> snapshot) {
+    private static void publishLeaders(Map<Integer, CTown> snapshot) {
         CAsyncSendConstBuffer[] packets = new CAsyncSendConstBuffer[LAST_TOWN + 1];
         try {
             CWorld world = CWorld.getInstance();
-            for (L1PcInstance pc : world.getTownResidents()) {
+            for (User pc : world.getTownResidents()) {
                 int townId = pc.getHomeTownId();
                 if (!isTown(townId)) {
                     CWorld.playerTownChanged(pc);
                     continue;
                 }
-                L1Town town = snapshot.get(townId);
+                CTown town = snapshot.get(townId);
                 if (town.leaderName() == null || pc.isLogoutStarted()) continue;
                 var packet = packets[townId];
                 if (packet == null) {

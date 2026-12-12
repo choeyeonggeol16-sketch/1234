@@ -11,11 +11,11 @@ import l1j.server.server.model.world.instance.CInstanceWork;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.utils.L1SpawnUtil;
+import l1j.server.server.utils.CSpawnUtil;
 
 public class HadinTrap implements Runnable {
 
@@ -94,7 +94,7 @@ public class HadinTrap implements Runnable {
 			TRAP_RESET();
 			for (CWorldObject ob : CWorld.getInstance().getMapObjects(_map)) {
 				if (ob.getMap() != zone.map()) continue;
-				if (ob instanceof L1PcInstance pc) {
+				if (ob instanceof User pc) {
 					TRAP_ON(pc);
 				} else if (ob instanceof CDoor door) {
 					final int npcId = door.getNpcTemplate().get_npcId();
@@ -168,12 +168,12 @@ public class HadinTrap implements Runnable {
 			for(CWorldObject ob : cklist){
 				if(ob == null)
 					continue;
-				if(ob instanceof L1PcInstance){
-					L1PcInstance pc = (L1PcInstance) ob;
+				if(ob instanceof User){
+					User pc = (User) ob;
 					pc.TeleportToLocation(32785, 32821, _map, 5, 169, true, false);
 				}
 			}
-			L1SpawnUtil.spawn2(32743, 32928, _map, 900160, 0, 0, 0);
+			CSpawnUtil.spawn2(32743, 32928, _map, 900160, 0, 0, 0);
 			LEVEL_4_TRAP_CK = true;
 		} else if (LAST_TRAP_1 && LAST_TRAP_2 && LAST_TRAP_4 && LAST_TRAP_5){
 			Collection<CWorldObject> cklist;
@@ -190,8 +190,8 @@ public class HadinTrap implements Runnable {
                     for(CWorldObject ob : cklist){
 				if(ob == null)
 					continue;
-				if(ob instanceof L1PcInstance){
-					L1PcInstance pc = (L1PcInstance) ob;
+				if(ob instanceof User){
+					User pc = (User) ob;
 					l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
 					pc.getInventory().CreateOrAddItem(410108, 1); //비밀보따리
 				}
@@ -206,7 +206,7 @@ public class HadinTrap implements Runnable {
 		}
 	}
 
-	private void TRAP_ON(L1PcInstance pc){
+	private void TRAP_ON(User pc){
 
 		if(pc.getX() == 32666 && pc.getY() == 32817)       LEVEL_1_TRAP_1 = true;
 		else if(pc.getX() == 32668 && pc.getY() == 32817)  LEVEL_1_TRAP_2 = true;

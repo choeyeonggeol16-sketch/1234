@@ -4,9 +4,9 @@ import l1j.server.server.model.network.core.cs.packet.CDB;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -16,7 +16,7 @@ public final class AttributeEnchantScrolls {
 
     private AttributeEnchantScrolls() {}
 
-    public static void apply(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance weapon) {
+    public static void apply(User pc, CItem scroll, CItem weapon) {
         if (pc == null || scroll == null || weapon == null || scroll == weapon) return;
         final int scrollId = scroll.getItemId();
         final int current = weapon.getAttrEnchantLevel();
@@ -78,7 +78,7 @@ public final class AttributeEnchantScrolls {
             return;
         }
         final String weaponName = weapon.getLogName();
-        try (L1InventoryTransaction tx = ItemReceiptOperations.beginEnchantReceipt(pc, scroll, weapon)) {
+        try (CInventoryTransaction tx = ItemReceiptOperations.beginEnchantReceipt(pc, scroll, weapon)) {
             if (!tx.debit(scroll, 1)) return;
             tx.changeAttributeEnchantLevel(weapon, current, result);
             tx.onFailure(() -> SC_SystemMessage.send(pc, "속성 주문서 저장에 실패했습니다."));

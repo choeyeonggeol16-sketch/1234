@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.rank.business.RankBusiness;
@@ -10,7 +10,7 @@ import l1j.server.server.model.world.instance.inn.InnHelper;
 final class SupplementalItemActions {
     private SupplementalItemActions() {}
 
-    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance item, int requestedTargetId) {
+    static void use(CUserSocket client, User pc, CItem item, int requestedTargetId) {
         // Only dispatch the inventory instance validated at the packet entry point.
         if (pc == null || client == null || client.getActiveChar() != pc
                 || item == null || item.getItem() == null
@@ -20,7 +20,7 @@ final class SupplementalItemActions {
         final int itemId = item.getItem().getItemId();
         final int targetId = SupplementalTargetId.select(itemId, requestedTargetId);
         if (!SupplementalElixirEligibility.allow(pc, itemId)) return;
-        final L1ItemInstance target = targetId == 0 ? null : pc.getInventory().GetByServerID(targetId);
+        final CItem target = targetId == 0 ? null : pc.getInventory().GetByServerID(targetId);
         if (!SupplementalEarringTargetRules.allow(pc, item, target, itemId)) return;
 
         switch (itemId) {

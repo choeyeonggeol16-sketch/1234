@@ -71,10 +71,10 @@ import l1j.server.server.model.Attendance.AttendanceLoadManager;
 import l1j.server.server.model.monsterbook.MonsterBookManager;
 import l1j.server.server.model.Dungeon;
 import l1j.server.server.model.CSetting;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.world.residence.L1HouseLocation;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.world.residence.CHouseLocation;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
@@ -90,7 +90,7 @@ import l1j.server.server.model.character.effect.action.loader.EffectModelLoader;
 import l1j.server.server.model.character.fishing.CFishingDB;
 import l1j.server.server.model.character.scheduler.CInventoryExpiry;
 import l1j.server.server.model.gametime.CGameTime;
-import l1j.server.server.model.item.L1TreasureBox;
+import l1j.server.server.model.item.CTreasureBox;
 import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
 import l1j.server.server.model.inventory.EquipmentEnchantOptions;
 import l1j.server.server.model.item.EquipmentBlessing;
@@ -100,12 +100,12 @@ import l1j.server.server.model.item.doll.DollRegistry;
 import l1j.server.server.model.item.doll.DollPotentialEffects;
 import l1j.server.server.model.item.effects.ItemEffectBootstrap;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
-import l1j.server.server.model.item.function.L1HealingPotion;
+import l1j.server.server.model.item.function.CHealingPotion;
 import l1j.server.server.model.character.combat.attack.CChaoticWeaponDamage;
 import l1j.server.server.model.item.proc.CItemTriggerSkill;
 import l1j.server.server.model.network.core.cs.packet.NpcQuestScriptActions;
 import l1j.server.server.model.item.teleport.designated.DesignatedTeleportLoader;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.safe.CPacketFilter;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.CNPCServer;
@@ -168,7 +168,7 @@ public class GameServer {
 
 		IdFactory.getInstance();
 		BuilderCmdHandler.LoadBuilderCmdHandler();
-		L1WorldMap.getInstance();
+		CWorldMap.getInstance();
 		CSpriteTimingTable.getInstance().load();
 
 		CFishingDB.ReloadExperience();
@@ -197,9 +197,9 @@ public class GameServer {
 
 		AuctionBoardTable.getInstance();
 
-//		L1HauntedHouse hauntedHouse = L1HauntedHouse.getInstance();
+//		CHauntedHouse hauntedHouse = CHauntedHouse.getInstance();
 //
-//		L1Racing race = L1Racing.getInstance();
+//		CRacing race = CRacing.getInstance();
 
 		CObjectDB.LoadNPC();
 		NpcChatTable.getInstance();
@@ -249,15 +249,15 @@ public class GameServer {
 		ClanBuffTable.getInstance();
 		ClanTable.getInstance().createTutorialClan();
 		
-		L1CastleLocation.setCastleTaxRate(); 
+		CCastleLocation.setCastleTaxRate();
 		CSetting.loadRestartPoints();
 		CDoorDB.getInstance().Reload();
 		NpcActionTable.load();
         NpcQuestScriptActions.initialize();
 		BuilderCmdConfig.load();
 		CSetting.loadGetBack();
-		L1TreasureBox.load();
-		L1HealingPotion.load();
+		CTreasureBox.load();
+		CHealingPotion.load();
 		DominanceDataLoader.Initialize();
 		RaceTable.getInstance();
 		ResolventTable.getInstance();
@@ -317,7 +317,7 @@ public class GameServer {
 		CollectionLoadManager.getInstance().load();
 		
 		HouseTable.getInstance();       // 캐시 로드
-		L1HouseLocation.rebuildCaches();
+		CHouseLocation.rebuildCaches();
 		
 	}
 
@@ -337,19 +337,19 @@ public class GameServer {
         // Two phases: request close for every remaining session, then await all
         // completed PC logouts. This does NOT invoke pc.logout concurrently
         // with an in-progress packet or a previously submitted logout job.
-        final L1PcInstance[] pcs = CWorld.getInstance().getAllPlayers()
-                .toArray(new L1PcInstance[0]);
+        final User[] pcs = CWorld.getInstance().getAllPlayers()
+                .toArray(new User[0]);
         final CUserSocket[] clients = new CUserSocket[pcs.length];
         long teardownDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
         for (int i = 0; i < pcs.length; i++) {
-            final L1PcInstance pc = pcs[i];
+            final User pc = pcs[i];
             if (pc == null || pc.isNoPlayerck2()) continue;
             final CUserSocket client = pc.getNetConnection();
             clients[i] = client;
             if (client != null) client.close();
         }
         for (int i = 0; i < pcs.length; i++) {
-            final L1PcInstance pc = pcs[i];
+            final User pc = pcs[i];
             if (pc == null || pc.isNoPlayerck2()) continue;
             final CUserSocket client = clients[i];
             // Physical input has stopped. An offline merchant may still be a
@@ -386,7 +386,7 @@ public class GameServer {
         }
     }
 
-    private static boolean awaitShutdownReceipt(L1PcInstance pc) {
+    private static boolean awaitShutdownReceipt(User pc) {
         final CacheD cache = CacheD.getInstance();
         final int id = pc.getId();
         boolean waited = false;
@@ -419,11 +419,11 @@ public class GameServer {
 	/**
 	 * 온라인중의 플레이어에 대해서 kick , 캐릭터 정보의 보존을 한다.
 	 */
-    public static void disconnectChar(L1PcInstance pc) {
+    public static void disconnectChar(User pc) {
         tryDisconnectChar(pc);
     }
 
-    public static boolean tryDisconnectChar(L1PcInstance pc) {
+    public static boolean tryDisconnectChar(User pc) {
         final int stamp = pc.getSessionStamp();
         final CUserSocket client = pc.getNetConnection();
         if (client != null) return client.tryKickAndLogout(pc, stamp);
@@ -461,7 +461,7 @@ public class GameServer {
     }
 
 	public static void disconnectChar(String name) {
-		L1PcInstance pc = CWorld.getInstance().getPlayer(name);
+		User pc = CWorld.getInstance().getPlayer(name);
 
 		if (pc != null) {
 			disconnectChar(pc);
@@ -511,8 +511,8 @@ public class GameServer {
 		}
 		_shutdownThread = new ServerShutdownThread(secondsCount);
 		_shutdownThread.start();
-		Collection<L1PcInstance> pcList = CWorld.getInstance().getAllPlayers();
-		for (L1PcInstance pc : pcList) {
+		Collection<User> pcList = CWorld.getInstance().getAllPlayers();
+		for (User pc : pcList) {
 			if (pc == null || pc.isNoPlayerck2())
 				continue;
 			pc.서버다운중 = true;
@@ -558,7 +558,7 @@ public class GameServer {
 	        CBossNpcMaker.stop();
 	        CClanBlessing.getInstance().stop();
 	        AppCenterService.stop();
-	        L1CompanionInstance.do_store_companions();
+	        CCompanion.do_store_companions();
 
             // The native transport is joined while CIO shard owners are still
             // alive. Never save or dispose a character while its RECV handler

@@ -1,17 +1,17 @@
 package l1j.server.server.model.character.skill.core;
 
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1SkillFunc;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CSkillFunc;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.L1TowerInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.Instance.CTower;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.CSkillEffectActivation;
 import l1j.server.server.model.character.skill.CSkillEffect_i_heal;
 import l1j.server.server.model.character.skill.helper.SkillGfxHelper;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 
 public enum TargetSkillProcessor {
 
@@ -23,29 +23,29 @@ public enum TargetSkillProcessor {
         RETURN_ALL
     }
 
-    public Outcome processOne(final L1SkillUse su, final L1Character target, final boolean calcOk) {
+    public Outcome processOne(final CSkillUse su, final CCreature target, final boolean calcOk) {
 
         if (su == null) return Outcome.CONTINUE;
         if (target == null) return Outcome.REMOVE_AND_CONTINUE;
 
         if (!calcOk) return Outcome.CONTINUE;
 
-        final L1Skills skill = su.exSkill();
+        final CSkillData skill = su.exSkill();
         if (skill == null) return Outcome.CONTINUE;
 
-        final L1Character user = su.hdUser();
+        final CCreature user = su.hdUser();
         if (user == null) return Outcome.CONTINUE;
 
-        final L1PcInstance player = su.hdPlayer();
+        final User player = su.hdPlayer();
         final int skillId = su.hdSkillId();
         final int skillType = skill.getType();
         final int targetId = target.getId();
         final int userId = user.getId();
         final int calcType = su.hdCalcType();
 
-        final boolean isAttack = skillType == L1Skills.TYPE_ATTACK;
-        final boolean isCurseOrProb = skillType == L1Skills.TYPE_CURSE || skillType == L1Skills.TYPE_PROBABILITY;
-        final boolean targetIsPc = target instanceof L1PcInstance;
+        final boolean isAttack = skillType == CSkillData.TYPE_ATTACK;
+        final boolean isCurseOrProb = skillType == CSkillData.TYPE_CURSE || skillType == CSkillData.TYPE_PROBABILITY;
+        final boolean targetIsPc = target instanceof User;
 
         // =====================================================
         // 실제 계산 가능 대상인가
@@ -83,12 +83,12 @@ public enum TargetSkillProcessor {
         // ATTACK Counter Magic
         // =====================================================
         if (isAttack && userId != targetId) {
-            final boolean stackingAttack = L1SkillFunc.isMagicStackEligible(su, target, skillId)
+            final boolean stackingAttack = CSkillFunc.isMagicStackEligible(su, target, skillId)
                     && SkillUseHelper.isMagicStackableAttack(skillId, skillType);
             if (CounterMagicService.INSTANCE.consumeIfPresent(su.exIsCounterMagicEnabled(), target,
                     stackingAttack ? user : null)) {
                 // Fireball needs its area target even when the shield prevents damage.
-                return skillId == L1SkillId.FIREBALL ? Outcome.CONTINUE : Outcome.REMOVE_AND_CONTINUE;
+                return skillId == CSkillId.FIREBALL ? Outcome.CONTINUE : Outcome.REMOVE_AND_CONTINUE;
             }
         }
 
@@ -133,7 +133,7 @@ public enum TargetSkillProcessor {
         // =====================================================
         // HEAL undead 처리
         // =====================================================
-        if (skillType == L1Skills.TYPE_HEAL && calcType == su.tfCalcTypePcNpc()) {
+        if (skillType == CSkillData.TYPE_HEAL && calcType == su.tfCalcTypePcNpc()) {
             if (undeadType == 1) {
                 dmg *= -1;
             } else if (undeadType == 3) {
@@ -144,7 +144,7 @@ public enum TargetSkillProcessor {
         // =====================================================
         // Tower / Door 음수 damage 방지
         // =====================================================
-        if ((target instanceof L1TowerInstance || target instanceof CDoor) && dmg < 0) {
+        if ((target instanceof CTower || target instanceof CDoor) && dmg < 0) {
             dmg = 0;
         }
 
@@ -158,7 +158,7 @@ public enum TargetSkillProcessor {
         final int finalDmg = hasDamageOverride ? hdDamage : dmg;
         final int finalDrain = hdDrain != Integer.MIN_VALUE ? hdDrain : 0;
         final boolean appliesCalculatedAttack = hasDamageOverride ? su.hdHasCalculatedDamage()
-                : isAttack && userId != targetId && (skillId != L1SkillId.HOWL || !(user instanceof L1PcInstance));
+                : isAttack && userId != targetId && (skillId != CSkillId.HOWL || !(user instanceof User));
         su.exSetCriticalDamage(appliesCalculatedAttack && su.exIsCriticalDamage());
 
         // =====================================================
@@ -176,7 +176,7 @@ public enum TargetSkillProcessor {
         // Magic commit
         // =====================================================
         if ((finalDmg != 0 || finalDrain != 0) && !SkillUseHelper.isCommitSkipSkill(skillId)) {
-            L1SkillFunc.applyDamageToTarget(su, target, finalDmg, finalDrain, showDamageMotion, appliesCalculatedAttack,
+            CSkillFunc.applyDamageToTarget(su, target, finalDmg, finalDrain, showDamageMotion, appliesCalculatedAttack,
                     CSkillEffect_i_heal.isHpDrainSkill(skillId));
         }
 
@@ -184,7 +184,7 @@ public enum TargetSkillProcessor {
         // PC 후처리
         // =====================================================
         if (targetIsPc) {
-            PcAfterEffect.INSTANCE.onAffected(su, (L1PcInstance) target);
+            PcAfterEffect.INSTANCE.onAffected(su, (User) target);
         }
 
         // =====================================================

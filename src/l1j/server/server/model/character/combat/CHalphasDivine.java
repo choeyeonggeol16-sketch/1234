@@ -3,8 +3,8 @@ package l1j.server.server.model.character.combat;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.item.proc.CItemTriggerSkill.Definition;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -70,12 +70,12 @@ public final class CHalphasDivine {
         defense = divine.pvpReduction(enchant);
     }
 
-    public void publishActivation(L1PcInstance owner, Definition trigger) {
+    public void publishActivation(User owner, Definition trigger) {
         final int reduction = pvpDefense();
         if (reduction == 0) return;
         final var divine = trigger.divine();
         try {
-            owner.setSkillEffect(L1SkillId.할파스의신의PVP, (int) divine.durationMillis());
+            owner.setSkillEffect(CSkillId.할파스의신의PVP, (int) divine.durationMillis());
             owner.refreshHalphasDivineIcon();
             SC_PacketBox.send(owner, SC_PacketBox.GREEN_MESSAGE,
                     "\\f3할파스의 신의: PVP 대미지 감소 +" + reduction
@@ -86,7 +86,7 @@ public final class CHalphasDivine {
         }
     }
 
-    private static void sendSound(L1PcInstance owner, int effectId) {
+    private static void sendSound(User owner, int effectId) {
         if (effectId <= 0) return;
         final var party = owner.getParty();
         if (party == null) {
@@ -97,7 +97,7 @@ public final class CHalphasDivine {
                 Integer.MIN_VALUE, Integer.MAX_VALUE);
         try {
             boolean sentToOwner = false;
-            for (L1PcInstance member : party.getMembers()) {
+            for (User member : party.getMembers()) {
                 CSharedBroadcast.sendRecipientBestEffort(shared, member);
                 sentToOwner |= member == owner;
             }

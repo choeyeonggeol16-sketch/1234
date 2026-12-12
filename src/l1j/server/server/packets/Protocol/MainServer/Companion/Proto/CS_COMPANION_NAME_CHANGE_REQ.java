@@ -3,8 +3,8 @@ package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 import java.util.HashMap;
 
 import l1j.server.server.BadNamesList;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.instance.CompanionNameHandler;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -63,10 +63,10 @@ public final class CS_COMPANION_NAME_CHANGE_REQ {
 
         // ── 처리 (구 readFrom(GameClient, byte[]) 로직 이식) ──
         try {
-            L1PcInstance pc = client.getActiveChar();
+            User pc = client.getActiveChar();
             if (pc == null) return;
 
-            L1CompanionInstance companion = pc.get_companion();
+            CCompanion companion = pc.get_companion();
             if (companion == null) return;
 
             if (companion.get_name_changed_count() > 0) {

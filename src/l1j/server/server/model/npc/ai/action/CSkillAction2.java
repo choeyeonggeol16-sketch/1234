@@ -2,8 +2,8 @@ package l1j.server.server.model.npc.ai.action;
 
 import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Location;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.LocalWorldMap;
@@ -16,15 +16,15 @@ import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.MobSkillTable;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillInfo;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.animation.EActionCodes;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
@@ -35,10 +35,10 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.CIceMan;
 import l1j.server.server.model.npc.CTripleArrowArcher;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1MobSkill;
-import l1j.server.server.templates.L1MobSkill.SkillEntry;
-import l1j.server.server.templates.L1Npc;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CMobSkill;
+import l1j.server.server.templates.CMobSkill.SkillEntry;
+import l1j.server.server.templates.CNPCClassConst;
+import l1j.server.server.templates.CSkillData;
 
 public final class CSkillAction2 {
 
@@ -49,11 +49,11 @@ public final class CSkillAction2 {
     // PUBLIC STATE ACCESS
     // =========================================================
 
-    public static long getSleepTime(final L1NpcInstance npc) {
+    public static long getSleepTime(final CNPC npc) {
         return npc != null ? npc._mobSkillSleepTime : 0L;
     }
 
-    public static L1MobSkill getMobSkillTemplate(final L1NpcInstance npc) {
+    public static CMobSkill getMobSkillTemplate(final CNPC npc) {
         if (npc == null || npc.getNpcTemplate() == null) {
             return null;
         }
@@ -65,7 +65,7 @@ public final class CSkillAction2 {
      * AI 종료 시 사용횟수만 0으로 되돌린다.
      * 배열은 이미 생성된 경우 재사용한다.
      */
-    public static void resetAllSkillUseCount(final L1NpcInstance npc) {
+    public static void resetAllSkillUseCount(final CNPC npc) {
         if (npc == null) {
             return;
         }
@@ -82,7 +82,7 @@ public final class CSkillAction2 {
     /**
      * template 변경(transform 포함) 시 이전 template runtime을 폐기한다.
      */
-    public static void resetRuntime(final L1NpcInstance npc) {
+    public static void resetRuntime(final CNPC npc) {
         if (npc == null) {
             return;
         }
@@ -95,7 +95,7 @@ public final class CSkillAction2 {
     /**
      * NPC dispose 시 개체별 스킬 runtime 참조만 제거.
      */
-    public static void dispose(final L1NpcInstance npc) {
+    public static void dispose(final CNPC npc) {
         resetRuntime(npc);
     }
 
@@ -104,21 +104,21 @@ public final class CSkillAction2 {
     // =========================================================
 
     public static boolean skillUse(
-            final L1NpcInstance attacker,
-            final L1Character tg) {
+            final CNPC attacker,
+            final CCreature tg) {
         return skillUseImpl(attacker, tg, 0);
     }
 
     public static boolean skillUseSelected(
-            final L1NpcInstance attacker,
-            final L1Character tg,
+            final CNPC attacker,
+            final CCreature tg,
             final int skillId) {
         return skillId > 0 && skillUseImpl(attacker, tg, skillId);
     }
 
     private static boolean skillUseImpl(
-            final L1NpcInstance attacker,
-            final L1Character tg,
+            final CNPC attacker,
+            final CCreature tg,
             final int selectedSkillId) {
 
         if (attacker == null || tg == null) {
@@ -127,7 +127,7 @@ public final class CSkillAction2 {
         if (attacker instanceof CIceMan iceMan) iceMan.clearIceLanceFollowUp();
 
         final int npcId = attacker.getNpcTemplate().get_npcId();
-        final L1MobSkill template = MobSkillTable.getInstance().getTemplate(npcId);
+        final CMobSkill template = MobSkillTable.getInstance().getTemplate(npcId);
 
         if (template == null) {
             return false;
@@ -142,7 +142,7 @@ public final class CSkillAction2 {
         for (int i = 0; i < entries.length; i++) {
             final SkillEntry e = entries[i];
 
-            if (e == null || e.type == L1MobSkill.TYPE_NONE) {
+            if (e == null || e.type == CMobSkill.TYPE_NONE) {
                 continue;
             }
             if (selectedSkillId > 0 && e.skillId != selectedSkillId) {
@@ -150,14 +150,14 @@ public final class CSkillAction2 {
             }
 
             int magicLeverage = 0;
-            if (e.type == L1MobSkill.TYPE_MAGIC_ATTACK) {
+            if (e.type == CMobSkill.TYPE_MAGIC_ATTACK) {
                 if (e.skillId <= 0) continue;
                 if (definitions == null) definitions = CSkillDB.getInstance();
                 magicLeverage = definitions.npcMagicLeverage(npcId, i, e.skillId);
                 if (magicLeverage < 0) continue;
             }
 
-            final L1Character baseTarget =
+            final CCreature baseTarget =
                     (e.changeTarget > 0)
                     ? changeTarget(attacker, e, tg)
                     : tg;
@@ -166,7 +166,7 @@ public final class CSkillAction2 {
                 continue;
             }
 
-            final CTripleArrowArcher tripleArcher = e.type == L1MobSkill.TYPE_PHYSICAL_ATTACK
+            final CTripleArrowArcher tripleArcher = e.type == CMobSkill.TYPE_PHYSICAL_ATTACK
                     && attacker instanceof CTripleArrowArcher archer && archer.isTripleArrowSlot(i)
                     ? archer : null;
             final int chance;
@@ -177,7 +177,7 @@ public final class CSkillAction2 {
                 chance = definitions.npcTripleArrowChance(npcId);
                 if (chance == 0) continue;
             }
-            final L1Character realTarget =
+            final CCreature realTarget =
                     resolveTargetByTriggers(
                             attacker,
                             i,
@@ -192,21 +192,21 @@ public final class CSkillAction2 {
             final boolean ok;
 
             switch (e.type) {
-            case L1MobSkill.TYPE_PHYSICAL_ATTACK:
+            case CMobSkill.TYPE_PHYSICAL_ATTACK:
                 ok = tripleArcher == null
                         ? physicalAttack(attacker, e, realTarget)
                         : tripleArcher.beginTripleArrow(realTarget, e.range, e.leverage);
                 break;
 
-            case L1MobSkill.TYPE_MAGIC_ATTACK: {
+            case CMobSkill.TYPE_MAGIC_ATTACK: {
                 final CIceMan iceMan = attacker instanceof CIceMan caster && CIceMan.canTriggerIceLanceFollowUp(e.skillId)
                         ? caster : null;
                 final long aimTile = iceMan == null ? CWorldObject.NO_PUBLISHED_TILE
                         : realTarget.publishedTileOn(iceMan.getMap());
                 ok = magicAttack(attacker, e.skillId, realTarget, npcId, magicLeverage, definitions);
-                if (ok && iceMan != null && realTarget instanceof L1PcInstance primary) {
-                    final L1Skills iceLance = definitions.getNpcTemplate(L1SkillId.ICE_LANCE);
-                    final int followUpLeverage = e.skillId == L1SkillId.ICE_LANCE
+                if (ok && iceMan != null && realTarget instanceof User primary) {
+                    final CSkillData iceLance = definitions.getNpcTemplate(CSkillId.ICE_LANCE);
+                    final int followUpLeverage = e.skillId == CSkillId.ICE_LANCE
                             ? magicLeverage : iceLanceLeverage(definitions, npcId, entries);
                     if (iceLance != null && followUpLeverage >= 0) {
                         iceMan.beginIceLanceFollowUp(primary, aimTile, iceLance.getRanged(),
@@ -216,11 +216,11 @@ public final class CSkillAction2 {
                 break;
             }
 
-            case L1MobSkill.TYPE_SUMMON:
+            case CMobSkill.TYPE_SUMMON:
                 ok = summon(attacker, e);
                 break;
 
-            case L1MobSkill.TYPE_POLY:
+            case CMobSkill.TYPE_POLY:
                 ok = poly(attacker, e);
                 break;
 
@@ -247,7 +247,7 @@ public final class CSkillAction2 {
     // =========================================================
 
     private static boolean summon(
-            final L1NpcInstance attacker,
+            final CNPC attacker,
             final SkillEntry e) {
 
         final int summonId = e.summon;
@@ -288,7 +288,7 @@ public final class CSkillAction2 {
     // =========================================================
 
     private static boolean poly(
-            final L1NpcInstance attacker,
+            final CNPC attacker,
             final SkillEntry e) {
 
         final int polyId = e.polyId;
@@ -298,7 +298,7 @@ public final class CSkillAction2 {
 
         boolean usePoly = false;
 
-        for (L1PcInstance pc :
+        for (User pc :
                 CWorld.getInstance().getVisiblePlayer(attacker)) {
 
             if (pc == null || pc.isDead()) {
@@ -329,7 +329,7 @@ public final class CSkillAction2 {
         }
 
         if (usePoly) {
-            for (L1PcInstance pc :
+            for (User pc :
                     CWorld.getInstance().getVisiblePlayer(attacker)) {
 
                 if (pc == null) {
@@ -362,8 +362,8 @@ public final class CSkillAction2 {
     private static int iceLanceLeverage(CSkillDB definitions, int npcId, SkillEntry[] entries) {
         for (int slot = 0; slot < entries.length; slot++) {
             final SkillEntry entry = entries[slot];
-            if (entry != null && entry.type == L1MobSkill.TYPE_MAGIC_ATTACK && entry.skillId == L1SkillId.ICE_LANCE) {
-                final int leverage = definitions.npcMagicLeverage(npcId, slot, L1SkillId.ICE_LANCE);
+            if (entry != null && entry.type == CMobSkill.TYPE_MAGIC_ATTACK && entry.skillId == CSkillId.ICE_LANCE) {
+                final int leverage = definitions.npcMagicLeverage(npcId, slot, CSkillId.ICE_LANCE);
                 if (leverage >= 0) return leverage;
             }
         }
@@ -371,9 +371,9 @@ public final class CSkillAction2 {
     }
 
     /** Additional Ice Lance handled on the same owner as the primary NPC cast. */
-    public static void castIceLanceFollowUp(CIceMan caster, L1PcInstance target, int leverage) {
+    public static void castIceLanceFollowUp(CIceMan caster, User target, int leverage) {
         final int generation = caster.npcActionGeneration();
-        if (!magicAttack(caster, L1SkillId.ICE_LANCE, target, caster.getNpcId(), leverage, CSkillDB.getInstance())
+        if (!magicAttack(caster, CSkillId.ICE_LANCE, target, caster.getNpcId(), leverage, CSkillDB.getInstance())
                 || generation != caster.npcActionGeneration() || !caster.aiEngineIsRunning()
                 || !caster.npcActionOwnsCadence()) return;
 
@@ -387,9 +387,9 @@ public final class CSkillAction2 {
     }
 
     private static boolean magicAttack(
-            final L1NpcInstance attacker,
+            final CNPC attacker,
             final int skillid,
-            final L1Character target,
+            final CCreature target,
             final int npcId,
             final int leverage,
             final CSkillDB definitions) {
@@ -402,29 +402,29 @@ public final class CSkillAction2 {
         // while either Death Heal ID is active, regardless of the caster.
         // Returning false lets the existing skill loop try its next entry
         // and the combat action fall back to movement or a normal attack.
-        if ((skillid == L1SkillId.DEATH_HEAL || skillid == L1SkillId.DEATH_HEAL_Mob)
-                && (target.hasSkillEffect(L1SkillId.DEATH_HEAL)
-                        || target.hasSkillEffect(L1SkillId.DEATH_HEAL_Mob))) {
+        if ((skillid == CSkillId.DEATH_HEAL || skillid == CSkillId.DEATH_HEAL_Mob)
+                && (target.hasSkillEffect(CSkillId.DEATH_HEAL)
+                        || target.hasSkillEffect(CSkillId.DEATH_HEAL_Mob))) {
             return false;
         }
 
-        if (skillid == L1SkillId.ICE_LANCE && target.hasSkillEffect(L1SkillId.ICE_LANCE)) {
+        if (skillid == CSkillId.ICE_LANCE && target.hasSkillEffect(CSkillId.ICE_LANCE)) {
             return false;
         }
 
-        if (skillid == L1SkillId.NPC_MURYAN_HOLD
-                && (!(target instanceof L1PcInstance) || target.hasSkillEffect(L1SkillId.NPC_MURYAN_HOLD))) {
+        if (skillid == CSkillId.NPC_MURYAN_HOLD
+                && (!(target instanceof User) || target.hasSkillEffect(CSkillId.NPC_MURYAN_HOLD))) {
             return false;
         }
 
-        if (skillid == L1SkillId.NPC_DISEASE
-                && (!(target instanceof L1PcInstance pc) || pc.isDead()
+        if (skillid == CSkillId.NPC_DISEASE
+                && (!(target instanceof User pc) || pc.isDead()
                         || pc.getCurrentHp() <= 0 || pc.isLogoutStarted()
                         || CSkillInfo.hasDiseaseEffect(pc))) {
             return false;
         }
 
-        if (skillid == L1SkillId.NPC_STRIKER_GALE
+        if (skillid == CSkillId.NPC_STRIKER_GALE
                 && !canCastNpcStrikerGale(attacker, target, npcId)) {
             return false;
         }
@@ -435,11 +435,11 @@ public final class CSkillAction2 {
                 || (skillid >= 7001 && skillid <= 7050));
 
         if (predicateSkill) {
-            if (attacker.hasSkillEffect(L1SkillId.PREDICATEDELAY)) {
+            if (attacker.hasSkillEffect(CSkillId.PREDICATEDELAY)) {
                 return false;
             }
             attacker.setSkillEffect(
-                    L1SkillId.PREDICATEDELAY,
+                    CSkillId.PREDICATEDELAY,
                     10 * 1000);
         }
 
@@ -454,7 +454,7 @@ public final class CSkillAction2 {
             }
 
             final boolean cast =
-                    L1SkillUse.castNpc(
+                    CSkillUse.castNpc(
                             attacker,
                             skillid,
                             target.getId(),
@@ -462,7 +462,7 @@ public final class CSkillAction2 {
                             target.getY(),
                             null,
                             0,
-                            L1SkillUse.TYPE_NORMAL,
+                            CSkillUse.TYPE_NORMAL,
                             leverage,
                             definitions);
 
@@ -470,11 +470,11 @@ public final class CSkillAction2 {
                 return false;
             }
 
-            final L1Skills skill = definitions.getNpcTemplate(skillid);
+            final CSkillData skill = definitions.getNpcTemplate(skillid);
 
             if (skill != null
                     && "attack".equals(skill.getTarget())
-                    && skillid != L1SkillId.NPC_MURYAN_HOLD
+                    && skillid != CSkillId.NPC_MURYAN_HOLD
                     && skillid != 18) {
 
                 attacker._mobSkillSleepTime =
@@ -494,10 +494,10 @@ public final class CSkillAction2 {
         }
     }
 
-    private static boolean canCastNpcStrikerGale(L1NpcInstance attacker, L1Character target, int npcId) {
-        if (!(target instanceof L1PcInstance pc) || pc.isDead() || pc.getCurrentHp() <= 0
-                || pc.isLogoutStarted() || pc.hasSkillEffect(L1SkillId.STRIKER_GALE)
-                || pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER) || pc.hasSkillEffect(L1SkillId.ICE_LANCE)) return false;
+    private static boolean canCastNpcStrikerGale(CNPC attacker, CCreature target, int npcId) {
+        if (!(target instanceof User pc) || pc.isDead() || pc.getCurrentHp() <= 0
+                || pc.isLogoutStarted() || pc.hasSkillEffect(CSkillId.STRIKER_GALE)
+                || pc.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER) || pc.hasSkillEffect(CSkillId.ICE_LANCE)) return false;
         final int map = attacker.getMap().getBaseMapId();
         return (npcId == 45291 && (map == 4 || map == 15440)) || (npcId == 8500016 && map == 107);
     }
@@ -506,10 +506,10 @@ public final class CSkillAction2 {
      * 보스몬스터 멘트...디비작업해야하는데 귀차니즘
      */
     private static boolean handleMonsterSkillChatAndSpecial(
-            final L1NpcInstance attacker,
+            final CNPC attacker,
             final int npcId,
             final int skillid,
-            final L1Character target) {
+            final CCreature target) {
 
         switch (npcId) {
         case 45545:
@@ -531,8 +531,8 @@ public final class CSkillAction2 {
             } else if (skillid == 7001) {
                 SC_NpcChatPacket.broadcastNpc(attacker, attacker, "$10152", 0);
 
-                if (target instanceof L1PcInstance) {
-                    SC_PacketBox.send(((L1PcInstance) target), 
+                if (target instanceof User) {
+                    SC_PacketBox.send(((User) target),
                                     SC_PacketBox.HADIN_DISPLAY,
                                     6);
                 }
@@ -540,8 +540,8 @@ public final class CSkillAction2 {
             } else if (skillid == 7013) {
                 SC_NpcChatPacket.broadcastNpc(attacker, attacker, "$10152", 0);
 
-                if (target instanceof L1PcInstance) {
-                    SC_PacketBox.send(((L1PcInstance) target), 
+                if (target instanceof User) {
+                    SC_PacketBox.send(((User) target),
                                     SC_PacketBox.HADIN_DISPLAY,
                                     8);
                 }
@@ -805,9 +805,9 @@ public final class CSkillAction2 {
     // =========================================================
 
     private static boolean physicalAttack(
-            final L1NpcInstance attacker,
+            final CNPC attacker,
             final SkillEntry e,
-            final L1Character mainTarget) {
+            final CCreature mainTarget) {
 
         final int dist =
                 attacker.getTileLineDistance(mainTarget);
@@ -837,19 +837,19 @@ public final class CSkillAction2 {
         return true;
     }
 
-    private static boolean attackPhysicalArea(L1NpcInstance attacker, SkillEntry skill, L1Character mainTarget) {
+    private static boolean attackPhysicalArea(CNPC attacker, SkillEntry skill, CCreature mainTarget) {
         final CWorld world = CWorld.getInstance();
         final List<CWorldObject> targets =
                 world.borrowVisibleBoxObjects(attacker, attacker.getHeading(), skill.areaWidth, skill.areaHeight);
         if (targets == null) return false;
 
         try {
-            L1Character animationTarget = null;
+            CCreature animationTarget = null;
             int targetCount = 0;
             // The box already deduplicates concurrent cell moves. Compact this
             // cast's candidates before hits can trigger another world query.
             for (int i = 0, size = targets.size(); i < size; i++) {
-                if (targets.get(i) instanceof L1Character target && !target.isDead()
+                if (targets.get(i) instanceof CCreature target && !target.isDead()
                         && attacker.glanceCheck(target.getX(), target.getY())
                         && filterPhysicalAoETarget(attacker, mainTarget, target)) {
                     targets.set(targetCount++, target);
@@ -857,7 +857,7 @@ public final class CSkillAction2 {
                 }
             }
             for (int i = 0; i < targetCount; i++) {
-                final L1Character target = (L1Character) targets.get(i);
+                final CCreature target = (CCreature) targets.get(i);
                 CAttackAction.attackNpcPhysicalAoE(attacker, target, skill.leverage,
                         skill.actid, skill.gfxid, target == animationTarget);
             }
@@ -868,26 +868,26 @@ public final class CSkillAction2 {
     }
 
     private static boolean filterPhysicalAoETarget(
-            final L1NpcInstance attacker,
-            final L1Character mainTarget,
-            final L1Character cha) {
+            final CNPC attacker,
+            final CCreature mainTarget,
+            final CCreature cha) {
 
         final boolean playerSide =
-                (mainTarget instanceof L1PcInstance)
-                || (mainTarget instanceof L1SummonInstance)
-                || (mainTarget instanceof L1CompanionInstance);
+                (mainTarget instanceof User)
+                || (mainTarget instanceof CSummon)
+                || (mainTarget instanceof CCompanion);
 
         if (playerSide) {
-            if (cha instanceof L1PcInstance) {
-                final L1PcInstance pc =
-                        (L1PcInstance) cha;
+            if (cha instanceof User) {
+                final User pc =
+                        (User) cha;
 
                 if (pc.isGhost() || pc.isGmInvis()) {
                     return false;
                 }
 
-                if ((attacker instanceof L1SummonInstance)
-                        || (mainTarget instanceof L1CompanionInstance)) {
+                if ((attacker instanceof CSummon)
+                        || (mainTarget instanceof CCompanion)) {
 
                     if (attacker.getMaster() != null) {
                         if (cha.getId()
@@ -904,23 +904,23 @@ public final class CSkillAction2 {
                 return true;
             }
 
-            return (cha instanceof L1SummonInstance)
-                    || (cha instanceof L1CompanionInstance);
+            return (cha instanceof CSummon)
+                    || (cha instanceof CCompanion);
         }
 
-        return cha instanceof L1MonsterInstance;
+        return cha instanceof CMonster;
     }
 
     // =========================================================
     // TRIGGERS
     // =========================================================
 
-    private static L1Character resolveTargetByTriggers(
-            final L1NpcInstance attacker,
+    private static CCreature resolveTargetByTriggers(
+            final CNPC attacker,
             final int skillIdx,
             final SkillEntry e,
             final int chance,
-            L1Character target) {
+            CCreature target) {
 
         if (chance > 0 && GameRandom.nextInt(100) >= chance) {
             return null;
@@ -938,7 +938,7 @@ public final class CSkillAction2 {
         }
 
         if (e.triCompanionHp > 0) {
-            final L1NpcInstance companionNpc =
+            final CNPC companionNpc =
                     searchMinCompanionHp(attacker);
 
             if (companionNpc == null) {
@@ -991,16 +991,16 @@ public final class CSkillAction2 {
         return target;
     }
 
-    private static L1NpcInstance searchMinCompanionHp(
-            final L1NpcInstance attacker) {
+    private static CNPC searchMinCompanionHp(
+            final CNPC attacker) {
         final int family = attacker.getNpcTemplate().get_family();
         final LocalWorldMap grid = CWorld.getInstance().getClusterGrid();
         final List<CWorldObject> objects = grid.borrowNearby(attacker, -1);
-        L1NpcInstance minHpNpc = null;
+        CNPC minHpNpc = null;
         int bestRatio = 101;
         try {
             for (int i = 0, size = objects.size(); i < size; i++) {
-                if (!(objects.get(i) instanceof L1NpcInstance npc)
+                if (!(objects.get(i) instanceof CNPC npc)
                         || npc.getNpcTemplate().get_family() != family) {
                     continue;
                 }
@@ -1024,7 +1024,7 @@ public final class CSkillAction2 {
     // =========================================================
 
     private static int getSkillUseCount(
-            final L1NpcInstance npc,
+            final CNPC npc,
             final int idx) {
 
         final int[] a = npc._mobSkillUseCount;
@@ -1037,7 +1037,7 @@ public final class CSkillAction2 {
     }
 
     private static void skillUseCountUp(
-            final L1NpcInstance npc,
+            final CNPC npc,
             final int idx,
             final int skillCount) {
 
@@ -1058,7 +1058,7 @@ public final class CSkillAction2 {
     // =========================================================
 
     private static void mobspawn(
-            final L1NpcInstance attacker,
+            final CNPC attacker,
             final int summonId,
             final int count) {
 
@@ -1068,11 +1068,11 @@ public final class CSkillAction2 {
     }
 
     private static void mobspawnOne(
-            final L1NpcInstance attacker,
+            final CNPC attacker,
             final int summonId) {
 
         try {
-            final L1Npc spawnmonster =
+            final CNPCClassConst spawnmonster =
                     CObjectDB.LoadNPC()
                             .getTemplate(summonId);
 
@@ -1080,7 +1080,7 @@ public final class CSkillAction2 {
                 return;
             }
 
-            final L1NpcInstance mob =
+            final CNPC mob =
                     CObjectDB.LoadNPC()
                             .newNpcInstance(spawnmonster);
 
@@ -1088,7 +1088,7 @@ public final class CSkillAction2 {
                     IdFactory.getInstance()
                             .nextId());
 
-            final L1Location loc =
+            final CLocation loc =
                     attacker.randomLocation(8, false);
 
             mob.setX(loc.getX());
@@ -1106,9 +1106,9 @@ public final class CSkillAction2 {
 
             CWorld.getInstance().storeAndEnterWorld(mob);
 
-            if (mob instanceof L1MonsterInstance) {
-                final L1MonsterInstance newnpc =
-                        (L1MonsterInstance) mob;
+            if (mob instanceof CMonster) {
+                final CMonster newnpc =
+                        (CMonster) mob;
 
                 newnpc.set_storeDroped(true);
 
@@ -1138,14 +1138,14 @@ public final class CSkillAction2 {
                 newnpc.refreshLight();
 
                 newnpc.startChat(
-                        L1NpcInstance.CHAT_TIMING_APPEARANCE);
+                        CNPC.CHAT_TIMING_APPEARANCE);
 
             } else {
                 mob.onNpcAI();
                 mob.refreshLight();
 
                 mob.startChat(
-                        L1NpcInstance.CHAT_TIMING_APPEARANCE);
+                        CNPC.CHAT_TIMING_APPEARANCE);
             }
 
         } catch (Throwable t) {
@@ -1156,27 +1156,27 @@ public final class CSkillAction2 {
     // CHANGE TARGET
     // =========================================================
 
-    private static L1Character changeTarget(
-            final L1NpcInstance attacker,
+    private static CCreature changeTarget(
+            final CNPC attacker,
             final SkillEntry e,
-            final L1Character originalTarget) {
+            final CCreature originalTarget) {
 
         switch (e.changeTarget) {
-        case L1MobSkill.CHANGE_TARGET_ME:
+        case CMobSkill.CHANGE_TARGET_ME:
             return attacker;
 
-        case L1MobSkill.CHANGE_TARGET_RANDOM: {
+        case CMobSkill.CHANGE_TARGET_RANDOM: {
             final CWorld world = CWorld.getInstance();
             final List<CWorldObject> objects = world.borrowVisibleObjects(attacker);
-            L1Character picked = null;
+            CCreature picked = null;
             int seen = 0;
             try {
                 for (int i = 0, size = objects.size(); i < size; i++) {
                     final CWorldObject obj = objects.get(i);
-                    if (!(obj instanceof L1Character cha)
-                            || !(cha instanceof L1PcInstance
-                                    || cha instanceof L1SummonInstance
-                                    || cha instanceof L1CompanionInstance)
+                    if (!(obj instanceof CCreature cha)
+                            || !(cha instanceof User
+                                    || cha instanceof CSummon
+                                    || cha instanceof CCompanion)
                             || cha.isDead()) {
                         continue;
                     }
@@ -1191,7 +1191,7 @@ public final class CSkillAction2 {
 
                     if (!attacker.glanceCheck(cha.getX(), cha.getY())
                             || !attacker.GetHateInfoListOrEmpty().ContainsCreature(cha)
-                            || (cha instanceof L1PcInstance pc && pc.isGhost())) {
+                            || (cha instanceof User pc && pc.isGhost())) {
                         continue;
                     }
 
@@ -1205,7 +1205,7 @@ public final class CSkillAction2 {
             }
         }
 
-        case L1MobSkill.CHANGE_TARGET_COMPANION:
+        case CMobSkill.CHANGE_TARGET_COMPANION:
             /*
              * 기존 CSkillAction2도 이 타입 자체에서 직접 companion을 고르지 않고
              * triCompanionHp trigger에서 실제 companion target을 결정했다.
@@ -1213,7 +1213,7 @@ public final class CSkillAction2 {
              */
             return originalTarget;
 
-        case L1MobSkill.CHANGE_TARGET_NO:
+        case CMobSkill.CHANGE_TARGET_NO:
         default:
             return originalTarget;
         }

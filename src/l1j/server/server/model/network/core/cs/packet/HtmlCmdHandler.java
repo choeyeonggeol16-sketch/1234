@@ -3,8 +3,8 @@ package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.NpcActionTable;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -12,11 +12,11 @@ import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.utill.CConnectionState;
-import l1j.server.server.model.npc.action.L1NpcAction;
+import l1j.server.server.model.npc.action.CNpcAction;
 import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeInformation;
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeInformationLoader;
 import l1j.server.server.model.world.instance.inn.loader.InnHelperLoader;
-import l1j.server.server.shared.L1Type;
+import l1j.server.server.shared.CObjectType;
 
 final class HtmlCmdHandler {
 
@@ -41,7 +41,7 @@ final class HtmlCmdHandler {
         }
 
         try {
-            L1PcInstance pc = client.getActiveChar();
+            User pc = client.getActiveChar();
             if (pc == null) return;
 
             if (s == null) return;
@@ -56,9 +56,9 @@ final class HtmlCmdHandler {
         //	System.out.println("Action : " + s);
             CWorldObject obj = CWorld.getInstance().findObject(objid);
             if (!dispatchTarget(pc, obj, objid, s)) return;
-            if (obj instanceof L1NpcInstance npc) trackDialogue(client, npc, false);
+            if (obj instanceof CNPC npc) trackDialogue(client, npc, false);
             if (dispatchRegisteredAction(pc, obj, s, actionData)) return;
-            if (!(obj instanceof L1NpcInstance npc)) return;
+            if (!(obj instanceof CNPC npc)) return;
 
             NpcCastleActions.sendTaxScreens(pc, obj, s);
 
@@ -71,11 +71,11 @@ final class HtmlCmdHandler {
         }
     }
 
-    static void finish(L1PcInstance pc, CWorldObject obj, int objid, String htmlid,
+    static void finish(User pc, CWorldObject obj, int objid, String htmlid,
             int[] materials, int[] counts, int[] createitem, int[] createcount,
             String success_htmlid, String failure_htmlid, String[] htmldata) {
         if (htmlid != null && htmlid.equalsIgnoreCase("colos2")) {
-            htmldata = NpcGameEventActions.makeUbInfoStrings(((L1NpcInstance) obj).getNpcTemplate().get_npcId());
+            htmldata = NpcGameEventActions.makeUbInfoStrings(((CNPC) obj).getNpcTemplate().get_npcId());
         }
         if (createitem != null) {
             NpcCraftCommands.execute(pc, obj, objid, materials, counts,
@@ -88,7 +88,7 @@ final class HtmlCmdHandler {
         }
     }
 
-    static boolean canInteractWithNpc(CUserSocket client, L1PcInstance pc) {
+    static boolean canInteractWithNpc(CUserSocket client, User pc) {
         return client != null && client.getConnectionState() == CConnectionState.IN_GAME
                 && pc != null && !pc.isGhost() && !pc.isPrivateShop()
                 && !pc.is무인상점() && !pc.isAutoClanjoin();
@@ -96,26 +96,26 @@ final class HtmlCmdHandler {
 
     /** Shared live target admission for ordinary HTML and XML amount commands.
      * Shared by talk, HTML, and amount admission; full talk-channel lifecycle is separate. */
-    static boolean isNpcTargetInRange(L1PcInstance pc, L1NpcInstance npc) {
+    static boolean isNpcTargetInRange(User pc, CNPC npc) {
         return pc.getMapId() == npc.getMapId()
                 && Math.abs((long) pc.getX() - npc.getX()) <= 6
                 && Math.abs((long) pc.getY() - npc.getY()) <= 6;
     }
 
-    static void trackDialogue(CUserSocket client, L1NpcInstance npc, boolean newTalk) {
+    static void trackDialogue(CUserSocket client, CNPC npc, boolean newTalk) {
         client.trackNpcDialogue(CWorld.getInstance().smartIdOf(npc), newTalk);
     }
 
-    static boolean canReplyToDialogue(L1PcInstance pc, long target, int version) {
+    static boolean canReplyToDialogue(User pc, long target, int version) {
         final CUserSocket client = pc.getNetConnection();
         return client != null && client.canReplyToNpcDialogue(pc, target, version);
     }
 
     /** Existing target policy and pre-dispatch side effects; false stops the packet. */
-    private static boolean dispatchTarget(L1PcInstance pc, CWorldObject obj, int objid, String s) {
+    private static boolean dispatchTarget(User pc, CWorldObject obj, int objid, String s) {
         if (obj != null) {
-            if (obj instanceof L1NpcInstance) {
-                L1NpcInstance npc = (L1NpcInstance) obj;
+            if (obj instanceof CNPC) {
+                CNPC npc = (CNPC) obj;
                 int nd = Config.네쥬던전초기화;
 
                 // 보안 체크: 맵 일치 및 거리 확인
@@ -145,7 +145,7 @@ final class HtmlCmdHandler {
                     SC_SystemMessage.send(pc, "\\f:[obj번호]  \\aA" + objid);
 
                 }
-            } else if (obj instanceof L1PcInstance target) {
+            } else if (obj instanceof User target) {
                 NpcPlayerMenuHandler.handle(pc, target, s);
                 return false;
             }
@@ -157,13 +157,13 @@ final class HtmlCmdHandler {
     }
 
     /** Existing inn and XML handlers have the same precedence; true consumes the packet. */
-    private static boolean dispatchRegisteredAction(L1PcInstance pc, CWorldObject obj, String s, byte[] actionData) {
-        if(obj.instanceOf(L1Type.L1TYPE_NPC)){
-            if(InnHelperLoader.getInstance().onAction((L1NpcInstance)obj, pc, s))
+    private static boolean dispatchRegisteredAction(User pc, CWorldObject obj, String s, byte[] actionData) {
+        if(obj.instanceOf(CObjectType.NPC)){
+            if(InnHelperLoader.getInstance().onAction((CNPC)obj, pc, s))
                 return true;
         }
 
-        L1NpcAction action = NpcActionTable.getInstance().get(s, pc, obj);
+        CNpcAction action = NpcActionTable.getInstance().get(s, pc, obj);
         if (action != null) {
             action.dispatch(s, pc, obj, actionData != null ? actionData : EMPTY_BYTES, 0);
             return true;

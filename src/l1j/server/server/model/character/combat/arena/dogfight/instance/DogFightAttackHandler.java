@@ -2,24 +2,24 @@ package l1j.server.server.model.character.combat.arena.dogfight.instance;
 
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.combat.arena.dogfight.skills.DogFightSkill;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.action.CAttackAction.AttackTargetDataType;
 import l1j.server.server.shared.GameRandom;
 
 public final class DogFightAttackHandler {
 
-	public static int do_calculate_hit(AttackTargetDataType attack_object, L1Character attacker, L1Character target) {
+	public static int do_calculate_hit(AttackTargetDataType attack_object, CCreature attacker, CCreature target) {
 		if(attacker instanceof DogFightInstance && target instanceof DogFightInstance){
 			return ((DogFightInstance) attacker).get_next_hit();
 		}
 		return 0;
 	}
 
-	public static void on_hit_notify(AttackTargetDataType attack_object, L1Character attacker, L1Character target, boolean is_hit) {
+	public static void on_hit_notify(AttackTargetDataType attack_object, CCreature attacker, CCreature target, boolean is_hit) {
 		
 	}
 
-	public static int do_calculate_damage(AttackTargetDataType attack_object, L1Character attacker, L1Character target) {
+	public static int do_calculate_damage(AttackTargetDataType attack_object, CCreature attacker, CCreature target) {
 		if(attacker instanceof DogFightInstance && target instanceof DogFightInstance){
 			int added_percent = 100 - (int)attacker.getCurrentHpPercent();
 			

@@ -3,10 +3,10 @@ package l1j.server.server.model.shop.dynamic;
 import l1j.server.server.datatables.CObjectDB;
 import java.sql.ResultSet;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.shop.NpcShopManager;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.templates.L1ShopItem;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.templates.CShopItem;
 
 /** 샵 아이템에 대한 정보를 가진다. **/
 public class DynamicShopItem {
@@ -36,7 +36,7 @@ public class DynamicShopItem {
 	public boolean 	isPurchase;	// 판매(false), 매입(true)
 	
 	public static DynamicShopItem create(NpcShopManager.ShopEntry e, int objId){
-        L1Item item = CObjectDB.LoadItem().getTemplate(e.itemId);
+        CItemConstInfo item = CObjectDB.LoadItem().getTemplate(e.itemId);
 	    if(item == null){
 	        // ★ 가격표에 등록된 아이템이 실제 템플릿에 없음 — NPE 대신 null 반환으로 안전하게
 	        return null;
@@ -55,8 +55,8 @@ public class DynamicShopItem {
 	    return ditem;
 	}
 	
-	public static DynamicShopItem create(L1ShopItem sitem, int i, boolean isPurchase){
-        L1Item item			= CObjectDB.LoadItem().getTemplate(sitem.getItemId());
+	public static DynamicShopItem create(CShopItem sitem, int i, boolean isPurchase){
+        CItemConstInfo item			= CObjectDB.LoadItem().getTemplate(sitem.getItemId());
 		DynamicShopItem ditem	= new DynamicShopItem();
 		ditem.objId			= i;
 		ditem.itemId		= sitem.getItemId();
@@ -71,7 +71,7 @@ public class DynamicShopItem {
 		return ditem;
 	}
 	
-	public static DynamicShopItem create(L1ItemInstance item, int count, int price, boolean isPurchase){
+	public static DynamicShopItem create(CItem item, int count, int price, boolean isPurchase){
 		DynamicShopItem ditem	= new DynamicShopItem(item.getChargeCount(), item.get_durability());
 		ditem.objId			= item.getId();
 		ditem.itemId		= item.getItemId();

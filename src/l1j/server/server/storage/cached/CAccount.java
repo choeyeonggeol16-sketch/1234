@@ -88,7 +88,7 @@ public final class CAccount extends CPendingState {
     public int blessOfAin;
     public long raidBuffUntil;
     public int dirty;
-    // Only CacheD-owned lightweight CUser records, never L1PcInstance copies.
+    // Only CacheD-owned lightweight CUser records, never User copies.
     // Mutated under the existing CacheD lock.
     private Int2ObjectOpenHashMap<CUser> characters;
 

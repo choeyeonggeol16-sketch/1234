@@ -1,17 +1,17 @@
 package l1j.server.server.model.item.function;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_BARLOG;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_YAHEE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_BARLOG;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_YAHEE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
 import static l1j.server.server.model.item.function.TravelUseTables.*;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 final class ExperienceAndElixirUseItems {
     private ExperienceAndElixirUseItems() {}
-    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId) {
+    static void use(CUserSocket client, User pc, CItem itemInstance, int itemId) {
         int[] loc = null;
         switch (itemId) {
 		case 700000: { // 경험치 물약
@@ -35,7 +35,7 @@ final class ExperienceAndElixirUseItems {
 			else if (level == 88) expReward = 2048;
 			else if (level == 89) expReward = 1024;
 			else expReward = 512;
-			ExperiencePotionTransactions.useFixedExpPotion(pc, l1iteminstance, expReward);
+			ExperiencePotionTransactions.useFixedExpPotion(pc, itemInstance, expReward);
 			break;
 		}
 
@@ -44,7 +44,7 @@ final class ExperienceAndElixirUseItems {
 				pc.sendPackets("" + Config.ExpPo + "레벨 이하만 사용이 가능합니다.");
 				return;
 			}
-			ExperiencePotionTransactions.useFixedExpPotion(pc, l1iteminstance, 360650);
+			ExperiencePotionTransactions.useFixedExpPotion(pc, itemInstance, 360650);
 			break;
 
 		case 4100075:
@@ -52,7 +52,7 @@ final class ExperienceAndElixirUseItems {
 				pc.sendPackets("" + Config.ExpPo1 + "레벨 이상만 사용이 가능합니다.");
 				return;
 			}
-			ExperiencePotionTransactions.useFixedExpPotion(pc, l1iteminstance, 360650);
+			ExperiencePotionTransactions.useFixedExpPotion(pc, itemInstance, 360650);
 			break;
 //		case 350198:// 티칼달력
 //			if (CrockController.getInstance().isTimeCrock()) {
@@ -68,7 +68,7 @@ final class ExperienceAndElixirUseItems {
 		case 40036: // 엘릭서 지능
 		case 40037: // 엘릭서 지혜
 		case 40038: // 엘릭서 매력
-			ElixirStatTransactions.UseElixirAtomic(pc, l1iteminstance);
+			ElixirStatTransactions.UseElixirAtomic(pc, itemInstance);
 			break;
 
         }

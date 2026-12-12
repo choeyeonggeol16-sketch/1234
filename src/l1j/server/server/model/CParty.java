@@ -10,14 +10,14 @@ import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.drop.CContributeData;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_Party;
@@ -38,11 +38,11 @@ public class CParty {
     private static final Roster EMPTY = new Roster(new Slot[0], null);
 
     private static final class Slot {
-        final L1PcInstance player;
+        final User player;
         final int session;
         volatile int mark;
 
-        Slot(L1PcInstance player) {
+        Slot(User player) {
             this.player = player;
             session = player.getSessionStamp();
         }
@@ -51,33 +51,33 @@ public class CParty {
     /** Stable membership and session slots for one award, even if a member leaves and rejoins. */
     public static final class Roster implements IntUnaryOperator {
         public int GetMemberCount() { return players.length; }
-        public boolean IsMember(L1PcInstance player) { return indexOf(player) >= 0; }
-        public L1PcInstance GetLeader() { return leader; }
+        public boolean IsMember(User player) { return indexOf(player) >= 0; }
+        public User GetLeader() { return leader; }
 
         final Slot[] slots;
-        final L1PcInstance[] players;
-        final L1PcInstance leader;
-        final List<L1PcInstance> view;
+        final User[] players;
+        final User leader;
+        final List<User> view;
 
-        Roster(Slot[] slots, L1PcInstance leader) {
+        Roster(Slot[] slots, User leader) {
             this.slots = slots;
             this.leader = leader;
-            players = new L1PcInstance[slots.length];
+            players = new User[slots.length];
             for (int i = 0; i < slots.length; i++) players[i] = slots[i].player;
             view = List.of(players);
         }
 
-        int indexOf(L1PcInstance player) {
+        int indexOf(User player) {
             for (int i = 0; i < players.length; i++) if (players[i] == player) return i;
             return -1;
         }
 
         boolean hasId(int id) {
-            for (L1PcInstance player : players) if (player.getId() == id) return true;
+            for (User player : players) if (player.getId() == id) return true;
             return false;
         }
 
-        int mark(L1PcInstance player) {
+        int mark(User player) {
             int index = indexOf(player);
             return index < 0 ? 0 : slots[index].mark;
         }
@@ -95,7 +95,7 @@ public class CParty {
     private void SetRoutingType(int type) { m_ItemRoutingType = type; }
 
     /** Only the current leader's explicit clan-party command may switch a live party. */
-    public void SetRoutingType(L1PcInstance requester, int type) {
+    public void SetRoutingType(User requester, int type) {
         synchronized (MEMBERSHIP) {
             if (requester != null && requester == roster.leader && stillMember(roster, requester))
                 SetRoutingType(type);
@@ -117,7 +117,7 @@ public class CParty {
     // ─────────────────────────────────────────────
     // helpers
     // ─────────────────────────────────────────────
-    private static boolean ok(L1PcInstance pc) {
+    private static boolean ok(User pc) {
         return pc != null && pc.getNetConnection() != null;
     }
 
@@ -126,7 +126,7 @@ public class CParty {
         if (snapshot.players.length == 0) return;
         try (var shared = CSharedBroadcast.openRaw(data)) {
             if (shared == null) return;
-            for (L1PcInstance member : snapshot.players)
+            for (User member : snapshot.players)
                 if (stillMember(snapshot, member)) CSharedBroadcast.sendRecipientBestEffort(shared, member);
         }
     }
@@ -135,12 +135,12 @@ public class CParty {
         if (snapshot.players.length == 0) return;
         try (var shared = CSharedBroadcast.openOwnedRaw(data)) {
             if (shared == null) return;
-            for (L1PcInstance member : snapshot.players)
+            for (User member : snapshot.players)
                 if (stillMember(snapshot, member)) CSharedBroadcast.sendRecipientBestEffort(shared, member);
         }
     }
 
-    private void sendPartyListTo(L1PcInstance target, Roster snapshot) {
+    private void sendPartyListTo(User target, Roster snapshot) {
         if (!ok(target) || !stillMember(snapshot, target)) return;
         try (var shared = CSharedBroadcast.openOwnedRaw(SC_PARTY_MEMBER_LIST.encodeConnectedMembers(
                 snapshot.leader != null ? snapshot.leader.getName() : "", snapshot.players, snapshot))) {
@@ -148,7 +148,7 @@ public class CParty {
         }
     }
 
-    private boolean stillMember(Roster snapshot, L1PcInstance player) {
+    private boolean stillMember(Roster snapshot, User player) {
         int index = snapshot.indexOf(player);
         if (index < 0 || player.getParty() != this || player.isLogoutStarted()) return false;
         Roster current = roster;
@@ -158,7 +158,7 @@ public class CParty {
     }
 
     /** 탈퇴자/해산자 UI 완전 정리 — out_user + 빈 LIST (피바/HP바 잔존 방지) */
-    private void clearPartyUIForLeaver(L1PcInstance leaver, CAsyncSendConstBuffer outUser) {
+    private void clearPartyUIForLeaver(User leaver, CAsyncSendConstBuffer outUser) {
         if (!ok(leaver)) return;
         CSharedBroadcast.sendRecipient(outUser, leaver);
         try (var empty = CSharedBroadcast.openOwnedRaw(SC_PARTY_MEMBER_LIST.encodeEmpty())) {
@@ -169,9 +169,9 @@ public class CParty {
     // ─────────────────────────────────────────────
     // party ops
     // ─────────────────────────────────────────────
-    public void addMember(L1PcInstance pc) { tryAddMember(pc); }
+    public void addMember(User pc) { tryAddMember(pc); }
 
-    public boolean tryAddMember(L1PcInstance pc) {
+    public boolean tryAddMember(User pc) {
         Objects.requireNonNull(pc);
         if (pc.getAutoHunt()) {
             pc.sendPackets("자동사냥 중에는 파티에 참가할 수 없습니다.");
@@ -190,7 +190,7 @@ public class CParty {
     }
 
     /** Publish a new inviter/replier pair together. An existing party keeps its leader and quota. */
-    public static CParty acceptInvite(L1PcInstance inviter, L1PcInstance replier, int partyType) {
+    public static CParty acceptInvite(User inviter, User replier, int partyType) {
         if (inviter.getId() == replier.getId() || inviter.getAutoHunt() || replier.getAutoHunt()) return null;
         final CParty party;
         final Roster added;
@@ -220,7 +220,7 @@ public class CParty {
         return party;
     }
 
-    private Roster append(Roster current, L1PcInstance pc) {
+    private Roster append(Roster current, User pc) {
         Slot[] slots = Arrays.copyOf(current.slots, current.slots.length + 1);
         slots[current.slots.length] = new Slot(pc);
         Roster added = new Roster(slots, current.leader == null ? pc : current.leader);
@@ -230,7 +230,7 @@ public class CParty {
     }
 
     /** The immutable slot distinguishes leaving and rejoining the same party. */
-    public Object GetAuraMembership(L1PcInstance pc) {
+    public Object GetAuraMembership(User pc) {
         final Roster current = roster;
         if (current.slots.length < 2 || pc.getParty() != this || pc.isLogoutStarted()) return null;
         final int index = current.indexOf(pc);
@@ -239,7 +239,7 @@ public class CParty {
         return slot.session == pc.getSessionStamp() ? slot : null;
     }
 
-    private void joined(L1PcInstance pc, Roster added) {
+    private void joined(User pc, Roster added) {
         if (pc.isLogoutStarted()) {
             leaveMember(pc);
             return;
@@ -251,7 +251,7 @@ public class CParty {
             return;
         }
         try (var shared = CSharedBroadcast.openOwnedRaw(SC_PARTY_MEMBER_LIST_CHANGE.encodeNewMember(pc, 0))) {
-            for (L1PcInstance member : added.players)
+            for (User member : added.players)
                 if (member != pc && stillMember(added, member) && stillMember(added, pc))
                     CSharedBroadcast.sendRecipient(shared, member);
         }
@@ -266,10 +266,10 @@ public class CParty {
         var pc = member.player;
         CSkillEffect_p_aura.OnPartyLeft(pc);
         if (pc._CubeEffect && detached(member)) {
-            if (pc.hasSkillEffect(L1SkillId.CUBE_AVATAR)) pc.removeSkillEffect(L1SkillId.CUBE_AVATAR);
-            if (pc.hasSkillEffect(L1SkillId.CUBE_RICH)) pc.removeSkillEffect(L1SkillId.CUBE_RICH);
-            if (pc.hasSkillEffect(L1SkillId.CUBE_GOLEM)) pc.removeSkillEffect(L1SkillId.CUBE_GOLEM);
-            if (pc.hasSkillEffect(L1SkillId.CUBE_OGRE)) pc.removeSkillEffect(L1SkillId.CUBE_OGRE);
+            if (pc.hasSkillEffect(CSkillId.CUBE_AVATAR)) pc.removeSkillEffect(CSkillId.CUBE_AVATAR);
+            if (pc.hasSkillEffect(CSkillId.CUBE_RICH)) pc.removeSkillEffect(CSkillId.CUBE_RICH);
+            if (pc.hasSkillEffect(CSkillId.CUBE_GOLEM)) pc.removeSkillEffect(CSkillId.CUBE_GOLEM);
+            if (pc.hasSkillEffect(CSkillId.CUBE_OGRE)) pc.removeSkillEffect(CSkillId.CUBE_OGRE);
             pc._CubeEffect = false;
         }
     }
@@ -278,35 +278,35 @@ public class CParty {
 
     public int getVacancy() { return Config.MAX_PT - roster.players.length; }
 
-    public boolean isMember(L1PcInstance pc) { return roster.indexOf(pc) >= 0; }
+    public boolean isMember(User pc) { return roster.indexOf(pc) >= 0; }
 
-    public L1PcInstance getLeader() { return roster.leader; }
+    public User getLeader() { return roster.leader; }
 
-    public boolean isLeader(L1PcInstance pc) { return pc != null && roster.leader == pc; }
+    public boolean isLeader(User pc) { return pc != null && roster.leader == pc; }
 
-    public boolean isAutoDivision(L1PcInstance pc) {
+    public boolean isAutoDivision(User pc) {
         int type = GetRoutingType();
         return type == 1 || type == 4;
     }
 
     public String getMembersNameList() {
         StringBuilder names = new StringBuilder();
-        for (L1PcInstance pc : roster.players) names.append(pc.getName()).append(' ');
+        for (User pc : roster.players) names.append(pc.getName()).append(' ');
         return names.toString();
     }
 
-    public void refresh(L1PcInstance pc) {
+    public void refresh(User pc) {
         final int partyColor = isLeader(pc) ? 2 : 1;
         try (var shared = new CAsyncSendConstBuffer(
                 SC_Party.nativeNameColorWriter(pc.getId(), partyColor), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (L1PcInstance member : roster.players) {
+            for (User member : roster.players) {
                 if (member == null || pc.getId() == member.getId()) continue;
                 CSharedBroadcast.sendRecipient(shared, member);
             }
         }
     }
 
-    public void memberDie(L1PcInstance pc) {// 파티원 죽었을 때 — 상태갱신 (0x0339)
+    public void memberDie(User pc) {// 파티원 죽었을 때 — 상태갱신 (0x0339)
         refreshPartyMemberStatus(pc);
     }
 
@@ -321,23 +321,23 @@ public class CParty {
         broadcastSnapshot(snapshot, SC_PARTY_SYNC_PERIODIC_INFO.encodeConnectedMembers(snapshot.players, snapshot));
     }
 
-    public void handshakePartyMemberStatus(L1PcInstance pc1, L1PcInstance pc2) {
+    public void handshakePartyMemberStatus(User pc1, User pc2) {
         if (!ok(pc1) || !ok(pc2)) return;
         SC_PARTY_MEMBER_STATUS.sendFrom(pc2, pc1, roster.mark(pc1), true);
         SC_PARTY_MEMBER_STATUS.sendFrom(pc1, pc2, roster.mark(pc2), true);
     }
 
-    public void refreshPartyMemberStatus(L1PcInstance pc) {
+    public void refreshPartyMemberStatus(User pc) {
         final Roster snapshot = roster;
         if (!ok(pc) || !stillMember(snapshot, pc)) return;
         broadcastSnapshot(snapshot, SC_PARTY_MEMBER_STATUS.encodeFrom(pc, snapshot.mark(pc), true));
     }
 
-    public void passLeader(L1PcInstance requester, L1PcInstance pc) {
+    public void passLeader(User requester, User pc) {
         HandOverMaster(requester, pc);
     }
 
-    public void HandOverMaster(L1PcInstance requester, L1PcInstance pc) {
+    public void HandOverMaster(User requester, User pc) {
         final Roster changed;
         synchronized (MEMBERSHIP) {
             Roster current = roster;
@@ -350,11 +350,11 @@ public class CParty {
         }
     }
 
-    public void leaveMember(L1PcInstance pc) { leave(pc, true, false); }
+    public void leaveMember(User pc) { leave(pc, true, false); }
 
-    public void kickMember(L1PcInstance pc) { leave(pc, false, true); }
+    public void kickMember(User pc) { leave(pc, false, true); }
 
-    protected final void leave(L1PcInstance pc, boolean dissolveIfLeader, boolean kick) {
+    protected final void leave(User pc, boolean dissolveIfLeader, boolean kick) {
         final Roster previous;
         final Roster remaining;
         final Slot leaver;
@@ -364,7 +364,7 @@ public class CParty {
             if (pc == null || index < 0) return;
             leaver = previous.slots[index];
             if ((dissolveIfLeader && previous.leader == pc) || previous.players.length == 2) {
-                for (L1PcInstance player : previous.players)
+                for (User player : previous.players)
                     if (player.getParty() == this) player.setParty(null);
                 roster = remaining = EMPTY;
                 ResetLootIndex();
@@ -398,7 +398,7 @@ public class CParty {
         } else {
             cleanupEffects(leaver);
             try (var out = CSharedBroadcast.openOwnedRaw(SC_PARTY_MEMBER_LIST_CHANGE.encodeOutUser(pc.getName()))) {
-                for (L1PcInstance member : remaining.players)
+                for (User member : remaining.players)
                     if (stillMember(remaining, member)) CSharedBroadcast.sendRecipient(out, member);
                 if (detached(leaver)) clearPartyUIForLeaver(pc, out);
             }
@@ -406,7 +406,7 @@ public class CParty {
                 broadcastSnapshot(remaining, SC_PARTY_MEMBER_LIST_CHANGE.encodeLeaderChange(remaining.leader.getName()));
             try (var shared = new CAsyncSendConstBuffer(
                     SC_ServerMessage.nativeWriter(420, pc.getName()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-                for (L1PcInstance member : remaining.players)
+                for (User member : remaining.players)
                     if (stillMember(remaining, member)) CSharedBroadcast.sendRecipientBestEffort(shared, member);
                 if (!kick && detached(leaver)) CSharedBroadcast.sendRecipientBestEffort(shared, pc);
             }
@@ -415,41 +415,41 @@ public class CParty {
         if (kick && detached(leaver)) SC_ServerMessage.send(pc, 419);
     }
 
-    public L1PcInstance[] getMembers() { return roster.players.clone(); }
+    public User[] getMembers() { return roster.players.clone(); }
 
     public int getNumOfMembers() { return roster.players.length; }
 
-    public List<L1PcInstance> getList() { return roster.view; }
+    public List<User> getList() { return roster.view; }
 
     public Roster GetAllMember() { return roster; }
 
     /** Keep the existing screen rule. An off-screen contributor still belongs to the party pool. */
-    public int GetAllMemberWhoCanGetExpSp(Roster snapshot, L1PcInstance viewer, L1PcInstance[] output) {
+    public int GetAllMemberWhoCanGetExpSp(Roster snapshot, User viewer, User[] output) {
         if (!stillMember(snapshot, viewer)) return 0;
         int count = 0;
-        for (L1PcInstance member : snapshot.players) {
+        for (User member : snapshot.players) {
             if (CanGetExpSp(snapshot, viewer, member)) output[count++] = member;
         }
         return count;
     }
 
-    public boolean CanGetExpSp(Roster snapshot, L1PcInstance viewer, L1PcInstance member) {
+    public boolean CanGetExpSp(Roster snapshot, User viewer, User member) {
         return CanGetExpSp(member) && stillMember(snapshot, member)
                 && (viewer == member || (viewer.getMap() == member.getMap() && viewer.knownsObject(member)));
     }
 
-    public static boolean CanGetExpSp(L1PcInstance pc) {
+    public static boolean CanGetExpSp(User pc) {
         return pc != null && !pc.isDead() && pc.getCurrentHp() > 0 && !pc.isGhost() && !pc.isLogoutStarted();
     }
 
-    public Stream<L1PcInstance> createMembersStream() { return Arrays.stream(roster.players); }
+    public Stream<User> createMembersStream() { return Arrays.stream(roster.players); }
 
     public void broadcastRootMent(String message) {
         if(message==null)return;
         try(var shared=new CAsyncSendConstBuffer(
                 SC_SystemMessage.nativeWriter(message),
                 Integer.MIN_VALUE,Integer.MAX_VALUE)){
-            for(L1PcInstance pc:roster.players){
+            for(User pc:roster.players){
                 if(pc!=null && pc.RootMent1)
                     CSharedBroadcast.sendRecipient(shared,pc);
             }
@@ -459,7 +459,7 @@ public class CParty {
     
 
     /** Same map/range/hate policy for both currency and item routing. */
-    private boolean CheckRouteCond(L1Location origin, CContributeData snap, L1PcInstance member) {
+    private boolean CheckRouteCond(CLocation origin, CContributeData snap, User member) {
         if (member == null || member.getParty() != this || member.isDead()
                 || member.getMap() != origin.getMap()
                 || member.getTileLineDistance(origin) > Config.PARTY_LOOT_RANGE) return false;
@@ -468,27 +468,27 @@ public class CParty {
         return snap.IsRouteContributor(member.getId());
     }
 
-    private boolean CheckRouteAdenaCond(L1Location origin, CContributeData snap, L1PcInstance member) {
+    private boolean CheckRouteAdenaCond(CLocation origin, CContributeData snap, User member) {
         return CheckRouteCond(origin, snap, member);
     }
 
-    public boolean Route(L1NpcInstance npc, CInventory source, L1ItemInstance item,
-            CContributeData snap, L1PcInstance primaryOwner) {
+    public boolean Route(CNPC npc, CInventory source, CItem item,
+            CContributeData snap, User primaryOwner) {
         return npc != null && Route(npc.CopyPosition(), source, item, snap, primaryOwner, null);
     }
 
     /** Queued drops retain the original party, roster and death position. */
-    public boolean Route(L1Location origin, CInventory source, L1ItemInstance item,
-            CContributeData snap, L1PcInstance primaryOwner, L1PcInstance[] admittedMembers) {
+    public boolean Route(CLocation origin, CInventory source, CItem item,
+            CContributeData snap, User primaryOwner, User[] admittedMembers) {
         if (!Config.PARTY_LOOT_ENABLE || primaryOwner == null || primaryOwner.getParty() != this
                 || origin == null || source == null || item == null) return false;
         final CWorld world = CWorld.getInstance();
         if (!world.PickItemCond(source, item, item.getCount())) return false;
 
-        final boolean adena = item.getItemId() == L1ItemId.ADENA;
-        final L1PcInstance[] members = admittedMembers == null ? getMembers() : admittedMembers.clone();
+        final boolean adena = item.getItemId() == CItemId.ADENA;
+        final User[] members = admittedMembers == null ? getMembers() : admittedMembers.clone();
         int size = 0;
-        for (L1PcInstance member : members) {
+        for (User member : members) {
             if (adena ? CheckRouteAdenaCond(origin, snap, member) : CheckRouteCond(origin, snap, member)) {
                 members[size++] = member;
             }
@@ -501,8 +501,8 @@ public class CParty {
         return true;
     }
 
-    private void RouteAdena(CWorld world, L1Location origin, CInventory source, L1ItemInstance item,
-            CContributeData snap, L1PcInstance[] members, int size, String tag) {
+    private void RouteAdena(CWorld world, CLocation origin, CInventory source, CItem item,
+            CContributeData snap, User[] members, int size, String tag) {
         final int winnerIndex = GameRandom.nextInt(size);
         final long total = item.getCount();
         final long each = total / size;
@@ -511,8 +511,8 @@ public class CParty {
         for (int i = 0; i < size; i++) {
             final int amount = (int) (each + (i == winnerIndex ? remainder : 0L));
             if (amount <= 0) continue;
-            final L1PcInstance member = members[i];
-            final L1PcInstance recipient = CheckRouteAdenaCond(origin, snap, member) ? member : null;
+            final User member = members[i];
+            final User recipient = CheckRouteAdenaCond(origin, snap, member) ? member : null;
             final int result = world.PickItem(origin, source, item, amount, recipient);
             if (result == CWorld.PICK_INVENTORY && member.RootMent1) {
                 try {
@@ -526,16 +526,16 @@ public class CParty {
         RecoverRemainder(world, origin, source, item);
     }
 
-    private void RouteItem(CWorld world, L1Location origin, CInventory source, L1ItemInstance item,
-            CContributeData snap, L1PcInstance[] members, int size, String tag) {
+    private void RouteItem(CWorld world, CLocation origin, CInventory source, CItem item,
+            CContributeData snap, User[] members, int size, String tag) {
         final int mode = Config.PARTY_LOOT_MODE;
         // The previous general mode already chose a random eligible winner.
         // Random mode also had a uniform final selection; keep that distribution.
         final int index = mode == 2 ? NextLootIndex(size)
                 : GameRandom.nextInt(size);
-        final L1PcInstance target = members[index];
+        final User target = members[index];
         final int amount = item.getCount();
-        final L1PcInstance recipient = CheckRouteCond(origin, snap, target) ? target : null;
+        final User recipient = CheckRouteCond(origin, snap, target) ? target : null;
         final int result = world.PickItem(origin, source, item, amount, recipient);
         if (result == CWorld.PICK_INVENTORY) {
             try {
@@ -544,7 +544,7 @@ public class CParty {
                 try (var shared = new CAsyncSendConstBuffer(
                         SC_SystemMessage.nativeWriter(msg), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
                     for (int i = 0; i < size; i++) {
-                        final L1PcInstance member = members[i];
+                        final User member = members[i];
                         if (member.getParty() == this && member.RootMent1)
                             CSharedBroadcast.sendRecipient(shared, member);
                     }
@@ -556,7 +556,7 @@ public class CParty {
         RecoverRemainder(world, origin, source, item);
     }
 
-    private void RecoverRemainder(CWorld world, L1Location origin, CInventory source, L1ItemInstance item) {
+    private void RecoverRemainder(CWorld world, CLocation origin, CInventory source, CItem item) {
         if (source.GetByServerID(item.getId()) != item || item.getCount() <= 0) return;
         if (!world.RecoverDropRemainder(origin, source, item)) {
             _log.warning("Party drop ground recovery rejected: item=" + item.getId()
@@ -567,7 +567,7 @@ public class CParty {
     // ─────────────────────────────────────────────
     // 표식 — 0x0153 전용 NOTI + 상태 갱신
     // ─────────────────────────────────────────────
-    public void setPartyMark(L1PcInstance requester, L1PcInstance target, int markId) {
+    public void setPartyMark(User requester, User target, int markId) {
         if (target == null) return;
         final Roster snapshot;
         synchronized (MEMBERSHIP) {

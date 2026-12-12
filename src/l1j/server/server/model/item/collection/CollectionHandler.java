@@ -8,15 +8,15 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
 import l1j.server.server.model.item.collection.loader.CollectionSystemLoader;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.CS_CharSelect;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ItemName;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CUserDb;
@@ -28,7 +28,7 @@ public final class CollectionHandler {
     private static final String ESCROW = "[MJCTSYSTEM]";
     private CollectionHandler() {}
 
-    private static boolean admit(L1PcInstance pc, L1ItemInstance item, int expected) {
+    private static boolean admit(User pc, CItem item, int expected) {
         if (pc == null || item == null || item.getItemId() != expected
                 || pc.getInventory().GetByServerID(item.getId()) != item || pc.getAccount() == null
                 || pc.getAccountName() == null || ESCROW.equalsIgnoreCase(pc.getAccountName())) return false;
@@ -39,14 +39,14 @@ public final class CollectionHandler {
         return true;
     }
 
-    public static boolean load(L1PcInstance pc, L1ItemInstance item) {
+    public static boolean load(User pc, CItem item) {
         if (!admit(pc, item, CollectionLoadManager.CTSYSTEM_LOAD_ID)
                 || item.isStackable() || item.getCount() != 1) return false;
         final String account = pc.getAccountName();
         final var tam = pc.getAccount().getTamHandler();
         final int callerId = pc.getId(), marbleId = item.getId();
         final TradeResult result = new TradeResult();
-        try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc, CacheD.accountOrderKey(account))) {
+        try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc, CacheD.accountOrderKey(account))) {
             if (!tx.debit(item, 1)) return false;
             tx.requireTables("accounts", "characters", "mjct_mapping");
             tx.sql(con -> redeem(con, account, callerId, marbleId, result));
@@ -67,11 +67,11 @@ public final class CollectionHandler {
         }
     }
 
-    public static boolean store(L1PcInstance pc, L1ItemInstance item, int objid) {
+    public static boolean store(User pc, CItem item, int objid) {
         return store(pc, item, objid, null);
     }
 
-    public static boolean store(L1PcInstance pc, L1ItemInstance item, int objid, Runnable completion) {
+    public static boolean store(User pc, CItem item, int objid, Runnable completion) {
         if (!admit(pc, item, CollectionLoadManager.CTSYSTEM_STORE_ID)) return false;
         if (pc.getId() == objid) {
             SC_SystemMessage.send(pc, "자기 자신에게는 사용할 수 없습니다.");
@@ -85,9 +85,9 @@ public final class CollectionHandler {
         final var tam = pc.getAccount().getTamHandler();
         final int callerId = pc.getId();
         final TradeResult result = new TradeResult();
-        try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc, CacheD.accountOrderKey(account))) {
+        try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc, CacheD.accountOrderKey(account))) {
             if (!tx.debit(item, 1)) return false;
-            L1ItemInstance reward = tx.grant(CollectionLoadManager.CTSYSTEM_LOAD_ID, 1);
+            CItem reward = tx.grant(CollectionLoadManager.CTSYSTEM_LOAD_ID, 1);
             if (reward == null || reward.isStackable()) return false;
             final int marbleId = reward.getId();
             tx.requireTables("accounts", "characters", "tam", "mjct_mapping");
@@ -100,7 +100,7 @@ public final class CollectionHandler {
             });
             CDB.RequestUseItem(pc, tx, () -> {
                 // Only the stored character lost TAM; do not clear the caller's buff.
-                L1ItemInstance live = pc.getInventory().GetByServerID(marbleId);
+                CItem live = pc.getInventory().GetByServerID(marbleId);
                 if (live != null) SC_ItemName.send(pc, live);
                 if (completion != null) completion.run();
                 updateCharacterStatus(pc);
@@ -260,7 +260,7 @@ public final class CollectionHandler {
         if (count != 1) throw new SQLException("Character trade row count: " + count);
     }
 
-    private static void updateCharacterStatus(L1PcInstance pc) {
+    private static void updateCharacterStatus(User pc) {
         CS_CharSelect.requestRestartAfter(pc, 1L);
     }
 }

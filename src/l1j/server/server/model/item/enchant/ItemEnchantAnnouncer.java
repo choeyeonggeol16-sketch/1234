@@ -3,8 +3,8 @@ package l1j.server.server.model.item.enchant;
 import java.util.function.BiConsumer;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -15,7 +15,7 @@ public final class ItemEnchantAnnouncer {
     private ItemEnchantAnnouncer() {}
 
     /** The threshold uses the new level, but the displayed name uses the old level. */
-    public static void levelChange(L1ItemInstance item, int previous, int current,
+    public static void levelChange(CItem item, int previous, int current,
             BiConsumer<String, RuntimeException> onFailure) {
         if (!Config.MASTERENCHANTMESS || current < 10) return;
         final String text = PREFIX + "+" + previous + " " + item.getName() + " ";
@@ -26,7 +26,7 @@ public final class ItemEnchantAnnouncer {
     }
 
     /** Conversions use the recipe flag alone and send green first, then chat, then personal text. */
-    static void conversion(L1PcInstance pc, ItemEnchantee recipe, String format, String targetName) {
+    static void conversion(User pc, ItemEnchantee recipe, String format, String targetName) {
         if (format == null) return;
         final String message = String.format(format, targetName);
         if (recipe.broadcast()) {

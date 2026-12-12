@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CRAFT_MAKE_ACK;
 
 /**
@@ -32,7 +32,7 @@ public enum eCraftMakeReqResultType {
     }
 
     /** 에러코드 전송 — 결과 아이템 없는 ACK */
-    public void sendCachedMessage(L1PcInstance pc) {
+    public void sendCachedMessage(User pc) {
         SC_CRAFT_MAKE_ACK.send(pc, this, null);
     }
 }

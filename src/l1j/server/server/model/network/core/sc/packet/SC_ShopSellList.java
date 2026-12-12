@@ -8,36 +8,36 @@ import java.util.List;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.shop.ShopTable;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.L1TaxCalculator;
+import l1j.server.server.model.CTaxCalculator;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.shop.CBuySell;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.templates.L1ShopItem;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.templates.CShopItem;
 
 public final class SC_ShopSellList {
     private static final Charset MS949 = Charset.forName("MS949");
     private SC_ShopSellList() {}
 
     @SuppressWarnings("deprecation")
-    public static boolean send(int objId, L1PcInstance pc) {
+    public static boolean send(int objId, User pc) {
         if (pc == null) return false;
         final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final CWorldObject obj = CWorld.getInstance().findObject(objId);
-        if (!(obj instanceof L1NpcInstance)) return false;
-        final int npcId = ((L1NpcInstance) obj).getNpcTemplate().get_npcId();
+        if (!(obj instanceof CNPC)) return false;
+        final int npcId = ((CNPC) obj).getNpcTemplate().get_npcId();
         final CBuySell shop = ShopTable.getInstance().get(npcId);
         if (shop == null) return false;
-        final List<L1ShopItem> shopItems;
+        final List<CShopItem> shopItems;
         try {
             shopItems = shop.getSellingItems();
         } catch (Exception e) {
@@ -46,20 +46,20 @@ public final class SC_ShopSellList {
         }
         if (shopItems == null) return false;
         final int max = shopItems.size();
-        final L1ShopItem[] offers = new L1ShopItem[max];
+        final CShopItem[] offers = new CShopItem[max];
         final int[] values = new int[max << 2];
         final String[] names = new String[max];
         final byte[][] statuses = new byte[max][];
-        final L1ItemInstance dummy = new L1ItemInstance();
-        final L1TaxCalculator calc = new L1TaxCalculator(npcId);
+        final CItem dummy = new CItem();
+        final CTaxCalculator calc = new CTaxCalculator(npcId);
         long capacity = 11;
         int count = 0;
         for (int i = 0; i < max; ++i) {
-            final L1ShopItem shopItem = shopItems.get(i);
+            final CShopItem shopItem = shopItems.get(i);
             if (!shop.canOffer(shopItem, pc)) continue;
             final int price = shop.checkoutPrice(shopItem, calc);
             if (price < 0) continue;
-            final L1Item item = shopItem.getItem();
+            final CItemConstInfo item = shopItem.getItem();
             int gfxId;
             try { gfxId = item.getGfxId(); } catch (Exception ignored) { gfxId = 0; }
             final String name;
@@ -76,7 +76,7 @@ public final class SC_ShopSellList {
             } else {
                 name = item.getName();
             }
-            final L1Item template = CObjectDB.GetItem(item.getItemId());
+            final CItemConstInfo template = CObjectDB.GetItem(item.getItemId());
             byte[] status = null;
             if (template != null) {
                 dummy.setItem(template);
@@ -99,7 +99,7 @@ public final class SC_ShopSellList {
         int adenDesc = 7;
         if (npcId >= 66110 && npcId <= 66120) adenDesc = 0x3DE4;
 
-        final NpcShopView view = NpcShopView.purchase(connection, pc, (L1NpcInstance) obj, objId, shop, offers);
+        final NpcShopView view = NpcShopView.purchase(connection, pc, (CNPC) obj, objId, shop, offers);
         final CIOFrame frame = connection.beginDirectFrame((int) capacity);
         if (frame == null) return false;
         boolean committed = false;

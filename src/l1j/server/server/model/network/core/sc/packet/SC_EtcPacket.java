@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1HauntedHouse;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CHauntedHouse;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -26,11 +26,11 @@ public final class SC_EtcPacket {
         int size = 12;
         if (type == 2) {
             try {
-                membersCount = L1HauntedHouse.getInstance().getMembersCount();
-                L1PcInstance[] members = L1HauntedHouse.getInstance().getMembersArray();
+                membersCount = CHauntedHouse.getInstance().getMembersCount();
+                User[] members = CHauntedHouse.getInstance().getMembersArray();
                 if (members != null) {
                     names = new ArrayList<>(members.length);
-                    for (L1PcInstance player : members) {
+                    for (User player : members) {
                         if (player != null && player.getName() != null) {
                             String name = player.getName();
                             names.add(name);
@@ -76,7 +76,7 @@ public final class SC_EtcPacket {
             if (!committed) connection.abortDirectFrame(frame);
         }
     }
-    public static boolean send(L1PcInstance pc, int type) {
+    public static boolean send(User pc, int type) {
         return pc != null && send(pc.getNetConnection(), type);
     }
 

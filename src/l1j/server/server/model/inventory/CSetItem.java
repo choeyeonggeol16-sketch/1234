@@ -9,10 +9,10 @@ import java.util.logging.Logger;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.ItemStat;
-import l1j.server.server.templates.L1ArmorSets;
+import l1j.server.server.templates.CArmorSet;
 import l1j.server.server.utils.ItemPresentOutStream;
 
 /** Shared set definition. A player's active sets are owned by CUserEquipment. */
@@ -35,7 +35,7 @@ public final class CSetItem {
     final boolean grantsEva;
     final int polyId;
 
-    private CSetItem(L1ArmorSets row) {
+    private CSetItem(CArmorSet row) {
         id = row.getId();
         itemIds = parseItemIds(row.getSets());
         ac = row.getAc();
@@ -72,7 +72,7 @@ public final class CSetItem {
         return CObjectDB.LoadSetItem().definitions();
     }
 
-    public static void writeTooltip(L1ItemInstance item, ItemPresentOutStream out) {
+    public static void writeTooltip(CItem item, ItemPresentOutStream out) {
         final List<CSetItem> sets = currentDefinitions().byMainItem.get(item.getItemId());
         if (sets == null) return;
         out.writeSetItem();
@@ -132,12 +132,12 @@ public final class CSetItem {
         }
     }
 
-    public static Definitions buildDefinitions(L1ArmorSets[] rows, boolean strict) {
+    public static Definitions buildDefinitions(CArmorSet[] rows, boolean strict) {
         final var regular = new TIntObjectHashMap<List<CSetItem>>();
         final var polymorph = new TIntObjectHashMap<List<CSetItem>>();
         final var byMainItem = new TIntObjectHashMap<List<CSetItem>>();
         final var ordered = new ArrayList<CSetItem>(rows.length);
-        for (L1ArmorSets row : rows) {
+        for (CArmorSet row : rows) {
             try {
                 final CSetItem set = new CSetItem(row);
                 ordered.add(set);
@@ -185,7 +185,7 @@ public final class CSetItem {
         return ids;
     }
 
-    void applyEffects(L1PcInstance pc, int sign) {
+    void applyEffects(User pc, int sign) {
         ItemStat.AC.apply(pc, sign * ac);
         ItemStat.MAX_HP.apply(pc, sign * hp);
         ItemStat.MAX_MP.apply(pc, sign * mp);
@@ -209,7 +209,7 @@ public final class CSetItem {
         if (dex == 0 && (ac | water | earth | wind | fire) != 0) EquipmentEnchantOptions.sendArmorClass(pc);
     }
 
-    static void replaceEffects(L1PcInstance pc, List<CSetItem> previous, List<CSetItem> next) {
+    static void replaceEffects(User pc, List<CSetItem> previous, List<CSetItem> next) {
         if (previous.isEmpty() && next.isEmpty()) return;
         final var delta = new EffectDelta();
         for (CSetItem set : previous) delta.add(set, -1);
@@ -247,7 +247,7 @@ public final class CSetItem {
             damageReduction += sign * set.damageReduction;
         }
 
-        void apply(L1PcInstance pc) {
+        void apply(User pc) {
             if (hpr != 0) pc.addHpr(hpr);
             if (mpr != 0) ItemStat.MPR.apply(pc, mpr);
             if (mr != 0) ItemStat.MR.apply(pc, mr);
@@ -302,16 +302,16 @@ public final class CSetItem {
         return false;
     }
 
-    int polymorphGfx(L1PcInstance pc) {
+    int polymorphGfx(User pc) {
         if (polyId != 6080 && polyId != 6094) return polyId;
         return pc.get_sex() == 0 ? 6094 : 6080;
     }
 
-    boolean canApplyPolymorph(L1PcInstance pc) {
+    boolean canApplyPolymorph(User pc) {
         if (polyId == -1) return false;
         if (polyId == 6080 || polyId == 6094) {
             final CUserInventory inventory = pc.getInventory();
-            final L1ItemInstance item = inventory.GetFirstItemByClassID(20383);
+            final CItem item = inventory.GetFirstItemByClassID(20383);
             return item != null && item.getChargeCount() != 0 && inventory.HaveItemByClassId(20383, 1);
         }
         return true;

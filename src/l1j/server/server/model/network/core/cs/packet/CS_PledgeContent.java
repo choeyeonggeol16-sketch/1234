@@ -1,9 +1,9 @@
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_Pledge;
@@ -28,7 +28,7 @@ public final class CS_PledgeContent {
 
         try {
 
-            final L1PcInstance pc =
+            final User pc =
                     client.getActiveChar();
 
             if (pc == null) {
@@ -52,7 +52,7 @@ public final class CS_PledgeContent {
                 final ClanTable clanTable =
                         ClanTable.getInstance();
 
-                final L1Clan clan =
+                final CPledge clan =
                         clanTable.getTemplate(
                                 clanId);
 
@@ -86,7 +86,7 @@ public final class CS_PledgeContent {
              */
             case MEMBER_MEMO: {
 
-                final L1Clan clan =
+                final CPledge clan =
                         CWorld
                                 .getInstance()
                                 .getClan(clanId);

@@ -3,9 +3,9 @@ package l1j.server.server.model.network.core.sc.packet;
 import java.util.ArrayList;
 import java.util.List;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferPool;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -15,16 +15,16 @@ public final class SC_MarkSee {
     private SC_MarkSee() {}
 
     /** The client replaces the watch list in one frame before the mode changes. */
-    public static boolean OnPledgeCrest(L1PcInstance pc, boolean on) {
+    public static boolean OnPledgeCrest(User pc, boolean on) {
         final CUserSocket conn = pc == null ? null : pc.getNetConnection();
         return SendPledgeInfo(pc, conn, 2, on) && SendPledgeInfo(pc, conn, on ? 0 : 1, on);
     }
 
-    public static boolean send(L1PcInstance pc, int type, boolean on) {
+    public static boolean send(User pc, int type, boolean on) {
         return SendPledgeInfo(pc, pc == null ? null : pc.getNetConnection(), type, on);
     }
 
-    private static boolean SendPledgeInfo(L1PcInstance pc, CUserSocket conn, int type, boolean on) {
+    private static boolean SendPledgeInfo(User pc, CUserSocket conn, int type, boolean on) {
         if (conn == null || conn.getActiveChar() != pc || !conn.isClientConnected()) return false;
         List<String> names = List.of();
         int length = CIOBufferPool.HEADER_BYTES + 1 + 2 + 2;
@@ -32,7 +32,7 @@ public final class SC_MarkSee {
         if (type == 2 && on) {
             final var clans = CWorld.getInstance().getAllClans();
             names = new ArrayList<>(Math.min(clans.size(), CIOBufferPool.MAX_WIRE_BYTES - length));
-            for (L1Clan clan : clans) {
+            for (CPledge clan : clans) {
                 final String name = clan == null ? null : clan.getClanName();
                 if (name == null) continue;
                 final int size = Assemble.GetStringSize(name);

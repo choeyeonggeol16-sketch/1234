@@ -10,7 +10,7 @@ import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.set.hash.TIntHashSet;
 
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.utils.CommonUtil;
 
 public final class ClanBuffTable {
@@ -102,7 +102,7 @@ public final class ClanBuffTable {
 		return buff != null && buff.appliesToMap(mapid);
 	}
 
-	public static int getRandomBuff(L1Clan clan) {
+	public static int getRandomBuff(CPledge clan) {
 		final ClanBuffTable current = _instance;
         ClanBuff[] values = current._ClanBuff.values(new ClanBuff[current._ClanBuff.size()]);
 		if (values == null || values.length == 0) {

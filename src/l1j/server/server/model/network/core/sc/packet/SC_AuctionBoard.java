@@ -11,7 +11,7 @@ import java.util.List;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import java.nio.charset.Charset;
@@ -47,7 +47,7 @@ public final class SC_AuctionBoard {
 	 * [C패킷 / 게임 스레드 처리]
 	 * DB 조회를 선행하여 스냅샷 패킷을 생성하는 정적 팩토리 메서드
 	 */
-	public static void sendAsync(l1j.server.server.model.Instance.L1PcInstance pc, L1NpcInstance board) {
+	public static void sendAsync(l1j.server.server.model.Instance.User pc, CNPC board) {
 		if (pc == null || board == null) return;
 		final CUserSocket owner = pc.getNetConnection();
 		if (owner == null || !owner.isConnected() || owner.getActiveChar() != pc) return;
@@ -66,7 +66,7 @@ public final class SC_AuctionBoard {
 		}
 	}
 
-	public static Data create(L1NpcInstance board) {
+	public static Data create(CNPC board) {
 		if (board == null) {
 			return new Data(0, new ArrayList<AuctionNode>());
 		}

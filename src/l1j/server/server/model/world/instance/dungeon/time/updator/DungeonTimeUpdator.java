@@ -8,12 +8,12 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.gametime.CDateTime;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.gametime.CTimeListener;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -70,10 +70,10 @@ public final class DungeonTimeUpdator implements CTimeListener {
 
     // Only administrative changes and reset boundaries need a roster pass.
     private static void reconcilePlayers() {
-        for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) reconcile(pc);
+        for (User pc : CWorld.getInstance().getAllPlayers()) reconcile(pc);
     }
 
-    private static void reconcile(L1PcInstance pc) {
+    private static void reconcile(User pc) {
         try {
             pc.refreshDungeonTime();
         } catch (RuntimeException failure) {
@@ -112,7 +112,7 @@ public final class DungeonTimeUpdator implements CTimeListener {
             done = true;
             if (!changed) return;
             CWorld world = CWorld.getInstance();
-            for (L1PcInstance pc : world.getAllPlayers()) {
+            for (User pc : world.getAllPlayers()) {
                 if (pc.getNetConnection() == null) continue;
                 reconcile(pc);
                 try {
@@ -168,14 +168,14 @@ public final class DungeonTimeUpdator implements CTimeListener {
         final String message = "던전 초기화 시간으로, 더 이용하시기 위해서는 재입장 해주십시오.";
         try (var shared = new CAsyncSendConstBuffer(SC_PacketBox.nativeGreenWriter(message),
                 Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (L1PcInstance pc : world.getAllPlayers())
+            for (User pc : world.getAllPlayers())
                 CSharedBroadcast.sendRecipientBestEffort(shared, pc);
         }
         for (int pass = 0; pass < 2; pass++) {
             for (int mapId = 53; mapId <= 54; mapId++) {
-                L1Map terrain = L1WorldMap.getInstance().findMap(mapId);
+                CMap terrain = CWorldMap.getInstance().findMap(mapId);
                 if (terrain == null) continue;
-                for (L1PcInstance pc : world.getVisiblePlayers(terrain)) {
+                for (User pc : world.getVisiblePlayers(terrain)) {
                     int stamp = pc.getSessionStamp();
                     if (!eligible(world, pc, terrain, stamp)) continue;
                     if (pass == 0) pc.TeleportToLocation(33430, 32823, 4, pc.getHeading(), 169, true, false);
@@ -186,7 +186,7 @@ public final class DungeonTimeUpdator implements CTimeListener {
         }
     }
 
-    private static boolean eligible(CWorld world, L1PcInstance pc, L1Map terrain, int stamp) {
+    private static boolean eligible(CWorld world, User pc, CMap terrain, int stamp) {
         var session = pc.getNetConnection();
         return session != null && session.isConnected() && session.getActiveChar() == pc && !pc.isLogoutStarted()
                 && pc.getSessionStamp() == stamp && pc.getMap() == terrain && pc.isPublishedIn(terrain)

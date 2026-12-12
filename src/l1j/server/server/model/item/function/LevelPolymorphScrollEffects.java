@@ -1,17 +1,17 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.character.transform.TransformType;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 /** Original useLevelPolyScroll item use implementation. */
 final class LevelPolymorphScrollEffects {
     private LevelPolymorphScrollEffects() {}
 
-    public static void useLevelPolyScroll(L1PcInstance pc, int itemId) {
+    public static void useLevelPolyScroll(User pc, int itemId) {
         pc.Transform(selectSprite(pc, itemId), 1800, TransformType.ITEM_MAGIC, false);
     }
 
-    static int selectSprite(L1PcInstance pc, int itemId) {
+    static int selectSprite(User pc, int itemId) {
         int polyId = 0;
 		if (itemId == 210097) {
             polyId = selectLevel30(pc);
@@ -36,7 +36,7 @@ final class LevelPolymorphScrollEffects {
 	}
 
     // Original form-selection branches preserved in the same item-use domain.
-    private static int selectLevel30(L1PcInstance pc) {
+    private static int selectLevel30(User pc) {
         int polyId = 0;
         // BEGIN_ORIGINAL_LEVEL30POLYMORPHFORM
  // 30
@@ -93,7 +93,7 @@ final class LevelPolymorphScrollEffects {
         return polyId;
     }
 
-    private static int selectLevel40(L1PcInstance pc) {
+    private static int selectLevel40(User pc) {
         int polyId = 0;
         // BEGIN_ORIGINAL_LEVEL40POLYMORPHFORM
  // 40
@@ -150,7 +150,7 @@ final class LevelPolymorphScrollEffects {
         return polyId;
     }
 
-    private static int selectLevel52(L1PcInstance pc) {
+    private static int selectLevel52(User pc) {
         int polyId = 0;
         // BEGIN_ORIGINAL_LEVEL52POLYMORPHFORM
  // 52
@@ -207,7 +207,7 @@ final class LevelPolymorphScrollEffects {
         return polyId;
     }
 
-    private static int selectLevel55(L1PcInstance pc) {
+    private static int selectLevel55(User pc) {
         int polyId = 0;
         // BEGIN_ORIGINAL_LEVEL55POLYMORPHFORM
  // 55
@@ -264,7 +264,7 @@ final class LevelPolymorphScrollEffects {
         return polyId;
     }
 
-    private static int selectLevel60(L1PcInstance pc) {
+    private static int selectLevel60(User pc) {
         int polyId = 0;
         // BEGIN_ORIGINAL_LEVEL60POLYMORPHFORM
  // 60
@@ -321,7 +321,7 @@ final class LevelPolymorphScrollEffects {
         return polyId;
     }
 
-    private static int selectLevel65(L1PcInstance pc) {
+    private static int selectLevel65(User pc) {
         int polyId = 0;
         // BEGIN_ORIGINAL_LEVEL65POLYMORPHFORM
  // 65
@@ -378,7 +378,7 @@ final class LevelPolymorphScrollEffects {
         return polyId;
     }
 
-    private static int selectLevel70(L1PcInstance pc) {
+    private static int selectLevel70(User pc) {
         int polyId = 0;
         // BEGIN_ORIGINAL_LEVEL70POLYMORPHFORM
  // 70
@@ -435,7 +435,7 @@ final class LevelPolymorphScrollEffects {
         return polyId;
     }
 
-    private static int selectLevel75(L1PcInstance pc) {
+    private static int selectLevel75(User pc) {
         int polyId = 0;
         // BEGIN_ORIGINAL_LEVEL75POLYMORPHFORM
  // 75
@@ -492,7 +492,7 @@ final class LevelPolymorphScrollEffects {
         return polyId;
     }
 
-    private static int selectLevel80(L1PcInstance pc) {
+    private static int selectLevel80(User pc) {
         int polyId = 0;
         // BEGIN_ORIGINAL_LEVEL80POLYMORPHFORM
  // 80

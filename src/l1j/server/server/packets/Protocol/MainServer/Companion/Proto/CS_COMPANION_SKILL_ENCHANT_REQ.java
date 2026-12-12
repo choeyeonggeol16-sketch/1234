@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.basic.skills.CompanionClassSkillInfo;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillEnchantInfo;
 import l1j.server.server.model.character.companion.instance.CompanionUpdateFlag;
@@ -44,10 +44,10 @@ public final class CS_COMPANION_SKILL_ENCHANT_REQ {
 
         // ── 처리 (구 readFrom 로직 이식) ──
         try {
-            L1PcInstance pc = client.getActiveChar();
+            User pc = client.getActiveChar();
             if (pc == null) return;
 
-            L1CompanionInstance companion = pc.get_companion();
+            CCompanion companion = pc.get_companion();
             if (companion == null) {
                 SC_COMPANION_SKILL_ENCHANT_ACK.send(pc, skillId, eResult.NOTHING);
                 return;

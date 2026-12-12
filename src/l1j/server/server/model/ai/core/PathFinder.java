@@ -1,8 +1,8 @@
 package l1j.server.server.model.ai.core;
 
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.utils.GameUtils;
 
 public final class PathFinder {
@@ -184,7 +184,7 @@ public final class PathFinder {
         }
 
         final short mapId = (short) actor.getMapId();
-        final L1Map map = L1WorldMap.getInstance().getMap(mapId);
+        final CMap map = CWorldMap.getInstance().getMap(mapId);
         if (map == null || map.isNull()) {
             return;
         }
@@ -463,8 +463,8 @@ public final class PathFinder {
             return null;
         }
 
-        final L1Map map =
-                L1WorldMap.getInstance().getMap((short) mapId);
+        final CMap map =
+                CWorldMap.getInstance().getMap((short) mapId);
 
         if (map == null) {
             clearNativeWaypoint(actor, mapId);
@@ -562,8 +562,8 @@ public final class PathFinder {
             return null;
         }
 
-        final L1Map map =
-                L1WorldMap.getInstance().getMap((short) mapId);
+        final CMap map =
+                CWorldMap.getInstance().getMap((short) mapId);
 
         if (map == null) {
             return null;
@@ -669,7 +669,7 @@ public final class PathFinder {
             return null;
         }
 
-        final L1Map map = L1WorldMap.getInstance().getMap((short) mapId);
+        final CMap map = CWorldMap.getInstance().getMap((short) mapId);
 
         if (map == null) {
             return null;
@@ -1111,7 +1111,7 @@ public final class PathFinder {
      * MoveStraight3 cell crossing instead of inventing a side direction.
      */
     private static int projectedStraightHeading(
-            final L1Map map,
+            final CMap map,
             final int x,
             final int y,
             final int targetX,

@@ -2,7 +2,7 @@ package l1j.server.server.model.world.instance.raid.compensator;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public class ExpCompensator implements CompensatorElement{
 	private int _exp;
@@ -17,7 +17,7 @@ public class ExpCompensator implements CompensatorElement{
 			return;
 
 		try{
-			L1PcInstance pc = (L1PcInstance)obj;
+			User pc = (User)obj;
             final double credit = _exp * Config.RATE_XP * ExpTable.getPenaltyRate(pc.getLevel());
             if (!Double.isFinite(credit) || credit < 1.0) return;
             // addExp applies the level transition. Save the resulting state

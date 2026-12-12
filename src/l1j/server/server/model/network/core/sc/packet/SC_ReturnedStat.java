@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -35,16 +35,16 @@ public final class SC_ReturnedStat {
 
     private SC_ReturnedStat() {}
 
-    public static boolean sendPc(L1PcInstance pc, int type) {
+    public static boolean sendPc(User pc, int type) {
         return sendPc(pc, type, false);
     }
 
     /** END with zero remaining points dismisses the completed reset window. */
-    public static boolean sendResetComplete(L1PcInstance pc) {
+    public static boolean sendResetComplete(User pc) {
         return sendPc(pc, END, true);
     }
 
-    private static boolean sendPc(L1PcInstance pc, int type, boolean resetComplete) {
+    private static boolean sendPc(User pc, int type, boolean resetComplete) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
@@ -171,7 +171,7 @@ short initHp = 0;
         }
     }
 
-    private static boolean sendSimple(L1PcInstance pc, int type, int a, int b, int c, boolean flag, int mode) {
+    private static boolean sendSimple(User pc, int type, int a, int b, int c, boolean flag, int mode) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
@@ -210,19 +210,19 @@ short initHp = 0;
         }
     }
 
-    public static boolean sendPetParty(L1PcInstance pc, int count, int petId, boolean added) {
+    public static boolean sendPetParty(User pc, int count, int petId, boolean added) {
         return sendSimple(pc, PET_PARTY, count, petId, 0, added, 1);
     }
 
-    public static boolean sendSlot(L1PcInstance pc, int type, int subType, int value) {
+    public static boolean sendSlot(User pc, int type, int subType, int value) {
         return sendSimple(pc, type, subType, value, 0, false, 2);
     }
 
-    public static boolean sendEmblem(L1PcInstance pc, int objId, int emblemId) {
+    public static boolean sendEmblem(User pc, int objId, int emblemId) {
         return sendSimple(pc, 0x3c, objId, emblemId, 0, false, 3);
     }
 
-    public static void broadcastEmblem(L1Character source, int objId, int emblemId) {
+    public static void broadcastEmblem(CCreature source, int objId, int emblemId) {
         if (source == null) return;
         CSharedBroadcast.sendWrittenRecipientsBestEffort(
                 CWorld.getInstance().getVisiblePlayer(source), b -> { b.put((byte)Opcodes.S_VOICE_CHAT).put((byte)0x3c).putInt(objId).putInt(emblemId); });

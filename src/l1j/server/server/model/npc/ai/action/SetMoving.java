@@ -1,13 +1,13 @@
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.ai.core.PathFinder;
 import l1j.server.server.model.ai.core.PathNodeWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.animation.EActionCodes;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.npc.ai.AstarProvider;
 import l1j.server.server.utils.GameUtils;
 
@@ -40,14 +40,14 @@ public final class SetMoving {
             Boolean.getBoolean("rkern.npc.chase.trace");
     private static volatile int DEBUG_TRACE_ACTOR_ID;
 
-    static boolean debugTraceActor(final L1NpcInstance creature) {
+    static boolean debugTraceActor(final CNPC creature) {
         return DEBUG_TRACE
                 && creature != null
                 && DEBUG_TRACE_ACTOR_ID == creature.getId();
     }
 
     private static boolean claimDebugTraceActor(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         if (!DEBUG_TRACE || creature == null) {
             return false;
@@ -68,8 +68,8 @@ public final class SetMoving {
     }
 
     public static byte tick(
-            final L1NpcInstance creature,
-            final L1Character target,
+            final CNPC creature,
+            final CCreature target,
             final int desiredDistance) {
 
         if (!valid(creature, target)) {
@@ -87,8 +87,8 @@ public final class SetMoving {
     }
 
     public static byte tickRelative(
-            final L1NpcInstance creature,
-            final L1Character target,
+            final CNPC creature,
+            final CCreature target,
             final int desiredDistance) {
 
         if (!valid(creature, target)) {
@@ -112,7 +112,7 @@ public final class SetMoving {
                 sx, sy, tx, ty, Math.max(0, desiredDistance));
         final int goalX = (int) (packed >>> 32);
         final int goalY = (int) packed;
-        final L1Map map = creature.getMap();
+        final CMap map = creature.getMap();
 
         final boolean projectedUsable =
                 (goalX != sx || goalY != sy)
@@ -137,8 +137,8 @@ public final class SetMoving {
                 || !creature.canSeeCombatTarget(target)
                 || target.getMapId() != creature.getMapId()
                 || target.getX() != tx || target.getY() != ty
-                || CCreatureController.currentAction(creature)
-                        != CCreatureController.ACTION_MOVE_TO_TARGET_RELATIVE) {
+                || CNpcController.currentAction(creature)
+                        != CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE) {
             return INVALID;
         }
 
@@ -155,7 +155,7 @@ public final class SetMoving {
     }
 
     public static byte tickToPoint(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int targetX,
             final int targetY) {
 
@@ -185,8 +185,8 @@ public final class SetMoving {
      * the NPC's atomic movement commit. No motion can bypass tile ownership.
      */
     public static byte tickToReservedAttackSlot(
-            final L1NpcInstance creature,
-            final L1Character target,
+            final CNPC creature,
+            final CCreature target,
             final int targetX,
             final int targetY,
             final int slotX,
@@ -206,7 +206,7 @@ public final class SetMoving {
         // A speculative melee recovery must not replace the active wander
         // vector before a physical step succeeds. The body-route workspace
         // below does not depend on the cached static movement key.
-        if (CCreatureController.currentAction(creature) != CCreatureController.ACTION_MOVE_AROUND_NATIVE) {
+        if (CNpcController.currentAction(creature) != CNpcController.ACTION_MOVE_AROUND_NATIVE) {
             prepareMoveKey(creature, pointKey(creature.getMapId(), slotX, slotY));
         }
         final PathFinder pathFinder = AstarProvider.get();
@@ -224,7 +224,7 @@ public final class SetMoving {
                 (short) creature.getMapId(), sx, sy, heading,
                 DX[heading], DY[heading], creature.getId());
         if (!WorldCollisionHash.moveProbeCanMove(probe)) {
-            CCreatureController.sleep(creature, CALC_MID_MIN_MS);
+            CNpcController.sleep(creature, CALC_MID_MIN_MS);
             return RUNNING;
         }
         // A route scan and occupancy probe are not an atomic chase tick.
@@ -235,9 +235,9 @@ public final class SetMoving {
                 || creature.getX() != sx || creature.getY() != sy) {
             return INVALID;
         }
-        if (!CMoveAction.moveOneStep(creature, heading)) {
+        if (!CNpcMoveAction.moveOneStep(creature, heading)) {
             // Reservation raced between the route scan, probe and commit.
-            CCreatureController.sleep(creature, CALC_MID_MIN_MS);
+            CNpcController.sleep(creature, CALC_MID_MIN_MS);
             return RUNNING;
         }
         // setDirectionMove() can finish a death/retarget/owner transition
@@ -253,8 +253,8 @@ public final class SetMoving {
     }
 
     private static boolean reservedChaseStillCurrent(
-            final L1NpcInstance creature,
-            final L1Character target,
+            final CNPC creature,
+            final CCreature target,
             final int targetX,
             final int targetY,
             final int slotX,
@@ -271,15 +271,15 @@ public final class SetMoving {
                 || creature.npcActionGeneration() != generation) {
             return false;
         }
-        if (!(creature instanceof L1MonsterInstance)) {
+        if (!(creature instanceof CMonster)) {
             return false;
         }
-        final L1MonsterInstance monster =
-                (L1MonsterInstance) creature;
-        final byte action = CCreatureController.currentAction(creature);
-        if (action != CCreatureController.ACTION_MOVE_TO_TARGET
-                && action != CCreatureController.ACTION_MOVE_TO_TARGET_RELATIVE
-                && !(action == CCreatureController.ACTION_MOVE_AROUND_NATIVE
+        final CMonster monster =
+                (CMonster) creature;
+        final byte action = CNpcController.currentAction(creature);
+        if (action != CNpcController.ACTION_MOVE_TO_TARGET
+                && action != CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE
+                && !(action == CNpcController.ACTION_MOVE_AROUND_NATIVE
                     && monster._desireBlockedAttackTargetId == target.getId())) return false;
         return monster._desireResumeAttackPos ==
                     (((slotX & 0xffff) << 16) | (slotY & 0xffff))
@@ -297,7 +297,7 @@ public final class SetMoving {
      * coalesced steering that removes E/SE/E/SE micro-jitter.
      */
     public static byte tickToPointRaster(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int targetX,
             final int targetY) {
 
@@ -320,7 +320,7 @@ public final class SetMoving {
     }
 
     private static byte tickInternal(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int targetX,
             final int targetY,
             final int desiredDistance,
@@ -444,7 +444,7 @@ public final class SetMoving {
                             segmentHeading)) {
 
                 expireSegmentKeepHeading(creature);
-                CCreatureController.sleep(
+                CNpcController.sleep(
                         creature,
                         CALC_MID_MIN_MS);
                 return RUNNING;
@@ -471,7 +471,7 @@ public final class SetMoving {
     }
 
     private static void refreshLiveTarget(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int sx,
             final int sy,
             final int targetX,
@@ -522,7 +522,7 @@ public final class SetMoving {
      * movement goal here.
      */
     private static int buildCalcMidSegment(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int targetX,
             final int targetY,
             final boolean rasterSteering,
@@ -564,7 +564,7 @@ public final class SetMoving {
             final byte pathResult =
                     pathFinder.getLastResult();
 
-            CCreatureController.sleep(
+            CNpcController.sleep(
                     creature,
                     calcMidRetryDelay(creature));
 
@@ -573,7 +573,7 @@ public final class SetMoving {
                     : SEGMENT_WAIT;
         }
 
-        final L1Map map =
+        final CMap map =
                 creature.getMap();
 
         if (map == null) {
@@ -584,7 +584,7 @@ public final class SetMoving {
         final int dy = destination.y - sy;
 
         if ((dx | dy) == 0) {
-            CCreatureController.sleep(
+            CNpcController.sleep(
                     creature,
                     CALC_MID_MIN_MS);
             return SEGMENT_WAIT;
@@ -611,7 +611,7 @@ public final class SetMoving {
                         maxDistance);
 
         if (calcDistance <= 0.0d) {
-            CCreatureController.sleep(
+            CNpcController.sleep(
                     creature,
                     CALC_MID_MIN_MS);
             return SEGMENT_WAIT;
@@ -637,7 +637,7 @@ public final class SetMoving {
              * L1 tile.  Replan instead of sleeping on the same stale waypoint. */
             invalidateStaticDestination(creature);
             clearSegment(creature);
-            CCreatureController.sleep(
+            CNpcController.sleep(
                     creature,
                     CALC_MID_MIN_MS);
             return SEGMENT_WAIT;
@@ -690,7 +690,7 @@ public final class SetMoving {
 
             invalidateStaticDestination(creature);
             clearSegment(creature);
-            CCreatureController.sleep(
+            CNpcController.sleep(
                     creature,
                     CALC_MID_MIN_MS);
             return SEGMENT_WAIT;
@@ -759,7 +759,7 @@ public final class SetMoving {
      * MoveStraight implementation.
      */
     private static long clipStaticSegmentVector(
-            final L1Map map,
+            final CMap map,
             final int sx,
             final int sy,
             final int destX,
@@ -874,11 +874,11 @@ public final class SetMoving {
      *     stored response vector
      */
     private static byte moveCreature(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int movementHeading) {
 
-        final boolean wander = CCreatureController.currentAction(creature)
-                == CCreatureController.ACTION_MOVE_AROUND_NATIVE;
+        final boolean wander = CNpcController.currentAction(creature)
+                == CNpcController.ACTION_MOVE_AROUND_NATIVE;
         final int generation = wander ? creature.npcActionGeneration() : 0;
         final boolean previousCollision =
                 (creature._moveCollision & 0x01) != 0
@@ -935,12 +935,12 @@ public final class SetMoving {
          * returned by this very MoveCreature result.
          */
         if (WorldCollisionHash.moveProbeCanMove(probe)) {
-            if (CMoveAction.moveOneStep(
+            if (CNpcMoveAction.moveOneStep(
                     creature,
                     movementHeading)) {
 
                 if (wander && (generation != creature.npcActionGeneration()
-                        || CCreatureController.currentAction(creature) != CCreatureController.ACTION_MOVE_AROUND_NATIVE)) {
+                        || CNpcController.currentAction(creature) != CNpcController.ACTION_MOVE_AROUND_NATIVE)) {
                     return RUNNING;
                 }
                 consumeSegmentStep(creature);
@@ -992,17 +992,17 @@ public final class SetMoving {
 
             if (WorldCollisionHash.moveProbeCanMove(probe)) {
                 /* Probe was clear but the actual tile reservation lost a race. */
-                CCreatureController.sleep(
+                CNpcController.sleep(
                         creature,
                         CALC_MID_MIN_MS);
                 return RUNNING;
             }
         }
 
-        final byte action = CCreatureController.currentAction(creature);
-        final boolean monsterChase = creature instanceof L1MonsterInstance
-                && (action == CCreatureController.ACTION_MOVE_TO_TARGET
-                    || action == CCreatureController.ACTION_MOVE_TO_TARGET_RELATIVE);
+        final byte action = CNpcController.currentAction(creature);
+        final boolean monsterChase = creature instanceof CMonster
+                && (action == CNpcController.ACTION_MOVE_TO_TARGET
+                    || action == CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE);
         final int blockType = WorldCollisionHash.moveProbeBlockType(probe);
         // Another NPC's occupied or reserved next tile is a chance to pass,
         // at any target distance. Try a real forward step before waiting or
@@ -1024,7 +1024,7 @@ public final class SetMoving {
 
         if (!WorldCollisionHash.moveProbeCollided(probe)) {
             clearCollisionResponse(creature);
-            if (action == CCreatureController.ACTION_MOVE_AROUND_NATIVE
+            if (action == CNpcController.ACTION_MOVE_AROUND_NATIVE
                     && blockType == WorldCollisionHash.MOVE_RESERVED) {
                 // No body-contact flag is required for a reserved tile to
                 // block this wander vector. Let MOVE_AROUND re-roll now.
@@ -1032,7 +1032,7 @@ public final class SetMoving {
             }
             // A reservation-only race without a bypass is still a short retry,
             // not proof of a body-blocked attack lane.
-            CCreatureController.sleep(creature, CALC_MID_MIN_MS);
+            CNpcController.sleep(creature, CALC_MID_MIN_MS);
             return RUNNING;
         }
 
@@ -1126,16 +1126,16 @@ public final class SetMoving {
             clearCollisionResponse(creature);
         }
 
-        CCreatureController.sleep(
+        CNpcController.sleep(
                 creature,
                 repeatedCollisionDelay(creature));
         return DYNAMIC_BLOCKED;
     }
 
     private static boolean tryChaseOvertake(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int movementHeading) {
-        final L1Character target = creature.getTarget();
+        final CCreature target = creature.getTarget();
         if (target == null || target.isDead() || target.getCurrentHp() <= 0
                 || creature.isDead() || creature.getCurrentHp() <= 0
                 || target.getMapId() != creature.getMapId()
@@ -1176,7 +1176,7 @@ public final class SetMoving {
                     || target.getX() != tx || target.getY() != ty) {
                 return false;
             }
-            if (!CMoveAction.moveOneStep(creature, heading)) {
+            if (!CNpcMoveAction.moveOneStep(creature, heading)) {
                 continue;
             }
             if (!creature.isDead() && creature.getTarget() == target
@@ -1206,7 +1206,7 @@ public final class SetMoving {
      * the new collision flag/response is authoritative.
      */
     private static boolean tryCollisionResolvedMove(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int movementHeading,
             final int responseHeading,
             final int blockerId,
@@ -1250,7 +1250,7 @@ public final class SetMoving {
     }
 
     private static boolean tryCollisionResponseSide(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int movementHeading,
             final int responseHeading,
             final boolean responseDegenerate) {
@@ -1310,7 +1310,7 @@ public final class SetMoving {
      * a stable side; it never chooses a backward tile.
      */
     private static boolean tryCrowdForwardFan(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int movementHeading,
             final int responseHeading,
             final boolean responseDegenerate,
@@ -1345,7 +1345,7 @@ public final class SetMoving {
     }
 
     private static boolean tryForwardFanHeading(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int movementHeading,
             final int responseHeading,
             final boolean responseDegenerate,
@@ -1421,7 +1421,7 @@ public final class SetMoving {
     }
 
     private static boolean tryMoveCreatureHeading(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int heading,
             final int vectorX,
             final int vectorY,
@@ -1449,7 +1449,7 @@ public final class SetMoving {
             return false;
         }
 
-        if (!CMoveAction.moveOneStep(
+        if (!CNpcMoveAction.moveOneStep(
                 creature,
                 heading)) {
             return false;
@@ -1464,7 +1464,7 @@ public final class SetMoving {
     }
 
     private static void applyMoveCreatureResult(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final long probe,
             final int fallbackResponse,
             final boolean fallbackDegenerate) {
@@ -1549,7 +1549,7 @@ public final class SetMoving {
     }
 
     private static long repeatedCollisionDelay(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         /* Native repeated-collision retry timer is 300ms. */
         return REPEATED_COLLISION_MS;
@@ -1560,7 +1560,7 @@ public final class SetMoving {
     // ------------------------------------------------------------------
 
     /*
-     * Existing L1NpcInstance primitive state; no per-NPC action object:
+     * Existing CNPC primitive state; no per-NPC action object:
      *
      *   _ncMoveSide      : last lattice heading, -1 = no active segment
      *   _ncMoveContactX  : remaining CalcMidDest lifetime in milliseconds
@@ -1571,7 +1571,7 @@ public final class SetMoving {
      */
 
     private static int segmentHeading(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final boolean rasterSteering) {
 
         if (creature._moveSide < 0
@@ -1654,13 +1654,13 @@ public final class SetMoving {
 
     /** Monster chase follows angle; unrelated movement retains its old policy. */
     private static int chaseSegmentHeading(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int dx,
             final int dy) {
-        final byte action = CCreatureController.currentAction(creature);
-        if (!(creature instanceof L1MonsterInstance)
-                || (action != CCreatureController.ACTION_MOVE_TO_TARGET
-                    && action != CCreatureController.ACTION_MOVE_TO_TARGET_RELATIVE)) {
+        final byte action = CNpcController.currentAction(creature);
+        if (!(creature instanceof CMonster)
+                || (action != CNpcController.ACTION_MOVE_TO_TARGET
+                    && action != CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE)) {
             return coalescedSegmentHeading(dx, dy);
         }
         if ((dx | dy) == 0) {
@@ -1750,13 +1750,13 @@ public final class SetMoving {
     }
 
     private static int segmentRemainingMs(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         return creature._moveContactX;
     }
 
     private static void storeSegment(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int heading,
             final int remainingMs,
             final int destinationX,
@@ -1790,7 +1790,7 @@ public final class SetMoving {
     }
 
     private static int segmentVectorX(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         final int packed =
                 (short) (creature._moveContactY >>> 16);
@@ -1804,7 +1804,7 @@ public final class SetMoving {
     }
 
     private static int segmentVectorY(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         final int packed =
                 (short) creature._moveContactY;
@@ -1854,7 +1854,7 @@ public final class SetMoving {
     }
 
     private static void consumeSegmentStep(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         if (creature.getX() == creature._moveSegmentX
                 && creature.getY() == creature._moveSegmentY) {
@@ -1879,7 +1879,7 @@ public final class SetMoving {
     }
 
     private static void expireSegmentKeepHeading(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         /*
          * Timer expiry means "refresh CalcMidDest", not "forget PathFind's
@@ -1891,7 +1891,7 @@ public final class SetMoving {
     }
 
     private static void clearSegment(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         creature._moveSide = -1;
         creature._moveContactX = 0;
@@ -1901,7 +1901,7 @@ public final class SetMoving {
     }
 
     private static void storeCollisionResponse(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int responseHeading,
             final boolean degenerate) {
 
@@ -1912,14 +1912,14 @@ public final class SetMoving {
     }
 
     private static void clearCollisionResponse(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         creature._moveCollision = 0;
         creature._moveHeading = -1;
     }
 
     private static void prepareMoveKey(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int moveKey) {
 
         if (creature._moveTargetId
@@ -1937,7 +1937,7 @@ public final class SetMoving {
     }
 
     private static void invalidateStaticDestination(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         try {
             AstarProvider.get().invalidate(
@@ -1948,7 +1948,7 @@ public final class SetMoving {
     }
 
     public static void clear(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         if (creature == null) {
             return;
@@ -1968,7 +1968,7 @@ public final class SetMoving {
     // ------------------------------------------------------------------
 
     private static long normalizedWalkInterval(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         long interval =
                 creature.getCurrentSpriteInterval(
@@ -1984,7 +1984,7 @@ public final class SetMoving {
     }
 
     private static long calcMidRetryDelay(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         return normalizedWalkInterval(
                 creature);
@@ -2049,7 +2049,7 @@ public final class SetMoving {
     }
 
     private static boolean staticPassable(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int heading) {
 
         return staticPassable(
@@ -2060,7 +2060,7 @@ public final class SetMoving {
     }
 
     private static boolean staticPassable(
-            final L1Map map,
+            final CMap map,
             final int x,
             final int y,
             final int heading) {
@@ -2090,8 +2090,8 @@ public final class SetMoving {
     }
 
     private static boolean valid(
-            final L1NpcInstance creature,
-            final L1Character target) {
+            final CNPC creature,
+            final CCreature target) {
 
         return creature != null
                 && target != null
@@ -2123,23 +2123,23 @@ public final class SetMoving {
     static final byte KIND_FOLLOW = 2;
     static final byte KIND_FORMATION = 3;
 
-    private static long actionMoveKey(final L1NpcInstance npc) {
+    private static long actionMoveKey(final CNPC npc) {
         return ((long) npc.getId() << 32) ^ (npc.getMapId() & 0xffffffffL);
     }
 
-    static boolean hasActionMoveState(final L1NpcInstance npc) {
+    static boolean hasActionMoveState(final CNPC npc) {
         return npc != null && npc.getId() != 0
                 && npc._actionMoveKey == actionMoveKey(npc);
     }
 
-    static void initActionMoveState(final L1NpcInstance npc) {
+    static void initActionMoveState(final CNPC npc) {
         if (hasActionMoveState(npc)) return;
         clearActionMoveState(npc);
         npc._actionMoveKey = actionMoveKey(npc);
     }
 
     /** Full actor/life/map retirement, not an ordinary path-segment reset. */
-    public static void clearActionMoveState(final L1NpcInstance npc) {
+    public static void clearActionMoveState(final CNPC npc) {
         if (npc == null) return;
         npc._actionMoveKey = 0L;
         npc._actionMoveKind = KIND_NONE;
@@ -2166,8 +2166,8 @@ public final class SetMoving {
         return (int) packed;
     }
 
-    static boolean reportChaseStep(final L1NpcInstance npc,
-            final L1Character target, final int beforeX, final int beforeY,
+    static boolean reportChaseStep(final CNPC npc,
+            final CCreature target, final int beforeX, final int beforeY,
             final int afterX, final int afterY) {
         if (npc == null || target == null || npc.getId() == 0
                 || (beforeX == afterX && beforeY == afterY)) {
@@ -2202,8 +2202,8 @@ public final class SetMoving {
         return true;
     }
 
-    static void setPassingDestination(final L1NpcInstance npc,
-            final L1Character target, final int x, final int y,
+    static void setPassingDestination(final CNPC npc,
+            final CCreature target, final int x, final int y,
             final long untilMs) {
         if (npc == null || target == null || npc.getId() == 0) return;
         SetMoving.initActionMoveState(npc);
@@ -2214,8 +2214,8 @@ public final class SetMoving {
         npc._actionMovePassingUntil = untilMs;
     }
 
-    static long getPassingDestination(final L1NpcInstance npc,
-            final L1Character target, final long nowMs) {
+    static long getPassingDestination(final CNPC npc,
+            final CCreature target, final long nowMs) {
         if (npc == null || target == null || npc.getId() == 0) return SetMoving.NO_POS;
         if (!SetMoving.hasActionMoveState(npc)
                 || npc._actionMoveKind != SetMoving.KIND_COMBAT
@@ -2232,7 +2232,7 @@ public final class SetMoving {
         return npc._actionMoveGoalPos;
     }
 
-    static void clearPassingDestination(final L1NpcInstance npc) {
+    static void clearPassingDestination(final CNPC npc) {
         if (npc == null || npc.getId() == 0) return;
         if (SetMoving.hasActionMoveState(npc) && npc._actionMoveKind == SetMoving.KIND_COMBAT) {
             npc._actionMoveGoalPos = SetMoving.NO_POS;
@@ -2240,7 +2240,7 @@ public final class SetMoving {
         }
     }
 
-    static void clearProgress(final L1NpcInstance npc) {
+    static void clearProgress(final CNPC npc) {
         if (npc == null || npc.getId() == 0) {
             return;
         }

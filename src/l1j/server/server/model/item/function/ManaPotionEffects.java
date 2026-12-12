@@ -3,12 +3,12 @@ package l1j.server.server.model.item.function;
 
 
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import static l1j.server.server.model.character.skill.L1SkillId.DECAY_POTION;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_BLUE_POTION;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_BLUE_POTION2;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_WISDOM_POTION;
+import static l1j.server.server.model.character.skill.CSkillId.DECAY_POTION;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_BLUE_POTION;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_BLUE_POTION2;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_WISDOM_POTION;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 
 
@@ -57,7 +57,7 @@ final class ManaPotionEffects {
             java.util.logging.Logger.getLogger(ManaPotionEffects.class.getName());
     private ManaPotionEffects() {}
 
-	public static void useBluePotion(L1PcInstance pc, int itemId) {
+	public static void useBluePotion(User pc, int itemId) {
 		if (pc.hasSkillEffect(DECAY_POTION)) {// 디케이 포션
 			sendMessage(pc, 698);
 			return;
@@ -97,7 +97,7 @@ final class ManaPotionEffects {
 		sendMessage(pc, 1007);// MP 회복 속도가 빨라집니다.
 	}
 
-	public static void useWisdomPotion(L1PcInstance pc, int item_id) {
+	public static void useWisdomPotion(User pc, int item_id) {
 		if (pc.hasSkillEffect(71) == true) { // 디케이포션 상태
 			sendMessage(pc, 698); // \f1마력에 의해 아무것도 마실 수가
 			// 없습니다.
@@ -120,23 +120,23 @@ final class ManaPotionEffects {
     private static void noticeFailure(String packet, RuntimeException failure) {
         LOG.log(java.util.logging.Level.WARNING, "Mana potion " + packet + " delivery failed", failure);
     }
-    private static void sendMessage(L1PcInstance pc, int message) {
+    private static void sendMessage(User pc, int message) {
         try { SC_ServerMessage.send(pc, message); }
         catch (RuntimeException e) { noticeFailure("message", e); }
     }
-    private static void sendBlueIcon(L1PcInstance pc, int icon, int time, boolean flag) {
+    private static void sendBlueIcon(User pc, int icon, int time, boolean flag) {
         try { SC_SkillIconGFX.send(pc, icon, time, flag); }
         catch (RuntimeException e) { noticeFailure("blue icon", e); }
     }
-    private static void sendWisdomIcon(L1PcInstance pc, int time) {
+    private static void sendWisdomIcon(User pc, int time) {
         try { SC_SkillIconWisdomPotion.send(pc, time); }
         catch (RuntimeException e) { noticeFailure("wisdom icon", e); }
     }
-    private static void sendSound(L1PcInstance pc, int id, int sound) {
+    private static void sendSound(User pc, int id, int sound) {
         try { SC_SkillSound.send(pc, id, sound); }
         catch (RuntimeException e) { noticeFailure("sound", e); }
     }
-    private static void broadcastSound(L1PcInstance pc, int id, int sound) {
+    private static void broadcastSound(User pc, int id, int sound) {
         try { SC_SkillSound.broadcast(pc, id, sound); }
         catch (RuntimeException e) { noticeFailure("sound broadcast", e); }
     }

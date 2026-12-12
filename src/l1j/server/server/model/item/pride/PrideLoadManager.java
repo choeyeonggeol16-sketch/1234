@@ -4,13 +4,13 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.datatables.CObjectDB;
 import java.util.concurrent.ConcurrentHashMap;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathInfo;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.shared.ObjectWrapper;
 import l1j.server.server.shared.PropertyReader;
 import l1j.server.server.storage.CacheD;
@@ -81,7 +81,7 @@ public class PrideLoadManager {
 	}
 
 	/** Only a permanently destroyed drop retires its record. A transfer or logout retains it. */
-	public static void retireDestroyedDrop(L1ItemInstance item) {
+	public static void retireDestroyedDrop(CItem item) {
 		if (!USE_PRIDE_SYSTEM || item.getItemId() != PRIDE_ITEM_ID) return;
 		final PrideLoadManager current = _instance;
 		final var entries = current == null ? null : current.m_prides;
@@ -139,18 +139,18 @@ public class PrideLoadManager {
 		}
 	}
 	
-	public void on_kill(L1PcInstance target){
+	public void on_kill(User target){
 		if(!USE_PRIDE_SYSTEM)
 			return;
 		
-		L1ItemInstance adena_item = target.getInventory().GetFirstItemByClassID(L1ItemId.ADENA);
+		CItem adena_item = target.getInventory().GetFirstItemByClassID(CItemId.ADENA);
 		if(adena_item == null || adena_item.getCount() <= NEED_ADENA_COUNT)
 			return;
 		
 		final var location = target.CopyPosition();
 		if (location.getMap() == null || !location.getMap().isInMap(location.getX(), location.getY())) return;
 		final CWorld world = CWorld.getInstance();
-		L1ItemInstance item = CObjectDB.LoadItem().createItem(PRIDE_ITEM_ID);
+		CItem item = CObjectDB.LoadItem().createItem(PRIDE_ITEM_ID);
 		if (item == null) return;
 		CInventory inv = null;
 		boolean adopted = false;
@@ -171,7 +171,7 @@ public class PrideLoadManager {
 		}
 	}
 	
-	public boolean use_item(L1PcInstance pc, L1ItemInstance item){
+	public boolean use_item(User pc, CItem item){
 		if(!USE_PRIDE_SYSTEM)
 			return false;
 		

@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.transform;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeShape;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 
@@ -15,7 +15,7 @@ public final class CTransformForModeChange {
         return index >= 1 && index <= SHOP_SPRITES.length ? SHOP_SPRITES[index - 1] : 0;
     }
 
-    public static void SetTransformData(L1PcInstance pc, int packedSprite) {
+    public static void SetTransformData(User pc, int packedSprite) {
         // Index resolution and shop registration are upstream of this owner-only callback.
         int sprite = packedSprite == 0 ? pc.getCurrentSpriteId() : packedSprite;
         pc.상점변신 = packedSprite;
@@ -27,7 +27,7 @@ public final class CTransformForModeChange {
         if (CTransform.canBroadcastShape(pc)) SC_CharVisualUpdate.broadcastPacked(pc, visual);
     }
 
-    public static void CancelTransform(L1PcInstance pc) {
+    public static void CancelTransform(User pc) {
         pc.상점변신 = 0;
         int active = pc.getTransformId();
         int sprite = active != 0 ? active : pc.getClassId();

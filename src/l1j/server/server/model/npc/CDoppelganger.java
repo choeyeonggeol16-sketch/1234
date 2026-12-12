@@ -10,14 +10,14 @@ import java.util.concurrent.TimeUnit;
 
 import l1j.server.Config;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.MovementSpeedEffects;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.transform.CTransformCombatData;
@@ -26,11 +26,11 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.npc.ai.action.dMoveTo;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 import l1j.server.server.types.Point;
 
 /** Monster that adopts the appearance and fighting style of its current opponent. */
-public final class CDoppelganger extends L1MonsterInstance {
+public final class CDoppelganger extends CMonster {
     private static final long serialVersionUID = 1L;
     private static final long TRANSFORM_DELAY_MS = 1000L;
     private static final long ARROW_INTERVAL_MS = 100L;
@@ -39,20 +39,20 @@ public final class CDoppelganger extends L1MonsterInstance {
     public record Form(int classType, int spriteId, int weaponAction, String name, String title,
                        int lawful, int moveSpeed, int braveSpeed, int attackRange) {}
 
-    private record Imitation(Form form, L1PcInstance source) {}
+    private record Imitation(Form form, User source) {}
 
     private record ClassSkill(int id, int range, boolean skipActive) {}
 
     // Class order is the local eight-class table, ending at Warrior.
     private static final ClassSkill[] CLASS_SKILLS = {
-        new ClassSkill(L1SkillId.EMPIRE, 1, true),
-        new ClassSkill(L1SkillId.SHOCK_STUN, 1, true),
-        new ClassSkill(L1SkillId.TRIPLE_ARROW, BOW_RANGE, false),
-        new ClassSkill(L1SkillId.SUNBURST, 4, false),
+        new ClassSkill(CSkillId.EMPIRE, 1, true),
+        new ClassSkill(CSkillId.SHOCK_STUN, 1, true),
+        new ClassSkill(CSkillId.TRIPLE_ARROW, BOW_RANGE, false),
+        new ClassSkill(CSkillId.SUNBURST, 4, false),
         null, // The reference uses normal weapon attacks for Dark Elf.
-        new ClassSkill(L1SkillId.GUARD_BREAK, 4, true),
-        new ClassSkill(L1SkillId.PHANTASM, 4, true),
-        new ClassSkill(L1SkillId.HOWL, 4, false)
+        new ClassSkill(CSkillId.GUARD_BREAK, 4, true),
+        new ClassSkill(CSkillId.PHANTASM, 4, true),
+        new ClassSkill(CSkillId.HOWL, 4, false)
     };
 
     private volatile Imitation imitation;
@@ -62,13 +62,13 @@ public final class CDoppelganger extends L1MonsterInstance {
     private volatile long transformReadyAt;
     private volatile int formRevision;
     private long skillReadyAt;
-    private L1PcInstance arrowTarget;
+    private User arrowTarget;
     private int arrowTargetSession;
     private long arrowTargetLife;
     private int arrowFormRevision;
     private int arrowsRemaining;
 
-    public CDoppelganger(L1Npc template) {
+    public CDoppelganger(CNPCClassConst template) {
         super(template);
     }
 
@@ -77,7 +77,7 @@ public final class CDoppelganger extends L1MonsterInstance {
         return current == null ? null : current.form();
     }
 
-    public boolean canEchoChat(L1PcInstance speaker, Form expected) {
+    public boolean canEchoChat(User speaker, Form expected) {
         final Imitation current = imitation;
         return current != null && current.form() == expected && current.source() == speaker
                 && getTarget() == speaker
@@ -157,7 +157,7 @@ public final class CDoppelganger extends L1MonsterInstance {
             return super.getCurrentSpriteInterval(action);
         }
 
-        final L1PcInstance source = current.source();
+        final User source = current.source();
         final double interval = getCurrentSprite().getInterval(source, motion);
         if (interval <= 0) return super.getCurrentSpriteInterval(action);
         return (long) applyOwnSpeedEffects(interval, source, action.is_walk());
@@ -168,21 +168,21 @@ public final class CDoppelganger extends L1MonsterInstance {
         return getCurrentSpriteInterval(EActionCodes.fromInt(action));
     }
 
-    private double applyOwnSpeedEffects(double interval, L1PcInstance source, boolean moving) {
+    private double applyOwnSpeedEffects(double interval, User source, boolean moving) {
         final boolean sourceHaste = source.isHaste();
-        final boolean sourceSlow = !sourceHaste && source.hasSkillEffect(L1SkillId.SLOW);
+        final boolean sourceSlow = !sourceHaste && source.hasSkillEffect(CSkillId.SLOW);
         final boolean hasted = isHaste();
         if (hasted && !sourceHaste) {
             interval *= sourceSlow ? HASTE_ACCELERATION * HASTE_ACCELERATION : HASTE_ACCELERATION;
         } else if (!hasted && !sourceSlow && MovementSpeedEffects.activeSlow(this, 0) != 0) {
             interval *= sourceHaste ? HASTE_RETARDATION * HASTE_RETARDATION : HASTE_RETARDATION;
         }
-        if (hasSkillEffect(L1SkillId.MOB_BERSERKERS)) {
+        if (hasSkillEffect(CSkillId.MOB_BERSERKERS)) {
             final int sourceBrave = SC_WorldPutObject.pcBraveMode(source);
             if (sourceBrave == 0 || !moving && sourceBrave == 4) interval *= BRAVE_ACCELERATION;
         }
-        if (hasSkillEffect(L1SkillId.WIND_SHACKLE)
-                && (moving || !source.hasSkillEffect(L1SkillId.WIND_SHACKLE))) {
+        if (hasSkillEffect(CSkillId.WIND_SHACKLE)
+                && (moving || !source.hasSkillEffect(CSkillId.WIND_SHACKLE))) {
             interval *= HASTE_RETARDATION;
         }
         return interval;
@@ -196,7 +196,7 @@ public final class CDoppelganger extends L1MonsterInstance {
 
     @Override
     public void onTarget() {
-        final L1Character target = getTarget();
+        final CCreature target = getTarget();
         updateForm(target);
         final long ready = transformReadyAt;
         final long delay = ready - System.nanoTime();
@@ -215,7 +215,7 @@ public final class CDoppelganger extends L1MonsterInstance {
     }
 
     @Override
-    public void targetRemove(L1Character target) {
+    public void targetRemove(CCreature target) {
         super.targetRemove(target);
         if (getTarget() == null) updateForm(null);
     }
@@ -226,9 +226,9 @@ public final class CDoppelganger extends L1MonsterInstance {
         updateForm(null);
     }
 
-    private void updateForm(L1Character target) {
+    private void updateForm(CCreature target) {
         if (isDead() || isDestroyed()) return;
-        final L1PcInstance pc = target instanceof L1PcInstance candidate && validOpponent(candidate)
+        final User pc = target instanceof User candidate && validOpponent(candidate)
                 ? candidate : null;
         synchronized (this) {
             if (target != getTarget() || isDead() || isDestroyed()) return;
@@ -251,7 +251,7 @@ public final class CDoppelganger extends L1MonsterInstance {
                 final int lawful = pc.getLawful();
                 final int speed = copiedMoveSpeed(pc);
                 final int sourceBrave = SC_WorldPutObject.pcBraveMode(pc);
-                final int brave = sourceBrave == 0 && hasSkillEffect(L1SkillId.MOB_BERSERKERS) ? 1 : sourceBrave;
+                final int brave = sourceBrave == 0 && hasSkillEffect(CSkillId.MOB_BERSERKERS) ? 1 : sourceBrave;
                 final int range = copiedAttackRange(pc);
                 final boolean sameSource = before != null && before.source() == pc;
                 if (sameSource && matches(previous, type, sprite, weapon, name, title,
@@ -288,13 +288,13 @@ public final class CDoppelganger extends L1MonsterInstance {
                 && Objects.equals(previous.name(), name) && Objects.equals(previous.title(), title);
     }
 
-    private int copiedMoveSpeed(L1PcInstance pc) {
-        if (MovementSpeedEffects.activeHaste(this, 0) != 0 || hasSkillEffect(L1SkillId.MOB_BERSERKERS)) return 1;
+    private int copiedMoveSpeed(User pc) {
+        if (MovementSpeedEffects.activeHaste(this, 0) != 0 || hasSkillEffect(CSkillId.MOB_BERSERKERS)) return 1;
         if (getMoveSpeed() == 2 && MovementSpeedEffects.activeSlow(this, 0) != 0) return 2;
         return pc.isHaste() ? 1 : pc.getMoveSpeed();
     }
 
-    private static int copiedAttackRange(L1PcInstance pc) {
+    private static int copiedAttackRange(User pc) {
         final var weapon = pc.getWeapon();
         if (weapon == null) return 1;
         return switch (CTransformCombatData.weaponAction(pc, weapon)) {
@@ -308,10 +308,10 @@ public final class CDoppelganger extends L1MonsterInstance {
         final int configuredRange = Config.PC_RECOGNIZE_RANGE;
         final int range = configuredRange == -1 ? Point.SCREEN_RADIUS : configuredRange;
         final CWorld world = CWorld.getInstance();
-        final List<L1PcInstance> viewers = world.borrowVisiblePlayerFast(this, range);
+        final List<User> viewers = world.borrowVisiblePlayerFast(this, range);
         try {
             for (int i = 0, size = viewers.size(); i < size; i++) {
-                final L1PcInstance viewer = viewers.get(i);
+                final User viewer = viewers.get(i);
                 if (viewer.knownsObject(this)) viewer.getCreatureController().RefreshDoppelganger(this);
             }
         } finally {
@@ -319,7 +319,7 @@ public final class CDoppelganger extends L1MonsterInstance {
         }
     }
 
-    public void refreshAppearanceFor(L1PcInstance viewer) {
+    public void refreshAppearanceFor(User viewer) {
         final var socket = viewer.getNetConnection();
         if (socket == null || !socket.isCurrentCharacter(viewer) || viewer.isLogoutStarted()
                 || isDestroyed() || isDead() || !isPublishedIn(viewer.getMap()) || !viewer.canSeeObject(this)
@@ -330,10 +330,10 @@ public final class CDoppelganger extends L1MonsterInstance {
         }
     }
 
-    public boolean tryImitatedSkill(L1Character target) {
+    public boolean tryImitatedSkill(CCreature target) {
         final Imitation current = imitation;
         final long now = System.nanoTime();
-        if (current == null || !(target instanceof L1PcInstance pc) || current.source() != pc
+        if (current == null || !(target instanceof User pc) || current.source() != pc
                 || !validOpponent(pc) || !CCreatureSkillMod.CanSpellNpcAction(this) || dMoveTo.isReturningHome(this)
                 || skillReadyAt != 0L && now - skillReadyAt < 0L) return false;
         final Form form = current.form();
@@ -342,7 +342,7 @@ public final class CDoppelganger extends L1MonsterInstance {
         final ClassSkill skill = CLASS_SKILLS[type];
         if (skill == null || skill.skipActive() && pc.hasSkillEffect(skill.id())
                 || skill.range() == 1 && form.attackRange() != 1
-                || skill.id() == L1SkillId.TRIPLE_ARROW && form.attackRange() != BOW_RANGE
+                || skill.id() == CSkillId.TRIPLE_ARROW && form.attackRange() != BOW_RANGE
                 || !isAttackPosition(pc, skill.range())) return false;
 
         final CSkillDB skills = CSkillDB.getInstance();
@@ -350,10 +350,10 @@ public final class CDoppelganger extends L1MonsterInstance {
         if (chance == 0 || chance < 100 && GameRandom.nextInt(100) >= chance) return false;
         final var definition = skills.getNpcTemplate(skill.id());
         if (definition == null) return false;
-        if (skill.id() == L1SkillId.TRIPLE_ARROW) {
+        if (skill.id() == CSkillId.TRIPLE_ARROW) {
             arrowTarget = pc;
             arrowTargetSession = pc.getSessionStamp();
-            arrowTargetLife = L1PcInstance.focusWaveLifeOf(pc);
+            arrowTargetLife = User.focusWaveLifeOf(pc);
             arrowFormRevision = formRevision;
             arrowsRemaining = 3;
             skillReadyAt = now + TimeUnit.MILLISECONDS.toNanos(
@@ -362,8 +362,8 @@ public final class CDoppelganger extends L1MonsterInstance {
         }
 
         setHeading(targetDirection(pc.getX(), pc.getY()));
-        if (!L1SkillUse.castNpc(this, skill.id(), pc.getId(), pc.getX(), pc.getY(), null,
-                0, L1SkillUse.TYPE_NORMAL, 10, skills)) return false;
+        if (!CSkillUse.castNpc(this, skill.id(), pc.getId(), pc.getX(), pc.getY(), null,
+                0, CSkillUse.TYPE_NORMAL, 10, skills)) return false;
         final long delay = getCurrentSpriteInterval(EActionCodes.spell_dir) + 300L;
         setSleepTime(delay);
         skillReadyAt = now + TimeUnit.MILLISECONDS.toNanos(Math.max(definition.getReuseDelay(), delay));
@@ -371,10 +371,10 @@ public final class CDoppelganger extends L1MonsterInstance {
     }
 
     private boolean continueTripleArrow() {
-        final L1PcInstance target = arrowTarget;
+        final User target = arrowTarget;
         if (target == null || target != getTarget() || !validOpponent(target)
                 || target.getSessionStamp() != arrowTargetSession
-                || L1PcInstance.focusWaveLifeOf(target) != arrowTargetLife
+                || User.focusWaveLifeOf(target) != arrowTargetLife
                 || formRevision != arrowFormRevision
                 || getAttackRange() != BOW_RANGE || !CCreatureSkillMod.CanSpellNpcAction(this)
                 || dMoveTo.isReturningHome(this) || !isAttackPosition(target, BOW_RANGE)) {
@@ -393,7 +393,7 @@ public final class CDoppelganger extends L1MonsterInstance {
         arrowTarget = null;
     }
 
-    private boolean validOpponent(L1PcInstance pc) {
+    private boolean validOpponent(User pc) {
         return pc.getMap() == getMap() && !pc.isDead() && pc.getCurrentHp() > 0
                 && !pc.isGhost() && !pc.isGmInvis() && !pc.isLogoutStarted() && !pc.get_teleport()
                 && pc.isPublishedIn(getMap()) && canSeeCombatTarget(pc);

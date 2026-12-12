@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftOutputItem;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.eCraftMakeReqResultType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
@@ -25,7 +25,7 @@ public final class SC_CRAFT_MAKE_ACK extends ProtoPacket {
     }
 
     /** 편의 전송 */
-    public static void send(L1PcInstance pc, eCraftMakeReqResultType eResult, CraftOutputItem item) {
+    public static void send(User pc, eCraftMakeReqResultType eResult, CraftOutputItem item) {
         if (pc == null) return;
         SC_CRAFT_MAKE_ACK.sendConstructed(pc, eResult.toInt(), item);
     }
@@ -80,7 +80,7 @@ public final class SC_CRAFT_MAKE_ACK extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _eResult, CraftOutputItem _item) {
+    public static boolean sendFields(User recipient, int _eResult, CraftOutputItem _item) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _eResult, _item);
     }
 
@@ -113,6 +113,6 @@ public final class SC_CRAFT_MAKE_ACK extends ProtoPacket {
     public static boolean sendConstructed(CUserSocket protoRecipient, int eResult, CraftOutputItem item) { return sendCtor(protoRecipient, eResult, item); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int eResult, CraftOutputItem item) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), eResult, item); }
+            User protoRecipient, int eResult, CraftOutputItem item) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), eResult, item); }
 
 }

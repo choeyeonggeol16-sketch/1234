@@ -5,8 +5,8 @@ import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDur
 import static l1j.server.server.model.item.function.PotionEffects.useFruit;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.tam.TamFruitUseService;
 
 /** Item-specific Utility effects; selected once by ItemActionDispatcher. */
@@ -15,8 +15,8 @@ final class CharacterServiceItems {
     private CharacterServiceItems() {}
 
     static ItemActionResult handleStoreClassChange(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         int itemId = use.itemId();
         int storedItemObjectId = use.storedItemObjectId();
         if (pc.getId() == 0) return ItemActionResult.STOP;

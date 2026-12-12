@@ -7,7 +7,7 @@ import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightH
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketInfo;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -15,7 +15,7 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 public final class SC_DogFightBoard {
     private SC_DogFightBoard() {}
 
-    public static boolean send(L1PcInstance pc, boolean isGm, ArrayList<DogFightTicketInfo> tickets) {
+    public static boolean send(User pc, boolean isGm, ArrayList<DogFightTicketInfo> tickets) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;

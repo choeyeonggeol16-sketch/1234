@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 
@@ -24,7 +24,7 @@ public final class CS_CRAFT_LIST_ALL_REQ {
                 }
             }
             if (hash == null) return;
-            L1PcInstance pc = client.getActiveChar();
+            User pc = client.getActiveChar();
 			
             SC_CRAFT_LIST_ALL_ACK.send(pc, hash);
         } catch (Exception e) {

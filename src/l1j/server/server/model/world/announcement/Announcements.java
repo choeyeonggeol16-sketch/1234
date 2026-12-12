@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.StringTokenizer;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.utils.StreamUtil;
@@ -45,7 +45,7 @@ public class Announcements {
 		}
 	}
 
-	public void showAnnouncements(L1PcInstance showTo) {
+	public void showAnnouncements(User showTo) {
 		for (String msg : _announcements) {
 			SC_SystemMessage.send(showTo, msg);
 		}

@@ -1,8 +1,8 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
@@ -11,7 +11,7 @@ import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDur
 public final class PotionEffects {
     private PotionEffects() {}
     // true: legacy item handler stops before delay bookkeeping.
-    public static boolean usePotionCase(L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId) {
+    public static boolean usePotionCase(User pc, CItem itemInstance, int itemId) {
         switch (itemId) {
         case 7007:
         case 40010:
@@ -51,13 +51,13 @@ public final class PotionEffects {
         case 4100152:
         case 4100153:
         case 4100154:
-            return useHealingPotion(pc, l1iteminstance, itemId);
+            return useHealingPotion(pc, itemInstance, itemId);
         case 40858:
         case 708:
         case 3000456:
         case 30105:
         case 210094:
-            return useExperiencePotion(pc, l1iteminstance, itemId);
+            return useExperiencePotion(pc, itemInstance, itemId);
         case 40030:
         case 40013:
         case 7006:
@@ -93,7 +93,7 @@ public final class PotionEffects {
         case 210036:
         case 30077:
         case 40733:
-            return useMovementPotion(pc, l1iteminstance, itemId);
+            return useMovementPotion(pc, itemInstance, itemId);
         case 210115:
         case 40032:
         case 40041:
@@ -109,14 +109,14 @@ public final class PotionEffects {
         case 140016:
         case 210113:
         case 40025:
-            return useManaPotion(pc, l1iteminstance, itemId);
+            return useManaPotion(pc, itemInstance, itemId);
         default:
             return false;
         }
     }
 
     // The caller's outer item-ID switch already selects this family.
-    private static boolean useHealingPotion(L1PcInstance pc, L1ItemInstance item, int itemId) {
+    private static boolean useHealingPotion(User pc, CItem item, int itemId) {
         if (itemId == 30062) {
             if (!(pc.getMapId() >= 1005 && pc.getMapId() <= 1022
                     || pc.getMapId() > 6000 && pc.getMapId() < 6999)) {
@@ -131,7 +131,7 @@ public final class PotionEffects {
                 return true;
             }
         }
-        L1HealingPotion healingPotion = L1HealingPotion.get(itemId);
+        CHealingPotion healingPotion = CHealingPotion.get(itemId);
         if (healingPotion == null) {
             SC_ServerMessage.send(pc, 79);
             return true;
@@ -139,7 +139,7 @@ public final class PotionEffects {
         return !healingPotion.use(pc, item);
     }
 
-    private static boolean useExperiencePotion(L1PcInstance pc, L1ItemInstance item, int itemId) {
+    private static boolean useExperiencePotion(User pc, CItem item, int itemId) {
         switch (itemId) {
         case 40858 -> UseDurableConsume(pc, item, null);
         case 708 -> UseDurableConsume(pc, item, () -> UseExpPotion1(pc, itemId));
@@ -154,7 +154,7 @@ public final class PotionEffects {
     // reach the debit or install the zero-duration (permanent) effect.
     static int GetAbnormalTime(int skillId, int itemId) {
         return switch (skillId) {
-            case L1SkillId.STATUS_HASTE -> switch (itemId) {
+            case CSkillId.STATUS_HASTE -> switch (itemId) {
                 case 40013, 7006, 30067, 875640293 -> 300;
                 case 140013 -> 350;
                 case 40018, 41342, 40030 -> 1800;
@@ -164,27 +164,27 @@ public final class PotionEffects {
                 case 41261, 41262, 41268, 41269, 41271, 41272, 41273 -> 30;
                 default -> 0;
             };
-            case L1SkillId.STATUS_BRAVE -> switch (itemId) {
+            case CSkillId.STATUS_BRAVE -> switch (itemId) {
                 case 40014, 30073 -> 300;
                 case 140014 -> 350;
                 case 41415, 712 -> 1800;
                 case 40031, 30075, 40733 -> 600;
                 default -> 0;
             };
-            case L1SkillId.STATUS_ELFBRAVE -> switch (itemId) {
+            case CSkillId.STATUS_ELFBRAVE -> switch (itemId) {
                 case 40068, 30076 -> 480;
                 case 140068 -> 700;
                 case 210110 -> 1800;
                 default -> 0;
             };
-            case L1SkillId.STATUS_UNDERWATER_BREATH -> switch (itemId) {
+            case CSkillId.STATUS_UNDERWATER_BREATH -> switch (itemId) {
                 case 210115 -> 7200;
                 case 40032 -> 1800;
                 case 40041 -> 300;
                 case 41344 -> 2100;
                 default -> 0;
             };
-            case L1SkillId.STATUS_WISDOM_POTION -> switch (itemId) {
+            case CSkillId.STATUS_WISDOM_POTION -> switch (itemId) {
                 case 40016, 30089 -> 300;
                 case 140016 -> 360;
                 case 210113 -> 1000;
@@ -194,9 +194,9 @@ public final class PotionEffects {
         };
     }
 
-    private static boolean useMovementPotion(L1PcInstance pc, L1ItemInstance item, int itemId) {
+    private static boolean useMovementPotion(User pc, CItem item, int itemId) {
         // A blocked potion is neither debited nor charged delay bookkeeping.
-        if (pc.hasSkillEffect(L1SkillId.DECAY_POTION)) {
+        if (pc.hasSkillEffect(CSkillId.DECAY_POTION)) {
             SC_ServerMessage.send(pc, 698);
             return true;
         }
@@ -230,8 +230,8 @@ public final class PotionEffects {
         return true;
     }
 
-    private static boolean useManaPotion(L1PcInstance pc, L1ItemInstance item, int itemId) {
-        if (pc.hasSkillEffect(L1SkillId.DECAY_POTION)) {
+    private static boolean useManaPotion(User pc, CItem item, int itemId) {
+        if (pc.hasSkillEffect(CSkillId.DECAY_POTION)) {
             SC_ServerMessage.send(pc, 698);
             return true;
         }
@@ -248,9 +248,9 @@ public final class PotionEffects {
                 SC_ServerMessage.send(pc, 79);
                 return true;
             }
-            int duration = GetAbnormalTime(L1SkillId.STATUS_WISDOM_POTION, itemId);
-            if (duration <= 0 || (!pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)
-                    && pc.getSkillEffectTimeSec(L1SkillId.STATUS_WISDOM_POTION) >= duration))
+            int duration = GetAbnormalTime(CSkillId.STATUS_WISDOM_POTION, itemId);
+            if (duration <= 0 || (!pc.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER)
+                    && pc.getSkillEffectTimeSec(CSkillId.STATUS_WISDOM_POTION) >= duration))
                 return denied(pc);
             UseDurableConsume(pc, item, () -> { PotionEffects.useWisdomPotion(pc, itemId); ItemActionCompletion.finishCommittedConsumable(pc, item); });
             return true;
@@ -262,48 +262,48 @@ public final class PotionEffects {
         }
     }
 
-    private static boolean denied(L1PcInstance pc) {
+    private static boolean denied(User pc) {
         SC_ServerMessage.send(pc, 79);
         return true;
     }
 
-	public static void UseExpPotion1(L1PcInstance pc, int item_id) {
+	public static void UseExpPotion1(User pc, int item_id) {
 		ExperiencePotionEffects.UseExpPotion1(pc, item_id);
 	}
 
-	public static void UseExpPotion(L1PcInstance pc, int item_id) {
+	public static void UseExpPotion(User pc, int item_id) {
 		ExperiencePotionEffects.UseExpPotion(pc, item_id);
 	}
 
-	public static void useGreenPotion(L1PcInstance pc, int itemId) {
+	public static void useGreenPotion(User pc, int itemId) {
 		MovementPotionEffects.useGreenPotion(pc, itemId);
 	}
 
-	public static void useBravePotion(L1PcInstance pc, int item_id) {
+	public static void useBravePotion(User pc, int item_id) {
 		MovementPotionEffects.useBravePotion(pc, item_id);
 	}
 
 
-	public static void useFruit(L1PcInstance pc, int item_id) {
+	public static void useFruit(User pc, int item_id) {
 		MovementPotionEffects.useFruit(pc, item_id);
 	}
-	public static void useBluePotion(L1PcInstance pc, int itemId) {
+	public static void useBluePotion(User pc, int itemId) {
 		ManaPotionEffects.useBluePotion(pc, itemId);
 	}
 
-	public static void useWisdomPotion(L1PcInstance pc, int item_id) {
+	public static void useWisdomPotion(User pc, int item_id) {
 		ManaPotionEffects.useWisdomPotion(pc, item_id);
 	}
 
-	public static void useBlessOfEva(L1PcInstance pc, int item_id) {
+	public static void useBlessOfEva(User pc, int item_id) {
 		ProtectivePotionEffects.useBlessOfEva(pc, item_id);
 	}
 
-	public static void useBlindPotion(L1PcInstance pc) {
+	public static void useBlindPotion(User pc) {
 		ProtectivePotionEffects.useBlindPotion(pc);
 	}
 
-	public static void useCashScroll(L1PcInstance pc, int item_id) {
+	public static void useCashScroll(User pc, int item_id) {
 		CashScrollPotionEffects.useCashScroll(pc, item_id);
 	}
 

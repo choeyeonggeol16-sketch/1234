@@ -1,8 +1,8 @@
 package l1j.server.server.packets.Protocol.MainServer.PlaySupport.window;
 
 import java.util.logging.Logger;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_PssNativeWindow;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -16,7 +16,7 @@ public final class PlaySupportWindow {
 
     private PlaySupportWindow() { }
 
-    private static L1PcInstance player(CUserSocket client) {
+    private static User player(CUserSocket client) {
         return client != null && client.ownsReadyGameSession() ? client.getActiveChar() : null;
     }
 
@@ -26,7 +26,7 @@ public final class PlaySupportWindow {
     public static void registerByte(CUserSocket client, int value, byte[] data, int offset, int length) { }
     public static void registerCommit(CUserSocket client, byte[] data, int offset, int length) { }
 
-    public static boolean handleLinkCommand(L1PcInstance pc, String message) {
+    public static boolean handleLinkCommand(User pc, String message) {
         final String prefix = ".psslink";
         if (message == null || !message.regionMatches(true, 0, prefix, 0, prefix.length())
                 || message.length() > prefix.length() && !Character.isWhitespace(message.charAt(prefix.length()))) return false;
@@ -35,7 +35,7 @@ public final class PlaySupportWindow {
         return true;
     }
 
-    public static boolean open(L1PcInstance pc) {
+    public static boolean open(User pc) {
         final CUserSocket client = pc == null ? null : pc.getNetConnection();
         if (pc == null || player(client) != pc) return false;
         final boolean queued = SC_PssNativeWindow.send(client, pc);
@@ -48,7 +48,7 @@ public final class PlaySupportWindow {
     }
 
     /** The settings item is read-only: never consume it or start automation. */
-    public static boolean tryOpenItem(CUserSocket client, L1PcInstance pc, L1ItemInstance item) {
+    public static boolean tryOpenItem(CUserSocket client, User pc, CItem item) {
         if (item == null || item.getItem() == null || item.getItem().getItemId() != ITEM_ID) return false;
         if (pc == null || player(client) != pc || pc.getNetConnection() != client
                 || pc.getInventory().GetByServerID(item.getId()) != item || item.getCount() <= 0) return true;

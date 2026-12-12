@@ -2,7 +2,7 @@ package l1j.server.server.packets.Protocol.MainServer.Inventory.Proto;
 import java.util.LinkedList;
 import java.util.List;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ItemName;
@@ -34,12 +34,12 @@ public final class SC_UPDATE_INVENTORY_NOTI extends ProtoPacket {
         }
     }
 
-    public static void send_companion_control_item_name(L1PcInstance pc, int itemObjectId, String classNpcNameId, int level) {
+    public static void send_companion_control_item_name(User pc, int itemObjectId, String classNpcNameId, int level) {
         String description = String.format("펫 목걸이 (%s LV %d)", classNpcNameId, level);
         SC_ItemName.send(pc, itemObjectId, description);
     }
 
-    public static void send_companion_control_item(L1PcInstance pc, int itemObjectId, CPetDB cache) {
+    public static void send_companion_control_item(User pc, int itemObjectId, CPetDB cache) {
         if (pc != null) sendCompanion(pc.getNetConnection(), itemObjectId, cache);
     }
 
@@ -78,7 +78,7 @@ public final class SC_UPDATE_INVENTORY_NOTI extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, List<ItemInfo> _items) {
+    public static boolean sendFields(User recipient, List<ItemInfo> _items) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _items);
     }
 
@@ -106,6 +106,6 @@ public final class SC_UPDATE_INVENTORY_NOTI extends ProtoPacket {
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 }

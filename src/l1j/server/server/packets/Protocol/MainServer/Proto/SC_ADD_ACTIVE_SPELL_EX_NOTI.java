@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -22,7 +22,7 @@ public final class SC_ADD_ACTIVE_SPELL_EX_NOTI extends ProtoPacket {
         _spellType = spellType;
     }
 
-    public static void send(L1PcInstance pc, int spellId, int spellType){
+    public static void send(User pc, int spellId, int spellType){
         SC_ADD_ACTIVE_SPELL_EX_NOTI.sendConstructed(pc, spellId, spellType);
     }
 
@@ -41,7 +41,7 @@ public final class SC_ADD_ACTIVE_SPELL_EX_NOTI extends ProtoPacket {
         w.int32(1, _spellId).int32(2, _spellType);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _spellId, int _spellType) {
+    public static boolean sendFields(User recipient, int _spellId, int _spellType) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _spellId, _spellType);
     }
 
@@ -74,6 +74,6 @@ public final class SC_ADD_ACTIVE_SPELL_EX_NOTI extends ProtoPacket {
     public static boolean sendConstructed(CUserSocket protoRecipient, int spellId, int spellType) { return sendCtor(protoRecipient, spellId, spellType); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int spellId, int spellType) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), spellId, spellType); }
+            User protoRecipient, int spellId, int spellType) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), spellId, spellType); }
 
 }

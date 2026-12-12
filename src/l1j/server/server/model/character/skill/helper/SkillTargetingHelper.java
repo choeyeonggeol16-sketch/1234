@@ -1,16 +1,16 @@
 package l1j.server.server.model.character.skill.helper;
 
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.Instance.L1SupportInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.CSupport;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.templates.CSkillData;
 
 public final class SkillTargetingHelper {
 
@@ -21,19 +21,19 @@ public final class SkillTargetingHelper {
     // Attack Skill
     // =========================================================
 
-    public static boolean isAttackSkill(final L1SkillUse su) {
+    public static boolean isAttackSkill(final CSkillUse su) {
         if (su == null) {
             return false;
         }
 
-        final L1Skills skill = su.tfSkill();
+        final CSkillData skill = su.tfSkill();
 
         if (skill == null) {
             return false;
         }
 
         return "attack".equals(skill.getTarget())
-                || skill.getType() == L1Skills.TYPE_ATTACK;
+                || skill.getType() == CSkillData.TYPE_ATTACK;
     }
 
     // =========================================================
@@ -41,14 +41,14 @@ public final class SkillTargetingHelper {
     // =========================================================
 
     public static boolean baseTargetByTargetTo(
-            final L1SkillUse su,
-            final L1Character cha) {
+            final CSkillUse su,
+            final CCreature cha) {
 
         if (su == null || cha == null) {
             return false;
         }
 
-        final L1Skills skill =
+        final CSkillData skill =
                 su.tfSkill();
 
         if (skill == null) {
@@ -67,9 +67,9 @@ public final class SkillTargetingHelper {
          */
         if (calcType == su.tfCalcTypeNpcPc()) {
 
-            if (cha instanceof L1PcInstance
-                    || cha instanceof L1SummonInstance
-                    || cha instanceof L1CompanionInstance) {
+            if (cha instanceof User
+                    || cha instanceof CSummon
+                    || cha instanceof CCompanion) {
 
                 return true;
             }
@@ -81,10 +81,10 @@ public final class SkillTargetingHelper {
         // TARGET_TO_PC
         // =====================================================
 
-        if ((targetTo & L1Skills.TARGET_TO_PC)
-                == L1Skills.TARGET_TO_PC) {
+        if ((targetTo & CSkillData.TARGET_TO_PC)
+                == CSkillData.TARGET_TO_PC) {
 
-            if (cha instanceof L1PcInstance) {
+            if (cha instanceof User) {
                 ok = true;
             }
         }
@@ -93,13 +93,13 @@ public final class SkillTargetingHelper {
         // TARGET_TO_NPC
         // =====================================================
 
-        if ((targetTo & L1Skills.TARGET_TO_NPC)
-                == L1Skills.TARGET_TO_NPC) {
+        if ((targetTo & CSkillData.TARGET_TO_NPC)
+                == CSkillData.TARGET_TO_NPC) {
 
-            if (cha instanceof L1MonsterInstance
-                    || cha instanceof L1NpcInstance
-                    || cha instanceof L1SummonInstance
-                    || cha instanceof L1CompanionInstance) {
+            if (cha instanceof CMonster
+                    || cha instanceof CNPC
+                    || cha instanceof CSummon
+                    || cha instanceof CCompanion) {
 
                 ok = true;
             }
@@ -110,11 +110,11 @@ public final class SkillTargetingHelper {
         // =====================================================
 
         if (!ok
-                && (targetTo & L1Skills.TARGET_TO_PET)
-                        == L1Skills.TARGET_TO_PET
-                && su.tfUser() instanceof L1PcInstance) {
+                && (targetTo & CSkillData.TARGET_TO_PET)
+                        == CSkillData.TARGET_TO_PET
+                && su.tfUser() instanceof User) {
 
-            final L1PcInstance player =
+            final User player =
                     su.tfPlayer();
 
             final int myId =
@@ -134,7 +134,7 @@ public final class SkillTargetingHelper {
              * 자기 펫이 아닌 소환체.
              */
             if (su.tfSkillId()
-                    == L1SkillId.RETURN_TO_NATURE) {
+                    == CSkillId.RETURN_TO_NATURE) {
 
                 return masterId != myId;
             }
@@ -152,14 +152,14 @@ public final class SkillTargetingHelper {
     public static boolean isControllable(
             final CWorldObject obj) {
 
-        return obj instanceof L1SummonInstance
-                || obj instanceof L1CompanionInstance;
+        return obj instanceof CSummon
+                || obj instanceof CCompanion;
     }
 
     public static boolean isPcOrControllable(
             final CWorldObject obj) {
 
-        return obj instanceof L1PcInstance
+        return obj instanceof User
                 || isControllable(obj);
     }
 
@@ -176,10 +176,10 @@ public final class SkillTargetingHelper {
 
         try {
 
-            if (obj instanceof L1SummonInstance) {
+            if (obj instanceof CSummon) {
 
-                final L1SummonInstance summon =
-                        (L1SummonInstance) obj;
+                final CSummon summon =
+                        (CSummon) obj;
 
                 return summon.getMaster() != null
                         ? summon.getMaster().getId()
@@ -187,19 +187,19 @@ public final class SkillTargetingHelper {
             }
 
 
-            if (obj instanceof L1SupportInstance) {
+            if (obj instanceof CSupport) {
 
-                final L1SupportInstance support =
-                        (L1SupportInstance) obj;
+                final CSupport support =
+                        (CSupport) obj;
 
                 return support.getMaster() != null
                         ? support.getMaster().getId()
                         : 0;
             }
 
-            if (obj instanceof L1CompanionInstance) {
+            if (obj instanceof CCompanion) {
 
-                return ((L1CompanionInstance) obj)
+                return ((CCompanion) obj)
                         .get_master_id();
             }
 

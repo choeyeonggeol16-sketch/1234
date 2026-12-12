@@ -4,14 +4,14 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 /** Item-specific effect extracted without changing its original execution body. */
 final class UncurseScrollReceipt {
@@ -19,20 +19,20 @@ final class UncurseScrollReceipt {
 
     private UncurseScrollReceipt() {}
 
-    static void useUncurseScrollAtomic(L1PcInstance pc, L1ItemInstance scroll, int scrollId) {
+    static void useUncurseScrollAtomic(User pc, CItem scroll, int scrollId) {
         if (pc == null || scroll == null) return;
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                User.CheckAndSetPendingUseETCItem(pc,
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                         l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(scroll, 1)) return;
             final CUserInventory inventory = pc.getInventory();
             final boolean equippedOnly = scrollId == 40119 || scrollId == 40097;
-            final L1ItemInstance[] candidates = equippedOnly
+            final CItem[] candidates = equippedOnly
                     ? inventory.GetEquippedItems() : inventory.GetCursedTemplateItems();
-            for (L1ItemInstance item : candidates) {
+            for (CItem item : candidates) {
                 if (item == scroll || item.getItem().getBless() != 2) continue;
                 if (equippedOnly && !item.isEquipped()) continue;
-                L1Item normal = CObjectDB.LoadItem().getTemplate(item.getItemId() - 200000);
+                CItemConstInfo normal = CObjectDB.LoadItem().getTemplate(item.getItemId() - 200000);
                 if (normal == null) continue;
                 if (normal.getType2() != item.getItem().getType2()
                         || normal.getType() != item.getItem().getType()

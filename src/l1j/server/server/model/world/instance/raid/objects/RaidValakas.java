@@ -5,8 +5,8 @@ import java.util.TimerTask;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.world.instance.CInstanceEvents;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DisplayEffect;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
@@ -36,7 +36,7 @@ public class RaidValakas extends RaidObject{
 	private static final int s_blackDisplay = SC_DisplayEffect.BLACK_DISPLAY;
 	private static final int s_valaksDisplay = SC_DisplayEffect.VALAKAS_BORDER_DISPLAY;
 	
-	public RaidValakas(L1PcInstance owner, RaidType type){
+	public RaidValakas(User owner, RaidType type){
 		super(owner, type);
 	}
 
@@ -65,10 +65,10 @@ public class RaidValakas extends RaidObject{
 		}
 	}
 	
-    private final java.util.Set<L1PcInstance> productMembers = new java.util.HashSet<>();
+    private final java.util.Set<User> productMembers = new java.util.HashSet<>();
 
     @Override
-    public void LeaveZoneWithoutTeleport(L1PcInstance pc) {
+    public void LeaveZoneWithoutTeleport(User pc) {
         super.LeaveZoneWithoutTeleport(pc);
         synchronized (productMembers) {
             if (productMembers.remove(pc)) pc.setValakasProduct(false);
@@ -104,7 +104,7 @@ public class RaidValakas extends RaidObject{
 	
 	
 	private RaidNpcSpawn _dustRain = null;
-	private L1NpcInstance createDustRain(){
+	private CNPC createDustRain(){
 		if(_dustRain == null){
 			_dustRain = createSpawn(
 					RaidLoadManager.MRS_SP_VALAKAS_DUSTRAIN_ID,
@@ -118,7 +118,7 @@ public class RaidValakas extends RaidObject{
 	}
 	
 	private RaidNpcSpawn _valakasEye = null;
-	private L1NpcInstance createValakasEye(){
+	private CNPC createValakasEye(){
 		if(_valakasEye == null){
 			_valakasEye = createSpawn(
 					RaidLoadManager.MRS_SP_VALAKAS_EYE_ID,
@@ -140,7 +140,7 @@ public class RaidValakas extends RaidObject{
 		
 		final var members = _users;
 		int size = members.size();
-		L1PcInstance pc = null;
+		User pc = null;
 		final long meteor = _startMeteorEffect;
 		var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
 				SC_EffectLocation.nativeWriter((int) (meteor >> 32) & 0xffff,
@@ -161,10 +161,10 @@ public class RaidValakas extends RaidObject{
         }
 	}
 	
-	private ArrayList<L1NpcInstance> _fires;
+	private ArrayList<CNPC> _fires;
 	@Override
 	protected void readyRaid() {
-		L1PcInstance 	pc 		= null;
+		User 	pc 		= null;
 		int 			size 	= 0;
 		int				mid		= getCopyMapId();
 		try{
@@ -181,7 +181,7 @@ public class RaidValakas extends RaidObject{
                     SC_PacketBox.nativeGreenWriter(s_startMessages[i]),
                     Integer.MIN_VALUE,Integer.MAX_VALUE);
 try {
-                    for(L1PcInstance member : _users){
+                    for(User member : _users){
 					pc = member;
 					if(pc != null && pc.getMapId() == mid){
 						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared,pc);
@@ -196,7 +196,7 @@ try {
 }
 			}
 			Thread.sleep(RaidLoadManager.MRS_MESSAGE_DELAY);
-			L1NpcInstance npc = null;
+			CNPC npc = null;
 			
 			var blackShared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                     SC_DisplayEffect.nativeWriter(s_blackDisplay),
@@ -211,7 +211,7 @@ try {
                     SC_PacketBox.nativeGreenWriter(s_startMessagesValakas[i]),
                     Integer.MIN_VALUE,Integer.MAX_VALUE);
 try {
-                    for(L1PcInstance member : _users){
+                    for(User member : _users){
 					pc = member;
 					if(pc != null && pc.getMapId() == mid){
 						if(i == 0){
@@ -343,12 +343,12 @@ try {
 		}
 	}
 	
-	private void bombHp(L1NpcInstance npc){
+	private void bombHp(CNPC npc){
 		final var members = _users;
 		int size = members.size();
 		int cx 		= 0;
 		int cy 		= 0;
-		L1PcInstance pc = null;
+		User pc = null;
 		for(int i=0; i<size; i++){
 			pc = members.get(i);
 			if(pc == null || pc.isDead() || pc.getMapId() != _boss.getMapId())
@@ -365,12 +365,12 @@ try {
 		}
 	}
 	
-	private void bombMp(L1NpcInstance npc){
+	private void bombMp(CNPC npc){
 		final var members = _users;
 		int size = members.size();
 		int cx 		= 0;
 		int cy 		= 0;
-		L1PcInstance pc = null;
+		User pc = null;
 		for(int i=0; i<size; i++){
 			pc = members.get(i);
 			if(pc == null || pc.isDead() || pc.getMapId() != _boss.getMapId())
@@ -388,8 +388,8 @@ try {
 	}
 	
 	class SpawnProductTask extends TimerTask{
-		private ArrayList<L1NpcInstance> _mpAbsorb;
-		private ArrayList<L1NpcInstance> _hpAbsorb;
+		private ArrayList<CNPC> _mpAbsorb;
+		private ArrayList<CNPC> _hpAbsorb;
 		
 		public SpawnProductTask(){
 			if(_users == null || _users.size() <= 0)
@@ -416,7 +416,7 @@ try {
 			int size = members.size();
 			int curCount	= 0;
 			for(int i=0; i<size; i++){
-				L1PcInstance pc = members.get(i);
+				User pc = members.get(i);
 				if(pc == null || pc.isDead() || pc.getMapId() != mid)
 					continue;
 				
@@ -443,7 +443,7 @@ try {
 			
 			clearProductFlags();
 			
-			L1NpcInstance npc = null;
+			CNPC npc = null;
 			if(_mpAbsorb != null){
 				int size = _mpAbsorb.size();
 				for(int i=0; i<size; i++){
@@ -574,11 +574,11 @@ try {
 		{32757, 32885},
 	};
 	
-	private ArrayList<L1NpcInstance> createFires2(){
+	private ArrayList<CNPC> createFires2(){
 		if(_fireSpawn == null){
 			_fireSpawn = new RaidNpcSpawn();			
 		}
-		ArrayList<L1NpcInstance> npcs = null;
+		ArrayList<CNPC> npcs = null;
 		npcs = _fireSpawn.spawnForArray(RaidLoadManager.MRS_SP_VALAKAS_GROUNDFIRE1_ID, getCopyMapId(), GROUND_FIRE1);
 		npcs.addAll(_fireSpawn.spawnForArray(RaidLoadManager.MRS_SP_VALAKAS_GROUNDFIRE2_ID, getCopyMapId(), GROUND_FIRE2));
 		npcs.addAll(_fireSpawn.spawnForArray(RaidLoadManager.MRS_SP_VALAKAS_GROUNDFIRE3_ID, getCopyMapId(), GROUND_FIRE3));
@@ -587,7 +587,7 @@ try {
 	}
 	
 	private RaidNpcSpawn _fireSpawn = null;
-	private ArrayList<L1NpcInstance> createFires(){
+	private ArrayList<CNPC> createFires(){
 		try{
 			if(_fireSpawn == null)
 				_fireSpawn = createSpawn(0, RaidNpcSpawn.ST_RECT, 0, RaidLoadManager.MRS_SP_VALAKAS_GROUNDFIRE_RANGE, 0);
@@ -606,10 +606,10 @@ try {
 		return null;
 	}
 	
-	private void deleteFires(ArrayList<L1NpcInstance> fires){
+	private void deleteFires(ArrayList<CNPC> fires){
 		if (fires == null) return;
-		L1NpcInstance[] fireArray 	= fires.toArray(new L1NpcInstance[fires.size()]);
-		L1NpcInstance fire 			= null;
+		CNPC[] fireArray 	= fires.toArray(new CNPC[fires.size()]);
+		CNPC fire 			= null;
 		int size 					= fireArray.length;
 		for(int i=0; i<size; i++){
 			fire = fireArray[i];

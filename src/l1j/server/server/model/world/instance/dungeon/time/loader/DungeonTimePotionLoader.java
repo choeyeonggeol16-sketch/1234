@@ -4,8 +4,8 @@ import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.HashMap;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.instance.dungeon.time.DungeonTimePotion;
 
 public class DungeonTimePotionLoader{
@@ -48,7 +48,7 @@ public class DungeonTimePotionLoader{
 		return potions;
 	}
 
-	public boolean use_potion(L1PcInstance pc, L1ItemInstance item){
+	public boolean use_potion(User pc, CItem item){
 		DungeonTimePotion potion = _potions.get(item.getItemId());
 		if(potion != null){
 			potion.use_potion(pc, item);

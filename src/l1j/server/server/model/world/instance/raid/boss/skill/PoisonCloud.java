@@ -3,8 +3,8 @@ package l1j.server.server.model.world.instance.raid.boss.skill;
 import java.util.ArrayList;
 
 import l1j.server.server.model.world.instance.raid.RaidSpace;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
 import l1j.server.server.model.world.instance.raid.util.PoisonCludeSpawn;
@@ -17,7 +17,7 @@ public class PoisonCloud extends RaidBossSkill{
     }
 
     @Override
-    public void action(L1NpcInstance own, ArrayList<L1PcInstance> pcs) {
+    public void action(CNPC own, ArrayList<User> pcs) {
         if(own == null || pcs == null || pcs.size() <= 0 || own.isParalyzed())
             return;
 
@@ -37,7 +37,7 @@ public class PoisonCloud extends RaidBossSkill{
     }
 
     @Override
-    public void actionNoDelay(L1NpcInstance own, ArrayList<L1PcInstance> pcs) {
+    public void actionNoDelay(CNPC own, ArrayList<User> pcs) {
         if(own == null || pcs == null || pcs.size() <= 0)
             return;
 
@@ -54,8 +54,8 @@ public class PoisonCloud extends RaidBossSkill{
         }
     }
 
-    private void executeEffect(L1NpcInstance own, ArrayList<L1PcInstance> pcs, int size) throws Exception {
-        L1PcInstance pc = null;
+    private void executeEffect(CNPC own, ArrayList<User> pcs, int size) throws Exception {
+        User pc = null;
         int pending = 0;
         if(_actid >= 0)
             SC_DoActionGFX.broadcast(own, getSafeActId());

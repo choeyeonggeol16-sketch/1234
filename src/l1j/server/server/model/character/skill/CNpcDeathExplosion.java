@@ -4,10 +4,10 @@ import java.util.List;
 
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.types.Point;
 import l1j.server.server.utils.GameUtils;
@@ -24,13 +24,13 @@ public final class CNpcDeathExplosion {
         FIRE, WIND, WATER, EARTH, MIXED_FIRE
     }
 
-    private final L1MonsterInstance source;
-    private final L1Map terrain;
+    private final CMonster source;
+    private final CMap terrain;
     private final int x;
     private final int y;
     private final Profile profile;
 
-    private CNpcDeathExplosion(L1MonsterInstance source, L1Map terrain, long tile, Profile profile) {
+    private CNpcDeathExplosion(CMonster source, CMap terrain, long tile, Profile profile) {
         this.source = source;
         this.terrain = terrain;
         x = CWorldObject.tileX(tile);
@@ -50,22 +50,22 @@ public final class CNpcDeathExplosion {
         };
     }
 
-    public static void onDeath(L1MonsterInstance source) {
+    public static void onDeath(CMonster source) {
         final Profile profile = profileFor(source.getNpcId());
         if (profile == null) return;
-        final L1Map terrain = source.getMap();
+        final CMap terrain = source.getMap();
         final int mapId = terrain.getId();
         if (profile == Profile.MIXED_FIRE && mapId != FIRE_DRAGON_NEST_MAP && mapId != ADEN_MAP) return;
         final long tile = source.publishedTileOn(terrain);
         if (tile == CWorldObject.NO_PUBLISHED_TILE) return;
 
         final CWorld world = CWorld.getInstance();
-        final List<L1PcInstance> targets = world.borrowVisiblePlayerFast(source, RADIUS);
+        final List<User> targets = world.borrowVisiblePlayerFast(source, RADIUS);
         try {
             if (targets.isEmpty()) return;
             final CNpcDeathExplosion explosion = new CNpcDeathExplosion(source, terrain, tile, profile);
             for (int i = 0, size = targets.size(); i < size; i++) {
-                final L1PcInstance target = targets.get(i);
+                final User target = targets.get(i);
                 if (!target.isDead()) target.getCreatureController().OnNpcDeathExplosion(explosion);
             }
         } finally {
@@ -74,13 +74,13 @@ public final class CNpcDeathExplosion {
     }
 
     /** Runs on the victim's controller so movement, wards and HP settle in order. */
-    public void applyTo(L1PcInstance target, long victimLife) {
-        if (victimLife != L1PcInstance.focusWaveLifeOf(target) || target.getCurrentHp() <= 0
+    public void applyTo(User target, long victimLife) {
+        if (victimLife != User.focusWaveLifeOf(target) || target.getCurrentHp() <= 0
                 || target.isDead() || target.isGhost() || target.isLogoutStarted() || target.get_teleport()) return;
         final long tile = target.publishedTileOn(terrain);
         if (tile == CWorldObject.NO_PUBLISHED_TILE
                 || Point.tileLineDistance(x, y, CWorldObject.tileX(tile), CWorldObject.tileY(tile)) > RADIUS
-                || target.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER) || !CCreatureSkillMod.CanGetDamageHP(target)
+                || target.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER) || !CCreatureSkillMod.CanGetDamageHP(target)
                 || GameUtils.isCounterMagic(target)) return;
 
         final int base = GameRandom.nextInt(MAX_DAMAGE - MIN_DAMAGE + 1) + MIN_DAMAGE;
@@ -93,7 +93,7 @@ public final class CNpcDeathExplosion {
         if (damage > 0) target.GotDamage(source, damage, false, false);
     }
 
-    private int resistanceOf(L1PcInstance target) {
+    private int resistanceOf(User target) {
         return switch (profile) {
             case FIRE, MIXED_FIRE -> target.GetFireResist();
             case WIND -> target.GetWindResist();

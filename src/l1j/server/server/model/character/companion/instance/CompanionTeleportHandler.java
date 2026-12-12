@@ -3,28 +3,28 @@ package l1j.server.server.model.character.companion.instance;
 import java.util.ArrayList;
 import java.util.List;
 
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.teleport.CCharacterTeleport;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.world.instance.shared.EffectTriggerInstance;
 import l1j.server.server.shared.geometry.GamePoint;
 
 public final class CompanionTeleportHandler {
 	
-    public static boolean TeleportCompanion(L1PcInstance owner, L1CompanionInstance companion,
-            int x, int y, L1Map map) {
+    public static boolean TeleportCompanion(User owner, CCompanion companion,
+            int x, int y, CMap map) {
         if (owner.get_companion() != companion || owner.getMap() != map) return false;
         final CWorld world = CWorld.getInstance();
-        final List<L1PcInstance> oldViewers = world.borrowVisiblePlayerFast(companion);
+        final List<User> oldViewers = world.borrowVisiblePlayerFast(companion);
         companion.set_is_teleporting(true);
         try {
             final ArrayList<EffectTriggerInstance> triggers = companion.get_triggers();
             final GamePoint point = GamePoint.newInstance(x, y, 2, (short) map.getId());
             if (!CCharacterTeleport.TeleportNpc(companion, point.x, point.y, map, owner.getHeading())) return false;
             hideCompanionFromViewer(owner, companion, triggers);
-            for (L1PcInstance viewer : oldViewers) {
+            for (User viewer : oldViewers) {
                 if (viewer != owner) hideCompanionFromViewer(viewer, companion, triggers);
             }
 
@@ -37,9 +37,9 @@ public final class CompanionTeleportHandler {
 
             companion.onPerceive(owner);
             showCompanionToViewer(owner, companion, triggers);
-            final List<L1PcInstance> viewers = world.borrowVisiblePlayerFast(companion);
+            final List<User> viewers = world.borrowVisiblePlayerFast(companion);
             try {
-                for (L1PcInstance viewer : viewers) {
+                for (User viewer : viewers) {
                     if (viewer != owner) showCompanionToViewer(viewer, companion, triggers);
                 }
             } finally {
@@ -53,8 +53,8 @@ public final class CompanionTeleportHandler {
     }
 
 	private static void hideCompanionFromViewer(
-	        L1PcInstance viewer,
-	        L1CompanionInstance companion,
+	        User viewer,
+	        CCompanion companion,
 	        ArrayList<EffectTriggerInstance> triggers) {
 
 	    if (viewer == null) {
@@ -72,8 +72,8 @@ public final class CompanionTeleportHandler {
 	    }
 	}
 	private static void showCompanionToViewer(
-	        L1PcInstance viewer,
-	        L1CompanionInstance companion,
+	        User viewer,
+	        CCompanion companion,
 	        ArrayList<EffectTriggerInstance> triggers) {
 
 	    if (viewer == null) {

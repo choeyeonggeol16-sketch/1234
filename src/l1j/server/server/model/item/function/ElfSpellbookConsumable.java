@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import static l1j.server.server.model.item.function.SpellBookItems.SpellBook2;
 
@@ -9,7 +9,7 @@ import static l1j.server.server.model.item.function.SpellBookItems.SpellBook2;
 final class ElfSpellbookConsumable {
     private ElfSpellbookConsumable() {}
 
-	static void useElfSpellBook(L1PcInstance pc, L1ItemInstance item, int itemId) {
+	static void useElfSpellBook(User pc, CItem item, int itemId) {
 		int level = pc.getLevel();
 		if ((pc.isElf() || pc.isGm())/* && isLearnElfMagic(pc) */) {
 			if (itemId >= 40232 && itemId <= 40234 && level >= 1) {

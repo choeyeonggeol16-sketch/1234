@@ -4,7 +4,7 @@ import l1j.server.server.Opcodes;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public final class SC_MpUpdate {
     private static final int WIRE_SIZE = 2 + 5;
@@ -39,7 +39,7 @@ public final class SC_MpUpdate {
         }
     }
 
-    public static boolean send(L1PcInstance pc, int currentMp, int maxMp) {
+    public static boolean send(User pc, int currentMp, int maxMp) {
         return pc != null && send(pc.getNetConnection(), currentMp, maxMp);
     }
 

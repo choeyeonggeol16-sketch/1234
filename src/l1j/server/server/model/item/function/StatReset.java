@@ -5,11 +5,11 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
@@ -26,7 +26,7 @@ public final class StatReset {
 
     private StatReset() {}
 
-    public static void useCandle(L1PcInstance pc, L1ItemInstance item) {
+    public static void useCandle(User pc, CItem item) {
         if (pc == null || item == null || item.getItemId() != CANDLE_ITEM_ID
                 || pc.getInventory().GetByServerID(item.getId()) != item) return;
         if (pc.getLevel() < 51) {
@@ -40,12 +40,12 @@ public final class StatReset {
         beginReset(pc, item, false);
     }
 
-    public static void useNpcCandle(L1PcInstance pc) {
+    public static void useNpcCandle(User pc) {
         if (pc.getLevel() < 55) {
             SC_SystemMessage.send(pc, "스텟초기화는 55레벨 이상만 가능합니다.");
             return;
         }
-        L1ItemInstance candle = pc.getInventory().GetFirstUnequippedItemByClassID(CANDLE_ITEM_ID);
+        CItem candle = pc.getInventory().GetFirstUnequippedItemByClassID(CANDLE_ITEM_ID);
         if (candle == null) {
             SC_ServerMessage.send(pc, 1290);
             return;
@@ -53,7 +53,7 @@ public final class StatReset {
         beginReset(pc, candle, true);
     }
 
-    private static void beginReset(L1PcInstance pc, L1ItemInstance candle, boolean viaNpc) {
+    private static void beginReset(User pc, CItem candle, boolean viaNpc) {
         final int level = pc.getLevel();
         if (level != pc.getHighLevel()) {
             SC_SystemMessage.send(pc, "레벨이 다운된 캐릭입니다. 레벨업 후 이용하세요.");
@@ -67,7 +67,7 @@ public final class StatReset {
                 SC_SystemMessage.send(pc, "다른 저장 처리가 끝난 뒤 다시 시도해 주세요.");
                 return;
             }
-            try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, candle.getId())) {
+            try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, candle.getId())) {
                 final int exp = pc.getExp();
                 final int ownerId = pc.getId();
                 final String account = pc.getAccountName(), name = pc.getName();
@@ -121,11 +121,11 @@ public final class StatReset {
         }
     }
 
-    private static void prepareResetScreen(L1PcInstance pc) {
-        L1SkillUse.cast(pc, L1SkillId.CANCELLATION, pc.getId(), pc.getX(), pc.getY(),
-                null, 0, L1SkillUse.TYPE_LOGIN);
+    private static void prepareResetScreen(User pc) {
+        CSkillUse.cast(pc, CSkillId.CANCELLATION, pc.getId(), pc.getX(), pc.getY(),
+                null, 0, CSkillUse.TYPE_LOGIN);
         if (pc.getWeapon() != null) pc.UnequipItem(pc.getWeapon());
-        for (L1ItemInstance item : pc.getInventory().GetEquippedItems()) {
+        for (CItem item : pc.getInventory().GetEquippedItems()) {
             if (item.isEquipped()) pc.UnequipItem(item);
         }
         SC_CharVisualUpdate.sendPacked(pc, SC_CharVisualUpdate.pack(pc));

@@ -1,15 +1,15 @@
 package l1j.server.server.model.item.function;
 
 import java.util.ArrayList;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.User;
 import static l1j.server.server.model.item.function.PackageRewardStaging.stageReward;
 import static l1j.server.server.model.item.function.PackageRewardStaging.stageSealedReward;
 
 /** Original achievement item entrypoint. Receipt ownership remains with the caller. */
 final class LevelMilestonePackages {
     private LevelMilestonePackages() {}
-    static void stage(L1PcInstance pc, int itemId, L1InventoryTransaction tx, ArrayList<String> messages) {
+    static void stage(User pc, int itemId, CInventoryTransaction tx, ArrayList<String> messages) {
         switch (itemId) {
             case 714 -> stageLevel82(pc, tx, messages);
             case 715 -> stageLevel84(pc, tx, messages);
@@ -22,7 +22,7 @@ final class LevelMilestonePackages {
     }
 
     // Exact class-sensitive rewards, in original order: no changes to receipts.
-    private static void stageLevel82(L1PcInstance pc, L1InventoryTransaction tx, ArrayList<String> messages) {
+    private static void stageLevel82(User pc, CInventoryTransaction tx, ArrayList<String> messages) {
 			if (pc.getInventory().HaveItemByClassId(714, 1)) { // 체크 되는 아이템과 수량
 
 
@@ -61,7 +61,7 @@ final class LevelMilestonePackages {
 			}
 			    }
 
-    private static void stageLevel84(L1PcInstance pc, L1InventoryTransaction tx, ArrayList<String> messages) {
+    private static void stageLevel84(User pc, CInventoryTransaction tx, ArrayList<String> messages) {
 			if (pc.getInventory().HaveItemByClassId(715, 1)) { // 체크 되는 아이템과 수량
 
 
@@ -100,7 +100,7 @@ final class LevelMilestonePackages {
 			}
 			    }
 
-    private static void stageLevel86(L1PcInstance pc, L1InventoryTransaction tx, ArrayList<String> messages) {
+    private static void stageLevel86(User pc, CInventoryTransaction tx, ArrayList<String> messages) {
 			if (pc.getInventory().HaveItemByClassId(716, 1)) { // 체크 되는 아이템과 수량
 
 
@@ -139,7 +139,7 @@ final class LevelMilestonePackages {
 			}
 			    }
 
-    private static void stageLevel88(L1PcInstance pc, L1InventoryTransaction tx, ArrayList<String> messages) {
+    private static void stageLevel88(User pc, CInventoryTransaction tx, ArrayList<String> messages) {
 			if (pc.getInventory().HaveItemByClassId(717, 1)) { // 체크 되는 아이템과 수량
 
 
@@ -186,7 +186,7 @@ final class LevelMilestonePackages {
 			}
 			    }
 
-    private static void stageLevel89(L1PcInstance pc, L1InventoryTransaction tx, ArrayList<String> messages) {
+    private static void stageLevel89(User pc, CInventoryTransaction tx, ArrayList<String> messages) {
 			if (pc.getInventory().HaveItemByClassId(721, 1)) { // 체크 되는 아이템과 수량
 
 
@@ -225,7 +225,7 @@ final class LevelMilestonePackages {
 			}
 			    }
 
-    private static void stageLevel90(L1PcInstance pc, L1InventoryTransaction tx, ArrayList<String> messages) {
+    private static void stageLevel90(User pc, CInventoryTransaction tx, ArrayList<String> messages) {
 			if (pc.getInventory().HaveItemByClassId(722, 1)) { // 체크 되는 아이템과 수량
 
 

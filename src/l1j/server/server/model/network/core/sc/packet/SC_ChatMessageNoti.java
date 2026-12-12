@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter;
@@ -50,15 +50,15 @@ public static final int CHAT_NORMAL 			= 0x00;
     }
 
 
-    public static boolean sendWhisper(L1PcInstance receiver, String msg, String sender) {
+    public static boolean sendWhisper(User receiver, String msg, String sender) {
         return sendPrepared(receiver, CHAT_WHISPER, msg, null, sender, 0, false, 0, 0, 0, 0);
     }
 
-    public static boolean sendNotice(L1PcInstance receiver, String msg, String sender) {
+    public static boolean sendNotice(User receiver, String msg, String sender) {
         return sendPrepared(receiver, CHAT_PLEDGE_NOTICE, msg, null, sender, 0, false, 0, 0, 0, 0);
     }
 
-    public static boolean send(L1PcInstance receiver, int type, String msg, SimpleRgb rgb,
+    public static boolean send(User receiver, int type, String msg, SimpleRgb rgb,
                                String sender, CWorldObject obj, int rank) {
         final byte[] rgbBytes = rgb == null ? null : rgb.get_bytes();
         final boolean hasObj = obj != null;
@@ -67,7 +67,7 @@ public static final int CHAT_NORMAL 			= 0x00;
                 hasObj ? obj.getY() : 0, rank);
     }
 
-    private static boolean sendPrepared(L1PcInstance receiver, int type, String msg, byte[] rgbBytes,
+    private static boolean sendPrepared(User receiver, int type, String msg, byte[] rgbBytes,
                                         String sender, int flag30, boolean hasObj,
                                         int objId, int x, int y, int rank) {
         if (receiver == null) return false;

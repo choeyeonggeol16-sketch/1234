@@ -2,7 +2,7 @@ package l1j.server.server.model.network.core.cs.packet;
 import l1j.server.server.model.network.core.sc.packet.SC_AdenShop;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_WAREHOUSE_ITEM_LIST_NOTI;
 
@@ -29,7 +29,7 @@ public final class CS_AdenShop {
 
         try {
 
-            final L1PcInstance pc =
+            final User pc =
                     client.getActiveChar();
 
             if (pc == null) {
@@ -70,7 +70,7 @@ public final class CS_AdenShop {
         }
     }
 
-    private static void openShop(L1PcInstance pc) {
+    private static void openShop(User pc) {
 
         if (Config.Arden) {
 
@@ -91,7 +91,7 @@ public final class CS_AdenShop {
         SC_AdenShop.send(pc, pc);
     }
 
-    private static void openSupplementaryWarehouse(L1PcInstance pc) {
+    private static void openSupplementaryWarehouse(User pc) {
         SC_WAREHOUSE_ITEM_LIST_NOTI.send_user_supplementary_service(pc, pc.getId(), true);
     }
 

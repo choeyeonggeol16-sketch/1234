@@ -8,40 +8,40 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicIntegerArray;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1GroundInventory;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CGroundInventory;
 import l1j.server.server.model.world.cleanup.MapCleaner;
 import l1j.server.server.model.world.cleanup.MapCleanerFilterFactory;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 
 /** Allocates one globally unique map ID per dungeon run, including runs on original terrain. */
 public final class CInstantZoneManager<T> {
     interface Maps {
-        L1Map borrow(int id);
-        L1Map clone(int template, int id);
-        void release(L1Map map);
-        boolean occupied(L1Map map);
-        default boolean drainGround(L1Map map) { return true; }
+        CMap borrow(int id);
+        CMap clone(int template, int id);
+        void release(CMap map);
+        boolean occupied(CMap map);
+        default boolean drainGround(CMap map) { return true; }
     }
 
     private static final Maps WORLD = new Maps() {
-        public L1Map borrow(int id) { return L1WorldMap.getInstance().findMapForZoneBorrow(id); }
-        public L1Map clone(int template, int id) { return L1WorldMap.getInstance().tryCloneMap(template, id); }
-        public void release(L1Map map) {
+        public CMap borrow(int id) { return CWorldMap.getInstance().findMapForZoneBorrow(id); }
+        public CMap clone(int template, int id) { return CWorldMap.getInstance().tryCloneMap(template, id); }
+        public void release(CMap map) {
             MapCleaner.cleanupNow(map, MapCleanerFilterFactory.createBattleHunterFilter());
-            L1WorldMap.getInstance().removeMap(map);
+            CWorldMap.getInstance().removeMap(map);
         }
-        public boolean drainGround(L1Map map) { return drainWorldGround(map); }
-        public boolean occupied(L1Map map) {
+        public boolean drainGround(CMap map) { return drainWorldGround(map); }
+        public boolean occupied(CMap map) {
             for (var obj : CWorld.getInstance().getMapObjects(map.getId())) {
                 if (obj.getMap() != map) continue;
                 if (isProtectedOccupant(obj)) return true;
@@ -67,13 +67,13 @@ public final class CInstantZoneManager<T> {
     }
 
     public static boolean isPlayerCompanion(CWorldObject obj) {
-        return obj instanceof L1CompanionInstance || (obj instanceof L1NpcInstance npc
-                && npc.getMaster() instanceof L1PcInstance);
+        return obj instanceof CCompanion || (obj instanceof CNPC npc
+                && npc.getMaster() instanceof User);
     }
 
     public static boolean isProtectedOccupant(CWorldObject obj) {
-        return obj instanceof L1PcInstance || isPlayerCompanion(obj)
-                || (obj instanceof L1MonsterInstance monster && monster.hasPendingPartyDrop());
+        return obj instanceof User || isPlayerCompanion(obj)
+                || (obj instanceof CMonster monster && monster.hasPendingPartyDrop());
     }
 
     public static CInstantZone<?> destination(int id) { return OWNERS.get(id); }
@@ -97,13 +97,13 @@ public final class CInstantZoneManager<T> {
         }
     }
 
-    static boolean drainWorldGround(L1Map map) {
+    static boolean drainWorldGround(CMap map) {
         final var world = CWorld.getInstance();
         for (var obj : world.snapshotZoneOccupants(map)) {
-            if (obj instanceof L1GroundInventory tile) tile.clearItems();
+            if (obj instanceof CGroundInventory tile) tile.clearItems();
         }
         for (var obj : world.getMapObjects(map.getId())) {
-            if ((obj instanceof L1GroundInventory || obj instanceof L1ItemInstance) && obj.getMap() == map)
+            if ((obj instanceof CGroundInventory || obj instanceof CItem) && obj.getMap() == map)
                 return false;
         }
         return true;
@@ -134,7 +134,7 @@ public final class CInstantZoneManager<T> {
             if (OWNERS.putIfAbsent(id, zone) != null) return null;
             rooms.put(id, zone);
         }
-        L1Map terrain = null;
+        CMap terrain = null;
         boolean published = false;
         try {
             if (stopping || PUBLIC_ENTRIES.get(id) != 0) return null;
@@ -194,7 +194,7 @@ public final class CInstantZoneManager<T> {
         if (!zone.beginRetirement()) return;
         boolean released = false;
         try {
-            final L1Map map = zone.map();
+            final CMap map = zone.map();
             if (maps.occupied(map) || !maps.drainGround(map)) return;
             if (!zone.borrowed) maps.release(map);
             zone.released();

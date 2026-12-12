@@ -1,16 +1,16 @@
 package l1j.server.server.model.character.action;
 
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
 import l1j.server.server.model.character.combat.titan.TitanProcEngine;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.core.CounterMagicService;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
@@ -18,7 +18,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.shared.L1Type;
+import l1j.server.server.shared.CObjectType;
 import l1j.server.server.utils.GameUtils;
 
 /**
@@ -49,12 +49,12 @@ public final class CGeneralAction extends CNewAction {
         return true;
     }
 
-    private void processWandNow(L1PcInstance owner) {
+    private void processWandNow(User owner) {
         if (owner == null) {
             return;
         }
 
-        final L1ItemInstance item = (L1ItemInstance) controller.o0();
+        final CItem item = (CItem) controller.o0();
         final int tId = controller.i0();
         final int tX = controller.i1();
         final int tY = controller.i2();
@@ -82,7 +82,7 @@ public final class CGeneralAction extends CNewAction {
         final CWorldObject obj = CWorld.getInstance().findObject(tId);
 
         if (obj == null
-                || !obj.instanceOf(L1Type.L1TYPE_CHARACTER)
+                || !obj.instanceOf(CObjectType.CHARACTER)
                 || !owner.glanceCheck(tX, tY)) {
 
             consumeWand(owner, item);
@@ -90,18 +90,18 @@ public final class CGeneralAction extends CNewAction {
             return;
         }
 
-        final L1Character target = (L1Character) obj;
+        final CCreature target = (CCreature) obj;
 
         if (target.isDead()
                 || !CCreatureSkillMod.CanGetDamageHP(target)
-                || target.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) {
+                || target.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER)) {
 
             consumeWand(owner, item);
             sendWandEffect(owner, target.getId(), spriteId, tX, tY);
             return;
         }
 
-        if (target.instanceOf(L1Type.L1TYPE_PC)
+        if (target.instanceOf(CObjectType.PC)
                 && AreaBasedRule.eitherInSafetyZone(owner, target)) {
 
             consumeWand(owner, item);
@@ -109,7 +109,7 @@ public final class CGeneralAction extends CNewAction {
             return;
         }
 
-        if (target.instanceOf(L1Type.L1TYPE_MONSTER)
+        if (target.instanceOf(CObjectType.MONSTER)
                 && target.getKarma() > 0) {
 
             consumeWand(owner, item);
@@ -120,7 +120,7 @@ public final class CGeneralAction extends CNewAction {
         consumeWand(owner, item);
         sendWandEffect(owner, target.getId(), spriteId, tX, tY);
 
-        if (target instanceof L1PcInstance targetPc) {
+        if (target instanceof User targetPc) {
             int dmg = 0;
 
             final boolean ebony = item.getItemId() == EBONY_WAND_ITEM_ID;
@@ -140,11 +140,11 @@ public final class CGeneralAction extends CNewAction {
                 final boolean stackable = ebony && targetPc != owner && owner.getMap() == targetPc.getMap();
                 targetPc.receiveDamage(owner, Math.max(1, dmg), stackable);
             }
-            L1PcInstance.OnVioletAction(targetPc, owner);
+            User.OnVioletAction(targetPc, owner);
             return;
         }
 
-        if (target.instanceOf(L1Type.L1TYPE_MONSTER)) {
+        if (target.instanceOf(CObjectType.MONSTER)) {
             int dmg = 10 + (owner.getLevel() / 4);
             dmg = (int) (dmg * damageRevision);
             dmg += GameRandom.next(5);
@@ -153,7 +153,7 @@ public final class CGeneralAction extends CNewAction {
         }
     }
 
-    private void consumeWand(L1PcInstance owner, L1ItemInstance item) {
+    private void consumeWand(User owner, CItem item) {
         if (item == null || owner == null) {
             return;
         }
@@ -175,7 +175,7 @@ public final class CGeneralAction extends CNewAction {
     }
 
     private void sendWandEffect(
-            L1PcInstance owner,
+            User owner,
             int targetId,
             int spriteId,
             int tX,

@@ -5,10 +5,10 @@ import java.util.LinkedList;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.AlchemyProbability;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -16,7 +16,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.shop.CEquipmentExchange;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 /**
  * CS_ALCHEMY_MAKE_REQ (0x007C) — 인형합성 실행
@@ -28,7 +28,7 @@ public final class CS_ALCHEMY_MAKE_REQ {
 
     /** 합성 요청 슬롯 정보 */
     public static final class Input {
-        private L1ItemInstance _temporaryRemovedItems;
+        private CItem _temporaryRemovedItems;
         private int _slotNo;
         private int _itemNameId;
         private int _itemId;
@@ -37,12 +37,12 @@ public final class CS_ALCHEMY_MAKE_REQ {
         public int get_item_name_id(){ return _itemNameId; }
         public int get_item_id(){ return _itemId; }
 
-        public boolean isInput(L1ItemInstance item){
+        public boolean isInput(CItem item){
             return item.getId() == _itemId && item.getItem().getItemDescId() == _itemNameId;
         }
         public boolean hasRemoved(){ return _temporaryRemovedItems != null; }
-        public L1ItemInstance getTemporaryRemovedItems(){ return _temporaryRemovedItems; }
-        public void setTemporaryRemovedItems(L1ItemInstance item){ _temporaryRemovedItems = item; }
+        public CItem getTemporaryRemovedItems(){ return _temporaryRemovedItems; }
+        public void setTemporaryRemovedItems(CItem item){ _temporaryRemovedItems = item; }
 
         @Override
         public String toString(){
@@ -56,11 +56,11 @@ public final class CS_ALCHEMY_MAKE_REQ {
 
     /** 합성 판정 결과 — 인스턴스 단위 반환 */
     private static final class MakeResult {
-        final L1Item template;
+        final CItemConstInfo template;
         final SC_ALCHEMY_MAKE_ACK.ResultCode resultCode;
         final int resultAlchemyId;
 
-        MakeResult(L1Item template, SC_ALCHEMY_MAKE_ACK.ResultCode resultCode, int resultAlchemyId){
+        MakeResult(CItemConstInfo template, SC_ALCHEMY_MAKE_ACK.ResultCode resultCode, int resultAlchemyId){
             this.template = template;
             this.resultCode = resultCode;
             this.resultAlchemyId = resultAlchemyId;
@@ -103,7 +103,7 @@ public final class CS_ALCHEMY_MAKE_REQ {
 
         if (!hasAlchemyId) return;
 
-        L1PcInstance pc = client.getActiveChar();
+        User pc = client.getActiveChar();
         if (pc == null) return;
         if (pc.isItemTransferBusy() || pc.getTradeID() != 0 || inputs.isEmpty()) return;
 
@@ -167,10 +167,10 @@ public final class CS_ALCHEMY_MAKE_REQ {
 
     // ── 판정 —──
 
-    private static MakeResult selectResult(SC_ALCHEMY_DESIGN_ACK.Alchemy alchemy, L1PcInstance pc,
+    private static MakeResult selectResult(SC_ALCHEMY_DESIGN_ACK.Alchemy alchemy, User pc,
             int alchemyId, LinkedList<Input> inputs, LinkedList<Integer> filledSlots) {
         // 실패 기본값: 재료 반환
-        L1Item failTemplate = inputs.get(GameRandom.next(inputs.size())).getTemporaryRemovedItems().getItem();
+        CItemConstInfo failTemplate = inputs.get(GameRandom.next(inputs.size())).getTemporaryRemovedItems().getItem();
         MakeResult fail = new MakeResult(failTemplate, SC_ALCHEMY_MAKE_ACK.ResultCode.RC_FAIL, alchemyId);
 
         // DB 확률 체크
@@ -204,7 +204,7 @@ public final class CS_ALCHEMY_MAKE_REQ {
                 resultCode = SC_ALCHEMY_MAKE_ACK.ResultCode.RC_HYPER_SUCCESS;
             }
         }
-        L1Item selectItem = CObjectDB.LoadItem().getTemplate(
+        CItemConstInfo selectItem = CObjectDB.LoadItem().getTemplate(
                 AlchemyProbability.getInstance().select_id(output.get_output_list_id()));
         if (selectItem == null)
             return fail;
@@ -241,18 +241,18 @@ public final class CS_ALCHEMY_MAKE_REQ {
 
     // ── 오류 알림 — server 그대로 ──
 
-    private static void toInvalidAlchemyId(L1PcInstance pc, int alchemyId) {
+    private static void toInvalidAlchemyId(User pc, int alchemyId) {
         SC_ALCHEMY_MAKE_ACK.ResultCode.RC_ERROR_BLOCKED_ALCHEMY_ID.sendCachedMessage(pc);
         System.out.println(String.format("[(인형합성)Alchemy Id를 찾을 수 없습니다.] 캐릭터 이름 : %s, 합성아이디 : %d", pc.getName(), alchemyId));
     }
 
-    private static void toInvalidInput(L1PcInstance pc, int alchemyId, int size) {
+    private static void toInvalidInput(User pc, int alchemyId, int size) {
         SC_ALCHEMY_MAKE_ACK.ResultCode.RC_ERROR_INVALID_INPUT.sendCachedMessage(pc);
         System.out.println(String.format("[(인형합성)Inputs를 찾을 수 없습니다.] 캐릭터 이름 : %s, 합성아이디 : %d, 캐릭터인풋사이즈 : %d",
                 pc.getName(), alchemyId, size));
     }
 
-    private static void toInvalidInputForInventory(L1PcInstance pc, int alchemyId, LinkedList<Input> inputs) {
+    private static void toInvalidInputForInventory(User pc, int alchemyId, LinkedList<Input> inputs) {
         SC_ALCHEMY_MAKE_ACK.ResultCode.RC_ERROR_INVALID_INPUT.sendCachedMessage(pc);
         System.out.println(String.format("[(인형합성)유저가 보내온 인형정보를 인벤토리에서 찾을 수 없습니다.] 캐릭터 이름 : %s, 합성아이디 : %d", pc.getName(), alchemyId));
         StringBuilder sb = new StringBuilder(256);
@@ -262,31 +262,31 @@ public final class CS_ALCHEMY_MAKE_REQ {
         System.out.print(sb.toString());
     }
 
-    private static void doNotAllowInventory(L1PcInstance pc, int addCode) {
+    private static void doNotAllowInventory(User pc, int addCode) {
         (addCode == CInventory.WEIGHT_OVER
                 ? SC_ALCHEMY_MAKE_ACK.ResultCode.RC_ERROR_WEIGHT_OVER
                 : SC_ALCHEMY_MAKE_ACK.ResultCode.RC_ERROR_INVEN_OVER).sendCachedMessage(pc);
     }
 
-    private static void makeTransaction(L1PcInstance pc, LinkedList<Input> inputs, MakeResult result) {
+    private static void makeTransaction(User pc, LinkedList<Input> inputs, MakeResult result) {
         // The selected outcome is immutable for the entire receipt. No item is
         // visible in the world and no success is sent before durable replay.
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc,
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc,
                 CacheD.accountOrderKey("alchemy:" + pc.getId()))) {
             for (Input input : inputs) {
-                L1ItemInstance material = input.getTemporaryRemovedItems();
+                CItem material = input.getTemporaryRemovedItems();
                 if (material == null || material.isEquipped()
                         || !tx.debit(material, material.getCount()))
                     throw new IllegalStateException("Alchemy input changed during preparation");
             }
-            final L1ItemInstance reward = tx.grant(result.template.getItemId(), 1);
+            final CItem reward = tx.grant(result.template.getItemId(), 1);
             if (reward == null) throw new IllegalStateException("Alchemy result could not be prepared");
             tx.commit(() -> doMake(pc, reward, result));
         }
     }
 
     // Called only after the input/result receipt and CIO inventory replay.
-    private static void doMake(L1PcInstance pc, final L1ItemInstance resultItemInstance, final MakeResult result) {
+    private static void doMake(User pc, final CItem resultItemInstance, final MakeResult result) {
         final int resultAlchemyId = result.resultAlchemyId;
         final SC_ALCHEMY_MAKE_ACK.ResultCode resultCode = result.resultCode;
         if (resultAlchemyId >= Config.ALCHEMY_NOTIFY_LEVEL

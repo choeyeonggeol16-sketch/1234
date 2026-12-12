@@ -12,7 +12,7 @@ import java.util.TreeSet;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import l1j.server.server.appcenter.AppCenterService.Market;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 /**
  * Merchant and product indexes for a single published market. AppCenterMarketIndex
@@ -90,7 +90,7 @@ final class CPrivateStoreMarket {
     /** Preserve the existing online-directory order for cap selection and sanitized name ties. */
     List<Market> playersInLegacyOrder(CWorld world) {
         List<Market> rows = new ArrayList<>(Math.min(playerRows, MAX_ROWS));
-        for (L1PcInstance player : world.getAllPlayers()) {
+        for (User player : world.getAllPlayers()) {
             Shop shop = shops.get(player.getId());
             if (shop == null || shop.identity() != world.smartIdOf(player)) continue;
             for (Market row : shop.rows()) {

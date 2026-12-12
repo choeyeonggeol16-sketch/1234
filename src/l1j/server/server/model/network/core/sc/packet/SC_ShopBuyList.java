@@ -8,19 +8,19 @@ import l1j.server.server.Opcodes;
 import l1j.server.server.model.shop.ShopTable;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.model.shop.L1AssessedItem;
+import l1j.server.server.model.shop.CAssessedItem;
 import l1j.server.server.model.shop.CBuySell;
 
 public final class SC_ShopBuyList {
 
     private SC_ShopBuyList() {}
 
-    public static boolean send(int objid, L1PcInstance pc) {
+    public static boolean send(int objid, User pc) {
         if (pc == null) return false;
         final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;
@@ -28,12 +28,12 @@ public final class SC_ShopBuyList {
         if (connection == null || !connection.isClientConnected()) return false;
 
         final CWorldObject object = CWorld.getInstance().findObject(objid);
-        if (!(object instanceof L1NpcInstance)) {
+        if (!(object instanceof CNPC)) {
             throw new IllegalArgumentException(String.format(
                     "알 수 없는 오브젝트가 상점 구매목록으로 전송되었습니다.[objectid : %d, CWorldObject : %d]",
-                    objid, object == null ? 0 : object.getL1Type()));
+                    objid, object == null ? 0 : object.getObjectTypeMask()));
         }
-        final L1NpcInstance npc = (L1NpcInstance) object;
+        final CNPC npc = (CNPC) object;
         final int npcId = npc.getNpcTemplate().get_npcId();
         if (npcId == 7320055) return false;
         final CBuySell shop = ShopTable.getInstance().get(npcId);
@@ -43,7 +43,7 @@ public final class SC_ShopBuyList {
                     String.format("판매 샵을 찾을 수 없습니다.[npcid : %d]", npcId));
         }
 
-        final List<L1AssessedItem> assessedItems = shop.assessItems(pc.getInventory());
+        final List<CAssessedItem> assessedItems = shop.assessItems(pc.getInventory());
         int count = 0;
         if (assessedItems != null) {
             for (int i = 0, n = assessedItems.size(); i < n; ++i) {
@@ -57,7 +57,7 @@ public final class SC_ShopBuyList {
         if (assessedItems != null) {
             int offset = 0;
             for (int i = 0, n = assessedItems.size(); i < n; ++i) {
-                final L1AssessedItem item = assessedItems.get(i);
+                final CAssessedItem item = assessedItems.get(i);
                 if (item == null) continue;
                 saleIds[offset >>> 1] = item.getTargetId();
                 itemData[offset++] = item.getTargetId();

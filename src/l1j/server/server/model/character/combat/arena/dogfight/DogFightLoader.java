@@ -12,7 +12,7 @@ import l1j.server.server.model.world.event.CEvent;
 import l1j.server.server.model.world.event.CEventManager;
 import l1j.server.server.model.world.event.CEventTimer;
 import l1j.server.server.model.world.instance.CInstanceWork;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.MessengerInstance;
 import l1j.server.server.model.CWorld;
 
@@ -33,7 +33,7 @@ public class DogFightLoader {
 		DogFightSkill.do_load();
 		DogFightHistory.getInstance();
 		DogFightTicketIdManager.getInstance();
-		L1NpcInstance messenger = CWorld.getInstance().findNpc(DogFightSettings.MESSENGER_NPC_ID);
+		CNPC messenger = CWorld.getInstance().findNpc(DogFightSettings.MESSENGER_NPC_ID);
 		if(messenger != null && messenger instanceof MessengerInstance)
 			((MessengerInstance)messenger).set_current_message(DogFightSettings.MESSENGER_SELL_CLOSING_MESSAGE);
 	}

@@ -3,8 +3,8 @@ package l1j.server.server.model.character.combat.counterbarrier;
 import l1j.server.server.shared.GameRandom;
 
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 
@@ -12,9 +12,9 @@ import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSki
 public final class CounterBarrierProcEngine {
     private CounterBarrierProcEngine() {}
 
-    public static boolean tryProc(L1PcInstance defender, boolean eligibleMelee, int configuredChance) {
+    public static boolean tryProc(User defender, boolean eligibleMelee, int configuredChance) {
         if (!eligibleMelee || defender == null || defender.isDead()
-                || !defender.hasSkillEffect(L1SkillId.COUNTER_BARRIER)
+                || !defender.hasSkillEffect(CSkillId.COUNTER_BARRIER)
                 || !CCreatureSkillMod.CanReactBySkill(defender)) return false;
         // Without a two-handed sword the legacy damage calculation returned zero,
         // but still cancelled the incoming hit. Do not allow a free parry.

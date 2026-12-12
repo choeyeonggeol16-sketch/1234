@@ -13,7 +13,7 @@ import java.util.Set;
 import java.util.logging.Logger;
 
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
 /** Immutable published definitions; each row is identified by its full spawnlist key. */
 public final class CBossNpcMakerDB {
@@ -36,7 +36,7 @@ public final class CBossNpcMakerDB {
         try (var rs = CDefinitionScript.open("spawnlist_boss_hot")) {
             while (rs.next()) {
                 int npcId = rs.getInt("npcid");
-                L1Npc npc = CObjectDB.GetNPC(npcId);
+                CNPCClassConst npc = CObjectDB.GetNPC(npcId);
                 if (npc == null) {
                     LOG.warning("Skipping boss definition without NPC template " + npcId);
                     continue;

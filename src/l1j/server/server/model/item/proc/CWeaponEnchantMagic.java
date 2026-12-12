@@ -9,9 +9,9 @@ import java.util.Map;
 import java.util.Set;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.item.ItemScript;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 
 /** Shared weapon trigger definitions, keyed by the actual item template ID. */
 public final class CWeaponEnchantMagic {
@@ -80,8 +80,8 @@ public final class CWeaponEnchantMagic {
             requireRange("drain_max", drainMaximum, drainMinimum, 10_000);
             requireRange("drain_divisor", drainDivisor, 0, 1_000);
             switch (element) {
-                case L1Skills.ATTR_NONE, L1Skills.ATTR_EARTH, L1Skills.ATTR_FIRE, L1Skills.ATTR_WATER,
-                     L1Skills.ATTR_WIND -> { }
+                case CSkillData.ATTR_NONE, CSkillData.ATTR_EARTH, CSkillData.ATTR_FIRE, CSkillData.ATTR_WATER,
+                     CSkillData.ATTR_WIND -> { }
                 default -> throw new IllegalArgumentException("Unsupported weapon trigger element " + element);
             }
             if (baseChancePercent == 0 && chancePerEnchantPercent == 0) {
@@ -96,7 +96,7 @@ public final class CWeaponEnchantMagic {
                 throw new IllegalArgumentException("Variable weapon proc damage requires STAT_SP or MIND_BREAK");
             }
             if (kind == Kind.FIXED && (formula != Formula.RAW_RANGE || magic
-                    || element != L1Skills.ATTR_NONE || diceCount != 0 || fixedDamage != 0)) {
+                    || element != CSkillData.ATTR_NONE || diceCount != 0 || fixedDamage != 0)) {
                 throw new IllegalArgumentException("Fixed weapon damage uses only the configured min/max range");
             }
             if ((kind == Kind.MP_DRAIN || kind == Kind.MP_DRAIN_DAMAGE) && eraseMode != EraseMode.APPLY) {
@@ -113,26 +113,26 @@ public final class CWeaponEnchantMagic {
             }
             // Mana-staff absorption rolls an enchant-based range and then applies a target MR half-resist.
             if (drainStaffFormula && (kind != Kind.MP_DRAIN || formula != Formula.RAW_RANGE || magic
-                    || element != L1Skills.ATTR_NONE || baseChancePercent != 100 || chancePerEnchantPercent != 0
+                    || element != CSkillData.ATTR_NONE || baseChancePercent != 100 || chancePerEnchantPercent != 0
                     || delayMillis != 0 || hitCount != 1 || drainMinimum != 0 || drainMaximum != 0
                     || drainDivisor != 0 || drainMrChance || statusBaseChancePercent != 0)) {
                 throw new IllegalArgumentException("Mana-staff absorption requires an immediate pure MP drain");
             }
             // MR-sensitive mana absorption has exactly one target-side roll and one MP per success.
             if (drainMrChance && (kind != Kind.MP_DRAIN || formula != Formula.RAW_RANGE || magic
-                    || element != L1Skills.ATTR_NONE || baseChancePercent != 100 || chancePerEnchantPercent != 0
+                    || element != CSkillData.ATTR_NONE || baseChancePercent != 100 || chancePerEnchantPercent != 0
                     || delayMillis != 0 || hitCount != 1 || drainMinimum != 1 || drainMaximum != 1
                     || drainDivisor != 0 || drainStaffFormula || statusBaseChancePercent != 0)) {
                 throw new IllegalArgumentException("MR-sensitive MP drain requires an immediate one-MP absorption");
             }
             if (formula == Formula.MIND_BREAK && (kind != Kind.MP_DRAIN_DAMAGE || !magic
-                    || element != L1Skills.ATTR_NONE || drainStaffFormula || drainMrChance
+                    || element != CSkillData.ATTR_NONE || drainStaffFormula || drainMrChance
                     || minimumDamage != 0 || maximumDamage != 0
                     || diceCount != 0 || diceSides != 0 || fixedDamage != 0)) {
                 throw new IllegalArgumentException("Mind Break uses displayed SP only and ignores MR and element");
             }
             if (kind == Kind.HP_DRAIN && (magic || formula != Formula.RAW_RANGE
-                    || element != L1Skills.ATTR_NONE || drainDivisor <= 0 || delayMillis != 0
+                    || element != CSkillData.ATTR_NONE || drainDivisor <= 0 || delayMillis != 0
                     || drainMinimum != 0 || drainMaximum != 0 || drainStaffFormula || drainMrChance)) {
                 throw new IllegalArgumentException("Heal-only HP drain requires immediate physical weapon damage");
             }
@@ -146,7 +146,7 @@ public final class CWeaponEnchantMagic {
                     && kind != Kind.MP_DRAIN && kind != Kind.MP_DRAIN_DAMAGE && kind != Kind.HP_DRAIN_DAMAGE))) {
                 throw new IllegalArgumentException("Repeated hits need a delay and a supported damage kind");
             }
-            if (statusBaseChancePercent > 0 && (kind != Kind.MP_DRAIN || statusSkillId != L1SkillId.DISEASE
+            if (statusBaseChancePercent > 0 && (kind != Kind.MP_DRAIN || statusSkillId != CSkillId.DISEASE
                     || statusMillis == 0)) {
                 throw new IllegalArgumentException("Independent Disease needs an MP drain and a fixed duration");
             }
@@ -158,7 +158,7 @@ public final class CWeaponEnchantMagic {
             if (kind == Kind.STATUS && (minimumDamage != 0 || maximumDamage != 0)) {
                 throw new IllegalArgumentException("Status timing must not use HP damage fields");
             }
-            if (poisonIntervalMillis != 0 && statusSkillId != L1SkillId.STATUS_POISON) {
+            if (poisonIntervalMillis != 0 && statusSkillId != CSkillId.STATUS_POISON) {
                 throw new IllegalArgumentException("Poison cadence requires poison");
             }
             if ((statusMinMillis == 0 && statusMaxMillis != 0)
@@ -192,20 +192,20 @@ public final class CWeaponEnchantMagic {
                 if ((kind != Kind.STATUS && !secondary) || formula != Formula.RAW_RANGE
                         || effectType != EffectType.SKILL_SOUND || delayMillis != 0 || hitCount != 1
                         || areaRadius != 0 || critical || dollEligible || earringEligible
-                        || (effectId == 0 && statusSkillId != L1SkillId.STATUS_POISON)) {
+                        || (effectId == 0 && statusSkillId != CSkillId.STATUS_POISON)) {
                     throw new IllegalArgumentException("Unsupported weapon status trigger " + itemId);
                 }
                 final boolean fixedDuration = statusMillis > 0 && statusMaxMillis == 0;
                 final boolean rangedDuration = statusMillis == 0 && statusMinMillis > 0;
                 final boolean supportedStatus = switch (itemId) {
-                    case 13, 44 -> statusSkillId == L1SkillId.STATUS_POISON && poisonIntervalMillis > 0
+                    case 13, 44 -> statusSkillId == CSkillId.STATUS_POISON && poisonIntervalMillis > 0
                             && fixedDuration && fixedDamage > 0;
-                    case 47 -> statusSkillId == L1SkillId.SILENCE && (fixedDuration || rangedDuration);
-                    case 204, 544, 100204 -> statusSkillId == L1SkillId.STATUS_FREEZE && (fixedDuration || rangedDuration);
-                    case 603 -> statusSkillId == L1SkillId.TURN_UNDEAD && statusMillis == 0 && statusMaxMillis == 0;
+                    case 47 -> statusSkillId == CSkillId.SILENCE && (fixedDuration || rangedDuration);
+                    case 204, 544, 100204 -> statusSkillId == CSkillId.STATUS_FREEZE && (fixedDuration || rangedDuration);
+                    case 603 -> statusSkillId == CSkillId.TURN_UNDEAD && statusMillis == 0 && statusMaxMillis == 0;
                     case 105, 147, 1010, 1011, 1013, 1014, 505013, 70002319, 70002320, 70002321 ->
-                            statusSkillId == L1SkillId.DISEASE && fixedDuration;
-                    case 1012 -> secondary && statusSkillId == L1SkillId.DISEASE && fixedDuration;
+                            statusSkillId == CSkillId.DISEASE && fixedDuration;
+                    case 1012 -> secondary && statusSkillId == CSkillId.DISEASE && fixedDuration;
                     default -> false;
                 };
                 if (!supportedStatus) throw new IllegalArgumentException("Unsupported weapon status trigger " + itemId);
@@ -327,11 +327,11 @@ public final class CWeaponEnchantMagic {
 
     private static int element(String value) {
         return switch (value) {
-            case "NONE" -> L1Skills.ATTR_NONE;
-            case "EARTH" -> L1Skills.ATTR_EARTH;
-            case "FIRE" -> L1Skills.ATTR_FIRE;
-            case "WATER" -> L1Skills.ATTR_WATER;
-            case "WIND" -> L1Skills.ATTR_WIND;
+            case "NONE" -> CSkillData.ATTR_NONE;
+            case "EARTH" -> CSkillData.ATTR_EARTH;
+            case "FIRE" -> CSkillData.ATTR_FIRE;
+            case "WATER" -> CSkillData.ATTR_WATER;
+            case "WIND" -> CSkillData.ATTR_WIND;
             default -> throw new IllegalArgumentException("Invalid weapon trigger element " + value);
         };
     }

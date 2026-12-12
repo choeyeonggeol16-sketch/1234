@@ -17,9 +17,9 @@ import gnu.trove.set.hash.TIntHashSet;
 import l1j.server.Config;
 import l1j.server.server.model.CNpcMaker;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.templates.CNPCClassConst;
 
 public class NpcSpawnTable {
 
@@ -87,7 +87,7 @@ public class NpcSpawnTable {
                         continue;
                 }
                 final int npcId = row.getInt("npc_templateid");
-                final L1Npc template = CObjectDB.GetNPC(npcId);
+                final CNPCClassConst template = CObjectDB.GetNPC(npcId);
                 if (template == null) {
                     _log.warning("mob data for id:" + npcId + " missing in npc table");
                     continue;
@@ -115,7 +115,7 @@ public class NpcSpawnTable {
         return new SpawnRows(makers, merchantIds);
     }
 
-    private static CNpcMaker readMaker(CDefinitionScript.Rows row, int id, L1Npc template, int count)
+    private static CNpcMaker readMaker(CDefinitionScript.Rows row, int id, CNPCClassConst template, int count)
             throws SQLException, ClassNotFoundException {
         final CNpcMaker maker = new CNpcMaker(template);
         maker.setId(id);
@@ -136,7 +136,7 @@ public class NpcSpawnTable {
         return new Snapshot(TCollections.unmodifiableMap(makers), TCollections.unmodifiableSet(merchantIds));
     }
 
-	public void storeSpawn(L1PcInstance pc, L1Npc npc) {
+	public void storeSpawn(User pc, CNPCClassConst npc) {
         try {
             CDefinitionScript.addSpawn("spawnlist_npc", java.util.Map.of(
                     "location", npc.get_name(), "count", 1, "npc_templateid", npc.get_npcId(),
@@ -147,7 +147,7 @@ public class NpcSpawnTable {
         }
     }
 
-    public synchronized void removeSpawn(L1NpcInstance npc) {
+    public synchronized void removeSpawn(CNPC npc) {
         if (npc == null || npc.isDestroyed() || CWorld.getInstance().findObject(npc.getId()) != npc) return;
         final Snapshot before = snapshot;
         final CNpcMaker owner = npc.getSpawn();

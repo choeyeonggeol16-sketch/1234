@@ -4,7 +4,7 @@ import l1j.server.server.model.item.CDefinitionScript;
 
 import l1j.server.server.model.item.EquipmentBaseOptions;
 import l1j.server.server.model.item.drop.ItemDropStruct;
-import l1j.server.server.templates.L1Npc.DropDefinition;
+import l1j.server.server.templates.CNPCClassConst.DropDefinition;
 import l1j.server.server.model.item.EtcItemBaseOptions;
 import l1j.server.server.model.item.EquipmentBaseOptions.Field;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic;
@@ -28,50 +28,50 @@ import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.inventory.CSetItem;
-import l1j.server.server.model.Instance.L1AuctionBoardInstance;
-import l1j.server.server.model.Instance.L1BoardInstance;
-import l1j.server.server.model.Instance.L1CastleGuardInstance;
-import l1j.server.server.model.Instance.L1CataInstance;
-import l1j.server.server.model.Instance.L1CrownInstance;
+import l1j.server.server.model.Instance.CAuctionBoard;
+import l1j.server.server.model.Instance.CBoard;
+import l1j.server.server.model.Instance.CCastleGuard;
+import l1j.server.server.model.Instance.CCata;
+import l1j.server.server.model.Instance.CCrown;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.L1DwarfInstance;
-import l1j.server.server.model.Instance.L1EffectInstance;
-import l1j.server.server.model.Instance.L1FieldObjectInstance;
-import l1j.server.server.model.Instance.L1FurnitureInstance;
-import l1j.server.server.model.Instance.L1GuardInstance;
-import l1j.server.server.model.Instance.L1GuardianInstance;
-import l1j.server.server.model.Instance.L1HousekeeperInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1MerchantInstance;
-import l1j.server.server.model.Instance.L1MobTrapInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
+import l1j.server.server.model.Instance.CDwarf;
+import l1j.server.server.model.Instance.CEffect;
+import l1j.server.server.model.Instance.CFieldObject;
+import l1j.server.server.model.Instance.CFurniture;
+import l1j.server.server.model.Instance.CGuard;
+import l1j.server.server.model.Instance.CGuardian;
+import l1j.server.server.model.Instance.CHousekeeper;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CShopKeeper;
+import l1j.server.server.model.Instance.CMobTrap;
+import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.npc.CDoppelganger;
 import l1j.server.server.model.npc.CIceMan;
 import l1j.server.server.model.npc.CTripleArrowArcher;
 import l1j.server.server.model.npc.ai.CClanHelpTable;
-import l1j.server.server.model.Instance.L1NpcCashShopInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNpcCashShop;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CMerchant;
-import l1j.server.server.model.Instance.L1PeopleInstance;
-import l1j.server.server.model.Instance.L1QuestInstance;
+import l1j.server.server.model.Instance.CPeople;
+import l1j.server.server.model.Instance.CQuest;
 import l1j.server.server.model.world.instance.raid.CRaidDoor;
-import l1j.server.server.model.Instance.L1RaidPortalInstance;
-import l1j.server.server.model.Instance.L1RequestInstance;
-import l1j.server.server.model.Instance.L1ScarecrowInstance;
-import l1j.server.server.model.Instance.L1SignboardInstance;
+import l1j.server.server.model.Instance.CRaidPortal;
+import l1j.server.server.model.Instance.CRequest;
+import l1j.server.server.model.Instance.CScarecrow;
+import l1j.server.server.model.Instance.CSignboard;
 import l1j.server.server.model.npc.teleport.CTeleporter;
-import l1j.server.server.model.Instance.L1TowerInstance;
+import l1j.server.server.model.Instance.CTower;
 import l1j.server.server.model.Instance.MessengerInstance;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.item.search.template.TableFindItemFilter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftOutputItem;
-import l1j.server.server.templates.L1Armor;
-import l1j.server.server.templates.L1ArmorSets;
-import l1j.server.server.templates.L1EtcItem;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.templates.L1Npc;
-import l1j.server.server.templates.L1RaceTicket;
-import l1j.server.server.templates.L1Weapon;
+import l1j.server.server.templates.CArmor;
+import l1j.server.server.templates.CArmorSet;
+import l1j.server.server.templates.CEtcItem;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.templates.CNPCClassConst;
+import l1j.server.server.templates.CRaceTicket;
+import l1j.server.server.templates.CWeapon;
 import l1j.server.server.utils.eKind;
 
 /**
@@ -101,16 +101,16 @@ public final class CObjectDB {
                 return SetData.load(false);
             } catch (SQLException | RuntimeException failure) {
                 LOG.log(Level.SEVERE, "Could not load armor_set on startup", failure);
-                return new SetData(new L1ArmorSets[0], true);
+                return new SetData(new CArmorSet[0], true);
             }
         }
     }
 
     private static final class RaceTickets {
-        private static final ConcurrentHashMap<Integer, L1RaceTicket> TEMPLATES = new ConcurrentHashMap<>();
+        private static final ConcurrentHashMap<Integer, CRaceTicket> TEMPLATES = new ConcurrentHashMap<>();
     }
 
-    public static void RegisterRaceTicket(L1RaceTicket ticket) {
+    public static void RegisterRaceTicket(CRaceTicket ticket) {
         if (RaceTickets.TEMPLATES.putIfAbsent(ticket.getItemId(), ticket) != null)
             throw new IllegalStateException("Duplicate race ticket template " + ticket.getItemId());
     }
@@ -141,7 +141,7 @@ public final class CObjectDB {
     }
 
     public static DropDefinition GetNPCDropDefinition(int classId) {
-        final L1Npc npc = GetNPC(classId);
+        final CNPCClassConst npc = GetNPC(classId);
         if (npc != null) return npc.GetDropDefinition();
         LoadNPCDropData();
         return NpcDrops.GetDropDefinition(classId);
@@ -260,34 +260,34 @@ public final class CObjectDB {
         }
     }
 
-    public static L1Item GetItem(int classId) {
+    public static CItemConstInfo GetItem(int classId) {
         return LoadItem().getTemplate(classId);
     }
 
-    public static L1Npc GetNPC(int classId) {
+    public static CNPCClassConst GetNPC(int classId) {
         return LoadNPC().getTemplate(classId);
     }
 
-    public static L1ItemInstance CreateItem(int classId) {
+    public static CItem CreateItem(int classId) {
         return CreateItem(classId, true);
     }
 
-    public static L1ItemInstance CreateItem(int classId, boolean identified) {
+    public static CItem CreateItem(int classId, boolean identified) {
         return CreateItem(GetItem(classId), identified);
     }
 
-    public static L1ItemInstance CreateItem(L1Item template, boolean identified) {
+    public static CItem CreateItem(CItemConstInfo template, boolean identified) {
         return CreateItem(template, true, identified);
     }
 
-    public static L1ItemInstance CreateItem(L1Item template) {
+    public static CItem CreateItem(CItemConstInfo template) {
         // Legacy template/name overloads leave the instance's default unchanged.
         return CreateItem(template, false, false);
     }
 
-    private static L1ItemInstance CreateItem(L1Item template, boolean setIdentified, boolean identified) {
+    private static CItem CreateItem(CItemConstInfo template, boolean setIdentified, boolean identified) {
         if (template == null) return null;
-        L1ItemInstance item = new L1ItemInstance();
+        CItem item = new CItem();
         item.setId(IdFactory.getInstance().nextId());
         item.setItem(template);
         item.setBless(template.getBless());
@@ -382,27 +382,27 @@ public final class CObjectDB {
         };
     }
 
-    public static boolean IsWarehouseNPC(L1Npc template) {
+    public static boolean IsWarehouseNPC(CNPCClassConst template) {
         final String impl = template.getImpl();
         return "CDwarf".equalsIgnoreCase(impl) || "L1Dwarf".equalsIgnoreCase(impl);
     }
 
-    public static boolean IsMonsterPrototype(L1Npc template) {
+    public static boolean IsMonsterPrototype(CNPCClassConst template) {
         final String impl = template.getImpl();
         return "CMonster".equals(impl) || "L1Monster".equals(impl);
     }
 
-    public static boolean CreatesMonster(L1Npc template) {
+    public static boolean CreatesMonster(CNPCClassConst template) {
         if (template == null) return false;
         final int type = template.getCreationType();
         return type == NPC_MONSTER || type == NPC_DOPPELGANGER;
     }
 
-    public static L1NpcInstance CreateNPC(int classId) {
+    public static CNPC CreateNPC(int classId) {
         return CreateNPC(GetNPC(classId));
     }
 
-    public static L1NpcInstance CreateNPC(L1Npc template) {
+    public static CNPC CreateNPC(CNPCClassConst template) {
         if (template == null) return null;
         try {
             return constructNPC(template, template.getCreationType(), true);
@@ -419,7 +419,7 @@ public final class CObjectDB {
      * any item debit. A direct spawn does not apply the AI-specific monster
      * substitutions or turn unknown names into spawnable monsters.
      */
-    public static java.util.function.Supplier<L1NpcInstance> DirectNPCConstructor(L1Npc template) {
+    public static java.util.function.Supplier<CNPC> DirectNPCConstructor(CNPCClassConst template) {
         final int type = template.getCreationType();
         final String impl = template.getImpl();
         if (impl == null || impl.endsWith("Instance") || switch (type) {
@@ -431,37 +431,37 @@ public final class CObjectDB {
         return () -> constructNPC(template, type, false);
     }
 
-    private static L1NpcInstance constructNPC(L1Npc template, int type, boolean specialized) {
+    private static CNPC constructNPC(CNPCClassConst template, int type, boolean specialized) {
         return switch (type) {
-            case NPC_MONSTER -> specialized ? createMonster(template) : new L1MonsterInstance(template);
+            case NPC_MONSTER -> specialized ? createMonster(template) : new CMonster(template);
             case NPC_DOPPELGANGER -> new CDoppelganger(template);
-            case NPC_SHOPKEEPER -> new L1MerchantInstance(template);
-            case NPC_BASE -> new L1NpcInstance(template);
+            case NPC_SHOPKEEPER -> new CShopKeeper(template);
+            case NPC_BASE -> new CNPC(template);
             case NPC_TELEPORTER -> new CTeleporter(template);
-            case NPC_HOUSEKEEPER -> new L1HousekeeperInstance(template);
-            case NPC_FIELDOBJECT -> new L1FieldObjectInstance(template);
-            case NPC_GUARD -> new L1GuardInstance(template);
-            case NPC_EFFECT -> new L1EffectInstance(template);
+            case NPC_HOUSEKEEPER -> new CHousekeeper(template);
+            case NPC_FIELDOBJECT -> new CFieldObject(template);
+            case NPC_GUARD -> new CGuard(template);
+            case NPC_EFFECT -> new CEffect(template);
             case NPC_MERCHANT -> new CMerchant(template);
-            case NPC_DWARF -> new L1DwarfInstance(template);
-            case NPC_CASTLEGUARD -> new L1CastleGuardInstance(template);
-            case NPC_PEOPLE -> new L1PeopleInstance(template);
+            case NPC_DWARF -> new CDwarf(template);
+            case NPC_CASTLEGUARD -> new CCastleGuard(template);
+            case NPC_PEOPLE -> new CPeople(template);
             case NPC_DOOR -> new CDoor(template);
-            case NPC_BOARD -> new L1BoardInstance(template);
-            case NPC_FURNITURE -> new L1FurnitureInstance(template);
-            case NPC_SIGNBOARD -> new L1SignboardInstance(template);
-            case NPC_SCARECROW -> new L1ScarecrowInstance(template);
-            case NPC_TOWER -> new L1TowerInstance(template);
-            case NPC_QUEST -> new L1QuestInstance(template);
-            case NPC_CATA -> new L1CataInstance(template);
-            case NPC_GUARDIAN -> new L1GuardianInstance(template);
-            case NPC_RAIDPORTAL -> new L1RaidPortalInstance(template);
+            case NPC_BOARD -> new CBoard(template);
+            case NPC_FURNITURE -> new CFurniture(template);
+            case NPC_SIGNBOARD -> new CSignboard(template);
+            case NPC_SCARECROW -> new CScarecrow(template);
+            case NPC_TOWER -> new CTower(template);
+            case NPC_QUEST -> new CQuest(template);
+            case NPC_CATA -> new CCata(template);
+            case NPC_GUARDIAN -> new CGuardian(template);
+            case NPC_RAIDPORTAL -> new CRaidPortal(template);
             case NPC_RAIDDOOR -> new CRaidDoor(template);
-            case NPC_CROWN -> new L1CrownInstance(template);
-            case NPC_AUCTIONBOARD -> new L1AuctionBoardInstance(template);
-            case NPC_REQUEST -> new L1RequestInstance(template);
-            case NPC_NPCCASHSHOP -> new L1NpcCashShopInstance(template);
-            case NPC_MOBTRAP -> new L1MobTrapInstance(template);
+            case NPC_CROWN -> new CCrown(template);
+            case NPC_AUCTIONBOARD -> new CAuctionBoard(template);
+            case NPC_REQUEST -> new CRequest(template);
+            case NPC_NPCCASHSHOP -> new CNpcCashShop(template);
+            case NPC_MOBTRAP -> new CMobTrap(template);
             case NPC_MESSENGER -> new MessengerInstance(template);
             case NPC_CONTEXT_REQUIRED, NPC_UNSET -> {
                 LOG.log(Level.WARNING, "CreateNPC requires a specialized creation path: npcId="
@@ -472,7 +472,7 @@ public final class CObjectDB {
         };
     }
 
-    private static L1MonsterInstance createMonster(L1Npc template) {
+    private static CMonster createMonster(CNPCClassConst template) {
         if (template.is_doppel()
                 && (IsMonsterPrototype(template) || "L1MonsterInstance".equals(template.getImpl()))) {
             return new CDoppelganger(template);
@@ -483,7 +483,7 @@ public final class CObjectDB {
         if (CIceMan.supports(template.get_npcId())) {
             return new CIceMan(template);
         }
-        return new L1MonsterInstance(template);
+        return new CMonster(template);
     }
 
     public static final class ItemData {
@@ -494,17 +494,17 @@ public final class CObjectDB {
                 + "use_royal, use_knight, use_elf, use_mage, use_darkelf, use_dragonknight, "
                 + "use_blackwizard, use_warrior, bless, trade, cant_delete";
 
-    	private TIntObjectMap<L1Item> _allTemplates;
-    	public final TIntObjectMap<L1EtcItem> _etcitems;
-    	public final TIntObjectMap<L1Weapon> _weapons;
-    	public final TIntObjectMap<L1Armor> _armors;
-        private final TIntObjectMap<List<L1Item>> descriptionItems;
-        private final TIntObjectMap<TLongObjectMap<L1Item>> largeCraftGroups;
+        private TIntObjectMap<CItemConstInfo> _allTemplates;
+        public final TIntObjectMap<CEtcItem> _etcitems;
+        public final TIntObjectMap<CWeapon> _weapons;
+        public final TIntObjectMap<CArmor> _armors;
+        private final TIntObjectMap<List<CItemConstInfo>> descriptionItems;
+        private final TIntObjectMap<TLongObjectMap<CItemConstInfo>> largeCraftGroups;
     	
-    	private Map<String, List<L1Item>> _nameToItemsMap;
-    	private Map<String, List<L1Item>> _nameWithoutSpaceToItemsMap;
+        private Map<String, List<CItemConstInfo>> _nameToItemsMap;
+        private Map<String, List<CItemConstInfo>> _nameWithoutSpaceToItemsMap;
 
-    	public TIntObjectMap<L1Item> getAllTemplates() {
+        public TIntObjectMap<CItemConstInfo> getAllTemplates() {
     		return _allTemplates;
     	}
 
@@ -518,12 +518,12 @@ public final class CObjectDB {
             largeCraftGroups = buildCraftGroups(descriptionItems);
     	}
 
-        private TIntObjectMap<L1EtcItem> allEtcItem(EtcItemBaseOptions definitions) {
-    		TIntObjectMap<L1EtcItem> result = new TIntObjectHashMap<L1EtcItem>(3072);
+        private TIntObjectMap<CEtcItem> allEtcItem(EtcItemBaseOptions definitions) {
+            TIntObjectMap<CEtcItem> result = new TIntObjectHashMap<CEtcItem>(3072);
             try (var rs = CDefinitionScript.open("etcitem")) {
 
     			while (rs.next()) {
-    				L1EtcItem item = new L1EtcItem();
+                    CEtcItem item = new CEtcItem();
     				item.setItemId(rs.getInt("item_id"));
                     final EtcItemBaseOptions.Row options = definitions.requireRow(item.getItemId());
     				item.setName(rs.getString("name"));
@@ -569,12 +569,12 @@ public final class CObjectDB {
     		return result;
     	}
 
-        private TIntObjectMap<L1Weapon> allWeapon(EquipmentBaseOptions definitions, CWeaponEnchantMagic.Catalog triggers) {
-    		TIntObjectMap<L1Weapon> result = new TIntObjectHashMap<L1Weapon>(512);
+        private TIntObjectMap<CWeapon> allWeapon(EquipmentBaseOptions definitions, CWeaponEnchantMagic.Catalog triggers) {
+            TIntObjectMap<CWeapon> result = new TIntObjectHashMap<CWeapon>(512);
             try (var rs = CDefinitionScript.open("weapon")) {
 
     			while (rs.next()) {
-    				L1Weapon weapon = new L1Weapon();
+                    CWeapon weapon = new CWeapon();
     				weapon.setItemId(rs.getInt("item_id"));
                     final EquipmentBaseOptions.Row options = definitions.requireRow(true, weapon.getItemId());
     				weapon.setName(rs.getString("name"));
@@ -648,12 +648,12 @@ public final class CObjectDB {
     		return result;
     	}
 
-        private TIntObjectMap<L1Armor> allArmor(EquipmentBaseOptions definitions) {
-    		TIntObjectMap<L1Armor> result = new TIntObjectHashMap<L1Armor>(1024);
+        private TIntObjectMap<CArmor> allArmor(EquipmentBaseOptions definitions) {
+            TIntObjectMap<CArmor> result = new TIntObjectHashMap<CArmor>(1024);
             try (var rs = CDefinitionScript.open("armor")) {
 
     			while (rs.next()) {
-    				L1Armor armor = new L1Armor();
+                    CArmor armor = new CArmor();
     				armor.setItemId(rs.getInt("item_id"));
                     final EquipmentBaseOptions.Row options = definitions.requireRow(false, armor.getItemId());
     				armor.setName(rs.getString("name"));
@@ -764,24 +764,24 @@ public final class CObjectDB {
     		}
     	}
 
-    	private TIntObjectMap<List<L1Item>> buildFastLookupTable() {
-            _allTemplates = new TIntObjectHashMap<L1Item>(_etcitems.size() + _weapons.size() + _armors.size());
+        private TIntObjectMap<List<CItemConstInfo>> buildFastLookupTable() {
+            _allTemplates = new TIntObjectHashMap<CItemConstInfo>(_etcitems.size() + _weapons.size() + _armors.size());
     		_allTemplates.putAll(_etcitems);
     		_allTemplates.putAll(_weapons);
     		_allTemplates.putAll(_armors);
     		
     		_nameToItemsMap = new HashMap<>();
     		_nameWithoutSpaceToItemsMap = new HashMap<>();
-            final TIntObjectMap<List<L1Item>> descriptions = new TIntObjectHashMap<>(_allTemplates.size());
+            final TIntObjectMap<List<CItemConstInfo>> descriptions = new TIntObjectHashMap<>(_allTemplates.size());
     		
     		int[] keys = _allTemplates.keys();
     		for (int key : keys) {
-    			L1Item item = _allTemplates.get(key);
+                CItemConstInfo item = _allTemplates.get(key);
                 if (item == null) continue;
 
                 // Preserve the same template-key order as findItemId on a cache miss.
                 final int description = item.getItemDescId();
-                List<L1Item> matching = descriptions.get(description);
+                List<CItemConstInfo> matching = descriptions.get(description);
                 if (matching == null) {
                     matching = new ArrayList<>(1);
                     descriptions.put(description, matching);
@@ -803,13 +803,13 @@ public final class CObjectDB {
             return descriptions;
     	}
 
-        private static TIntObjectMap<TLongObjectMap<L1Item>> buildCraftGroups(
-                TIntObjectMap<List<L1Item>> descriptions) {
-            final TIntObjectMap<TLongObjectMap<L1Item>> groups = new TIntObjectHashMap<>();
+        private static TIntObjectMap<TLongObjectMap<CItemConstInfo>> buildCraftGroups(
+                TIntObjectMap<List<CItemConstInfo>> descriptions) {
+            final TIntObjectMap<TLongObjectMap<CItemConstInfo>> groups = new TIntObjectHashMap<>();
             descriptions.forEachEntry((description, items) -> {
                 if (items.size() > CRAFT_INDEX_THRESHOLD) {
-                    final TLongObjectMap<L1Item> byAppearance = new TLongObjectHashMap<>();
-                    for (L1Item item : items) {
+                    final TLongObjectMap<CItemConstInfo> byAppearance = new TLongObjectHashMap<>();
+                    for (CItemConstInfo item : items) {
                         byAppearance.putIfAbsent(craftAppearance(item.getGfxId(), item.getBless()), item);
                     }
                     groups.put(description, byAppearance);
@@ -823,37 +823,37 @@ public final class CObjectDB {
             return ((long) icon << 32) | Integer.toUnsignedLong(bless);
         }
 
-        public L1Item getTemplate(int id) {
-            final L1Item item = _allTemplates.get(id);
+        public CItemConstInfo getTemplate(int id) {
+            final CItemConstInfo item = _allTemplates.get(id);
             if (item != null || id <= 8_000_000 || id >= 120_000_000) return item;
             return RaceTickets.TEMPLATES.get(id);
         }
 
-    	public L1ItemInstance createItem(int itemId) {
+        public CItem createItem(int itemId) {
     		return createItem(itemId, true);
     	}
 
-    	public L1ItemInstance createItem(int itemId, boolean identified) {
+        public CItem createItem(int itemId, boolean identified) {
     		return CObjectDB.CreateItem(getTemplate(itemId), identified);
     	}
 
-    	public L1ItemInstance createItem(L1Item temp) {
+        public CItem createItem(CItemConstInfo temp) {
     		return CObjectDB.CreateItem(temp);
     	}
 
-    	public ArrayList<L1Item> findItemByName(String name) {
+        public ArrayList<CItemConstInfo> findItemByName(String name) {
     		if (name == null || _nameToItemsMap == null)
     			return new ArrayList<>(0);
-    		List<L1Item> list = _nameToItemsMap.get(name);
+            List<CItemConstInfo> list = _nameToItemsMap.get(name);
     		return list != null ? new ArrayList<>(list) : new ArrayList<>(0);
     	}
 
-    	public L1ItemInstance createItem(String itemName) {
+        public CItem createItem(String itemName) {
     		return createItem(getTemplate(findItemIdByName(itemName)));
     	}
 
-    	public L1Item create_dogfight_ticket(L1Item item, int new_item_id, String name) {
-    		L1EtcItem etc = new L1EtcItem();
+        public CItemConstInfo create_dogfight_ticket(CItemConstInfo item, int new_item_id, String name) {
+            CEtcItem etc = new CEtcItem();
     		etc.setItemId(new_item_id);
     		etc.setName(name);
     		etc.setNameId(name);
@@ -1111,10 +1111,10 @@ public final class CObjectDB {
             };
         }
 
-    	public List<L1Item> findItemId(TableFindItemFilter filter) {
-    		List<L1Item> list = new LinkedList<L1Item>();
+        public List<CItemConstInfo> findItemId(TableFindItemFilter filter) {
+            List<CItemConstInfo> list = new LinkedList<CItemConstInfo>();
     		for (int key : _allTemplates.keys()) {
-    			L1Item item = _allTemplates.get(key);
+                CItemConstInfo item = _allTemplates.get(key);
     			if (item == null)
     				continue;
 
@@ -1124,34 +1124,34 @@ public final class CObjectDB {
     		return list;
     	}
 
-    	public List<L1Item> findDescCachedItems(final int itemDescId) {
+        public List<CItemConstInfo> findDescCachedItems(final int itemDescId) {
             return descriptionItems.get(itemDescId);
     	}
 
     	public int findItemIdByName(String name) {
     		if (name == null || _nameToItemsMap == null)
     			return 0;
-    		List<L1Item> list = _nameToItemsMap.get(name);
+            List<CItemConstInfo> list = _nameToItemsMap.get(name);
     		return (list != null && !list.isEmpty()) ? list.get(0).getItemId() : 0;
     	}
 
     	public int findItemIdByNameWithoutSpace(String name) {
     		if (name == null || _nameWithoutSpaceToItemsMap == null)
     			return 0;
-    		List<L1Item> list = _nameWithoutSpaceToItemsMap.get(name.replace(" ", "").toLowerCase());
+            List<CItemConstInfo> list = _nameWithoutSpaceToItemsMap.get(name.replace(" ", "").toLowerCase());
     		return (list != null && !list.isEmpty()) ? list.get(0).getItemId() : 0;
     	}
 
     	public String findItemIdByName(int itemid) {
-    		L1Item item = _allTemplates.get(itemid);
+            CItemConstInfo item = _allTemplates.get(itemid);
     		if (item != null)
     			return item.getName();
     		return null;
     	}
 
-    	public L1Item findCraftCachedItem(final CraftOutputItem outputItem){
+        public CItemConstInfo findCraftCachedItem(final CraftOutputItem outputItem){
             final int description = outputItem.get_nameId();
-    		List<L1Item> items = findDescCachedItems(description);
+            List<CItemConstInfo> items = findDescCachedItems(description);
     		if(items == null)
     			return null;
     		
@@ -1161,7 +1161,7 @@ public final class CObjectDB {
                 return largeCraftGroups.get(description).get(craftAppearance(iconId, bless));
             }
             for (int i = 0; i < items.size(); i++) {
-                L1Item item = items.get(i);
+                CItemConstInfo item = items.get(i);
     			if(item.getGfxId() != iconId)
     				continue;
     			
@@ -1179,7 +1179,7 @@ public final class CObjectDB {
 
     	private final boolean _initialized;
 
-    	private final TIntObjectMap<L1Npc> _npcs = new TIntObjectHashMap<L1Npc>(4096);
+        private final TIntObjectMap<CNPCClassConst> _npcs = new TIntObjectHashMap<CNPCClassConst>(4096);
 
     	private static final Map<String, Integer> _familyTypes = buildFamily();
 
@@ -1198,7 +1198,7 @@ public final class CObjectDB {
 
     			while (rs.next()) {
     				int npcid = rs.getInt("npcid");
-    				L1Npc npc = getTemplate(npcid);
+                    CNPCClassConst npc = getTemplate(npcid);
     				if (npc == null) {
     					_log.warning(String.format("[npc_born load fail] 엔피씨 아이디를 찾을 수 없습니다: %d", npcid));
     					continue;
@@ -1226,7 +1226,7 @@ public final class CObjectDB {
                 final boolean hasClassId = rs.hasColumn("class_id");
                 if (!hasClassId) _log.warning("[NPC class_id] npc definition class_id missing");
     			while (rs.next()) {
-    				L1Npc npc = new L1Npc();
+                    CNPCClassConst npc = new CNPCClassConst();
     				int npcId = rs.getInt("npcid");
     				npc.set_npcId(npcId);
                     npc.set_class_id(hasClassId ? rs.getInt("class_id") : 0);
@@ -1318,19 +1318,19 @@ public final class CObjectDB {
             loadNpcBorn();
     	}
 
-    	public L1Npc getTemplate(int id) {
+        public CNPCClassConst getTemplate(int id) {
     		return _npcs.get(id);
     	}
 
-    	public L1NpcInstance newNpcInstance(int id) {
-    		L1Npc npcTemp = getTemplate(id);
+        public CNPC newNpcInstance(int id) {
+            CNPCClassConst npcTemp = getTemplate(id);
     		if (npcTemp == null) {
     			return null;
     		}
     		return newNpcInstance(npcTemp);
     	}
 
-    	public L1NpcInstance newNpcInstance(L1Npc npcTemp) {
+        public CNPC newNpcInstance(CNPCClassConst npcTemp) {
     		return CObjectDB.CreateNPC(npcTemp);
     	}
 
@@ -1351,7 +1351,7 @@ public final class CObjectDB {
 
     	public int findNpcIdByName(String name) {
     		int nl = name.length();
-    		for (L1Npc npc : _npcs.valueCollection()) {
+            for (CNPCClassConst npc : _npcs.valueCollection()) {
     			String s = npc.get_name();
     			if (s.length() != nl)
     				continue;
@@ -1363,7 +1363,7 @@ public final class CObjectDB {
     	}
 
     	public int findNpcIdByNameWithoutSpace(String name) {
-    		for (L1Npc npc : _npcs.valueCollection()) {
+            for (CNPCClassConst npc : _npcs.valueCollection()) {
     			if (npc.get_name().replace(" ", "").equals(name)) {
     				return npc.get_npcId();
     			}
@@ -1373,32 +1373,32 @@ public final class CObjectDB {
     }
 
     public static final class SetData {
-        private final L1ArmorSets[] rows;
+        private final CArmorSet[] rows;
         private final CSetItem.Definitions definitions;
 
-        private SetData(L1ArmorSets[] rows, boolean strict) {
+        private SetData(CArmorSet[] rows, boolean strict) {
             this.rows = rows;
             definitions = CSetItem.buildDefinitions(rows, strict);
         }
 
         private static SetData load(boolean strict) throws SQLException {
-            final List<L1ArmorSets> loaded = new ArrayList<>();
+            final List<CArmorSet> loaded = new ArrayList<>();
             try (var results = CDefinitionScript.open("armor_set")) {
                 fillTable(results, loaded);
             }
-            final SetData data = new SetData(loaded.toArray(L1ArmorSets[]::new), strict);
+            final SetData data = new SetData(loaded.toArray(CArmorSet[]::new), strict);
             LOG.config("갑옷 세트(ArmorSet) 정보 " + loaded.size() + "건 로드 완료");
             return data;
         }
 
-    	private static void fillTable(CDefinitionScript.Rows rs, List<L1ArmorSets> loaded) throws SQLException {
+        private static void fillTable(CDefinitionScript.Rows rs, List<CArmorSet> loaded) throws SQLException {
             final boolean hasMeleeDamage = rs.hasColumn("melee_damage");
             final boolean hasDamageReduction = rs.hasColumn("damage_reduction");
             final boolean hasMeleeHit = rs.hasColumn("melee_hit");
             final boolean hasRangedDamage = rs.hasColumn("ranged_damage");
             final boolean hasSpellPower = rs.hasColumn("spell_power");
     		while (rs.next()) {
-    			L1ArmorSets as = new L1ArmorSets();
+                CArmorSet as = new CArmorSet();
     			as.setId(rs.getInt("id"));
     			as.setSets(rs.getString("sets"));
     			as.set_main_id(rs.getInt("main_id"));
@@ -1433,7 +1433,7 @@ public final class CObjectDB {
             return definitions;
         }
 
-        public L1ArmorSets[] getAllList() {
+        public CArmorSet[] getAllList() {
             return rows.clone();
         }
     }

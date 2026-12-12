@@ -10,7 +10,7 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 public final class SC_ShowCharInfo {
     private SC_ShowCharInfo() {}
 
-    public static boolean send(L1PcInstance receiver, CollectionObject obj) {
+    public static boolean send(User receiver, CollectionObject obj) {
         return receiver != null && send(receiver.getNetConnection(), obj);
     }
 

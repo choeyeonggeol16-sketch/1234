@@ -7,40 +7,40 @@ import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
-import static l1j.server.server.model.character.skill.L1SkillId.CURSE_BLIND;
-import static l1j.server.server.model.character.skill.L1SkillId.DANCING_BLADES;
-import static l1j.server.server.model.character.skill.L1SkillId.DARKNESS;
-import static l1j.server.server.model.character.skill.L1SkillId.DECAY_POTION;
-import static l1j.server.server.model.character.skill.L1SkillId.EXP_POTION;
-import static l1j.server.server.model.character.skill.L1SkillId.FOCUS_WAVE;
-import static l1j.server.server.model.character.skill.L1SkillId.GREATER_HASTE;
-import static l1j.server.server.model.character.skill.L1SkillId.HASTE;
-import static l1j.server.server.model.character.skill.L1SkillId.HOLY_WALK;
-import static l1j.server.server.model.character.skill.L1SkillId.HURRICANE;
-import static l1j.server.server.model.character.skill.L1SkillId.LINDBIOR_SPIRIT_EFFECT;
-import static l1j.server.server.model.character.skill.L1SkillId.MOVING_ACCELERATION;
-import static l1j.server.server.model.character.skill.L1SkillId.SAND_STORM;
-import static l1j.server.server.model.character.skill.L1SkillId.SLOW;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_BLUE_POTION;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_BLUE_POTION2;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_BRAVE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL2;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL3;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL4;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL5;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL6;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_ELFBRAVE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FLOATING_EYE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FRUIT;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HASTE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_UNDERWATER_BREATH;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_WISDOM_POTION;
+import static l1j.server.server.model.character.skill.CSkillId.CURSE_BLIND;
+import static l1j.server.server.model.character.skill.CSkillId.DANCING_BLADES;
+import static l1j.server.server.model.character.skill.CSkillId.DARKNESS;
+import static l1j.server.server.model.character.skill.CSkillId.DECAY_POTION;
+import static l1j.server.server.model.character.skill.CSkillId.EXP_POTION;
+import static l1j.server.server.model.character.skill.CSkillId.FOCUS_WAVE;
+import static l1j.server.server.model.character.skill.CSkillId.GREATER_HASTE;
+import static l1j.server.server.model.character.skill.CSkillId.HASTE;
+import static l1j.server.server.model.character.skill.CSkillId.HOLY_WALK;
+import static l1j.server.server.model.character.skill.CSkillId.HURRICANE;
+import static l1j.server.server.model.character.skill.CSkillId.LINDBIOR_SPIRIT_EFFECT;
+import static l1j.server.server.model.character.skill.CSkillId.MOVING_ACCELERATION;
+import static l1j.server.server.model.character.skill.CSkillId.SAND_STORM;
+import static l1j.server.server.model.character.skill.CSkillId.SLOW;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_BLUE_POTION;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_BLUE_POTION2;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_BRAVE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL2;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL3;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL4;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL5;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL6;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_ELFBRAVE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FLOATING_EYE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FRUIT;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HASTE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_UNDERWATER_BREATH;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_WISDOM_POTION;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.CItemId;
 
 
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
@@ -93,7 +93,7 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 final class ExperiencePotionEffects {
     private ExperiencePotionEffects() {}
 
-	public static void UseExpPotion1(L1PcInstance pc, int item_id) {
+	public static void UseExpPotion1(User pc, int item_id) {
 		if (pc.hasSkillEffect(71) == true) { // 디케이포션 상태
 			SC_ServerMessage.send(pc, 698, "");
 			return;
@@ -102,20 +102,20 @@ final class ExperiencePotionEffects {
 
 		int time = 1800;
 
-		pc.setSkillEffect(L1SkillId.EXP_BUFF, time * 1000);
+		pc.setSkillEffect(CSkillId.EXP_BUFF, time * 1000);
 		long s = SC_SkillSound.pack(pc.getId(), 10049);
 		SC_SkillSound.sendPacked(pc, s);
 		SC_SkillSound.broadcastPacked(pc, s);
 		long hasad = pc.getAccount().getBlessOfAin();
 		if (hasad < 10000) {
-			SC_InventoryIcon.iconNewUnLimit(pc, L1SkillId.EXP_BUFF + 1, 5087, true); // 세이프티존
+			SC_InventoryIcon.iconNewUnLimit(pc, CSkillId.EXP_BUFF + 1, 5087, true); // 세이프티존
 		} else{
-			SC_InventoryIcon.icoNew(pc, L1SkillId.EXP_BUFF, 5087, time, true); // 사냥터
+			SC_InventoryIcon.icoNew(pc, CSkillId.EXP_BUFF, 5087, time, true); // 사냥터
 		}
 		SC_ServerMessage.send(pc, 5087);
 	}
 
-	public static void UseExpPotion(L1PcInstance pc, int item_id) {
+	public static void UseExpPotion(User pc, int item_id) {
 		if (pc.hasSkillEffect(71) == true) { // 디케이포션 상태
 			SC_ServerMessage.send(pc, 698, "");
 			// 마력에 의해 아무것도 마실 수가 없습니다.
@@ -127,7 +127,7 @@ final class ExperiencePotionEffects {
 			return;
 		int time = 1800;
 
-		pc.setSkillEffect(L1SkillId.EXP_POTION, time * 1000);
+		pc.setSkillEffect(CSkillId.EXP_POTION, time * 1000);
 		long s = SC_SkillSound.pack(pc.getId(), 11308);
 		SC_SkillSound.sendPacked(pc, s);
 		SC_SkillSound.broadcastPacked(pc, s);

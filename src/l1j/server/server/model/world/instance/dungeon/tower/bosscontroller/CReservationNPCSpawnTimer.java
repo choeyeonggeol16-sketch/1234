@@ -14,9 +14,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_DisplayEffect;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -145,7 +145,7 @@ public final class CReservationNPCSpawnTimer extends CEvent {
         private final DominanceBoss boss;
         private final Target target;
         private Future<?> encounter;
-        private L1Map terrain;
+        private CMap terrain;
         private long retryAt;
         private int failures;
         private boolean queued;
@@ -172,7 +172,7 @@ public final class CReservationNPCSpawnTimer extends CEvent {
             queued = false;
             if (published || cancelled || !IsCurrent()) return;
             try {
-                final var map = L1WorldMap.getInstance().findMap(boss.getMapId());
+                final var map = CWorldMap.getInstance().findMap(boss.getMapId());
                 if (map == null) throw new IllegalStateException("Missing Dominance map " + boss.getMapId());
                 terrain = map;
                 if (CDominanceSpawn.HasLiveBoss(boss.getNpcId(), map)) {
@@ -194,7 +194,7 @@ public final class CReservationNPCSpawnTimer extends CEvent {
             }
         }
 
-        synchronized L1NpcInstance Publish(int action) {
+        synchronized CNPC Publish(int action) {
             if (cancelled || published || !IsCurrent()) return null;
             final var npc = CDominanceSpawn.Publish(boss.getNpcId(), boss.getMapX(), boss.getMapY(),
                     Terrain(), 0, action, true);
@@ -202,9 +202,9 @@ public final class CReservationNPCSpawnTimer extends CEvent {
             return npc;
         }
 
-        synchronized L1Map Terrain() {
+        synchronized CMap Terrain() {
             if (cancelled || Thread.currentThread().isInterrupted() || !IsCurrent()
-                    || L1WorldMap.getInstance().findMap(boss.getMapId()) != terrain)
+                    || CWorldMap.getInstance().findMap(boss.getMapId()) != terrain)
                 throw new IllegalStateException("Dominance encounter terrain retired: " + boss.getMapId());
             return terrain;
         }

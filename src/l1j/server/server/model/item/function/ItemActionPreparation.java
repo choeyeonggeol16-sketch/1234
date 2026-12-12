@@ -1,15 +1,15 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1TreasureBox;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CTreasureBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 /** Preserves ammunition selection, starter support, treasure boxes precedence. */
 final class ItemActionPreparation {
     private ItemActionPreparation() {}
 
-    static boolean stopsDispatch(L1PcInstance pc, L1ItemInstance item, int itemId) {
+    static boolean stopsDispatch(User pc, CItem item, int itemId) {
         if (item.getItem().getType() == 0) {
             AmmunitionSelectionItems.selectArrow(pc, item);
         } else if (item.getItem().getType() == 15) {
@@ -19,7 +19,7 @@ final class ItemActionPreparation {
               StarterSupportHandler.getInstance().handle(pc, itemId, item);
               return true;
         } else if (item.getItem().getType() == 16) {
-            L1TreasureBox box = L1TreasureBox.get(itemId);
+            CTreasureBox box = CTreasureBox.get(itemId);
             if (box != null) box.openAtomic(pc, item);
             else SC_SystemMessage.send(pc, "보물상자 설정을 확인해 주세요.");
             return true;

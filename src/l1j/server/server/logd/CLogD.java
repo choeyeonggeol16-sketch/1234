@@ -17,8 +17,8 @@ import l1j.server.server.logd.CLogRecord.Shop;
 import l1j.server.server.logd.CLogRecord.Text;
 import l1j.server.server.logd.CLogRecord.Trade;
 import l1j.server.server.logd.CLogRecord.View;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.swing.ManagerLogBuffer;
 import l1j.server.swing.chocco;
 
@@ -50,7 +50,7 @@ public final class CLogD {
     }
 
     /** Operational ticket audit only; no database work or live object references. */
-    public void addDogFightTicket(boolean selling, L1PcInstance pc, int itemId, String itemName,
+    public void addDogFightTicket(boolean selling, User pc, int itemId, String itemName,
             int count, int ticketPrice, int totalPrice) {
         if (pc == null || count <= 0 || totalPrice <= 0) return;
         try {
@@ -125,7 +125,7 @@ public final class CLogD {
         }
     }
 
-    public void addChat(ChatType type, L1PcInstance pc, String message) {
+    public void addChat(ChatType type, User pc, String message) {
         if (pc == null || type == null) return;
         try {
             String character = name(pc.getName());
@@ -146,7 +146,7 @@ public final class CLogD {
         writer.offer(new Chat(kind, character, message, System.currentTimeMillis()));
     }
 
-    public void addWhisper(L1PcInstance from, L1PcInstance to, String message) {
+    public void addWhisper(User from, User to, String message) {
         if (from == null || to == null) return;
         try {
             writer.offer(new DirectedChat(Kind.WHISPER, name(from.getName()), name(to.getName()),
@@ -168,23 +168,23 @@ public final class CLogD {
         writeText(Kind.ERROR, bound(message, MAX_TEXT));
     }
 
-    public void addEnchant(L1PcInstance pc, L1ItemInstance item, boolean success) {
+    public void addEnchant(User pc, CItem item, boolean success) {
         itemOutcome(Kind.ENCHANT, success ? "성공" : "실패", pc, item, 1);
     }
 
-    public void addTrade(boolean success, L1PcInstance from, L1PcInstance to, L1ItemInstance item, int count) {
+    public void addTrade(boolean success, User from, User to, CItem item, int count) {
         trade(Kind.TRADE, success ? "OO완료OO" : "XX취소XX", from, to, item, count);
     }
 
-    public void addCheckTrade(boolean success, L1PcInstance from, L1PcInstance to, L1ItemInstance item, int count) {
+    public void addCheckTrade(boolean success, User from, User to, CItem item, int count) {
         trade(Kind.CHECK_TRADE, success ? "OO완료OO" : "XX취소XX", from, to, item, count);
     }
 
-    public void addPrivateShop(boolean success, L1PcInstance from, L1PcInstance to, L1ItemInstance item, int count) {
+    public void addPrivateShop(boolean success, User from, User to, CItem item, int count) {
         trade(Kind.TRADE, success ? "상점구매" : "상점취소", from, to, item, count);
     }
 
-    private void trade(Kind kind, String result, L1PcInstance from, L1PcInstance to, L1ItemInstance item, int count) {
+    private void trade(Kind kind, String result, User from, User to, CItem item, int count) {
         if (from == null || to == null || item == null) return;
         try {
             writer.offer(new Trade(kind, result, account(from), name(from.getName()),
@@ -195,11 +195,11 @@ public final class CLogD {
         }
     }
 
-    public void addWarehouse(WarehouseType type, boolean put, L1PcInstance pc, L1ItemInstance item, int count) {
+    public void addWarehouse(WarehouseType type, boolean put, User pc, CItem item, int count) {
         itemOutcome(Kind.WAREHOUSE, put ? "맡기기" : "찾기", pc, item, count);
     }
 
-    private void itemOutcome(Kind kind, String result, L1PcInstance pc, L1ItemInstance item, int count) {
+    private void itemOutcome(Kind kind, String result, User pc, CItem item, int count) {
         if (pc == null || item == null) return;
         try {
             writer.offer(new ItemOutcome(kind, result, account(pc), name(pc.getName()),
@@ -210,7 +210,7 @@ public final class CLogD {
         }
     }
 
-    public void addItemAction(ItemActionType type, L1PcInstance pc, L1ItemInstance item, int count) {
+    public void addItemAction(ItemActionType type, User pc, CItem item, int count) {
         if (pc == null || item == null || type == null) return;
         try {
             Kind kind = type == ItemActionType.Pickup ? Kind.PICKUP : Kind.ITEM;
@@ -222,7 +222,7 @@ public final class CLogD {
         }
     }
 
-    public void addLevel(L1PcInstance pc, int level) {
+    public void addLevel(User pc, int level) {
         if (pc == null) return;
         try {
             writer.offer(new Level(account(pc), name(pc.getName()), level, System.currentTimeMillis()));
@@ -241,7 +241,7 @@ public final class CLogD {
         writer.offer(new Text(kind, text, System.currentTimeMillis()));
     }
 
-    private static String account(L1PcInstance pc) {
+    private static String account(User pc) {
         return name(pc.getAccountName());
     }
 

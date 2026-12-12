@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -182,7 +182,7 @@ public final class SC_COMPANION_COMBAT_DATA_NOTI extends ProtoPacket {
     }
 
     public static boolean sendFields(
-            L1PcInstance recipient, int _objId, int _meleeHit, double _meleeCriHit, double _meleeCriServerHit,
+            User recipient, int _objId, int _meleeHit, double _meleeCriHit, double _meleeCriServerHit,
             int _meleeDiceDmg, int _meleeStatDmg, int _meleeWildDmg, int _meleeBuffDmg, int _meleeElementalDmg,
             int _meleeLastDmg, int _spellId, int _spellHit, int _spellServerHit, double _spellCriHit,
             double _spellCriServerHit, int _spellDiceDmg, int _spellStatDmg, int _spellWildDmg, int _spellBuffDmg,
@@ -267,11 +267,11 @@ public final class SC_COMPANION_COMBAT_DATA_NOTI extends ProtoPacket {
         return sendCtor(protoRecipient);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient) {
+    public static boolean sendNewInstance(User protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 }

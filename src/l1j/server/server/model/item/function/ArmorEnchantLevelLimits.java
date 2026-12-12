@@ -10,26 +10,26 @@ import static l1j.server.server.model.item.function.EnchantmentItems.enchant_sho
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper;
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_snapper1;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1Armor;
+import l1j.server.server.templates.CArmor;
 
 /** Armor enchant domain: extracted unchanged from the Phase 9 item handler. */
 final class ArmorEnchantLevelLimits {
     private ArmorEnchantLevelLimits() {}
 
     static ItemActionResult validate(ItemActionContext use, CEnchantOptionDB options) {
-        L1PcInstance pc = use.player();
+        User pc = use.player();
         CUserSocket client = use.client();
-        L1ItemInstance item = use.item();
-        L1ItemInstance targetItem = use.targetItem();
+        CItem item = use.item();
+        CItem targetItem = use.targetItem();
         int itemId = use.itemId();
-        int safe_enchant = ((L1Armor) targetItem.getItem()).get_safeenchant();
+        int safe_enchant = ((CArmor) targetItem.getItem()).get_safeenchant();
         int armorId = targetItem.getItem().getItemId();
         int armortype = targetItem.getItem().getType();
         // BEGIN_ORIGINAL_ARMORENCHANTLEVELLIMITS
@@ -66,7 +66,7 @@ final class ArmorEnchantLevelLimits {
             } else {
                 if (safe_enchant == 0) {
                     if (enchant_level >= options.setting("방어구고급인첸트")) {
-                        if (itemId == L1ItemId.C_SCROLL_OF_ENCHANT_ARMOR || itemId == L1ItemId.ENCHANT_ARMOR) {
+                        if (itemId == CItemId.C_SCROLL_OF_ENCHANT_ARMOR || itemId == CItemId.ENCHANT_ARMOR) {
 
                             ItemReceiptOperations.UseAtomicEnchantSuccess(pc, item, targetItem, client, -1, null);
 

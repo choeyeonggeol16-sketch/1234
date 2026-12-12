@@ -9,13 +9,13 @@ import java.util.Arrays;
 import java.util.Objects;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CSetting;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.world.town.CResidenceSettlement;
 import l1j.server.server.model.world.town.CTownMembership;
 
-/** CacheD-side character persistence ownership, distinct from L1PcInstance. */
+/** CacheD-side character persistence ownership, distinct from User. */
 public final class CUser extends CPendingState {
     public final String name;
     public int objectId;
@@ -144,7 +144,7 @@ public final class CUser extends CPendingState {
     }
 
     /** Store a logout/restart position without relocating the live player. */
-    private static void GetSavingPos(L1PcInstance pc, int[] values, int slot) {
+    private static void GetSavingPos(User pc, int[] values, int slot) {
         final var zone = CInstantZoneManager.destination(pc.getMapId());
         if (zone != null) {
             final CSetting settings = CSetting.getInstance();
@@ -173,7 +173,7 @@ public final class CUser extends CPendingState {
         private final String[] strings = new String[5];
         private final Timestamp[] times = new Timestamp[4];
 
-        public CharacterSnapshot(L1PcInstance pc) {
+        public CharacterSnapshot(User pc) {
             pc.lockUserState();
             try {
             // A direct CacheD caller must not persist staged stats together

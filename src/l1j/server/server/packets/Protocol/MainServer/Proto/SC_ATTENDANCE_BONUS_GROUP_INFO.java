@@ -5,7 +5,7 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import java.util.ArrayList;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceBonusGroup;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceGroupType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
@@ -30,7 +30,7 @@ public final class SC_ATTENDANCE_BONUS_GROUP_INFO extends ProtoPacket {
     }
 
     /** — 두 그룹 모두 전송 */
-    public static void send(L1PcInstance pc){
+    public static void send(User pc){
         VipAttendanceDB.send(pc);
     }
 
@@ -73,7 +73,7 @@ public final class SC_ATTENDANCE_BONUS_GROUP_INFO extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, AttendanceGroupType _groupType, ArrayList<AttendanceBonusGroup> _bonusGroup) {
+    public static boolean sendFields(User recipient, AttendanceGroupType _groupType, ArrayList<AttendanceBonusGroup> _bonusGroup) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _groupType, _bonusGroup);
     }
 
@@ -105,6 +105,6 @@ public final class SC_ATTENDANCE_BONUS_GROUP_INFO extends ProtoPacket {
     }
     public static boolean sendConstructed(CUserSocket protoRecipient, AttendanceGroupType groupType, ArrayList<AttendanceBonusGroup> bonusGroup) { return sendCtor(protoRecipient, groupType, bonusGroup); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient, AttendanceGroupType groupType, ArrayList<AttendanceBonusGroup> bonusGroup) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), groupType, bonusGroup); }
+    public static boolean sendConstructed(User protoRecipient, AttendanceGroupType groupType, ArrayList<AttendanceBonusGroup> bonusGroup) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), groupType, bonusGroup); }
 
 }

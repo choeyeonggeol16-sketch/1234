@@ -10,8 +10,8 @@ import l1j.server.server.shared.GameRandom;
 final class CAuctionAgit {
     private CAuctionAgit() {}
 
-    static L1AuctionBoard open(L1House house, int price) {
-        final var board = new L1AuctionBoard();
+    static CAuctionBoardData open(CHouse house, int price) {
+        final var board = new CAuctionBoardData();
         board.setHouseId(house.getHouseId());
         board.setHouseName(house.getHouseName());
         board.setHouseArea(house.getHouseArea());
@@ -22,8 +22,8 @@ final class CAuctionAgit {
     }
 
     /** Use the committed ID and deadline. A pending timer still refers to the old board. */
-    static L1AuctionBoard relist(L1AuctionBoard previous, long id, int opening, Calendar end) {
-        final var board = new L1AuctionBoard();
+    static CAuctionBoardData relist(CAuctionBoardData previous, long id, int opening, Calendar end) {
+        final var board = new CAuctionBoardData();
         board.setHouseId(previous.getHouseId());
         board.setHouseName(previous.getHouseName());
         board.setHouseArea(previous.getHouseArea());
@@ -32,7 +32,7 @@ final class CAuctionAgit {
         return board;
     }
 
-    private static void startRound(L1AuctionBoard board, long id, int opening, Calendar end) {
+    private static void startRound(CAuctionBoardData board, long id, int opening, Calendar end) {
         board.setAuctionId(id);
         board.setOpeningPrice(opening);
         board.setDeadline(end);

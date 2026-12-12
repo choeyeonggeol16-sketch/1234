@@ -4,8 +4,8 @@ import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.HashMap;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 
 public class ActionListenerLinkageLoader{
 	private static ActionListenerLinkageLoader _instance;
@@ -42,7 +42,7 @@ public class ActionListenerLinkageLoader{
 		return linkages;
 	}
 
-	public boolean use_item(L1PcInstance pc, L1ItemInstance item){
+	public boolean use_item(User pc, CItem item){
 		ActionListenerLinkage linkage = _linkages.get(item.getItemId());
 		if(linkage == null)
 			return false;

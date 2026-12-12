@@ -10,15 +10,15 @@ import java.util.logging.Logger;
 
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.templates.L1NpcShop;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.templates.CShopEntry;
 
 public class NpcCashShopSpawnTable {
 	private static final Logger _log = Logger.getLogger(NpcCashShopSpawnTable.class.getName());
 
 	private static volatile NpcCashShopSpawnTable _instance;
 
-	private final ArrayList<L1NpcShop> npcShoplist = new ArrayList<>();
+	private final ArrayList<CShopEntry> npcShoplist = new ArrayList<>();
 
 	public static NpcCashShopSpawnTable getInstance() {
 		if (_instance == null) {
@@ -49,7 +49,7 @@ public class NpcCashShopSpawnTable {
 		try (var rs = CDefinitionScript.open("spawnlist_npc_cash_shop")) {
 
 			while (rs.next()) {
-				L1NpcShop shop = L1NpcShop.readRow(rs);
+				CShopEntry shop = CShopEntry.readRow(rs);
 
 				npcShoplist.add(shop);
 			}
@@ -58,17 +58,17 @@ public class NpcCashShopSpawnTable {
 		}
 	}
 
-	public ArrayList<L1NpcShop> getList() {
+	public ArrayList<CShopEntry> getList() {
 		return npcShoplist;
 	}
 
 	public void Start() {
 		try {
-			ArrayList<L1NpcShop> list = getList();
+			ArrayList<CShopEntry> list = getList();
 			for (int i = 0; i < list.size(); i++) {
-				L1NpcShop shop = list.get(i);
+				CShopEntry shop = list.get(i);
 
-				L1NpcInstance npc = CObjectDB.CreateNPC(shop.getNpcId());
+				CNPC npc = CObjectDB.CreateNPC(shop.getNpcId());
 				if (npc == null) {
 					_log.warning("캐시 샵 NPC 템플릿을 찾을 수 없음 [ID: " + shop.getNpcId() + ", 이름: " + shop.getName() + "]");
 					continue;

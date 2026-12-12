@@ -4,7 +4,7 @@ import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 
 import l1j.server.server.model.world.instance.CInstanceWork;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.shared.GameRandom;
 
 public class ValakasRoomSystem {
@@ -17,7 +17,7 @@ public class ValakasRoomSystem {
         return INSTANCE;
     }
 
-    public ValakasStart reserve(L1PcInstance pc) {
+    public ValakasStart reserve(User pc) {
         CInstantZone<ValakasStart> zone = rooms.tryOpen(FIRST_MAP, FIRST_MAP, FIRST_MAP + 1, FIRST_MAP + CAPACITY - 1);
         if (zone == null) return null;
         ValakasStart room = new ValakasStart(zone, pc);
@@ -37,7 +37,7 @@ public class ValakasRoomSystem {
         }
     }
 
-    public void enter(ValakasStart room, L1PcInstance pc) {
+    public void enter(ValakasStart room, User pc) {
         room.enter(pc);
     }
 

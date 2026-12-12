@@ -7,7 +7,7 @@ import java.util.LinkedList;
 
 import l1j.server.Config;
 import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -91,7 +91,7 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 		}, 2000L);
 	}
 
-	public static void send(L1PcInstance pc, byte[] hash_val){
+	public static void send(User pc, byte[] hash_val){
 		try{
 			if(HexHelper.compareArrays(Config.ALCHEMY_VERSION_HASH, hash_val, Config.ALCHEMY_VERSION_HASH.length)){
 				l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, _alchemySameCache);
@@ -689,7 +689,7 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, ResultCode _result_code, LinkedList<InputList> _inputLists, LinkedList<OutputList> _outputLists, LinkedList<Alchemy> _alchemies, boolean _hasResultCode, boolean _hasInputLists, boolean _hasOutputLists, boolean _hasAlchemies) {
+    public static boolean sendFields(User recipient, ResultCode _result_code, LinkedList<InputList> _inputLists, LinkedList<OutputList> _outputLists, LinkedList<Alchemy> _alchemies, boolean _hasResultCode, boolean _hasInputLists, boolean _hasOutputLists, boolean _hasAlchemies) {
         return sendFields(
                 recipient == null ? null : recipient.getNetConnection(), _result_code, _inputLists, _outputLists,
                 _alchemies, _hasResultCode, _hasInputLists, _hasOutputLists, _hasAlchemies);
@@ -745,11 +745,11 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
                         ackWire_hasResultCode, ackWire_hasInputLists, ackWire_hasOutputLists, ackWire_hasAlchemies);
     }
 
-    public static boolean sendClosed(L1PcInstance protoRecipient) {
+    public static boolean sendClosed(User protoRecipient) {
         return sendClosed(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 }

@@ -6,13 +6,13 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import java.nio.charset.Charset;
 import l1j.server.server.model.world.event.bugrace.CBugRace;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public final class SC_RaceBoard {
     private static final Charset MS949 = Charset.forName("MS949");
     private SC_RaceBoard() {}
 
-    public static boolean send(L1PcInstance pc, int number, boolean isViewedGm) {
+    public static boolean send(User pc, int number, boolean isViewedGm) {
         return pc != null && send(pc.getNetConnection(), number, isViewedGm);
     }
 

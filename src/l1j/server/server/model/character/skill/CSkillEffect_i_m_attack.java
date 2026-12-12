@@ -1,23 +1,23 @@
 package l1j.server.server.model.character.skill;
 
-import static l1j.server.server.model.character.skill.L1SkillId.*;
+import static l1j.server.server.model.character.skill.CSkillId.*;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.SpellDamageFormula;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 
 /** Instant spell damage calculation and recipient-specific final modifiers. */
 public final class CSkillEffect_i_m_attack {
     private CSkillEffect_i_m_attack() {}
 
-    public static int rollBase(L1Skills skill) {
+    public static int rollBase(CSkillData skill) {
         long damage = skill.getDamageValue();
         for (int i = 0; i < skill.getDamageDiceCount(); ++i)
             damage += 1 + GameRandom.nextInt(skill.getDamageDice());
@@ -25,57 +25,57 @@ public final class CSkillEffect_i_m_attack {
     }
 
     /** Weapon magic uses the same character critical stats as ordinary spells. */
-    public static int characterMagicCriticalChance(L1PcInstance pc) {
+    public static int characterMagicCriticalChance(User pc) {
         return Math.clamp((long) characterMagicCriticalBase(pc, pc.GetStatMCriticalProb())
                 + pc.get_magic_critical_rate(), 0, 100);
     }
 
-    public static int characterMagicCriticalBase(L1PcInstance pc, int chance) {
-        if (pc.hasSkillEffect(L1SkillId.LIND_MAAN) || pc.hasSkillEffect(L1SkillId.SHAPE_MAAN)
-                || pc.hasSkillEffect(L1SkillId.LIFE_MAAN)) {
+    public static int characterMagicCriticalBase(User pc, int chance) {
+        if (pc.hasSkillEffect(CSkillId.LIND_MAAN) || pc.hasSkillEffect(CSkillId.SHAPE_MAAN)
+                || pc.hasSkillEffect(CSkillId.LIFE_MAAN)) {
             chance++;
         }
         return chance + pc.getBaseMagicCritical();
     }
 
-    private static int playerElementalResistance(L1Character target, int element) {
+    private static int playerElementalResistance(CCreature target, int element) {
         return switch (element) {
-            case L1Skills.ATTR_EARTH -> target.GetEarthResist();
-            case L1Skills.ATTR_FIRE -> target.GetFireResist();
-            case L1Skills.ATTR_WATER -> target.GetWaterResist();
-            case L1Skills.ATTR_WIND -> target.GetWindResist();
+            case CSkillData.ATTR_EARTH -> target.GetEarthResist();
+            case CSkillData.ATTR_FIRE -> target.GetFireResist();
+            case CSkillData.ATTR_WATER -> target.GetWaterResist();
+            case CSkillData.ATTR_WIND -> target.GetWindResist();
             default -> 0;
         };
     }
 
     private static boolean isElemental(int element) {
         return switch (element) {
-            case L1Skills.ATTR_EARTH, L1Skills.ATTR_FIRE, L1Skills.ATTR_WATER, L1Skills.ATTR_WIND -> true;
+            case CSkillData.ATTR_EARTH, CSkillData.ATTR_FIRE, CSkillData.ATTR_WATER, CSkillData.ATTR_WIND -> true;
             default -> false;
         };
     }
 
-    private static int npcElementDamageRate(L1Character target, int element) {
-        if (target instanceof L1NpcInstance npc) {
+    private static int npcElementDamageRate(CCreature target, int element) {
+        if (target instanceof CNPC npc) {
             final var template = npc.getNpcTemplate();
             if (template != null) return template.getElementDamageRate(element);
         }
         return 100;
     }
 
-    public static int calculate(MagicBalance balance, L1Character caster, L1Character target,
+    public static int calculate(MagicBalance balance, CCreature caster, CCreature target,
             int rolledDamage, int element, int displayedMr, int spWeightPercent,
             boolean critical, boolean disintegrate) {
         final long hitWithoutInt = (long) caster.getBaseMagicHitByLevelClass()
                 + caster.getBaseMagicHitUp() + caster.getMagicHit();
         // NC NPC templates already define MB + ML as their base SP. Include it
         // in spell damage once; retain the legacy bonus-SP formula otherwise.
-        final var npcTemplate = caster instanceof L1NpcInstance npc ? npc.getNpcTemplate() : null;
+        final var npcTemplate = caster instanceof CNPC npc ? npc.getNpcTemplate() : null;
         final long damageSp = (long) caster.GetStatSp()
                 - (npcTemplate != null && npcTemplate.hasNcMagicStats() ? 0L : caster.GetStatBaseSp());
         final long weightedSp = damageSp * spWeightPercent / 100L;
         // Magic hit offsets MR in coefficient B.
-        final boolean npcElemental = !(target instanceof L1PcInstance) && isElemental(element);
+        final boolean npcElemental = !(target instanceof User) && isElemental(element);
         final int elementRate = npcElemental ? npcElementDamageRate(target, element) : 100;
         if (elementRate == 0) return 0;
         // Preserve neutral NPC balance and apply susceptibility to the attack
@@ -83,16 +83,16 @@ public final class CSkillEffect_i_m_attack {
         final int a100 = npcElemental
                 ? SpellDamageFormula.spellNpcElementCoefficientA100(caster.GetTotalStatInt(), weightedSp, elementRate)
                 : SpellDamageFormula.spellCoefficientA100(caster.GetTotalStatInt(), weightedSp,
-                        target instanceof L1PcInstance ? playerElementalResistance(target, element) : 0);
+                        target instanceof User ? playerElementalResistance(target, element) : 0);
         long effectiveMr = (long) displayedMr - hitWithoutInt;
         int added = 0;
-        if (caster instanceof L1PcInstance pc) {
+        if (caster instanceof User pc) {
             effectiveMr -= pc.getMagicHitByInt();
             final var weapon = pc.getWeapon();
             added = pc.getBaseMagicDmg();
             if (weapon != null) added += weapon.getItem().getMagicDmgModifier();
         }
-        final int type = target instanceof L1PcInstance pc ? pc.getType() : -1;
+        final int type = target instanceof User pc ? pc.getType() : -1;
         final int b100 = SpellDamageFormula.spellCoefficientB100(balance.defenderCoefficient100(type),
                 target.GetTotalStatWis(), effectiveMr);
         int damage = SpellDamageFormula.calculate(rolledDamage, a100, b100, added, 0, critical);
@@ -103,32 +103,32 @@ public final class CSkillEffect_i_m_attack {
         return damage;
     }
 
-    public static int calcFireWallDamage(CSkillDB definitions, L1Character target) {
+    public static int calcFireWallDamage(CSkillDB definitions, CCreature target) {
         if (blocksDamage(target)) return 0;
         final int baseDamage = definitions.getTemplate(FIRE_WALL).getDamageValue();
         if (baseDamage <= 0) return 0;
-        if (!(target instanceof L1PcInstance))
-            return SpellDamageFormula.scaleNpcElementDamage(baseDamage, npcElementDamageRate(target, L1Skills.ATTR_FIRE));
+        if (!(target instanceof User))
+            return SpellDamageFormula.scaleNpcElementDamage(baseDamage, npcElementDamageRate(target, CSkillData.ATTR_FIRE));
         final int resistance = Math.min(100, target.GetFireResist());
         return Math.max(1, baseDamage - resistance / 2);
     }
 
-    public static boolean blocksDamage(L1Character target) {
-        return (target instanceof L1PcInstance && target.hasSkillEffect(ABSOLUTE_BARRIER))
+    public static boolean blocksDamage(CCreature target) {
+        return (target instanceof User && target.hasSkillEffect(ABSOLUTE_BARRIER))
                 || target.hasSkillEffect(ICE_LANCE) || target.hasSkillEffect(EARTH_BIND)
                 || target.hasSkillEffect(MOB_BASILL) || target.hasSkillEffect(MOB_COCA);
     }
 
-    public static int calcFinalDamage(L1Character caster, L1Character target, int damage, int leverage) {
-        final L1PcInstance player = caster instanceof L1PcInstance pc ? pc : null;
-        if (target instanceof L1PcInstance defender) {
+    public static int calcFinalDamage(CCreature caster, CCreature target, int damage, int leverage) {
+        final User player = caster instanceof User pc ? pc : null;
+        if (target instanceof User defender) {
             return applyPcMagicDefense(caster, player, defender, damage, leverage);
         }
         return applyNpcMagicDefense(player, target, damage, leverage);
     }
 
-    private static int applyPcMagicDefense(L1Character caster, L1PcInstance player,
-            L1PcInstance defender, int damage, int leverage) {
+    private static int applyPcMagicDefense(CCreature caster, User player,
+            User defender, int damage, int leverage) {
         damage = Math.clamp((long) damage * leverage / 10, Integer.MIN_VALUE, Integer.MAX_VALUE);
         if (player != null && defender.getPVPMagicDamageReduction() > 0) {
             damage -= defender.getPVPMagicDamageReduction() * 0.01 * damage;
@@ -165,14 +165,14 @@ public final class CSkillEffect_i_m_attack {
         return (int) Math.max(damage - reduction * Config.MAGIC_REDUCTION_RATION, 0);
     }
 
-    private static int applyNpcMagicDefense(L1PcInstance player, L1Character target, int damage, int leverage) {
+    private static int applyNpcMagicDefense(User player, CCreature target, int damage, int leverage) {
         damage = Math.clamp((long) damage * leverage / 10, Integer.MIN_VALUE, Integer.MAX_VALUE);
         if (player == null) return damage;
 
         if (isControlledSummonOutsideWar(target, target)) {
             damage /= 8;
         }
-        if (target instanceof L1NpcInstance npc) {
+        if (target instanceof CNPC npc) {
             final int npcId = npc.getNpcTemplate().get_npcId();
             if (npcId >= 45912 && npcId <= 45915 && !player.hasSkillEffect(STATUS_HOLY_WATER)) {
                 damage = 0;
@@ -203,10 +203,10 @@ public final class CSkillEffect_i_m_attack {
         return damage;
     }
 
-    private static boolean isControlledSummonOutsideWar(L1Character actor, L1Character location) {
-        final int castleId = L1CastleLocation.getCastleIdByArea(location);
+    private static boolean isControlledSummonOutsideWar(CCreature actor, CCreature location) {
+        final int castleId = CCastleLocation.getCastleIdByArea(location);
         final boolean atWar = castleId > 0 && CCastleSiegeManager.getInstance().isNowWar(castleId);
-        return !atWar && actor instanceof L1SummonInstance summon && summon.isExsistMaster();
+        return !atWar && actor instanceof CSummon summon && summon.isExsistMaster();
     }
 
 }

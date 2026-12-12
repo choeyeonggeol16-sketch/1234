@@ -1,13 +1,13 @@
 package l1j.server.server.model;
 
-import static l1j.server.server.model.character.skill.L1SkillId.*;
+import static l1j.server.server.model.character.skill.CSkillId.*;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.UserProtectMonsterTable;
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.SkillTraitProbability;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
@@ -25,11 +25,11 @@ final class SpellProbabilityResolver {
 
     private SpellProbabilityResolver() {}
 
-    static boolean roll(CSkillDB definitions, L1Character caster, L1Character target, int skillId, int leverage) {
+    static boolean roll(CSkillDB definitions, CCreature caster, CCreature target, int skillId, int leverage) {
         if (caster == null || target == null) return false;
-        final L1PcInstance player = caster instanceof L1PcInstance pc ? pc : null;
-        final L1PcInstance targetPlayer = target instanceof L1PcInstance pc ? pc : null;
-        final L1NpcInstance targetNpc = target instanceof L1NpcInstance npc ? npc : null;
+        final User player = caster instanceof User pc ? pc : null;
+        final User targetPlayer = target instanceof User pc ? pc : null;
+        final CNPC targetNpc = target instanceof CNPC npc ? npc : null;
         if (player != null && player.isGm()) return true;
         if (targetPlayer != null && dodgesSpell(targetPlayer)) return false;
         if (targetNpc != null && !passesEncounterRules(player, targetNpc)) return false;
@@ -83,7 +83,7 @@ final class SpellProbabilityResolver {
         return success;
     }
 
-    private static boolean dodgesSpell(L1PcInstance target) {
+    private static boolean dodgesSpell(User target) {
         final int chance = target.getMagicDodgeProbability();
         if (chance <= 0 || !GameRandom.isWinning(100, chance)) return false;
         SC_OnlyEffect.send(target, target.getId(), 10702);
@@ -91,7 +91,7 @@ final class SpellProbabilityResolver {
         return true;
     }
 
-    private static boolean passesEncounterRules(L1PcInstance player, L1NpcInstance target) {
+    private static boolean passesEncounterRules(User player, CNPC target) {
         final var template = target.getNpcTemplate();
         final int npcId = template.get_npcId();
         if (npcId == 8500138) return false;
@@ -120,7 +120,7 @@ final class SpellProbabilityResolver {
         };
     }
 
-    private static boolean isFriendlyCancellation(L1PcInstance player, L1PcInstance target) {
+    private static boolean isFriendlyCancellation(User player, User target) {
         if (player.getId() == target.getId()) return true;
         final int clanId = player.getClanid();
         if (clanId > 0 && clanId == target.getClanid()) {
@@ -134,8 +134,8 @@ final class SpellProbabilityResolver {
         return false;
     }
 
-    private static boolean canAffectTarget(L1PcInstance player, L1PcInstance targetPlayer,
-            L1NpcInstance targetNpc, int skillId) {
+    private static boolean canAffectTarget(User player, User targetPlayer,
+            CNPC targetNpc, int skillId) {
         if (targetPlayer != null) {
             if (player != null && isProtectedClanSpell(player, targetPlayer, skillId)) return false;
             if (!targetPlayer.hasSkillEffect(EARTH_BIND)) return true;
@@ -170,7 +170,7 @@ final class SpellProbabilityResolver {
         };
     }
 
-    private static boolean isProtectedClanSpell(L1PcInstance player, L1PcInstance target, int skillId) {
+    private static boolean isProtectedClanSpell(User player, User target, int skillId) {
         if (player.is_combat_field() || target.is_combat_field()) return false;
         if (player.getClanid() != Config.신규혈맹클랜
                 && (target.getClanid() != Config.신규혈맹클랜 || player.IsGuilty())) return false;
@@ -179,7 +179,7 @@ final class SpellProbabilityResolver {
             default -> { }
         }
         for (CWorldObject obj : CWorld.getInstance().getVisibleObjects(target)) {
-            if (obj instanceof L1MonsterInstance monster
+            if (obj instanceof CMonster monster
                     && UserProtectMonsterTable.getInstance().getUserProtectMonsterId(monster.getNpcId()) != 0) return false;
         }
         final String message = "중립유저는 상대방의 마법을 보호받고 있습니다";
@@ -188,19 +188,19 @@ final class SpellProbabilityResolver {
         return true;
     }
 
-    private static int configuredChance(CSkillDB definitions, int skillId, L1Character caster,
-            L1Character target, int leverage) {
+    private static int configuredChance(CSkillDB definitions, int skillId, CCreature caster,
+            CCreature target, int leverage) {
         final var ordinary = definitions.probability().forSkill(skillId);
         if (ordinary != null) {
             if (!ordinary.enabled() || blocksConfiguredSpell(caster, target, skillId)) return FORBIDDEN;
-            if (skillId == TURN_UNDEAD && caster instanceof L1PcInstance && isTurnUndeadBlockedMap(caster.getMapId())) {
+            if (skillId == TURN_UNDEAD && caster instanceof User && isTurnUndeadBlockedMap(caster.getMapId())) {
                 return FORBIDDEN;
             }
             return ordinary.basisPoints(caster.GetStatBaseSp(), caster.getTotalMagicHitup() + caster.getMagicHit(),
                     caster.getLevel(), target.getLevel(), target.GetMDefendBySkill());
         }
 
-        final var npcTrait = caster instanceof L1NpcInstance ? definitions.npcTrait(skillId) : null;
+        final var npcTrait = caster instanceof CNPC ? definitions.npcTrait(skillId) : null;
         final var trait = npcTrait == null ? definitions.traits().definition(skillId) : null;
         if (npcTrait == null && trait == null) return LEGACY;
         if (blocksConfiguredSpell(caster, target, skillId)) return FORBIDDEN;
@@ -210,8 +210,8 @@ final class SpellProbabilityResolver {
         }
 
         int bonus = 0;
-        if (caster instanceof L1PcInstance player) {
-            if (target instanceof L1PcInstance && (skillId == BONE_BREAK || skillId == CONFUSION || skillId == PHANTASM)) {
+        if (caster instanceof User player) {
+            if (target instanceof User && (skillId == BONE_BREAK || skillId == CONFUSION || skillId == PHANTASM)) {
                 final var equipped = player.getWeapon();
                 if (equipped == null) return FORBIDDEN;
                 if (skillId == BONE_BREAK && equipped.getItemId() == 202012) bonus = 5 * trait.levelRateBasisPoints();
@@ -230,7 +230,7 @@ final class SpellProbabilityResolver {
         return SkillTraitProbability.calculateBasisPoints(trait, caster, target, bonus);
     }
 
-    private static boolean blocksConfiguredSpell(L1Character caster, L1Character target, int skillId) {
+    private static boolean blocksConfiguredSpell(CCreature caster, CCreature target, int skillId) {
         return caster.isDead() || target.isDead() || caster.getCurrentHp() <= 0 || target.getCurrentHp() <= 0
                 || (target.hasSkillEffect(ABSOLUTE_BARRIER) && !SkillUseHelper.isAbsoluteBarrierAllowed(skillId))
                 || (target.hasSkillEffect(ICE_LANCE) && SkillUseHelper.isIceLanceBlockedDebuff(skillId));
@@ -240,8 +240,8 @@ final class SpellProbabilityResolver {
         return mapId == 15403 || mapId == 111 || mapId == 12862;
     }
 
-    private static boolean absorbsWithMagicShield(CSkillDB definitions, L1PcInstance caster,
-            L1PcInstance target, int skillId) {
+    private static boolean absorbsWithMagicShield(CSkillDB definitions, User caster,
+            User target, int skillId) {
         final boolean firstShield = target.hasSkillEffect(매직실드1);
         if (!target.hasSkillEffect(매직실드2)) return false;
         switch (skillId) {
@@ -270,7 +270,7 @@ final class SpellProbabilityResolver {
         return true;
     }
 
-    private static void applyNpcMissReaction(L1PcInstance caster, L1NpcInstance target, int skillId) {
+    private static void applyNpcMissReaction(User caster, CNPC target, int skillId) {
         SC_SkillSound.send(caster, target.getId(), 13418);
         if (skillId != TURN_UNDEAD) return;
         target.setHate(caster, 1);

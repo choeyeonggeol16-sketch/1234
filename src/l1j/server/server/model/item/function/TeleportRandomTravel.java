@@ -3,13 +3,13 @@ package l1j.server.server.model.item.function;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 
 import l1j.server.Config;
-import l1j.server.server.model.L1Location;
+import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -21,8 +21,8 @@ import l1j.server.server.packets.Protocol.MainServer.PlaySupport.ClientAutomatio
 /** Random-location teleport, including random clan mass teleport and action packets. */
 final class TeleportRandomTravel {
     private TeleportRandomTravel() {}
-    static void doRandomTeleport(L1PcInstance pc, int skillId, L1ItemInstance consumeItem) {
-        final L1Location loc = pc.randomLocation(200, true);
+    static void doRandomTeleport(User pc, int skillId, CItem consumeItem) {
+        final CLocation loc = pc.randomLocation(200, true);
         final int x = loc.getX();
         final int y = loc.getY();
         final short mapId = (short) loc.getMapId();
@@ -41,11 +41,11 @@ final class TeleportRandomTravel {
     }
 
 
-    static void executeRandomTeleport(L1PcInstance pc, int skillId,
+    static void executeRandomTeleport(User pc, int skillId,
                                               int x, int y, short mapId) {
-        if (skillId == L1SkillId.MASS_TELEPORT) {
+        if (skillId == CSkillId.MASS_TELEPORT) {
             doMassTeleportRandom(pc, x, y, mapId);
-        } else if (skillId == L1SkillId.TELEPORT) {
+        } else if (skillId == CSkillId.TELEPORT) {
             startAction(pc);
             pc.TeleportToLocation(x, y, mapId, pc.getHeading(), 169, true, true);
         } else {
@@ -54,7 +54,7 @@ final class TeleportRandomTravel {
     }
 
 
-    static void doMassTeleportRandom(L1PcInstance pc, int x, int y, short mapId) {
+    static void doMassTeleportRandom(User pc, int x, int y, short mapId) {
         final int clanId = pc.getClanid();
         if (clanId == 0) { // 원본도 clan 체크 있었음
             startAction(pc);
@@ -62,10 +62,10 @@ final class TeleportRandomTravel {
             return;
         }
 
-        final L1Map map = L1WorldMap.getInstance().getMap(mapId);
+        final CMap map = CWorldMap.getInstance().getMap(mapId);
         startAction(pc);
 
-        for (L1PcInstance m : CWorld.getInstance().getVisiblePlayer(pc, 3)) {
+        for (User m : CWorld.getInstance().getVisiblePlayer(pc, 3)) {
             if (m == null) continue;
             if (m.getClanid() != clanId) continue;
             if (m.getId() == pc.getId()) continue;
@@ -91,7 +91,7 @@ final class TeleportRandomTravel {
         }
     }
 
-    static void startAction(L1PcInstance pc) {
+    static void startAction(User pc) {
     	SC_DoActionGFX.send(
     	        pc.getNetConnection(),
     	        pc.getId(),

@@ -1,9 +1,9 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.item.ItemTime;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 
 /** Shared admission for special maan/raid and voucher items; item effects live in domain handlers. */
 public final class SpecialConsumableRouter {
@@ -56,8 +56,8 @@ public final class SpecialConsumableRouter {
     }
 
     public static Result use(
-            L1PcInstance pc,
-            L1ItemInstance item) {
+            User pc,
+            CItem item) {
 
         if (pc == null || item == null) {
             return Result.NOT_HANDLED;
@@ -105,31 +105,31 @@ public final class SpecialConsumableRouter {
 
         switch (itemId) {
         case ITEM_FAFU_MAAN:
-            MaanSkillConsumables.castAndTouch(pc, item, L1SkillId.FAFU_MAAN);
+            MaanSkillConsumables.castAndTouch(pc, item, CSkillId.FAFU_MAAN);
             return Result.HANDLED;
 
         case ITEM_LIND_MAAN:
-            MaanSkillConsumables.castAndTouch(pc, item, L1SkillId.LIND_MAAN);
+            MaanSkillConsumables.castAndTouch(pc, item, CSkillId.LIND_MAAN);
             return Result.HANDLED;
 
         case ITEM_ANTA_MAAN:
-            MaanSkillConsumables.castAndTouch(pc, item, L1SkillId.ANTA_MAAN);
+            MaanSkillConsumables.castAndTouch(pc, item, CSkillId.ANTA_MAAN);
             return Result.HANDLED;
 
         case ITEM_VALA_MAAN:
-            MaanSkillConsumables.castAndTouch(pc, item, L1SkillId.VALA_MAAN);
+            MaanSkillConsumables.castAndTouch(pc, item, CSkillId.VALA_MAAN);
             return Result.HANDLED;
 
         case ITEM_BIRTH_MAAN:
-            MaanSkillConsumables.castAndTouch(pc, item, L1SkillId.BIRTH_MAAN);
+            MaanSkillConsumables.castAndTouch(pc, item, CSkillId.BIRTH_MAAN);
             return Result.HANDLED;
 
         case ITEM_SHAPE_MAAN:
-            MaanSkillConsumables.castAndTouch(pc, item, L1SkillId.SHAPE_MAAN);
+            MaanSkillConsumables.castAndTouch(pc, item, CSkillId.SHAPE_MAAN);
             return Result.HANDLED;
 
         case ITEM_LIFE_MAAN:
-            MaanSkillConsumables.castAndTouch(pc, item, L1SkillId.LIFE_MAAN);
+            MaanSkillConsumables.castAndTouch(pc, item, CSkillId.LIFE_MAAN);
             return Result.HANDLED;
 
         case ITEM_RAID_1:

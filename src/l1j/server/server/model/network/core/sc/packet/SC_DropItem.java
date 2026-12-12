@@ -5,7 +5,7 @@ import java.nio.charset.Charset;
 import java.util.Calendar;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.item.pride.PrideLoadManager;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -42,7 +42,7 @@ public final class SC_DropItem {
 
 	public static boolean send(
 			CUserSocket client,
-			L1ItemInstance item) {
+			CItem item) {
 
 		if (item == null) {
 			return false;
@@ -87,7 +87,7 @@ public final class SC_DropItem {
 	 * Item state and visible name are captured once, then the same primitive/string
 	 * snapshot is serialized once and submitted as one immutable frame across recipients.
 	 */
-	public static void broadcast(L1ItemInstance item) {
+	public static void broadcast(CItem item) {
 		broadcast(item, false);
 	}
 
@@ -98,7 +98,7 @@ public final class SC_DropItem {
 	 * happen exactly once for the whole fanout.
 	 */
 	public static int broadcast(
-			L1ItemInstance item,
+			CItem item,
 			boolean addKnownObject) {
 
 		if (item == null) {
@@ -229,7 +229,7 @@ public final class SC_DropItem {
 		}
 	}
 
-	private static String parseItemName(L1ItemInstance item) {
+	private static String parseItemName(CItem item) {
 		if (PrideLoadManager.USE_PRIDE_SYSTEM
 				&& item.getItemId() == PrideLoadManager.PRIDE_ITEM_ID) {
 			return item.getViewName();

@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.shared.GameRandom;
 
@@ -10,11 +10,11 @@ final class RandomEnchantLevelEffects {
     private RandomEnchantLevelEffects() {}
 
 
-    static int RandomELevel(L1ItemInstance item, int itemId, CEnchantOptionDB options) {
+    static int RandomELevel(CItem item, int itemId, CEnchantOptionDB options) {
         final int roll = GameRandom.nextInt(100) + 1;
-        if (itemId == L1ItemId.B_SCROLL_OF_ENCHANT_ARMOR || itemId == L1ItemId.B_SCROLL_OF_ENCHANT_WEAPON
-                || itemId == L1ItemId.Inadril_T_ScrollB || itemId == L1ItemId.Inadril_T_ScrollB2
-                || itemId == L1ItemId.C_SCROLL_OF_ENCHANT_ARMOR6) {
+        if (itemId == CItemId.B_SCROLL_OF_ENCHANT_ARMOR || itemId == CItemId.B_SCROLL_OF_ENCHANT_WEAPON
+                || itemId == CItemId.Inadril_T_ScrollB || itemId == CItemId.Inadril_T_ScrollB2
+                || itemId == CItemId.C_SCROLL_OF_ENCHANT_ARMOR6) {
             final int level = item.getEnchantLevel();
             if (level < 0) return 1;
             if (level <= 2) return lowLevelGain(options, "legacyBlessedLevelGain", roll, 0);

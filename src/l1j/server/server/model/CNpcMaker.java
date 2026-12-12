@@ -1,7 +1,7 @@
 package l1j.server.server.model;
 
-import l1j.server.server.model.npc.spawn.group.L1MobGroupInfo;
-import l1j.server.server.model.npc.spawn.group.L1MobGroupSpawn;
+import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
+import l1j.server.server.model.npc.spawn.group.CMobGroupSpawn;
 import l1j.server.server.datatables.CObjectDB;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -11,17 +11,17 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
 public class CNpcMaker {
 
@@ -34,7 +34,7 @@ public class CNpcMaker {
     public static final int TIMER_NPC_MAKER_WAKE = 1;
     public static final int TIMER_NPC_MAKER_RESPAWN = 2;
 
-    private final L1Npc _template;
+    private final CNPCClassConst _template;
 
     private int _id;
     private String _location;
@@ -124,7 +124,7 @@ public class CNpcMaker {
      */
     private volatile int _npcMakerTimerGeneration;
 
-    public CNpcMaker(L1Npc mobTemplate) throws SecurityException, ClassNotFoundException {
+    public CNpcMaker(CNPCClassConst mobTemplate) throws SecurityException, ClassNotFoundException {
         _template = mobTemplate;
         _npcid = mobTemplate != null ? mobTemplate.get_npcId() : 0;
     }
@@ -392,9 +392,9 @@ public class CNpcMaker {
      */
     private boolean doSpawnInternal(int spawnNumber, int objectId, boolean managed) {
         final CWorld world = CWorld.getInstance();
-        final L1MobGroupSpawn groupSpawner = L1MobGroupSpawn.getInstance();
-        L1NpcInstance mob = null;
-        L1MobGroupInfo group = null;
+        final CMobGroupSpawn groupSpawner = CMobGroupSpawn.getInstance();
+        CNPC mob = null;
+        CMobGroupInfo group = null;
         boolean storedInWorld = false;
 
         try {
@@ -411,7 +411,7 @@ public class CNpcMaker {
             } else if (npcId == 45601 && mapId == 11) {
                 mapId += GameRandom.nextInt(3);
             }
-            final L1Map map = L1WorldMap.getInstance().getMap(mapId);
+            final CMap map = CWorldMap.getInstance().getMap(mapId);
             final short spawnMapId = (short) map.getId();
 
             final boolean areaSpawn = isAreaSpawn();
@@ -473,8 +473,8 @@ public class CNpcMaker {
             mob.setHomeY(newlocy);
             mob.setId(objectId == 0 ? IdFactory.getInstance().nextId() : objectId);
 
-            if (mob instanceof L1MonsterInstance) {
-                ((L1MonsterInstance) mob).initHide();
+            if (mob instanceof CMonster) {
+                ((CMonster) mob).initHide();
             }
 
             final long epoch = managed ? nextSpawnEpoch() : 0L;
@@ -499,7 +499,7 @@ public class CNpcMaker {
             if (!storedInWorld) return false;
 
             if (npcId == 45573 && mob.getMapId() == 2) {
-                for (L1PcInstance pc : world.getAllPlayers()) {
+                for (User pc : world.getAllPlayers()) {
                     if (pc != null && pc.getMapId() == 2) {
                         pc.TeleportToLocation(32664, 32797, 2, pc.getHeading(), 169, true, false);
                     }
@@ -509,7 +509,7 @@ public class CNpcMaker {
                 SC_DoActionGFX.broadcast(mob, 4);
                 mob.startTimedDelete(60 * 1000);
             }
-            if (mob instanceof L1MonsterInstance monster
+            if (mob instanceof CMonster monster
                     && !_initSpawn && !monster.isDestroyed() && monster.getHiddenStatus() == 0) {
                 monster.onNpcAI();
             }
@@ -518,7 +518,7 @@ public class CNpcMaker {
             }
             if (!mob.isDestroyed()) {
                 mob.refreshLight();
-                mob.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE);
+                mob.startChat(CNPC.CHAT_TIMING_APPEARANCE);
             }
             return true;
 

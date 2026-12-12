@@ -10,9 +10,9 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.item.cooking.L1Cooking;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.cooking.CCooking;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_COMPLETED_ACHIEVEMENT_REWARD_ACK;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_COMPLETED_ACHIEVEMENT_REWARD_ACK.eResultCode;
@@ -20,7 +20,7 @@ import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public class MonsterBookRewardDB {
 	private static volatile MonsterBookRewardDB _instance;
@@ -89,7 +89,7 @@ public class MonsterBookRewardDB {
     }
 
     /** All ordinary reward effects share the existing inventory receipt. */
-    public static void ClaimReward(L1PcInstance pc, int achievementId) {
+    public static void ClaimReward(User pc, int achievementId) {
         if (pc == null) return;
         if (!MonsterBookManager.BQS_IS_ONUPDATE_BOOKS) {
             reply(pc, achievementId, eResultCode.REQUEST_REWARD_FAIL_ALREADY_GET_REWARD);
@@ -121,7 +121,7 @@ public class MonsterBookRewardDB {
             final int characterId = pc.getId();
             final List<MonsterBookReward> rewards = getInstance().rewards.forLevel(level);
             final ExperienceCredit experience = captureExperience(pc, rewards);
-            try (var tx = L1InventoryTransaction.begin(pc, CacheD.accountOrderKey("monster-book:", characterId))) {
+            try (var tx = CInventoryTransaction.begin(pc, CacheD.accountOrderKey("monster-book:", characterId))) {
                 for (MonsterBookReward definition : rewards) {
                     if (definition instanceof MonsterBookItemReward item) {
                         if (tx.grant(item.getItemId(), item.getAmount()) == null) {
@@ -168,7 +168,7 @@ public class MonsterBookRewardDB {
         }
     }
 
-    private static ExperienceCredit captureExperience(L1PcInstance pc, List<MonsterBookReward> rewards) {
+    private static ExperienceCredit captureExperience(User pc, List<MonsterBookReward> rewards) {
         if (Config.STANDBY_SERVER) return null;
         pc.lockUserState();
         try {
@@ -193,7 +193,7 @@ public class MonsterBookRewardDB {
         }
     }
 
-    private static void stageExperience(L1InventoryTransaction tx, int characterId, ExperienceCredit credit) {
+    private static void stageExperience(CInventoryTransaction tx, int characterId, ExperienceCredit credit) {
         tx.requireTables("characters");
         tx.sql(con -> ApplyExperience(con, characterId, credit.level(), credit.before(), credit.after()));
     }
@@ -210,20 +210,20 @@ public class MonsterBookRewardDB {
         }
     }
 
-    private static void applyMonsterBookBuff(L1PcInstance pc, int grade) {
+    private static void applyMonsterBookBuff(User pc, int grade) {
         if (grade != 1) return;
         try {
-            final int buffId = L1SkillId.천하장사버프;
+            final int buffId = CSkillId.천하장사버프;
             if (pc.hasSkillEffect(buffId)) pc.removeSkillEffect(buffId);
             SC_ServerMessage.send(pc, 1426);
-            L1Cooking.eatCooking(pc, buffId, 21600);
+            CCooking.eatCooking(pc, buffId, 21600);
             pc.setDessertId(buffId);
         } catch (RuntimeException failure) {
             LOG.log(Level.WARNING, "Committed monster book buff failed: " + pc.getId(), failure);
         }
     }
 
-    private static void reply(L1PcInstance pc, int achievementId, eResultCode result) {
+    private static void reply(User pc, int achievementId, eResultCode result) {
         SC_COMPLETED_ACHIEVEMENT_REWARD_ACK.send(pc, achievementId, result);
     }
 

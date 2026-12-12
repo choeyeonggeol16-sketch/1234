@@ -5,10 +5,10 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.connection.CIOBufferEx;
 import l1j.server.server.model.network.core.connection.CIOBufferPool;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -67,22 +67,22 @@ public class CAsyncSendConstBuffer implements AutoCloseable {
         return send(target, recipientId, true, null, null, null, 0, null, 0, null);
     }
 
-    final boolean sendScoped(CUserSocket target, L1PcInstance recipient, L1Map terrain,
+    final boolean sendScoped(CUserSocket target, User recipient, CMap terrain,
             CWorldObject anchor, int radius, Integer teamId, boolean optional) {
         return send(target, recipient.getId(), optional, recipient, terrain, anchor, radius, teamId, 0, null);
     }
 
-    final boolean sendGroundScoped(CUserSocket target, L1PcInstance recipient, L1Map terrain,
+    final boolean sendGroundScoped(CUserSocket target, User recipient, CMap terrain,
             CWorldObject item, int sightEpoch, boolean optional) {
         return send(target, recipient.getId(), optional, recipient, terrain, item, 0, null, sightEpoch, null);
     }
 
-    final boolean sendClanMember(CUserSocket socket, L1PcInstance pc, L1Clan clan, boolean optional) {
+    final boolean sendClanMember(CUserSocket socket, User pc, CPledge clan, boolean optional) {
         return send(socket, pc.getId(), optional, pc, null, null, 0, null, 0, clan);
     }
 
-    private boolean send(CUserSocket target, int recipientId, boolean optional, L1PcInstance recipient,
-            L1Map terrain, CWorldObject anchor, int radius, Integer teamId, int groundSightEpoch, L1Clan clan) {
+    private boolean send(CUserSocket target, int recipientId, boolean optional, User recipient,
+            CMap terrain, CWorldObject anchor, int radius, Integer teamId, int groundSightEpoch, CPledge clan) {
         final Source frozen;
         synchronized (this) {
             if (closed) throw new IllegalStateException("broadcast already closed");

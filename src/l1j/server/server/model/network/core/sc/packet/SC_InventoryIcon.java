@@ -3,8 +3,8 @@ package l1j.server.server.model.network.core.sc.packet;
 import java.util.HashMap;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.item.collection.CollectionSpell;
 import l1j.server.server.model.item.collection.loader.CollectionSpellLoader;
 import l1j.server.server.model.network.buffer.Assemble;
@@ -41,43 +41,43 @@ public final class SC_InventoryIcon {
 			new HashMap<Integer, StrMessageId>(32);
 
 	static {
-		_skillIdToMsgIds.put(L1SkillId.ABSOLUTE_BLADE,
+		_skillIdToMsgIds.put(CSkillId.ABSOLUTE_BLADE,
 				new StrMessageId(4735, 0, 4742));
-		_skillIdToMsgIds.put(L1SkillId.DEATH_HEAL,
+		_skillIdToMsgIds.put(CSkillId.DEATH_HEAL,
 				new StrMessageId(4737, 0, 4744));
-		_skillIdToMsgIds.put(L1SkillId.GRACE_AVATAR,
+		_skillIdToMsgIds.put(CSkillId.GRACE_AVATAR,
 				new StrMessageId(4734, 0, 4741));
-		_skillIdToMsgIds.put(L1SkillId.SOUL_BARRIER,
+		_skillIdToMsgIds.put(CSkillId.SOUL_BARRIER,
 				new StrMessageId(4736, 0, 4743));
-		_skillIdToMsgIds.put(L1SkillId.IMPACT,
+		_skillIdToMsgIds.put(CSkillId.IMPACT,
 				new StrMessageId(4761, 0, 4754));
-		_skillIdToMsgIds.put(L1SkillId.TITANL_RISING,
+		_skillIdToMsgIds.put(CSkillId.TITANL_RISING,
 				new StrMessageId(4740, 0, 4747));
-		_skillIdToMsgIds.put(L1SkillId.Tam_Fruit1,
+		_skillIdToMsgIds.put(CSkillId.Tam_Fruit1,
 				new StrMessageId(4181, 0, 0));
-		_skillIdToMsgIds.put(L1SkillId.CUBE_OGRE,
+		_skillIdToMsgIds.put(CSkillId.CUBE_OGRE,
 				new StrMessageId(3074, 0, 0));
-		_skillIdToMsgIds.put(L1SkillId.CUBE_GOLEM,
+		_skillIdToMsgIds.put(CSkillId.CUBE_GOLEM,
 				new StrMessageId(3075, 0, 0));
-		_skillIdToMsgIds.put(L1SkillId.CUBE_RICH,
+		_skillIdToMsgIds.put(CSkillId.CUBE_RICH,
 				new StrMessageId(1348, 0, 0));
-		_skillIdToMsgIds.put(L1SkillId.CUBE_AVATAR,
+		_skillIdToMsgIds.put(CSkillId.CUBE_AVATAR,
 				new StrMessageId(3073, 0, 0));
-		_skillIdToMsgIds.put(L1SkillId.FOCUS_SPRITS,
+		_skillIdToMsgIds.put(CSkillId.FOCUS_SPRITS,
 				new StrMessageId(5272, 0, 5273));
-		_skillIdToMsgIds.put(L1SkillId.DEATH_HEAL_Mob,
+		_skillIdToMsgIds.put(CSkillId.DEATH_HEAL_Mob,
 				new StrMessageId(4737, 0, 4744));
 
 		_skillIdToMsgIds.put(
-				L1SkillId.BUFF_특별한성장축복,
+				CSkillId.BUFF_특별한성장축복,
 				new StrMessageId(8135, 4992, 0, 0));
 
 		_skillIdToMsgIds.put(
-				L1SkillId.BUFF_특별한방어축복,
+				CSkillId.BUFF_특별한방어축복,
 				new StrMessageId(8136, 4993, 0, 0));
 
 		_skillIdToMsgIds.put(
-				L1SkillId.BUFF_특별한공격축복,
+				CSkillId.BUFF_특별한공격축복,
 				new StrMessageId(8137, 4994, 0, 0));
 	}
 
@@ -138,89 +138,89 @@ public final class SC_InventoryIcon {
     private static int timedIconPriority(int skillId, boolean isGood) {
         if (!isGood) return 3;
         return switch (skillId) {
-            case L1SkillId.SOUL_BARRIER, L1SkillId.TITANL_RISING, L1SkillId.IMPACT -> 10;
+            case CSkillId.SOUL_BARRIER, CSkillId.TITANL_RISING, CSkillId.IMPACT -> 10;
             default -> 3;
         };
     }
 
-    public static boolean on(L1PcInstance receiver, int priority, int type, int skillId, int showType,
+    public static boolean on(User receiver, int priority, int type, int skillId, int showType,
                              long time, boolean isGood, int invGfx, int tooltip, int startId, int endId) {
         return sendRaw(receiver, 1, priority, type, skillId, showType, time,
                        isGood, invGfx, tooltip, startId, endId);
     }
 
-    public static boolean on(L1PcInstance receiver, int type, int skillId, long time,
+    public static boolean on(User receiver, int type, int skillId, long time,
                              boolean isGood, int invGfx) {
         final StrMessageId sid = getInfo(skillId);
         return on(receiver, timedIconPriority(skillId, isGood), type, skillId, TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC,
                   time, isGood, invGfx, sid.tooltipId, sid.newId, sid.endId);
     }
 
-    public static boolean on(L1PcInstance receiver, int type, int skillId, long time, boolean isGood) {
+    public static boolean on(User receiver, int type, int skillId, long time, boolean isGood) {
         final StrMessageId sid = getInfo(skillId);
         return on(receiver, timedIconPriority(skillId, isGood), type, skillId, TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC, time,
                   isGood, resolveIconId(skillId, sid), sid.tooltipId, sid.newId, sid.endId);
     }
 
-    public static boolean onUnLimit(L1PcInstance receiver, int type, int skillId, long time,
+    public static boolean onUnLimit(User receiver, int type, int skillId, long time,
                                     boolean isGood, int invGfx) {
         final StrMessageId sid = getInfo(skillId);
         return on(receiver, 3, type, skillId, TYPE_EFF_UNLIMIT, time, isGood,
                   invGfx, sid.tooltipId, sid.newId, sid.endId);
     }
 
-    public static boolean onUnLimit(L1PcInstance receiver, int priority, int type, int skillId,
+    public static boolean onUnLimit(User receiver, int priority, int type, int skillId,
                                     long time, boolean isGood) {
         final StrMessageId sid = getInfo(skillId);
         return on(receiver, priority, type, skillId, TYPE_EFF_UNLIMIT, time, isGood,
                   resolveIconId(skillId, sid), sid.tooltipId, sid.newId, sid.endId);
     }
 
-    public static boolean icoNew(L1PcInstance receiver, int skillId, long time, boolean isGood) {
+    public static boolean icoNew(User receiver, int skillId, long time, boolean isGood) {
         return on(receiver, 1, skillId, time, isGood);
     }
 
-    public static boolean icoNew(L1PcInstance receiver, int skillId, int tooltip,
+    public static boolean icoNew(User receiver, int skillId, int tooltip,
                                  long time, boolean isGood) {
         return on(receiver, timedIconPriority(skillId, isGood), 1, skillId, TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC, time,
                   isGood, skillId, tooltip, 0, 0);
     }
 
-    public static boolean iconNewUnLimit(L1PcInstance receiver, int skillId, boolean isGood) {
+    public static boolean iconNewUnLimit(User receiver, int skillId, boolean isGood) {
         return onUnLimit(receiver, 3, 1, skillId, TYPE_EFF_UNLIMIT, isGood);
     }
 
-    public static boolean iconNewUnLimitAndPriority(L1PcInstance receiver, int priority,
+    public static boolean iconNewUnLimitAndPriority(User receiver, int priority,
                                                     int skillId, boolean isGood) {
         return onUnLimit(receiver, priority, 1, skillId, TYPE_EFF_UNLIMIT, isGood);
     }
 
-    public static boolean iconNewUnLimit(L1PcInstance receiver, int skillId, int tooltip,
+    public static boolean iconNewUnLimit(User receiver, int skillId, int tooltip,
                                          boolean isGood) {
         return on(receiver, 3, 1, skillId, TYPE_EFF_UNLIMIT, 1, isGood, skillId, tooltip, 0, 0);
     }
 
-    public static boolean iconNewUnLimitAndPriority(L1PcInstance receiver, int priority,
+    public static boolean iconNewUnLimitAndPriority(User receiver, int priority,
                                                     int skillId, int tooltip, boolean isGood) {
         return on(receiver, priority, 1, skillId, TYPE_EFF_UNLIMIT, 1,
                   isGood, skillId, tooltip, 0, 0);
     }
 
-    public static boolean icoReset(L1PcInstance receiver, int skillId, int tooltip,
+    public static boolean icoReset(User receiver, int skillId, int tooltip,
                                    long time, boolean isGood) {
         return on(receiver, timedIconPriority(skillId, isGood), 2, skillId, TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC, time,
                   isGood, skillId, tooltip, 0, 0);
     }
 
-    public static boolean icoReset(L1PcInstance receiver, int skillId, long time, boolean isGood) {
+    public static boolean icoReset(User receiver, int skillId, long time, boolean isGood) {
         return on(receiver, 2, skillId, time, isGood);
     }
 
-    public static boolean icoEnd(L1PcInstance receiver, int skillId) {
+    public static boolean icoEnd(User receiver, int skillId) {
         return sendRaw(receiver, 2, 0, 0, skillId, 0, 0L, false, 0, 0, 0, 0);
     }
 
-    private static boolean sendRaw(L1PcInstance pc, int packetType, int priority, int type,
+    private static boolean sendRaw(User pc, int packetType, int priority, int type,
                                    int skillId, int showType, long time, boolean good,
                                    int gfx, int tooltip, int startId, int endId) {
         if (pc == null) return false;

@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.IntUnaryOperator;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 /**
@@ -54,7 +54,7 @@ public final class SC_PARTY_MEMBER_LIST extends ProtoPacket {
         }
 
         /** server PartyMember.newInstance(pc, markNo) 이관 */
-        public static Member from(L1PcInstance pc, int markNo) {
+        public static Member from(User pc, int markNo) {
             return new Member(
                     pc.getName(),
                     0,
@@ -94,7 +94,7 @@ public final class SC_PARTY_MEMBER_LIST extends ProtoPacket {
          .uint32(12, serverNo);
     }
 
-    static void writeMemberFrom(ProtoWriter w, L1PcInstance pc, int mark) {
+    static void writeMemberFrom(ProtoWriter w, User pc, int mark) {
         writeMember(w, pc.getName(), 0, pc.getId(), pc.getClassNumber(), pc.get_sex(),
                 (int) pc.getCurrentHpPercent(), (int) pc.getCurrentMpPercent(), pc.getMapId(),
                 pc.getLongLocation(), mark, System.currentTimeMillis(), 0);
@@ -135,11 +135,11 @@ public final class SC_PARTY_MEMBER_LIST extends ProtoPacket {
         }
     }
 
-    private static void writeMembers(ProtoWriter writer, String leader, L1PcInstance[] members,
+    private static void writeMembers(ProtoWriter writer, String leader, User[] members,
             IntUnaryOperator marks, boolean connectedOnly) {
         writer.string(1, leader);
         for (int i = 0; i < members.length; i++) {
-            L1PcInstance member = members[i];
+            User member = members[i];
             if (connectedOnly && (member == null || member.getNetConnection() == null)) continue;
             writer.msg(2);
             writeMemberFrom(writer, member, marks.applyAsInt(i));
@@ -148,10 +148,10 @@ public final class SC_PARTY_MEMBER_LIST extends ProtoPacket {
     }
 
     /** The initial list sent directly to a new member includes the entire roster. */
-    public static boolean sendMembers(L1PcInstance recipient, String leader, L1PcInstance[] members,
+    public static boolean sendMembers(User recipient, String leader, User[] members,
             IntUnaryOperator marks) {
         long capacity = 128L + nameBytes(leader);
-        for (L1PcInstance member : members) capacity += 256L + nameBytes(member.getName());
+        for (User member : members) capacity += 256L + nameBytes(member.getName());
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_PARTY_MEMBER_LIST, Proto.capacityBound(capacity));
         if (writer == null) return false;
         try {
@@ -162,12 +162,12 @@ public final class SC_PARTY_MEMBER_LIST extends ProtoPacket {
         }
     }
 
-    public static byte[] encodeConnectedMembers(String leader, L1PcInstance[] members,
+    public static byte[] encodeConnectedMembers(String leader, User[] members,
             Map<Integer, Integer> marks) {
         return encodeConnectedMembers(leader, members, i -> marks.getOrDefault(members[i].getId(), 0));
     }
 
-    public static byte[] encodeConnectedMembers(String leader, L1PcInstance[] members, IntUnaryOperator marks) {
+    public static byte[] encodeConnectedMembers(String leader, User[] members, IntUnaryOperator marks) {
         try (ProtoWriter writer = ProtoWriter.borrow()) {
             writeMembers(writer, leader, members, marks, true);
             return writer.finishWithTrailer(ProtoMsg.SC_PARTY_MEMBER_LIST);
@@ -178,7 +178,7 @@ public final class SC_PARTY_MEMBER_LIST extends ProtoPacket {
         return encodeFields("", List.of());
     }
 
-    public static boolean sendFields(L1PcInstance recipient, String _leaderName, List<Member> _members) {
+    public static boolean sendFields(User recipient, String _leaderName, List<Member> _members) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _leaderName, _members);
     }
 
@@ -214,12 +214,12 @@ public final class SC_PARTY_MEMBER_LIST extends ProtoPacket {
         return sendFields(protoRecipient, "", List.of());
     }
 
-    public static boolean sendEmpty(L1PcInstance protoRecipient) {
+    public static boolean sendEmpty(User protoRecipient) {
         return sendEmpty(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
     public static boolean sendConstructed(CUserSocket protoRecipient, String leaderName, List<Member> members) { return sendCtor(protoRecipient, leaderName, members); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient, String leaderName, List<Member> members) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), leaderName, members); }
+    public static boolean sendConstructed(User protoRecipient, String leaderName, List<Member> members) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), leaderName, members); }
 
 
     private static int capacityFor(String leader, List<Member> members) {

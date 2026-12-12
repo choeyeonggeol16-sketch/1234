@@ -1,10 +1,10 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.cs.packet.CS_Attr;
 import l1j.server.server.model.network.core.sc.packet.SC_CurseBlind;
 import l1j.server.server.model.network.core.sc.packet.SC_Karma;
@@ -14,10 +14,10 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.character.effect.poison.DamagePoison;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FLOATING_EYE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_MITHRIL_POWDER;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_WATER;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_WATER_OF_EVA;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FLOATING_EYE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_MITHRIL_POWDER;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER_OF_EVA;
 import static l1j.server.server.model.item.function.CombatAbilityItems.블레이즈스턴;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 import static l1j.server.server.model.item.function.PcRoomPassTransactions.피씨방코인;
@@ -30,8 +30,8 @@ final class PcRoomConsumables {
     private PcRoomConsumables() {}
 
     static ItemActionResult handlePcRoomBuff(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         int itemId = use.itemId();
         if (pc.PC방_버프) {
             SC_SystemMessage.send(pc, "이미 PC방버프가 적용 되어있습니다.");
@@ -43,8 +43,8 @@ final class PcRoomConsumables {
     }
 
     static ItemActionResult handlePcRoomGift(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         int itemId = use.itemId();
         if (pc.PC방_버프) {
             SC_SystemMessage.send(pc, "이미 PC방버프가 적용 되어있습니다.");
@@ -56,8 +56,8 @@ final class PcRoomConsumables {
     }
 
     static ItemActionResult handleGrowthPcRoomBuff(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         int itemId = use.itemId();
         if (pc.PC방_버프) {
             SC_SystemMessage.send(pc, "이미 PC방버프가 적용 되어있습니다.");
@@ -69,8 +69,8 @@ final class PcRoomConsumables {
     }
 
     static ItemActionResult handleSupportBuff(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         int itemId = use.itemId();
         if (pc.getLevel() <= 55) {
             SC_SystemMessage.send(pc, "레벨 56 이상만 사용가능 합니다.");

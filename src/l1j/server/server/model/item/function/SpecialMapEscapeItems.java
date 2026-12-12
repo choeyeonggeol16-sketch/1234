@@ -3,13 +3,13 @@ package l1j.server.server.model.item.function;
 import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1TowerInstance;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CTower;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
@@ -26,8 +26,8 @@ final class SpecialMapEscapeItems {
     private SpecialMapEscapeItems() {}
 
     static ItemActionResult handleReturnFromSpecialMap(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         if (AreaBasedRule.isSpecialReturnRestrictedMap(pc.getMapId())) {
             SC_SystemMessage.send(pc, "해당 위치 및 맵에서는 사용이 불가능 합니다.");
             return ItemActionResult.STOP;

@@ -5,7 +5,7 @@ import l1j.server.server.Controller.잊섬Controller;
 import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
-import l1j.server.server.model.rank.L1ClanRanking;
+import l1j.server.server.model.rank.CPledgeRanking;
 import l1j.server.server.model.shop.NpcShopManager;
 import l1j.server.server.model.world.announcement.CAnnounceTimer;
 import l1j.server.server.model.world.announcement.CReservationAnnounceTimer;
@@ -23,7 +23,7 @@ public final class CWorldEvents {
         final CBugRace race = CBugRace.getInstance();
         if (manager.GetEvent(race.GetEventId()) != race) manager.Reload(race);
         CShipController.Start();
-        L1ClanRanking.getInstance().start();
+        CPledgeRanking.getInstance().start();
         CReservationAnnounceTimer.Reload();
         CReservationNPCSpawnTimer.Start();
         CBossNpcMaker.start();

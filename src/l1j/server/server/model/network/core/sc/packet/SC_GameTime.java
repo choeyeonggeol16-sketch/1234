@@ -2,7 +2,7 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.gametime.CGameTime;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -28,11 +28,11 @@ public final class SC_GameTime {
         }
     }
 
-    public static boolean send(L1PcInstance pc, long gameTime) {
+    public static boolean send(User pc, long gameTime) {
         return pc != null && send(pc.getNetConnection(), gameTime);
     }
 
-    public static boolean send(L1PcInstance pc) {
+    public static boolean send(User pc) {
         return send(pc, CGameTime.getTime());
     }
 

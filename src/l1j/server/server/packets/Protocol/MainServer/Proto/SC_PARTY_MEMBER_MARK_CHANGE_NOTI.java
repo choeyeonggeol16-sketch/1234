@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -36,7 +36,7 @@ public final class SC_PARTY_MEMBER_MARK_CHANGE_NOTI extends ProtoPacket {
         w.int32(1, _memberId).int32(2, _mark);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _memberId, int _mark) {
+    public static boolean sendFields(User recipient, int _memberId, int _mark) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _memberId, _mark);
     }
 
@@ -70,6 +70,6 @@ public final class SC_PARTY_MEMBER_MARK_CHANGE_NOTI extends ProtoPacket {
     public static boolean sendConstructed(CUserSocket protoRecipient, int memberId, int mark) { return sendCtor(protoRecipient, memberId, mark); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int memberId, int mark) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), memberId, mark); }
+            User protoRecipient, int memberId, int mark) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), memberId, mark); }
 
 }

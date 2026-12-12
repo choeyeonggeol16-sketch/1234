@@ -3,7 +3,7 @@ package l1j.server.server.model.character.login.skill;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.CSkillUse;
 
 /**
  * 스킬 로그인 복구 핸들러 레지스트리.
@@ -15,7 +15,7 @@ public final class BuffRestoreRegistry {
     private static final BuffRestoreHandler DEFAULT_HANDLER =
             (pc, skillId, polyId, remainingTime, icon) ->
     
-    L1SkillUse.cast(
+    CSkillUse.cast(
             pc,
             skillId,
             pc.getId(),
@@ -23,7 +23,7 @@ public final class BuffRestoreRegistry {
             pc.getY(),
             null,
             remainingTime,
-            L1SkillUse.TYPE_LOGIN);
+            CSkillUse.TYPE_LOGIN);
 
     private BuffRestoreRegistry() {}
 

@@ -19,14 +19,14 @@ import l1j.server.server.IdFactory;
 import l1j.server.server.model.world.event.CEvent;
 import l1j.server.server.model.world.event.CEventManager;
 import l1j.server.server.model.world.event.CEventTimer;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CMerchant;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcShopAction;
 import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 import l1j.server.server.model.shop.dynamic.DynamicShopStorage;
-import l1j.server.server.templates.L1NpcShop;
-import l1j.server.server.templates.L1ShopItem;
+import l1j.server.server.templates.CShopEntry;
+import l1j.server.server.templates.CShopItem;
 
 /**
  * 운영자 상점 통합 매니저.
@@ -55,7 +55,7 @@ public class NpcShopManager {
     private record Catalog(Map<Integer, List<ShopEntry>> entries, Map<Integer, CBuySell> shops) {}
     private volatile Catalog catalog = new Catalog(Map.of(), Map.of());
     // 스폰된 상점 NPC — 스폰(부팅 1회)과 리필
-    private final ArrayList<L1NpcInstance> _spawned = new ArrayList<>();
+    private final ArrayList<CNPC> _spawned = new ArrayList<>();
     // 가시성: 스케줄 스레드(read)와 GM 커맨드 스레드(write)가 공유
     private volatile boolean _power = false;
     private static final String REFILL_EVENT = "npc-shop-refill";
@@ -94,17 +94,17 @@ public class NpcShopManager {
         }
         entries.replaceAll((id, rows) -> List.copyOf(rows));
         Map<Integer, CBuySell> shops = new HashMap<>();
-        entries.forEach((id, rows) -> shops.put(id, buildL1Shop(id, rows)));
+        entries.forEach((id, rows) -> shops.put(id, buildNpcShop(id, rows)));
         catalog = new Catalog(Map.copyOf(entries), Map.copyOf(shops));
         _warnedItems.clear();
     }
 
     /** ShopEntry 목록 → 기존 CBuySell 구조 변환 */
-    private CBuySell buildL1Shop(int npcId, List<ShopEntry> entries) {
-        List<L1ShopItem> sells = new ArrayList<>();
-        List<L1ShopItem> buys = new ArrayList<>();
+    private CBuySell buildNpcShop(int npcId, List<ShopEntry> entries) {
+        List<CShopItem> sells = new ArrayList<>();
+        List<CShopItem> buys = new ArrayList<>();
         for (ShopEntry e : entries) {
-            L1ShopItem item = new L1ShopItem(e.itemId, (int) e.price, 1, e.enchant, false);
+            CShopItem item = new CShopItem(e.itemId, (int) e.price, 1, e.enchant, false);
             item.set_count((int) e.count);
             if (e.purchase) buys.add(item);
             else sells.add(item);
@@ -163,7 +163,7 @@ public class NpcShopManager {
             synchronized (this) {
                 if (!_power) return;
                 _power = false;
-                for (L1NpcInstance npc : _spawned) {
+                for (CNPC npc : _spawned) {
                     try {
                         DynamicShopStorage.deleteProcess(npc);
                     } catch (RuntimeException failure) {
@@ -184,7 +184,7 @@ public class NpcShopManager {
     // ═══════════════════ 스폰  ═══════════════════
 
     private void spawnAll() {
-        List<L1NpcShop> all = new ArrayList<>();
+        List<CShopEntry> all = new ArrayList<>();
         loadSpawns(all, "spawnlist_npc_shop");
     //    _log.info("[NpcShop] 스폰 로드 완료: " + all.size() + "개");
 
@@ -193,11 +193,11 @@ public class NpcShopManager {
         }
     }
 
-    private void loadSpawns(List<L1NpcShop> out, String table) {
+    private void loadSpawns(List<CShopEntry> out, String table) {
         try (var rs = CDefinitionScript.open(table)) {
 
             while (rs.next()) {
-                L1NpcShop shop = L1NpcShop.readRow(rs);
+                CShopEntry shop = CShopEntry.readRow(rs);
                 out.add(shop);
             }
         } catch (SQLException e) {
@@ -205,7 +205,7 @@ public class NpcShopManager {
         }
     }
 
-    private void spawnOne(L1NpcShop shop) {
+    private void spawnOne(CShopEntry shop) {
         CMerchant npc = null;
         boolean published = false;
         try {
@@ -250,7 +250,7 @@ public class NpcShopManager {
         if (!_power) return;
 
         try {
-            for (L1NpcInstance npc : _spawned) {
+            for (CNPC npc : _spawned) {
                 try {
                     refillOne(npc);
                 } catch (Exception e) {
@@ -263,7 +263,7 @@ public class NpcShopManager {
         }
     }
     /** 새 리스트 만들어 통째 교체 — add 누적 소멸 */
-    private void refillOne(L1NpcInstance npcInstance) {
+    private void refillOne(CNPC npcInstance) {
         if (!(npcInstance instanceof CMerchant npc)) return;
 
         Catalog current = catalog;
@@ -277,11 +277,11 @@ public class NpcShopManager {
         ArrayList<DynamicShopItem> sells = new ArrayList<>(entries.size());
         ArrayList<DynamicShopItem> buys = new ArrayList<>(entries.size());
         CBuySell shop = current.shops().get(npc.getNpcId());
-        List<L1ShopItem> offers = shop.getSellingItems();
+        List<CShopItem> offers = shop.getSellingItems();
         int saleRow = 0;
         int idx = 0;
         for (ShopEntry e : entries) {
-            L1ShopItem offer = e.purchase ? null : offers.get(saleRow++);
+            CShopItem offer = e.purchase ? null : offers.get(saleRow++);
             DynamicShopItem item = DynamicShopItem.create(e, ++idx);
             if (item == null) {
                 if (_warnedItems.add(e.itemId)) {

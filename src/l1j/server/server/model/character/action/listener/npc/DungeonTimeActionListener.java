@@ -5,7 +5,7 @@ import l1j.server.server.model.item.CDefinitionScript;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.listener.ActionListener;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeInformation;
@@ -61,7 +61,7 @@ public class DungeonTimeActionListener extends TeleporterActionListener{
 	}
 	
 	@Override
-	public String result_success(L1PcInstance pc){
+	public String result_success(User pc){
 		DungeonTimeInformation dtInfo = DungeonTimeInformationLoader.getInstance().from_timer_id(get_timer_id());
 		if(dtInfo == null){
 			return result_un_opened(pc);
@@ -78,7 +78,7 @@ public class DungeonTimeActionListener extends TeleporterActionListener{
 	}
 	
 	@Override
-	public boolean simple_teleport(L1PcInstance pc){
+	public boolean simple_teleport(User pc){
 		DungeonTimeInformation dtInfo = DungeonTimeInformationLoader.getInstance().from_timer_id(get_timer_id());
 		if(dtInfo == null){
 			return false;

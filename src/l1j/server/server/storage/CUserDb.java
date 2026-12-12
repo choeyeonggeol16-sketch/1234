@@ -13,11 +13,11 @@ import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1CharName;
+import l1j.server.server.templates.CCharName;
 
 import java.sql.Timestamp;
 import java.util.HashMap;
@@ -58,7 +58,7 @@ public final class CUserDb {
 
 	// Hash buckets hold existing identities, without a tree node or a second name per row.
 	private static final class Names {
-		final TIntObjectMap<L1CharName> ids = new TIntObjectHashMap<>();
+		final TIntObjectMap<CCharName> ids = new TIntObjectHashMap<>();
 		final Long2ObjectOpenHashMap<Object> folded = new Long2ObjectOpenHashMap<>();
 
 		/** The JDK comparator uses simple Unicode case folding, including supplementary letters. */
@@ -72,26 +72,26 @@ public final class CUserDb {
 			return hash;
 		}
 
-		void add(L1CharName value) {
+		void add(CCharName value) {
 			final long key = foldedHash(value.getName());
-			final L1CharName byId = ids.get(value.getId());
+			final CCharName byId = ids.get(value.getId());
 			if (byId != null) remove(byId);
 			ids.put(value.getId(), value);
 			final Object previous = folded.get(key);
 			if (previous == null) folded.put(key, value);
-			else if (previous instanceof L1CharName first) {
-				final ArrayList<L1CharName> group = new ArrayList<>(2);
+			else if (previous instanceof CCharName first) {
+				final ArrayList<CCharName> group = new ArrayList<>(2);
 				group.add(first);
 				group.add(value);
 				folded.put(key, group);
 			} else group(previous).add(value);
 		}
 
-		void remove(L1CharName value) {
+		void remove(CCharName value) {
 			final long key = foldedHash(value.getName());
 			ids.remove(value.getId());
 			final Object group = folded.get(key);
-			if (group instanceof L1CharName) folded.remove(key);
+			if (group instanceof CCharName) folded.remove(key);
 			else {
 				final var rows = group(group);
 				rows.remove(value);
@@ -100,12 +100,12 @@ public final class CUserDb {
 			}
 		}
 
-		L1CharName exact(String key) {
+		CCharName exact(String key) {
 			Object value = folded.get(foldedHash(key));
 			if (value == null) return null;
-			if (value instanceof L1CharName name) return name.getName().equals(key) ? name : null;
-			L1CharName match = null;
-			for (L1CharName row : group(value)) {
+			if (value instanceof CCharName name) return name.getName().equals(key) ? name : null;
+			CCharName match = null;
+			for (CCharName row : group(value)) {
 				if (!row.getName().equals(key)) continue;
 				if (match != null) return null;
 				match = row;
@@ -113,12 +113,12 @@ public final class CUserDb {
 			return match;
 		}
 
-		L1CharName uniqueIgnoringCase(String key) {
+		CCharName uniqueIgnoringCase(String key) {
 			final Object value = folded.get(foldedHash(key));
 			if (value == null) return null;
-			if (value instanceof L1CharName row) return key.equalsIgnoreCase(row.getName()) ? row : null;
-			L1CharName match = null;
-			for (L1CharName row : group(value)) {
+			if (value instanceof CCharName row) return key.equalsIgnoreCase(row.getName()) ? row : null;
+			CCharName match = null;
+			for (CCharName row : group(value)) {
 				// A hash collision alone does not make the folded name ambiguous.
 				final String name = row.getName();
 				if (name.length() != key.length() || String.CASE_INSENSITIVE_ORDER.compare(name, key) != 0) continue;
@@ -129,26 +129,26 @@ public final class CUserDb {
 		}
 
 		@SuppressWarnings("unchecked")
-		private static ArrayList<L1CharName> group(Object value) {
-			return (ArrayList<L1CharName>) value;
+		private static ArrayList<CCharName> group(Object value) {
+			return (ArrayList<CCharName>) value;
 		}
 	}
 
 	/** Publish identity indexes only after the complete creation receipt commits. */
-	public void registerCreatedCharacter(L1PcInstance pc) {
+	public void registerCreatedCharacter(User pc) {
 		publishIdentity(pc.getId(), pc.getName(), pc.getAccountName());
 	}
 
 	public void publishIdentity(int id, String name, String accountName) {
 		synchronized (nameLock) {
-			final L1CharName current = names.ids.get(id);
-			if (current == null) names.add(new L1CharName(id, name, accountName));
+			final CCharName current = names.ids.get(id);
+			if (current == null) names.add(new CCharName(id, name, accountName));
 			else {
 				final String retainedName = current.getName().equals(name) ? current.getName() : name;
 				final String retainedAccount = Objects.equals(current.getAccountName(), accountName)
 						? current.getAccountName() : accountName;
 				if (retainedName != current.getName() || retainedAccount != current.getAccountName()) {
-					names.add(new L1CharName(id, retainedName, retainedAccount));
+					names.add(new CCharName(id, retainedName, retainedAccount));
 				}
 			}
 			nameRevision++;
@@ -157,7 +157,7 @@ public final class CUserDb {
 
     boolean matchesIdentity(int id, String name, String accountName) {
         synchronized (nameLock) {
-            final L1CharName identity = names.ids.get(id);
+            final CCharName identity = names.ids.get(id);
             return identity == null || (identity.getName().equals(name)
                     && (identity.getAccountName() == null || identity.getAccountName().equals(accountName)));
         }
@@ -285,17 +285,17 @@ public final class CUserDb {
 		return GetCharName(name) != null;
 	}
 
-	public L1CharName GetCharNameById(int id) {
+	public CCharName GetCharNameById(int id) {
 		synchronized (nameLock) { return names.ids.get(id); }
 	}
 
-	public L1CharName GetCharName(String name) {
+	public CCharName GetCharName(String name) {
 		if (name == null || name.isEmpty()) return null;
 		synchronized (nameLock) { return names.exact(name); }
 	}
 
 	/** Includes offline characters. A folded key shared by multiple IDs is ambiguous. */
-	public L1CharName getUniqueCharNameIgnoringCase(String name) {
+	public CCharName getUniqueCharNameIgnoringCase(String name) {
 		if (name == null || name.isEmpty()) return null;
 		synchronized (nameLock) { return names.uniqueIgnoringCase(name); }
 	}
@@ -310,7 +310,7 @@ public final class CUserDb {
 		}
 	}
 
-    public static void updateOnlineStatus(L1PcInstance pc) {
+    public static void updateOnlineStatus(User pc) {
         if (pc == null) return;
         final int charId = pc.getId();
         CacheD.getInstance().submitDbJobOrdered(charId, () -> {
@@ -343,7 +343,7 @@ public final class CUserDb {
                         || loaded.exact(name) != null || loaded.ids.containsKey(id))
                     throw new SQLException("Invalid or duplicate character name/ID in DB");
                 final String account = rs.getString("account_name");
-                loaded.add(new L1CharName(id, name, account == null ? null : accounts.addOrGet(account)));
+                loaded.add(new CCharName(id, name, account == null ? null : accounts.addOrGet(account)));
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Character name index load failed", e);
@@ -357,12 +357,12 @@ public final class CUserDb {
         _log.config("캐릭터 이름 및 ID 목록 " + loaded.ids.size() + "건 로드 완료");
     }
 
-	public L1CharName[] getCharNameList() {
-		synchronized (nameLock) { return names.ids.valueCollection().toArray(L1CharName[]::new); }
+	public CCharName[] getCharNameList() {
+		synchronized (nameLock) { return names.ids.valueCollection().toArray(CCharName[]::new); }
 	}
 
 	public void updateLoc(int castleid, int a, int b, int c, int d, int f) {
-		int[] loc = L1CastleLocation.getGetBackLoc(castleid);
+		int[] loc = CCastleLocation.getGetBackLoc(castleid);
 		String sql = "UPDATE characters SET LocX=?, LocY=?, MapID=? WHERE OnlineStatus=0 AND (MapID=? OR MapID=? OR MapID=? OR MapID=? OR MapID=?)";
 
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
@@ -408,15 +408,15 @@ public final class CUserDb {
 
     private record AccountCheckRow(String login, String ip) {}
 
-    public void CharacterAccountCheck(L1PcInstance pc, String charName) {
+    public void CharacterAccountCheck(User pc, String charName) {
         checkAccounts(pc, charName, true);
     }
 
-    public void CharacterAccountCheck1(L1PcInstance pc, String charName) {
+    public void CharacterAccountCheck1(User pc, String charName) {
         checkAccounts(pc, charName, false);
     }
 
-    private void checkAccounts(L1PcInstance pc, String charName, boolean sameIp) {
+    private void checkAccounts(User pc, String charName, boolean sameIp) {
         final String sql = sameIp
                 ? "SELECT login FROM accounts WHERE ip=(SELECT ip FROM accounts WHERE login="
                         + "(SELECT account_name FROM characters WHERE char_name=?))"
@@ -443,7 +443,7 @@ public final class CUserDb {
         }
     }
 
-    private void sendAccountBatch(L1PcInstance pc, Connection con, ArrayList<AccountCheckRow> batch,
+    private void sendAccountBatch(User pc, Connection con, ArrayList<AccountCheckRow> batch,
                                   boolean sameIp) throws SQLException {
         // Bind each original login as before. Net uses different charsets for
         // accounts.login and characters.account_name; a direct join can lose
@@ -480,8 +480,8 @@ public final class CUserDb {
     private static final class CUserDbHelper {
         // Use one row image. A durable EXP credit may legitimately be ahead
         // of its level after a restart, so never infer the saved level here.
-        static L1PcInstance MakeInitialState(ResultSet row) throws SQLException {
-            final L1PcInstance pc = new L1PcInstance();
+        static User MakeInitialState(ResultSet row) throws SQLException {
+            final User pc = new User();
             pc.setAccountName(row.getString("account_name"));
             pc.setId(row.getInt("objid"));
             pc.restoreHalphasDivineDeadline(CHalphasDivineReuse.load(row));
@@ -497,15 +497,15 @@ public final class CUserDb {
         }
     }
 
-    public L1PcInstance GetUser(String charName) throws SQLException {
+    public User GetUser(String charName) throws SQLException {
         return GetUser(charName, null);
     }
 
-	public L1PcInstance GetUser(String charName, LoginVitals vitals) throws SQLException {
+	public User GetUser(String charName, LoginVitals vitals) throws SQLException {
 		if (!CacheD.getInstance().flushCharacter(charName, 30000L)) {
 			throw new IllegalStateException("Character CacheD flush incomplete: " + charName);
 		}
-		L1PcInstance pc = null;
+		User pc = null;
 		String sql = "SELECT * FROM characters WHERE char_name = ?";
 
         CResidenceSettlement.lockPersistence();
@@ -621,7 +621,7 @@ public final class CUserDb {
 	}
 
     /** Caller owns the receipt transaction; never open/commit another connection. */
-    public void CreateUser(Connection con, L1PcInstance pc) throws SQLException {
+    public void CreateUser(Connection con, User pc) throws SQLException {
         final String account = pc.getAccountName();
         final int slots;
         try (var lock = con.prepareStatement("SELECT charslot FROM accounts WHERE login=? FOR UPDATE")) {
@@ -861,7 +861,7 @@ public final class CUserDb {
             }
         }
         synchronized (nameLock) {
-            L1CharName cn = names.ids.get(characterId);
+            CCharName cn = names.ids.get(characterId);
             if (cn != null) names.remove(cn);
             nameRevision++;
         }

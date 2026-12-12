@@ -35,8 +35,8 @@ import static l1j.server.server.model.item.function.WarriorSkillBookItems.*;
 
 import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
@@ -44,17 +44,17 @@ import l1j.server.server.shared.GameRandom;
 final class InsigniaProtectionScrolls {
     private InsigniaProtectionScrolls() {}
 
-	public static void enchant_insignia(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+	public static void enchant_insignia(User pc, CItem scroll, CItem target,
 			CEnchantOptionDB options) {
         applyInsigniaProtection(pc, scroll, target, options, false);
     }
 
-	public static void enchant_insignia1(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+	public static void enchant_insignia1(User pc, CItem scroll, CItem target,
 			CEnchantOptionDB options) {
         applyInsigniaProtection(pc, scroll, target, options, true);
     }
 
-    private static void applyInsigniaProtection(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+    private static void applyInsigniaProtection(User pc, CItem scroll, CItem target,
             CEnchantOptionDB options, boolean guaranteed) {
 		if (!SpecialEnchantScrolls.isOwnedScrollTarget(pc, scroll, target)) return;
 		int target_enchant = target.getEnchantLevel();

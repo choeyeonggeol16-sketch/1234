@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.world.cleanup.MapCleaner;
 import l1j.server.server.model.world.instance.CInstantZone;
@@ -17,8 +17,8 @@ import l1j.server.server.model.world.instance.CInstantZoneManager;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.templates.CNPCClassConst;
 
 
 public class ValakasRoomSpawn {
@@ -33,7 +33,7 @@ public class ValakasRoomSpawn {
 
     static boolean hasPlayers(CInstantZone<?> zone) {
         for (CWorldObject obj : CWorld.getInstance().getMapObjects(zone.mapId())) {
-            if (obj instanceof L1PcInstance && obj.getMap() == zone.map()) return true;
+            if (obj instanceof User && obj.getMap() == zone.map()) return true;
         }
         return false;
     }
@@ -43,9 +43,9 @@ public class ValakasRoomSpawn {
         for (CWorldObject obj : world.snapshotZoneOccupants(zone.map())) {
             if (obj.getMap() != zone.map() || CInstantZoneManager.isPlayerCompanion(obj)) continue;
             try {
-                if (obj instanceof L1NpcInstance npc) {
+                if (obj instanceof CNPC npc) {
                     npc.deleteMe();
-                } else if (obj instanceof L1PcInstance pc) {
+                } else if (obj instanceof User pc) {
                     CIOThreadCallback.getInstance().completeSession(pc.getNetConnection(), () -> {
                         if (zone.ownsMap() && pc.getMap() == zone.map() && !pc.get_teleport())
                             pc.TeleportToLocation(33705, 32504, 4, 5, 169, true, false);
@@ -53,7 +53,7 @@ public class ValakasRoomSpawn {
                 }
             } catch (RuntimeException failure) {
                 LOG.log(Level.WARNING, "Valakas room cleanup failed for object " + obj.getId(), failure);
-                if (obj instanceof L1NpcInstance npc && npc.isDestroyed() && world.findObject(npc.getId()) == npc)
+                if (obj instanceof CNPC npc && npc.isDestroyed() && world.findObject(npc.getId()) == npc)
                     world.leaveAndRemoveObject(npc);
             }
         }
@@ -64,27 +64,27 @@ public class ValakasRoomSpawn {
 		fillSpawnTable(mapid, type, false);
 	}
 
-	public ArrayList<L1NpcInstance> fillSpawnTable(int mapid, int type, boolean RT) {
+	public ArrayList<CNPC> fillSpawnTable(int mapid, int type, boolean RT) {
 		return fillSpawnTable(mapid, type, RT, false);
 	}
 
-	ArrayList<L1NpcInstance> fillRequiredSpawnTable(int mapid, int type) {
+	ArrayList<CNPC> fillRequiredSpawnTable(int mapid, int type) {
 		return fillSpawnTable(mapid, type, true, true);
 	}
 
-	private ArrayList<L1NpcInstance> fillSpawnTable(int mapid, int type, boolean RT, boolean required) {
-		L1Npc l1npc = null;
-		L1NpcInstance field = null;
-		ArrayList<L1NpcInstance> list = null;
+	private ArrayList<CNPC> fillSpawnTable(int mapid, int type, boolean RT, boolean required) {
+		CNPCClassConst npcTemplate = null;
+		CNPC field = null;
+		ArrayList<CNPC> list = null;
 		if(RT)
-			list = new ArrayList<L1NpcInstance>();
+			list = new ArrayList<CNPC>();
 
 		try (var rs = CDefinitionScript.open("spawnlist_valakas_room")) {
 			while(rs.next()){
                 if (type != rs.getInt("type")) continue;
 
-				l1npc = CObjectDB.GetNPC(rs.getInt("npc_id"));
-				if (l1npc != null) {
+				npcTemplate = CObjectDB.GetNPC(rs.getInt("npc_id"));
+				if (npcTemplate != null) {
 					try {
 						field = CObjectDB.CreateNPC(rs.getInt("npc_id"));
 						field.setId(IdFactory.getInstance().nextId());
@@ -111,7 +111,7 @@ public class ValakasRoomSpawn {
 						field.setHomeX(field.getX());
 						field.setHomeY(field.getY());
 						field.setHeading(rs.getInt("heading"));
-						field.setLightSize(l1npc.getLightSize());
+						field.setLightSize(npcTemplate.getLightSize());
 						field.refreshLight();
 						CWorld.getInstance().storeAndEnterWorld(field);
 						if(RT)
@@ -123,7 +123,7 @@ public class ValakasRoomSpawn {
 				} else if (required) {
 					throw new IllegalStateException("Missing Valakas NPC template " + rs.getInt("npc_id"));
 				}
-				l1npc = null;
+				npcTemplate = null;
 			}
 		} catch (SQLException e) {
 			if (required) throw new IllegalStateException("Valakas spawn table unavailable", e);

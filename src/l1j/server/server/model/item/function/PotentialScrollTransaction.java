@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import java.util.logging.Logger;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -11,9 +11,9 @@ import java.sql.SQLException;
 import java.util.logging.Level;
 import l1j.server.Config;
 import l1j.server.server.utils.CommonUtil;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 /** Domain-specific item handler; original transaction ordering preserved. */
@@ -22,14 +22,14 @@ final class PotentialScrollTransaction {
 
     private static final Logger _log = Logger.getLogger(SpecialConsumableRouter.class.getName());
     private static final int[] POTENTIAL_CLEAR_SKILLS = {
-        L1SkillId.hp300, L1SkillId.mp300, L1SkillId.대미지감소5, L1SkillId.ac5,
-        L1SkillId.mr15, L1SkillId.경험치10, L1SkillId.모든속성저항20, L1SkillId.힘3,
-        L1SkillId.덱3, L1SkillId.콘3, L1SkillId.위즈3, L1SkillId.인트3,
-        L1SkillId.pvp대미지7, L1SkillId.pvp감소7, L1SkillId.근거리대미지5, L1SkillId.원거리대미지5,
-        L1SkillId.근거리명중5, L1SkillId.원거리명중5, L1SkillId.sp5, L1SkillId.마법적중5,
-        L1SkillId.기술내성8, L1SkillId.정령내성8, L1SkillId.용언내성3, L1SkillId.공포내성3,
-        L1SkillId.모든내성3, L1SkillId.정령적중5, L1SkillId.용언적중5, L1SkillId.공포적중5,
-        L1SkillId.기술적중5, L1SkillId.모든적중3, L1SkillId.경험치보너스20
+        CSkillId.hp300, CSkillId.mp300, CSkillId.대미지감소5, CSkillId.ac5,
+        CSkillId.mr15, CSkillId.경험치10, CSkillId.모든속성저항20, CSkillId.힘3,
+        CSkillId.덱3, CSkillId.콘3, CSkillId.위즈3, CSkillId.인트3,
+        CSkillId.pvp대미지7, CSkillId.pvp감소7, CSkillId.근거리대미지5, CSkillId.원거리대미지5,
+        CSkillId.근거리명중5, CSkillId.원거리명중5, CSkillId.sp5, CSkillId.마법적중5,
+        CSkillId.기술내성8, CSkillId.정령내성8, CSkillId.용언내성3, CSkillId.공포내성3,
+        CSkillId.모든내성3, CSkillId.정령적중5, CSkillId.용언적중5, CSkillId.공포적중5,
+        CSkillId.기술적중5, CSkillId.모든적중3, CSkillId.경험치보너스20
     };
 
     private static final String POTENTIAL_CLEAR_SQL =
@@ -38,11 +38,11 @@ final class PotentialScrollTransaction {
 
 
 
-    static void useDurablePotentialScroll(L1PcInstance pc, L1ItemInstance input,
+    static void useDurablePotentialScroll(User pc, CItem input,
             int newSkill, String notice) {
         if (pc == null || input == null || pc.getInventory().GetByServerID(input.getId()) != input) return;
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                User.CheckAndSetPendingUseETCItem(pc,
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                         l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(input, 1)) return;
             if (newSkill != 0) {

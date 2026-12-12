@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.Card.command;
 
 import l1j.server.server.Account;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
@@ -12,7 +12,7 @@ public final class NeigeMorph {
     private static final int SCROLL = 875640379;
     private NeigeMorph() {}
 
-    static boolean canPay(L1PcInstance pc, boolean classCard) {
+    static boolean canPay(User pc, boolean classCard) {
         if (!pc.getInventory().HaveItemByClassId(SCROLL, 1)) {
             if (classCard) SC_SystemMessage.send(pc, "변신주문서가 부족합니다.");
             else SC_ChatPacket.sendDirect(pc, pc, "\\aG변신주문서가 부족합니다.");
@@ -26,17 +26,17 @@ public final class NeigeMorph {
         return true;
     }
 
-    static void owned(L1PcInstance pc, int cardId, int appearance) {
+    static void owned(User pc, int cardId, int appearance) {
         owned(pc, cardId, appearance, appearance);
     }
 
-    static void owned(L1PcInstance pc, int cardId, int male, int female) {
+    static void owned(User pc, int cardId, int male, int female) {
         if (pc.getAccount().getTransformCard(cardId) != 0 && canPay(pc, false)) {
             applyPaid(pc, male == female || pc.get_sex() == 0 ? male : female);
         }
     }
 
-    static void applyPaid(L1PcInstance pc, int appearance) {
+    static void applyPaid(User pc, int appearance) {
         CTransform.TransformWithCost(pc, appearance, 14_400, TransformType.ITEM_MAGIC, true,
                 SCROLL, 1, () -> {
                     SC_SkillSound.send(pc, pc.getId(), 6082);
@@ -44,7 +44,7 @@ public final class NeigeMorph {
                 });
     }
 
-    private static void classMorph(L1PcInstance pc, int male, int female) {
+    private static void classMorph(User pc, int male, int female) {
         if (!canPay(pc, true)) return;
         int appearance = male == female || pc.get_sex() == 0 ? male : female;
         CTransform.TransformWithCost(pc, appearance, 14_400, TransformType.ITEM_MAGIC, true,
@@ -55,7 +55,7 @@ public final class NeigeMorph {
                 });
     }
 
-    public static void myth(L1PcInstance pc) {
+    public static void myth(User pc) {
         if (pc == null || pc.isDead() || pc.getAccount() == null) return;
 
         Account acc = pc.getAccount();
@@ -95,7 +95,7 @@ public final class NeigeMorph {
         if (targetSprite != -1) classMorph(pc, targetSprite, targetSprite);
     }
 
-    public static void syarna(L1PcInstance pc) {
+    public static void syarna(User pc) {
         if (pc == null || pc.isDead() || pc.getAccount() == null) return;
 
         Account acc = pc.getAccount();

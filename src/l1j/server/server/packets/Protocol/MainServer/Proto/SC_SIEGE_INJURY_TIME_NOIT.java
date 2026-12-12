@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -50,7 +50,7 @@ public final class SC_SIEGE_INJURY_TIME_NOIT extends ProtoPacket {
         w.int32(1, _kind.toInt()).sint32(2, _remainSecond).string(3, _pledgeName);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, SiegeKind _kind, int _remainSecond, String _pledgeName) {
+    public static boolean sendFields(User recipient, SiegeKind _kind, int _remainSecond, String _pledgeName) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _kind, _remainSecond, _pledgeName);
     }
 
@@ -86,6 +86,6 @@ public final class SC_SIEGE_INJURY_TIME_NOIT extends ProtoPacket {
             CUserSocket protoRecipient, SiegeKind kind, int remainSecond, String pledgeName) { return sendCtor(protoRecipient, kind, remainSecond, pledgeName); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, SiegeKind kind, int remainSecond, String pledgeName) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), kind, remainSecond, pledgeName); }
+            User protoRecipient, SiegeKind kind, int remainSecond, String pledgeName) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), kind, remainSecond, pledgeName); }
 
 }

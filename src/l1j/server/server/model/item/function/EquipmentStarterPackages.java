@@ -1,8 +1,8 @@
 package l1j.server.server.model.item.function;
 
 import java.util.ArrayList;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.User;
 import static l1j.server.server.model.item.function.PackageRewardStaging.stageReward;
 
 /** Equipment and support package recipes; caller retains transaction ownership. */
@@ -19,7 +19,7 @@ final class EquipmentStarterPackages {
 
     private EquipmentStarterPackages() {}
 
-    static void stage(L1PcInstance pc, int itemId, L1InventoryTransaction tx, ArrayList<String> messages) {
+    static void stage(User pc, int itemId, CInventoryTransaction tx, ArrayList<String> messages) {
         final int recipe = switch (itemId) {
             case 3000508 -> 0;
             case 7020 -> 1;
@@ -31,7 +31,7 @@ final class EquipmentStarterPackages {
         stageClassRewards(pc, recipe, tx, messages);
     }
 
-    static void stageSupport(L1PcInstance pc, int itemId, L1InventoryTransaction tx, ArrayList<String> messages) {
+    static void stageSupport(User pc, int itemId, CInventoryTransaction tx, ArrayList<String> messages) {
         final int recipe = switch (itemId) {
             case 4100164 -> 0;
             case 4100165 -> 4;
@@ -42,7 +42,7 @@ final class EquipmentStarterPackages {
         stageClassRewards(pc, recipe, tx, messages);
     }
 
-    private static void stageClassRewards(L1PcInstance pc, int recipe, L1InventoryTransaction tx, ArrayList<String> messages) {
+    private static void stageClassRewards(User pc, int recipe, CInventoryTransaction tx, ArrayList<String> messages) {
         final int base = recipe * 10;
         final int enchant = REWARDS[base], bless = REWARDS[base + 1];
         if (pc.isWarrior()) stageReward(tx, messages, REWARDS[base + 2], 1, enchant, bless, 0, true);

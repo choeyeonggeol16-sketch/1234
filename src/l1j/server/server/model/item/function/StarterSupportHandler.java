@@ -12,10 +12,10 @@ import l1j.server.server.datatables.ExpTable;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1TreasureBox;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CTreasureBox;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -32,7 +32,7 @@ public class StarterSupportHandler {
     /** Starter settlement: source debit, optional box rewards, EXP and quest
      * progress share one CacheD receipt. No blocking JDBC on the owner thread.
      */
-    public void handle(L1PcInstance pc, int itemId, L1ItemInstance item) {
+    public void handle(User pc, int itemId, CItem item) {
         if (pc == null || item == null) return;
         if (!AreaBasedRule.isRawSafetyTile(pc)) {
             SC_ChatPacket.sendDirect(pc, pc, "이 아이템은 마을에서만 사용 할 수 있습니다.");
@@ -50,13 +50,13 @@ public class StarterSupportHandler {
         final int durableExp = Math.max(pc.getExp(), minExp);
         final int characterId = pc.getId();
         final Runnable afterCommitted = () -> finishSupport(pc, durableExp);
-        L1TreasureBox supplyBox = L1TreasureBox.get(itemId);
+        CTreasureBox supplyBox = CTreasureBox.get(itemId);
         if (supplyBox != null) {
             supplyBox.openAtomic(pc, item,
                     tx -> stageSupportSettlement(tx, characterId, durableExp),
                     afterCommitted);
         } else {
-            try (L1InventoryTransaction tx = L1InventoryTransaction.begin(
+            try (CInventoryTransaction tx = CInventoryTransaction.begin(
                     pc, CacheD.accountOrderKey("item-use:", characterId))) {
                 if (!tx.debit(item, 1)) return;
                 stageSupportSettlement(tx, characterId, durableExp);
@@ -75,7 +75,7 @@ public class StarterSupportHandler {
         }
     }
 
-    private static void stageSupportSettlement(L1InventoryTransaction tx, int characterId, int exp) {
+    private static void stageSupportSettlement(CInventoryTransaction tx, int characterId, int exp) {
         tx.requireTables("characters", "character_quests");
         tx.sql(con -> {
             // Lock and verify the character row on the DB worker. A normal
@@ -111,7 +111,7 @@ public class StarterSupportHandler {
         });
     }
 
-    private void finishSupport(L1PcInstance pc, int exp) {
+    private void finishSupport(User pc, int exp) {
         // EXP and quest are durable, but the level-up growth and level/highLevel
         // writes still belong to the existing character levelUp path. If the
         // process dies here, loadCharacter().refresh() detects the old DB level
@@ -129,7 +129,7 @@ public class StarterSupportHandler {
     }
 
     /** HP/MP 전체 회복 및 관련 패킷 전송 */
-    private void fullRecovery(L1PcInstance pc) {
+    private void fullRecovery(User pc) {
         pc.setCurrentHp(pc.getBaseMaxHp());
         pc.setCurrentMp(pc.getBaseMaxMp());
         

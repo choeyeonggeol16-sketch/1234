@@ -3,7 +3,7 @@ package l1j.server.server.model.network.core.sc.packet;
 import java.nio.ByteBuffer;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -30,13 +30,13 @@ public final class SC_War {
             if (!committed) conn.abortDirectFrame(frame);
         }
     }
-    public static boolean send(L1PcInstance pc, int type, String clan1, String clan2) {
+    public static boolean send(User pc, int type, String clan1, String clan2) {
         return pc != null && send(pc.getNetConnection(), type, clan1, clan2);
     }
     public static void broadcastAll(int type, String clan1, String clan2) {
         CSharedBroadcast.sendWrittenAll(b -> writeNativeWar(b,type,clan1,clan2));
     }
-    public static void broadcastClan(l1j.server.server.model.L1Clan clan, int type, String clan1, String clan2) {
+    public static void broadcastClan(l1j.server.server.model.CPledge clan, int type, String clan1, String clan2) {
         if (clan == null) return;
         CSharedBroadcast.sendWrittenClanBestEffort(clan,b -> writeNativeWar(b,type,clan1,clan2));
     }

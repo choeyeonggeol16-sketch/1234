@@ -1,6 +1,6 @@
 package l1j.server.server.model.item.doll;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 /** Immutable shared definition; activation state is never stored here. */
 public final class CDoll extends CSprite implements DollRegistry.Def {
@@ -21,7 +21,7 @@ public final class CDoll extends CSprite implements DollRegistry.Def {
     public String getName() { return profile.getName(); }
     public DollRegistry.Profile getProfile() { return profile; }
     public DollRegistry.CombatProc getCombatProc() { return profile.combatProc(); }
-    public void applyDirect(L1PcInstance pc, int sign) {
+    public void applyDirect(User pc, int sign) {
         profile.applyDirect(pc, sign);
     }
 }

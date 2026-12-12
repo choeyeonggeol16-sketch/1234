@@ -4,7 +4,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -15,7 +15,7 @@ public final class DelaySender {
     private DelaySender() {
     }
 
-    public static void sendGreen(L1PcInstance pc, String message, long delay) {
+    public static void sendGreen(User pc, String message, long delay) {
         if (pc == null) return;
         if (delay <= 0L) {
             SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, message);

@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -32,11 +32,11 @@ public static boolean send(CUserSocket client, int objId, int hpRatio, int mpRat
         }
     }
 
-    public static boolean send(L1PcInstance pc, int objId, int hpRatio, int mpRatio) {
+    public static boolean send(User pc, int objId, int hpRatio, int mpRatio) {
         return pc != null && send(pc.getNetConnection(), objId, hpRatio, mpRatio);
     }
 
-    public static boolean send(L1PcInstance pc, L1Character cha) {
+    public static boolean send(User pc, CCreature cha) {
         if (pc == null) return false;
         int objectId = 0, hpRatio = 0, mpRatio = 0;
         if (cha != null) {
@@ -51,7 +51,7 @@ public static boolean send(CUserSocket client, int objId, int hpRatio, int mpRat
         return send(pc, objectId, hpRatio, mpRatio);
     }
 
-    public static void broadcast(L1Character anchor, L1Character cha) {
+    public static void broadcast(CCreature anchor, CCreature cha) {
         if (anchor == null) return;
         int objectId = 0, hpRatio = 0, mpRatio = 0;
         if (cha != null) {

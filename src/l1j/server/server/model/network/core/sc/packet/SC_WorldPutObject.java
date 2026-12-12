@@ -8,18 +8,18 @@ import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
 import l1j.server.server.Opcodes;
 import l1j.server.server.datatables.NpcMarkTable;
-import l1j.server.server.model.Instance.L1FieldObjectInstance;
-import l1j.server.server.model.Instance.L1MerchantInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SignboardInstance;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.npc.dialog.L1NpcTalkData;
+import l1j.server.server.model.Instance.CFieldObject;
+import l1j.server.server.model.Instance.CShopKeeper;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSignboard;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -71,7 +71,7 @@ public final class SC_WorldPutObject {
     /** Old: pc.sendPackets(S_WorldPutObject.put(pc)); */
     public static boolean put(
             CUserSocket client,
-            L1PcInstance pc) {
+            User pc) {
 
         return sendPcFull(
                 client,
@@ -83,7 +83,7 @@ public final class SC_WorldPutObject {
     /** Old: pc.sendPackets(S_WorldPutObject.get(npc)); */
     public static boolean get(
             CUserSocket client,
-            L1NpcInstance npc) {
+            CNPC npc) {
 
         return sendNpc(client, npc);
     }
@@ -99,7 +99,7 @@ public final class SC_WorldPutObject {
     /** Old: pc.sendPackets(S_WorldPutObject.gets(target)); */
     public static boolean gets(
             CUserSocket client,
-            L1PcInstance pc) {
+            User pc) {
 
         return sendPcGets(client, pc);
     }
@@ -107,7 +107,7 @@ public final class SC_WorldPutObject {
     /** Old: pc.sendPackets(S_WorldPutObject.get(target)); */
     public static boolean get(
             CUserSocket client,
-            L1PcInstance pc) {
+            User pc) {
 
         return sendPcFull(
                 client,
@@ -119,7 +119,7 @@ public final class SC_WorldPutObject {
     /** Old: pc.sendPackets(S_WorldPutObject.get(target, a)); */
     public static boolean get(
             CUserSocket client,
-            L1PcInstance pc,
+            User pc,
             int a) {
 
         return sendPcMinimal(client, pc);
@@ -128,7 +128,7 @@ public final class SC_WorldPutObject {
     /** Old: pc.sendPackets(S_WorldPutObject.getinvis(target, invis)); */
     public static boolean getinvis(
             CUserSocket client,
-            L1PcInstance pc,
+            User pc,
             boolean invis) {
 
         return sendPcFull(
@@ -141,7 +141,7 @@ public final class SC_WorldPutObject {
     /** Old: pc.sendPackets(S_WorldPutObject.getDetectedInvis(target)); */
     public static boolean getDetectedInvis(
             CUserSocket client,
-            L1PcInstance pc) {
+            User pc) {
 
         return sendPcFull(
                 client,
@@ -153,7 +153,7 @@ public final class SC_WorldPutObject {
     /** Old: pc.sendPackets(S_WorldPutObject.get(target, isClan)); */
     public static boolean get(
             CUserSocket client,
-            L1PcInstance pc,
+            User pc,
             boolean isClan) {
 
         return sendPcFull(
@@ -166,7 +166,7 @@ public final class SC_WorldPutObject {
     /** Old: pc.sendPackets(S_WorldPutObject.get(target, name, isClan)); */
     public static boolean get(
             CUserSocket client,
-            L1PcInstance pc,
+            User pc,
             String name,
             boolean isClan) {
 
@@ -180,7 +180,7 @@ public final class SC_WorldPutObject {
     /** Old: pc.sendPackets(S_WorldPutObject.get(target, name, isClan, a)); */
     public static boolean get(
             CUserSocket client,
-            L1PcInstance pc,
+            User pc,
             String name,
             boolean isClan,
             int a) {
@@ -202,7 +202,7 @@ public final class SC_WorldPutObject {
 
     public static boolean sendPcFull(
             CUserSocket client,
-            L1PcInstance pc) {
+            User pc) {
 
         return sendPcFull(
                 client,
@@ -213,7 +213,7 @@ public final class SC_WorldPutObject {
 
     public static boolean sendPcFull(
             CUserSocket client,
-            L1PcInstance pc,
+            User pc,
             String requestedName,
             boolean revealInvisibleName) {
 
@@ -266,7 +266,7 @@ public final class SC_WorldPutObject {
         final int shopChatLength =
                 shopChat != null ? shopChat.length : 0;
 
-        final L1Clan clan = safeClan(pc);
+        final CPledge clan = safeClan(pc);
         final boolean combatField = safeCombatField(pc);
 
         final int emblemId =
@@ -282,7 +282,7 @@ public final class SC_WorldPutObject {
 
         final boolean isCastleOffense =
                 clan != null
-                        && safeClanRank(pc) == L1Clan.군주
+                        && safeClanRank(pc) == CPledge.군주
                         && safeCastleOffense(clan);
 
         final int reserve = complexReserve(
@@ -385,7 +385,7 @@ public final class SC_WorldPutObject {
 
     public static boolean sendNpc(
             CUserSocket client,
-            L1NpcInstance npc) {
+            CNPC npc) {
 
         if (npc == null
                 || client == null
@@ -433,7 +433,7 @@ public final class SC_WorldPutObject {
         final boolean isInvisible = npc.isInvisble();
         final boolean isPoisoned = npc.getPoison() != null;
 
-        final L1Character master = npc.getMaster();
+        final CCreature master = npc.getMaster();
         final String masterName =
                 master != null
                         ? safeString(master.getName())
@@ -444,7 +444,7 @@ public final class SC_WorldPutObject {
                 npc.getNpcTemplate().get_weakAttr();
 
         final long explosionTime = npc.getExplosionTime();
-        final int npcClassId = npc instanceof L1MonsterInstance
+        final int npcClassId = npc instanceof CMonster
                 ? npc.getNpcTemplate().get_npc_class_id() : 0;
 
         final int reserve = complexReserve(
@@ -554,7 +554,7 @@ public final class SC_WorldPutObject {
 
     public static boolean sendPcGets(
             CUserSocket client,
-            L1PcInstance pc) {
+            User pc) {
 
         if (pc == null
                 || client == null
@@ -585,7 +585,7 @@ public final class SC_WorldPutObject {
 
     public static boolean sendPcMinimal(
             CUserSocket client,
-            L1PcInstance pc) {
+            User pc) {
 
         if (pc == null
                 || client == null
@@ -878,17 +878,17 @@ public final class SC_WorldPutObject {
 
     /** Test version: direct only, no S_WorldPutObject fallback. */
     public static void broadcastNpc(
-            L1NpcInstance npc) {
+            CNPC npc) {
         if(npc==null)return;
         if(npc.getId()==0)return;
         CSharedBroadcast.sendWritten(npc,
                 bytes -> writeNativeNpc(bytes,npc),true,-1,null);
-        if (npc instanceof L1MonsterInstance monster) PlaySupport2019.broadcastMonsterHuntState(monster);
+        if (npc instanceof CMonster monster) PlaySupport2019.broadcastMonsterHuntState(monster);
     }
 
     /** Test version: direct only, no S_WorldPutObject fallback. */
     public static void broadcastPc(
-            L1PcInstance pc) {
+            User pc) {
 
         broadcastPc(
                 pc,
@@ -897,7 +897,7 @@ public final class SC_WorldPutObject {
     }
 
     public static void broadcastPc(
-            L1PcInstance pc,
+            User pc,
             String requestedName,
             boolean revealInvisibleName) {
         if(pc==null)return;
@@ -908,7 +908,7 @@ public final class SC_WorldPutObject {
     }
 
     public static void broadcastBuilder(
-            L1Character anchor,
+            CCreature anchor,
             WorldPutBuilder builder) {
         if(anchor==null)return;
         if(builder==null)return;
@@ -1049,7 +1049,7 @@ public final class SC_WorldPutObject {
     // PC HELPERS
     // =====================================================================
 
-    private static int computePcAction(L1PcInstance pc, boolean storeOpen) {
+    private static int computePcAction(User pc, boolean storeOpen) {
 
         if (pc.isDead()) {
             return ActionCodes.ACTION_Die;
@@ -1066,7 +1066,7 @@ public final class SC_WorldPutObject {
         return pc.getCurrentWeapon();
     }
 
-    public static int pcBraveMode(L1PcInstance pc) {
+    public static int pcBraveMode(User pc) {
 
         if (pc.isBrave()
                 || pc.isBlood_lust()
@@ -1078,18 +1078,18 @@ public final class SC_WorldPutObject {
             return 0x03;
         }
 
-        if (pc.hasSkillEffect(L1SkillId.맥시멈)
-                && pc.hasSkillEffect(L1SkillId.STATUS_ELFBRAVE)) {
+        if (pc.hasSkillEffect(CSkillId.맥시멈)
+                && pc.hasSkillEffect(CSkillId.STATUS_ELFBRAVE)) {
             return 0x03;
         }
 
-        if (pc.hasSkillEffect(L1SkillId.에볼루션)
-                && pc.hasSkillEffect(L1SkillId.STATUS_ELFBRAVE)) {
+        if (pc.hasSkillEffect(CSkillId.에볼루션)
+                && pc.hasSkillEffect(CSkillId.STATUS_ELFBRAVE)) {
             return 0x03;
         }
 
         if (pc.isPassive(PassiveID.DARK_HORSE.toInt())
-                && pc.hasSkillEffect(L1SkillId.STATUS_FRUIT)) {
+                && pc.hasSkillEffect(CSkillId.STATUS_FRUIT)) {
             return 0x03;
         }
 
@@ -1105,7 +1105,7 @@ public final class SC_WorldPutObject {
     }
 
     private static String computePcDesc(
-            L1PcInstance pc,
+            User pc,
             String requestedName,
             boolean revealInvisibleName) {
 
@@ -1125,23 +1125,23 @@ public final class SC_WorldPutObject {
     }
 
     private static String getTitle(
-            L1PcInstance pc) {
+            User pc) {
 
         if (Config.수배온오프
-                && pc.hasSkillEffect(L1SkillId.USER_WANTED)) {
-            return L1PcInstance.WANTED_TITLE;
+                && pc.hasSkillEffect(CSkillId.USER_WANTED)) {
+            return User.WANTED_TITLE;
         }
 
         if (Config.수배온오프
-                && pc.hasSkillEffect(L1SkillId.USER_WANTED1)) {
-            return L1PcInstance.WANTED_TITLE1;
+                && pc.hasSkillEffect(CSkillId.USER_WANTED1)) {
+            return User.WANTED_TITLE1;
         }
 
         return safeString(pc.getTitle());
     }
 
     private static int computePcMarkStatus(
-            L1PcInstance pc,
+            User pc,
             boolean combatField) {
 
         try {
@@ -1158,8 +1158,8 @@ public final class SC_WorldPutObject {
         }
     }
 
-    private static L1Clan safeClan(
-            L1PcInstance pc) {
+    private static CPledge safeClan(
+            User pc) {
 
         try {
             return pc.getClan();
@@ -1169,7 +1169,7 @@ public final class SC_WorldPutObject {
     }
 
     private static int safeClanEmblem(
-            L1Clan clan) {
+            CPledge clan) {
 
         try {
             return clan != null
@@ -1181,7 +1181,7 @@ public final class SC_WorldPutObject {
     }
 
     private static int safeClanRank(
-            L1PcInstance pc) {
+            User pc) {
 
         try {
             return pc.getClanRank();
@@ -1191,7 +1191,7 @@ public final class SC_WorldPutObject {
     }
 
     private static boolean safeCastleOffense(
-            L1Clan clan) {
+            CPledge clan) {
 
         try {
             return clan != null
@@ -1202,7 +1202,7 @@ public final class SC_WorldPutObject {
     }
 
     private static boolean safeCombatField(
-            L1PcInstance pc) {
+            User pc) {
 
         try {
             return pc.is_combat_field();
@@ -1228,7 +1228,7 @@ public final class SC_WorldPutObject {
     // =====================================================================
 
     private static int computeNpcAction(
-            L1NpcInstance npc, int spriteId, CDoppelganger.Form form) {
+            CNPC npc, int spriteId, CDoppelganger.Form form) {
 
         if (form != null && form.classType() >= 0) {
             return npc.isDead() ? npc.getStatus() : form.weaponAction();
@@ -1279,19 +1279,19 @@ public final class SC_WorldPutObject {
     }
 
     private static String computeNpcDesc(
-            L1NpcInstance npc) {
+            CNPC npc) {
 
         if (npc.getNpcId() == 6200008) {
             try {
                 return safeString(
-                        ((L1MerchantInstance) npc)
+                        ((CShopKeeper) npc)
                                 .getClanname());
             } catch (RuntimeException e) {
                 return "";
             }
         }
 
-        if (npc instanceof L1SignboardInstance) {
+        if (npc instanceof CSignboard) {
             return "";
         }
 
@@ -1303,11 +1303,11 @@ public final class SC_WorldPutObject {
     }
 
     private static String computeNpcTitle(
-            L1NpcInstance npc) {
+            CNPC npc) {
 
-        if (npc instanceof L1FieldObjectInstance) {
+        if (npc instanceof CFieldObject) {
             try {
-                final L1NpcTalkData talk =
+                final CNpcTalkData talk =
                         NPCTalkDataTable.getInstance()
                                 .getTemplate(
                                         npc.getNpcTemplate()
@@ -1322,7 +1322,7 @@ public final class SC_WorldPutObject {
             }
         }
 
-        if (npc instanceof L1SignboardInstance) {
+        if (npc instanceof CSignboard) {
             return safeString(npc.getNameId());
         }
 
@@ -1330,14 +1330,14 @@ public final class SC_WorldPutObject {
     }
 
     private static int computeNpcEmblem(
-            L1NpcInstance npc) {
+            CNPC npc) {
 
         if (npc.getNpcId() != 6200008) {
             return 0;
         }
 
         try {
-            final L1Clan owner = CWorld.getInstance().findCastleOwner(4);
+            final CPledge owner = CWorld.getInstance().findCastleOwner(4);
             if (owner != null) return owner.getEmblemId();
         } catch (RuntimeException ignored) {
         }
@@ -1346,7 +1346,7 @@ public final class SC_WorldPutObject {
     }
 
     private static int computeNpcTeamId(
-            L1NpcInstance npc) {
+            CNPC npc) {
 
         try {
             return NpcMarkTable.getInstance()
@@ -1505,7 +1505,7 @@ public final class SC_WorldPutObject {
                     this);
         }
 
-        public void broadcast(L1Character anchor) {
+        public void broadcast(CCreature anchor) {
             SC_WorldPutObject.broadcastBuilder(
                     anchor,
                     this);
@@ -1518,7 +1518,7 @@ public final class SC_WorldPutObject {
      */
     
 
-    private static void writeNativeNpc(ByteBuffer output, L1NpcInstance npc) {
+    private static void writeNativeNpc(ByteBuffer output, CNPC npc) {
         if(npc==null)throw new IllegalArgumentException("null WorldPut source");
         try {
             /* Capture once. No NpcSnapshot allocation. */
@@ -1553,7 +1553,7 @@ public final class SC_WorldPutObject {
         final boolean isInvisible = npc.isInvisble();
         final boolean isPoisoned = npc.getPoison() != null;
 
-        final L1Character master = npc.getMaster();
+        final CCreature master = npc.getMaster();
         final String masterName =
                 master != null
                         ? safeString(master.getName())
@@ -1564,7 +1564,7 @@ public final class SC_WorldPutObject {
                 npc.getNpcTemplate().get_weakAttr();
 
         final long explosionTime = npc.getExplosionTime();
-        final int npcClassId = npc instanceof L1MonsterInstance
+        final int npcClassId = npc instanceof CMonster
                 ? npc.getNpcTemplate().get_npc_class_id() : 0;
 
         final int reserve = complexReserve(
@@ -1658,7 +1658,7 @@ public final class SC_WorldPutObject {
     }
 
 
-    private static void writeNativePcFull(ByteBuffer output, L1PcInstance pc, String requestedName, boolean revealInvisibleName) {
+    private static void writeNativePcFull(ByteBuffer output, User pc, String requestedName, boolean revealInvisibleName) {
         if(pc==null)throw new IllegalArgumentException("null WorldPut source");
         try {
             /* Capture once. No snapshot object. */
@@ -1699,7 +1699,7 @@ public final class SC_WorldPutObject {
         final int shopChatLength =
                 shopChat != null ? shopChat.length : 0;
 
-        final L1Clan clan = safeClan(pc);
+        final CPledge clan = safeClan(pc);
         final boolean combatField = safeCombatField(pc);
 
         final int emblemId =
@@ -1715,7 +1715,7 @@ public final class SC_WorldPutObject {
 
         final boolean isCastleOffense =
                 clan != null
-                        && safeClanRank(pc) == L1Clan.군주
+                        && safeClanRank(pc) == CPledge.군주
                         && safeCastleOffense(clan);
 
         final int reserve = complexReserve(

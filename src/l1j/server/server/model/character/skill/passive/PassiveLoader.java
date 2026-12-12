@@ -1,19 +1,19 @@
 package l1j.server.server.model.character.skill.passive;
 
 import l1j.server.server.model.item.CDefinitionScript;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FRUIT;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FRUIT;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
@@ -106,7 +106,7 @@ public class PassiveLoader{
         "군주", "기사", "요정", "마법사", "다크엘프", "용기사", "환술사", "전사"
     };
 
-    public boolean useItem(L1PcInstance pc, L1ItemInstance book) {
+    public boolean useItem(User pc, CItem book) {
         final PassiveInfo passive = fromBookId(book.getItemId());
         if (passive == null) return false;
         if (pc.isPassive(passive.getPassiveId())) {
@@ -128,7 +128,7 @@ public class PassiveLoader{
         try {
             if (book.getRecordingColumns() != 0)
                 pc.getInventory().saveItem(book, CUserInventory.COL_SAVE_ALL);
-            try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(
+            try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(
                     pc, CacheD.accountOrderKey("item-use:", charId))) {
                 if (pc.isPassive(passive.getPassiveId()) || !tx.debit(book, 1)) return true;
                 tx.requireTables("passive_user_info");
@@ -155,13 +155,13 @@ public class PassiveLoader{
         return floor == 0 ? 0 : Math.max(floor, passive.getUseMinLevel());
     }
 
-    private static void applyLearned(L1PcInstance pc, PassiveInfo passive) {
+    private static void applyLearned(User pc, PassiveInfo passive) {
         final int passiveId = passive.getPassiveId();
         pc.addPassive(passive);
         if (passiveId == PassiveID.FOU_SLAYER_BRAVE.toInt())
-            SC_InventoryIcon.iconNewUnLimit(pc, L1SkillId.포우브레이브, 3890, true);
-        if (passiveId == PassiveID.DOUBLE_BREAK_DESTINY.toInt() && pc.hasSkillEffect(L1SkillId.DOUBLE_BRAKE))
-            pc.removeSkillEffect(L1SkillId.DOUBLE_BRAKE);
+            SC_InventoryIcon.iconNewUnLimit(pc, CSkillId.포우브레이브, 3890, true);
+        if (passiveId == PassiveID.DOUBLE_BREAK_DESTINY.toInt() && pc.hasSkillEffect(CSkillId.DOUBLE_BRAKE))
+            pc.removeSkillEffect(CSkillId.DOUBLE_BRAKE);
         SC_ADD_ACTIVE_SPELL_EX_NOTI.send(pc, passiveId, passiveId == PassiveID.ARMOR_GUARD.toInt() ? 10 : 0);
         final long sound = SC_SkillSound.pack(pc.getId(), 231);
         SC_SkillSound.sendPacked(pc, sound);
@@ -178,7 +178,7 @@ public class PassiveLoader{
         }
     }
 
-    public void applyLoaded(L1PcInstance pc, int[] ids) {
+    public void applyLoaded(User pc, int[] ids) {
         if (ids == null) return;
         if (ids.length != 0) {
             var loaded = new ArrayList<PassiveInfo>(ids.length);

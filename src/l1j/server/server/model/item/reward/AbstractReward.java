@@ -5,7 +5,7 @@ import l1j.server.server.model.item.CDefinitionScript;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public abstract class AbstractReward {
 	public static final int REWARD_TYPE_EXP = 0;
@@ -83,5 +83,5 @@ public abstract class AbstractReward {
 		return this;
 	}
 	
-	public abstract void do_reward(L1PcInstance pc);
+	public abstract void do_reward(User pc);
 }

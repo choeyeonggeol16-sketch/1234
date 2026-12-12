@@ -11,7 +11,7 @@ import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
 import l1j.server.server.model.world.instance.CInstanceWork;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
@@ -174,7 +174,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
         return this;
     }
     protected void dispose_users(){
-        Collection<L1PcInstance> col = visibleZonePlayers();
+        Collection<User> col = visibleZonePlayers();
         
         // The quit countdown is the same S_EVENT frame for every participant.
         // Keep the original map collection iteration order; serialize once.
@@ -195,8 +195,8 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
             @Override
             public void run(){
                 try{
-                    Collection<L1PcInstance> col = visibleZonePlayers();
-                    for(L1PcInstance pc : col){
+                    Collection<User> col = visibleZonePlayers();
+                    for(User pc : col){
                         if(pc == null || pc.getNetConnection() == null)
                             continue;
                         
@@ -278,12 +278,12 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
         return this;
     }
     
-    public void enter(L1PcInstance pc){
+    public void enter(User pc){
         if (pc != null && !enterZone(() -> enterParticipant(pc)))
             pc.sendPackets("입장 시간이 초과되었습니다.");
     }
 
-    private void enterParticipant(L1PcInstance pc) {
+    private void enterParticipant(User pc) {
         
         if(!is_ready()){
             pc.sendPackets("입장 시간이 초과되었습니다.");
@@ -335,7 +335,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
     }
 
     protected boolean validation_users(){
-          Collection<L1PcInstance> col = visibleZonePlayers();
+          Collection<User> col = visibleZonePlayers();
            if(col.size() < _team_size){
                String message = String.format("참가 인원이 부족하여 %s이(가) 종료되었습니다.", _combat_info.get_game_type().to_kr_desc());
                l1j.server.server.model.network.core.sc.packet.SC_SystemMessage.broadcast(message);
@@ -345,7 +345,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
                
                final var sharedNotice = l1j.server.server.model.network.core.broadcast.CSharedBroadcast.openRaw(stream);
                try {
-                   for(L1PcInstance pc : col){
+                   for(User pc : col){
                        if(pc == null || pc.getNetConnection() == null || !pc.getNetConnection().isConnected()) {
                            continue;
                        }
@@ -367,7 +367,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
            final var sharedNotice = l1j.server.server.model.network.core.broadcast.CSharedBroadcast.openRaw(stream);
                try {
            try {
-           for(L1PcInstance pc : col){
+           for(User pc : col){
                if(pc == null || pc.getNetConnection() == null || !pc.getNetConnection().isConnected() || !pc.is_combat_field())
                    continue;
                
@@ -436,7 +436,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
                         for (int i = 0; i < frames.length; ++i)
                             frames[i] = l1j.server.server.model.network.core.broadcast.CSharedBroadcast.openRaw(sourceBoxes[i]);
                     }
-                    for (L1PcInstance pc : visibleZonePlayers()) {
+                    for (User pc : visibleZonePlayers()) {
                         if (pc == null || pc.getNetConnection() == null || !pc.getNetConnection().isConnected() || !pc.is_combat_field())
                             continue;
                         if (frames != null)
@@ -453,7 +453,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
         return true;
     }
     
-    public void leave(L1PcInstance pc){
+    public void leave(User pc){
         if(pc == null || !pc.is_combat_field())
             return;
         
@@ -478,7 +478,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
         }
     }
     
-    public void remove(L1PcInstance pc){
+    public void remove(User pc){
         int team_id = pc.get_current_combat_team_id();
         pc.set_instance_status(EPcStatus.WORLD);
         pc.set_is_non_action(false);
@@ -519,8 +519,8 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
     }
     
     protected boolean is_live_team(int team_id){
-        Collection<L1PcInstance> col = visibleZonePlayers();
-        for(L1PcInstance p : col){
+        Collection<User> col = visibleZonePlayers();
+        for(User p : col){
             if(p == null || p.getNetConnection() == null)
                 continue;
             
@@ -530,7 +530,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
         return false;
     }
     
-    private void do_rewards(AbstractReward[] rewards, L1PcInstance pc){
+    private void do_rewards(AbstractReward[] rewards, User pc){
         if(rewards != null){
             for(AbstractReward reward : rewards){
                 reward.do_reward(pc);
@@ -538,7 +538,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
         }
     }
     
-    public void on_damage(L1PcInstance attacker, L1PcInstance receiver, int damage){
+    public void on_damage(User attacker, User receiver, int damage){
         if(attacker == null || !attacker.is_combat_field() || receiver == null || !receiver.is_combat_field())
             return;
         
@@ -576,7 +576,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
     }
     
     /** The caller holds _lock; tower-specific checks remain under the same lock. */
-    protected final int recordKillLocked(L1PcInstance attacker, L1PcInstance receiver) {
+    protected final int recordKillLocked(User attacker, User receiver) {
         UserKda attacker_kda = _user_kda_dictionary.get(attacker.getId());
         UserKda receiver_kda = _user_kda_dictionary.get(receiver.getId());
         if(attacker_kda == null || receiver_kda == null)
@@ -591,7 +591,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
         return deather_team_id;
     }
 
-    public void on_kill(L1PcInstance attacker, L1PcInstance receiver){
+    public void on_kill(User attacker, User receiver){
         if(attacker == null || !attacker.is_combat_field() || receiver == null || !receiver.is_combat_field())
             return;
         
@@ -665,7 +665,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
                             return;
                         
                         if(sec % CombatLoadManager.COMBAT_TRAPS_SPAWN_SECOND == 0 && GameRandom.isWinning(1000000, CombatLoadManager.COMBAT_TRAPS_SPAWN_PROB_BY_MILLION)){
-                            Collection<L1PcInstance> col = visibleZonePlayers();
+                            Collection<User> col = visibleZonePlayers();
                             AbstractTrap trap = CombatTrapsLoader.getInstance().to_rand_trap();
                             trap.do_traps(col);
                         }
@@ -689,7 +689,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
         final UserKda[] ranker_kdas = select_ranker_kda();
         final SC_NOTIFICATION_MESSAGE[] packets = CombatLoadManager.create_result_notify(winner_kda, ranker_kdas);
         final int winner_id = winner_kda.get_team_id();
-        Collection<L1PcInstance> col = visibleZonePlayers();
+        Collection<User> col = visibleZonePlayers();
         // Notifications are best effort; distributing the already decided
         // match rewards must not depend on Native broadcast admission.
         l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer win = null;
@@ -703,7 +703,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
             } catch (RuntimeException sendFailure) {
                 logCombatResultSendFailure("source", sendFailure);
             }
-            for(L1PcInstance pc : col){
+            for(User pc : col){
                 if(pc == null || pc.getNetConnection() == null || !pc.getNetConnection().isConnected() || !pc.is_combat_field())
                     continue;
                 int t_id = pc.get_current_combat_team_id();
@@ -730,7 +730,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
 
     private static void trySendCombatResultNotice(
             l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer source,
-            L1PcInstance pc) {
+            User pc) {
         if(source == null)return;
         try {
             l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(source, pc);
@@ -796,7 +796,7 @@ public abstract class CombatObserver extends AbstractCopyMapObserver implements 
     @Override
     protected void closeImmediately() {
         try {
-            for (L1PcInstance pc : visibleZonePlayers()) {
+            for (User pc : visibleZonePlayers()) {
                 try {
                     if (pc.getMap() == copyMap() && pc.is_combat_field()
                             && pc.get_current_combat_id() == _combat_info.get_combat_id()) leave(pc);

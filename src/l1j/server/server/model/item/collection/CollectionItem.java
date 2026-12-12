@@ -1,6 +1,6 @@
 package l1j.server.server.model.item.collection;
 
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 public class CollectionItem {
 	public int 		id;
 	public int 		bless;
@@ -8,7 +8,7 @@ public class CollectionItem {
 	public int 		iden;
 	public int		enchant;
 	public int		attr;
-	public L1Item	item;
+	public CItemConstInfo	item;
 	
 	@Override
 	public String toString(){

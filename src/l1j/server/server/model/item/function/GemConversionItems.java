@@ -1,9 +1,9 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.Card.L1CardAdd;
-import l1j.server.server.model.item.Card.L1CardCollection;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.Card.CCardAdd;
+import l1j.server.server.model.item.Card.CCardCollection;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -16,9 +16,9 @@ final class GemConversionItems {
     private GemConversionItems() {}
 
     static ItemActionResult handleConvertAinGems(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
-        L1ItemInstance targetItem = use.targetItem();
+        User pc = use.player();
+        CItem item = use.item();
+        CItem targetItem = use.targetItem();
         {
             if (targetItem == null || targetItem == item
                     || pc.getInventory().GetByServerID(targetItem.getId()) != targetItem

@@ -33,11 +33,11 @@ import com.sun.net.httpserver.HttpServer;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.CMerchant;
-import l1j.server.server.model.L1TaxCalculator;
+import l1j.server.server.model.CTaxCalculator;
 import l1j.server.server.model.shop.CBuySell;
 import l1j.server.server.model.shop.NpcShopManager;
-import l1j.server.server.templates.L1ShopItem;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.templates.CShopItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
@@ -106,12 +106,12 @@ public final class AppCenterService {
     private static volatile AppCenterMarketIndex marketIndex;
 
     /** Game owners only publish the changed ID. The AppCenter timer reads the committed state. */
-    public static void privateShopChanged(L1PcInstance pc) {
+    public static void privateShopChanged(User pc) {
         final AppCenterMarketIndex current = marketIndex;
         if (current != null) current.mark(pc.getId());
     }
 
-    public static void privateShopMoved(L1PcInstance pc, int oldMapId) {
+    public static void privateShopMoved(User pc, int oldMapId) {
         if ((oldMapId == AppCenterMarketIndex.MAP_ID || pc.getMapId() == AppCenterMarketIndex.MAP_ID)
                 && pc.isPrivateShop()) {
             privateShopChanged(pc);
@@ -699,11 +699,11 @@ public final class AppCenterService {
 
     private static void appendNpcListings(List<Market> out, CBuySell shop, String seller,
                                           int x, int y, boolean buyback) {
-        List<L1ShopItem> offers = buyback ? shop.getBuyingItems() : shop.getSellingItems();
-        L1TaxCalculator taxes = buyback ? null : new L1TaxCalculator(shop.getNpcId());
+        List<CShopItem> offers = buyback ? shop.getBuyingItems() : shop.getSellingItems();
+        CTaxCalculator taxes = buyback ? null : new CTaxCalculator(shop.getNpcId());
         int limit = Math.min(offers.size(), 7);
         for (int i = 0; i < limit && out.size() < AppCenterMarketIndex.MAX_ROWS; i++) {
-            L1ShopItem offer = offers.get(i);
+            CShopItem offer = offers.get(i);
             int count = offer.getCount();
             if (offer.getItem() == null || count <= 0) continue;
             int price = buyback ? shop.getAssessedPrice(offer) : shop.checkoutPrice(offer, taxes);
@@ -717,7 +717,7 @@ public final class AppCenterService {
 
     // Invoked only by the authenticated game-socket opcode that receives
     // a native /시세 item-name search; never authorizes a game action over HTTP.
-    public static void registerMarketSearch(L1PcInstance pc,String raw) {
+    public static void registerMarketSearch(User pc,String raw) {
         if (pc==null || raw==null || listener==null) return;
         CUserSocket client=pc.getNetConnection();
         if (client==null || !client.isConnected()) return;
@@ -752,7 +752,7 @@ public final class AppCenterService {
     private static Map<String,Profile> refreshProfiles(){
         HashMap<String,Profile> found=new HashMap<>();
         java.util.HashSet<String> ambiguous=new java.util.HashSet<>();
-        for(L1PcInstance pc:CWorld.getInstance().getAllPlayers()){
+        for(User pc:CWorld.getInstance().getAllPlayers()){
             if(pc==null)continue;
             CUserSocket client=pc.getNetConnection();
             if(client==null||!client.isConnected())continue;

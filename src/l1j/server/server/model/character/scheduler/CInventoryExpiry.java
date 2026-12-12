@@ -10,14 +10,14 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.thread.CIOThreadCallback.WheelTask;
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.ItemTime;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 
 import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
 public final class CInventoryExpiry {
@@ -37,7 +37,7 @@ public final class CInventoryExpiry {
 	private final IndexedExpiryHeap queue = new IndexedExpiryHeap();
     // Per-session index avoids scanning every player during logout. Each entry
     // holds only the session's currently registered tasks, not stale logins.
-    private final ConcurrentHashMap<L1PcInstance, ConcurrentHashMap<Integer, ExpiryTask>> byPc =
+    private final ConcurrentHashMap<User, ConcurrentHashMap<Integer, ExpiryTask>> byPc =
             new ConcurrentHashMap<>();
     // One logical expiry registration for an item object, including in-flight work.
     private final ConcurrentHashMap<Integer, ExpiryTask> scheduled = new ConcurrentHashMap<>();
@@ -109,10 +109,10 @@ public final class CInventoryExpiry {
 	/**
 	 * 유저의 모든 기간제 아이템 등록
 	 */
-	public void register(L1PcInstance pc) {
+	public void register(User pc) {
 		if (pc == null || pc.isLogoutStarted() || pc.getInventory() == null) return;
 
-		for (L1ItemInstance item : pc.getInventory().getItems()) {
+		for (CItem item : pc.getInventory().getItems()) {
 			if (item != null && item.HasEndTime()) {
 				scheduleItem(pc, item);
 			}
@@ -145,7 +145,7 @@ public final class CInventoryExpiry {
         }
     }
 
-    public void scheduleItem(L1PcInstance pc, L1ItemInstance item) {
+    public void scheduleItem(User pc, CItem item) {
         if (!accepting || pc == null || item == null || !item.HasEndTime()) return;
         // The PC monitor is the per-session admission barrier. Logout marks
         // the PC destroyed *before* unregister(), so every registration that
@@ -188,7 +188,7 @@ public final class CInventoryExpiry {
         if (scheduled.get(task.item.getId()) != task) queue.remove(task);
     }
 
-    public void cancelItem(L1PcInstance pc, L1ItemInstance item) {
+    public void cancelItem(User pc, CItem item) {
         if (pc == null || item == null) return;
         // A concurrent scheduleItem cannot publish after an explicit cancel.
         synchronized (pc) {
@@ -197,11 +197,11 @@ public final class CInventoryExpiry {
         }
     }
 
-    public void unregister(L1PcInstance pc) {
+    public void unregister(User pc) {
         if (pc == null) return;
         // Only wait for THIS session's admitted registrations/retries. Holding
         // this lock guarantees a producer cannot publish a task after cleanup;
-        // the logout flag was already set by L1PcInstance.logout().
+        // the logout flag was already set by User.logout().
         synchronized (pc) {
             final ConcurrentHashMap<Integer, ExpiryTask> index = byPc.remove(pc);
             if (index == null) return;
@@ -271,8 +271,8 @@ public final class CInventoryExpiry {
     }
 
     private void processExpiry(ExpiryTask task) {
-        final L1PcInstance pc = task.pc;
-        final L1ItemInstance item = task.item;
+        final User pc = task.pc;
+        final CItem item = task.item;
         if (!running.get() || scheduled.get(item.getId()) != task) return;
         if (pc.getSessionStamp() != task.sessionStamp) {
             removeTask(task);
@@ -296,9 +296,9 @@ public final class CInventoryExpiry {
         }
         // These items require more than a delete. Use one durable CacheD
         // receipt for the source debit and reward/related SQL. Never retry an
-        // ambiguous COMMIT; L1InventoryTransaction quarantines that session.
-        if (item.getItemId() == L1ItemId.MERIN_CONTRACT
-                || item.getItemId() == L1ItemId.KILLTON_CONTRACT
+        // ambiguous COMMIT; CInventoryTransaction quarantines that session.
+        if (item.getItemId() == CItemId.MERIN_CONTRACT
+                || item.getItemId() == CItemId.KILLTON_CONTRACT
                 || item.getItemId() == 80500) {
             processAtomicSpecialExpiry(task);
             return;
@@ -345,8 +345,8 @@ public final class CInventoryExpiry {
 
     /** Revalidate after acquiring the same reservation as equipment/receipts. */
     private boolean validateExpiryUnderReservation(ExpiryTask task) {
-        final L1PcInstance pc = task.pc;
-        final L1ItemInstance item = task.item;
+        final User pc = task.pc;
+        final CItem item = task.item;
         if (scheduled.get(item.getId()) != task) return false;
         final var session = pc.getNetConnection();
         final ItemTime expiry = item.GetEndTimeValue();
@@ -365,16 +365,16 @@ public final class CInventoryExpiry {
     }
 
     private void processAtomicSpecialExpiry(ExpiryTask task) {
-        final L1PcInstance pc = task.pc;
-        final L1ItemInstance item = task.item;
+        final User pc = task.pc;
+        final CItem item = task.item;
         final int template = item.getItemId();
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, item.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, item.getId())) {
             if (!validateExpiryUnderReservation(task)) return;
             if (!tx.debit(item, item.getCount()))
                 throw new IllegalStateException("Expired special item cannot be debited: " + item.getId());
-            if (template == L1ItemId.MERIN_CONTRACT || template == L1ItemId.KILLTON_CONTRACT) {
-                final int reward = template == L1ItemId.MERIN_CONTRACT
-                        ? L1ItemId.MERIN_PIPE : L1ItemId.KILLTON_PIPE;
+            if (template == CItemId.MERIN_CONTRACT || template == CItemId.KILLTON_CONTRACT) {
+                final int reward = template == CItemId.MERIN_CONTRACT
+                        ? CItemId.MERIN_PIPE : CItemId.KILLTON_PIPE;
                 if (tx.grant(reward, 1) == null)
                     throw new IllegalStateException("Expired contract reward unavailable: " + reward);
             } else {
@@ -403,7 +403,7 @@ public final class CInventoryExpiry {
         }
     }
 
-	private void handleSpecialItems(L1PcInstance pc, L1ItemInstance item) {
+	private void handleSpecialItems(User pc, CItem item) {
 		int itemId = item.getItemId();
 
 		switch (itemId) {
@@ -416,10 +416,10 @@ public final class CInventoryExpiry {
 		}
 	}
 
-	private void cleanupExpiredDoll(L1PcInstance pc, L1ItemInstance item) {
+	private void cleanupExpiredDoll(User pc, CItem item) {
 		// 인형 정리
 		if (item.getItemId() >= 30022 && item.getItemId() <= 30025) {
-			for (L1DollInstance doll : pc.getDollList().values()) {
+			for (CMagicDoll doll : pc.getDollList().values()) {
 				if (doll != null && item.getId() == doll.getItemObjId()) {
 					doll.deleteDoll(false);
 					SC_SkillIconGFX.send(pc, 56, 0);
@@ -512,19 +512,19 @@ public final class CInventoryExpiry {
     }
 
 	private static final class ExpiryTask {
-		final L1PcInstance pc;
-		final L1ItemInstance item;
+		final User pc;
+		final CItem item;
         final long expiryTime;
         final long endTime;
         final int sessionStamp;
         int heapIndex = -1;
         boolean pendingPublication = true;
 
-        ExpiryTask(L1PcInstance pc, L1ItemInstance item, long endTime, long delayMs) {
+        ExpiryTask(User pc, CItem item, long endTime, long delayMs) {
             this(pc, item, endTime, delayMs, pc.getSessionStamp());
         }
 
-        ExpiryTask(L1PcInstance pc, L1ItemInstance item, long endTime,
+        ExpiryTask(User pc, CItem item, long endTime,
                    long delayMs, int sessionStamp) {
             this.pc = pc;
             this.item = item;

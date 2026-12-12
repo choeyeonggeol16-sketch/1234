@@ -8,22 +8,22 @@ import l1j.server.server.model.item.doll.CDoll;
 import l1j.server.server.model.item.function.ItemBonusHooks;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_DOLL_ON_OFF;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
 /** Single summon/despawn path for a lightweight L1 world projection. */
 public final class CDollHandler {
     private CDollHandler() {}
 
-    public static L1DollInstance findActive(L1PcInstance pc, int itemObjectId) {
-        for (L1DollInstance doll : pc.getDollList().values()) {
+    public static CMagicDoll findActive(User pc, int itemObjectId) {
+        for (CMagicDoll doll : pc.getDollList().values()) {
             if (doll != null && !doll.isDeleted() && doll.getItemObjId() == itemObjectId) return doll;
         }
         return null;
     }
 
     /** Called on the existing PC owner after the material receipt commits. */
-    public static void summon(L1PcInstance pc, L1ItemInstance item, CDoll def,
-            L1Npc npc, int maxCount, int sessionStamp) {
+    public static void summon(User pc, CItem item, CDoll def,
+            CNPCClassConst npc, int maxCount, int sessionStamp) {
         if (pc.isLogoutStarted() || pc.getSessionStamp() != sessionStamp
                 || pc.isDead() || pc.isInvisble()
                 || pc.getInventory().GetByServerID(item.getId()) != item
@@ -35,11 +35,11 @@ public final class CDollHandler {
             if (!Config.인형소환유무) return;
             final Object[] snapshot = pc.getDollList().values().toArray();
             for (Object value : snapshot) {
-                if (value instanceof L1DollInstance doll) despawn(doll);
+                if (value instanceof CMagicDoll doll) despawn(doll);
             }
         }
-        final L1DollInstance doll = new L1DollInstance(npc, pc, item.get_item_level(), def,
-                item.getId(), L1DollInstance.DOLL_TIME / 1000);
+        final CMagicDoll doll = new CMagicDoll(npc, pc, item.get_item_level(), def,
+                item.getId(), CMagicDoll.DOLL_TIME / 1000);
         boolean activated = false;
         try {
             doll.activateDoll();
@@ -50,7 +50,7 @@ public final class CDollHandler {
                 final long sound = SC_SkillSound.pack(doll.getId(), 5935);
                 SC_SkillSound.sendPacked(pc, sound);
                 SC_SkillSound.broadcastFastPacked(pc, sound);
-                SC_DOLL_ON_OFF.sendCreate(pc, doll, item, L1DollInstance.DOLL_TIME / 1000, true);
+                SC_DOLL_ON_OFF.sendCreate(pc, doll, item, CMagicDoll.DOLL_TIME / 1000, true);
             }
         } finally {
             if (!activated) doll.activation.retire();
@@ -60,13 +60,13 @@ public final class CDollHandler {
     }
 
     /** All expiry, manual release and world-removal callers share one retire gate. */
-    public static void despawn(L1DollInstance doll) {
+    public static void despawn(CMagicDoll doll) {
         if (doll == null || !doll.activation.retire()) return;
         cleanupRetired(doll);
     }
 
-    private static void cleanupRetired(L1DollInstance doll) {
-        final L1PcInstance pc = (L1PcInstance) doll.getMaster();
+    private static void cleanupRetired(CMagicDoll doll) {
+        final User pc = (User) doll.getMaster();
         try {
             if (pc != null) {
                 try {
@@ -89,9 +89,9 @@ public final class CDollHandler {
     }
 
     /** Executed on the player's existing serialized controller. */
-    public static long followOnOwner(L1DollInstance doll) {
+    public static long followOnOwner(CMagicDoll doll) {
         if (!doll.isActive()) return 500L;
-        final L1PcInstance pc = doll.getMaster();
+        final User pc = doll.getMaster();
         if (!doll.hasCurrentOwner(pc) || pc.isDead() || pc.isInvisble()
                 || doll.activation.expiresAtNanos - System.nanoTime() <= 0L
                 || pc.getMapId() == 30000 || pc.getMapId() == 30001) {
@@ -114,11 +114,11 @@ public final class CDollHandler {
     }
 
     /** Rare wheel admission failure repairs on the existing PC heartbeat. */
-    public static void repairTimers(L1PcInstance pc) {
+    public static void repairTimers(User pc) {
         final var dolls = pc.getDollList();
         if (dolls.isEmpty()) return;
-        ArrayList<L1DollInstance> stale = null;
-        for (L1DollInstance doll : dolls.values()) {
+        ArrayList<CMagicDoll> stale = null;
+        for (CMagicDoll doll : dolls.values()) {
             if (doll == null || !doll.isActive()) continue;
             if (doll.hasCurrentOwner(pc)) {
                 doll.repairTimer();
@@ -129,7 +129,7 @@ public final class CDollHandler {
             }
         }
         if (stale != null) {
-            for (L1DollInstance doll : stale) {
+            for (CMagicDoll doll : stale) {
                 if (!doll.hasCurrentOwner(pc)) despawn(doll);
             }
         }

@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -10,7 +10,7 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_DoActionShop {
     private SC_DoActionShop() {}
-    public static boolean send(L1PcInstance pc, int objectId, int action, byte[] message) {
+    public static boolean send(User pc, int objectId, int action, byte[] message) {
         return pc != null && send(pc.getNetConnection(), objectId, action, message);
     }
     public static boolean send(CUserSocket client, int objectId, int action, byte[] message) {
@@ -32,7 +32,7 @@ public final class SC_DoActionShop {
             if (!committed) conn.abortDirectFrame(frame);
         }
     }
-    public static boolean send(L1PcInstance pc, int objectId, int action, String message) {
+    public static boolean send(User pc, int objectId, int action, String message) {
         return pc != null && send(pc.getNetConnection(), objectId, action, message);
     }
     public static boolean send(CUserSocket client, int objectId, int action, String message) {
@@ -54,11 +54,11 @@ public final class SC_DoActionShop {
             if (!committed) conn.abortDirectFrame(frame);
         }
     }
-    public static void broadcast(L1Character anchor, int id, int action, byte[] message) {
+    public static void broadcast(CCreature anchor, int id, int action, byte[] message) {
         if(anchor==null)return;
         CSharedBroadcast.sendWritten(anchor, b -> { b.put((byte)Opcodes.S_ACTION).putInt(id).put((byte)action); if(message!=null)b.put(message); }, false, -1, null);
     }
-    public static void broadcast(L1Character anchor, int id, int action, String message) {
+    public static void broadcast(CCreature anchor, int id, int action, String message) {
         if(anchor==null)return;
         CSharedBroadcast.sendWritten(anchor, b -> { b.put((byte)Opcodes.S_ACTION).putInt(id).put((byte)action); CSharedBroadcast.writeMS949(b,message); b.put((byte)0); }, false, -1, null);
     }

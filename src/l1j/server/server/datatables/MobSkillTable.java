@@ -9,14 +9,14 @@ import java.util.logging.Logger;
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 
-import l1j.server.server.templates.L1MobSkill;
+import l1j.server.server.templates.CMobSkill;
 
 public class MobSkillTable {
 
 	private static final Logger _log = Logger.getLogger(MobSkillTable.class.getName());
 	private final boolean _initialized;
 
-	private final TIntObjectMap<L1MobSkill> _mobskills = new TIntObjectHashMap<L1MobSkill>(512);
+	private final TIntObjectMap<CMobSkill> _mobskills = new TIntObjectHashMap<CMobSkill>(512);
 
 	private static class SingletonHolder {
 		private static volatile MobSkillTable INSTANCE = new MobSkillTable();
@@ -55,10 +55,10 @@ public class MobSkillTable {
 				int mobid = rs.getInt("mobid");
 				int actNo = rs.getInt("actNo");
 
-				L1MobSkill mobskill = _mobskills.get(mobid);
+				CMobSkill mobskill = _mobskills.get(mobid);
 				if (mobskill == null) {
 					int count = skillCounts.get(mobid);
-					mobskill = new L1MobSkill(count);
+					mobskill = new CMobSkill(count);
 					mobskill.set_mobid(mobid);
 					_mobskills.put(mobid, mobskill);
 				}
@@ -75,7 +75,7 @@ public class MobSkillTable {
 				mobskill.setRange(actNo, rs.getInt("Range"));
 				mobskill.setAreaWidth(actNo, rs2Int(rs, "AreaWidth"));
 				mobskill.setAreaHeight(actNo, rs2Int(rs, "AreaHeight"));
-				if (type != L1MobSkill.TYPE_MAGIC_ATTACK) {
+				if (type != CMobSkill.TYPE_MAGIC_ATTACK) {
 					mobskill.setLeverage(actNo, rs.getInt("type") != 2 ? rs.getInt("Leverage") : 0);
 				}
 				mobskill.setSkillId(actNo, rs.getInt("SkillId"));
@@ -97,11 +97,11 @@ public class MobSkillTable {
 		return rs.getInt(columnName);
 	}
 
-	public L1MobSkill getTemplate(int id) {
+	public CMobSkill getTemplate(int id) {
 		return _mobskills.get(id);
 	}
 
-	public TIntObjectMap<L1MobSkill> getMobSkills() {
+	public TIntObjectMap<CMobSkill> getMobSkills() {
 		return _mobskills;
 	}
 }

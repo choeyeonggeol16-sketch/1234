@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -35,7 +35,7 @@ public final class SC_SPELL_BUFF_NOTI extends ProtoPacket {
     // ── 구 static 헬퍼 2종 — 시그니처 동일 유지 ──
 
     /** 피로도 패널티 종료 (아이콘 OFF) */
-    public static void sendFatigueOff(L1PcInstance pc, int penaltyLevel) {
+    public static void sendFatigueOff(User pc, int penaltyLevel) {
         if (penaltyLevel <= 0 || penaltyLevel >= ANGER_STAT_MAPPER.length)
             return;
 
@@ -57,7 +57,7 @@ public final class SC_SPELL_BUFF_NOTI extends ProtoPacket {
     }
 
     /** 피로도 패널티 시작 (아이콘 ON + 지속시간) */
-    public static void sendFatigueOn(L1PcInstance pc, int penaltyLevel, int time) {
+    public static void sendFatigueOn(User pc, int penaltyLevel, int time) {
         if (penaltyLevel <= 0 || penaltyLevel >= ANGER_STAT_MAPPER.length)
             return;
 
@@ -274,7 +274,7 @@ public final class SC_SPELL_BUFF_NOTI extends ProtoPacket {
     }
 
     public static boolean sendFields(
-            L1PcInstance recipient, eNotiType _notiType, int _spellId, int _duration, eDurationShowType _durationShowType,
+            User recipient, eNotiType _notiType, int _spellId, int _duration, eDurationShowType _durationShowType,
             int _onIconId, int _offIconId, int _iconPriority, int _tooltipStrId, int _newStrId, int _endStrId,
             boolean _isGood, int _overlapBuffIcon, int _mainTooltipStrId, int _buffIconPriority, int _bit) {
         return sendFields(
@@ -340,11 +340,11 @@ public final class SC_SPELL_BUFF_NOTI extends ProtoPacket {
         return sendCtor(protoRecipient);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient) {
+    public static boolean sendNewInstance(User protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 }

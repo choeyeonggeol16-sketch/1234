@@ -6,9 +6,9 @@ import l1j.server.Config;
 import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
 import l1j.server.server.model.world.event.bugrace.CBugRace;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -18,15 +18,15 @@ import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.shop.CBuySell;
 import l1j.server.server.model.shop.ItemAmountDataStruct;
-import l1j.server.server.model.shop.L1ShopSellOrderList;
+import l1j.server.server.model.shop.CShopSellOrderList;
 import l1j.server.server.model.shop.NpcShopView;
 import l1j.server.server.logd.CLogD;
-import l1j.server.server.templates.L1ShopItem;
+import l1j.server.server.templates.CShopItem;
 
 final class MerchantTransactions {
     private MerchantTransactions() {}
 
-    static boolean handleResult(CUserSocket client, L1PcInstance pc, int objectId, int type,
+    static boolean handleResult(CUserSocket client, User pc, int objectId, int type,
             int size, long first, byte[] rest) {
         final NpcShopView view = client.getNpcShopView();
         if (view == null || view.resultId() != objectId || (type != 0 && type != 1)) return false;
@@ -43,7 +43,7 @@ final class MerchantTransactions {
         return true;
     }
 
-    private static void execute(CUserSocket client, L1PcInstance pc, NpcShopView view,
+    private static void execute(CUserSocket client, User pc, NpcShopView view,
             int size, long first, byte[] rest) {
         final boolean buying = view.buying(), dynamic = view.dynamic();
         final int npcId = view.shopId();
@@ -77,9 +77,9 @@ final class MerchantTransactions {
         } else sell(pc, shop, view, size, first, rest);
     }
 
-    private static boolean canUseClanShop(L1PcInstance pc, int npcId) {
+    private static boolean canUseClanShop(User pc, int npcId) {
         if (!Config.혈맹포인트상점 || npcId < 66110 || npcId > 66120 || pc.isGm()) return true;
-        final L1Clan clan = pc.getClan();
+        final CPledge clan = pc.getClan();
         if (clan != null && pc.getId() == clan.getLeaderId()) return true;
         final String message = "\\f3혈맹의 군주만 구매가능한 상점입니다.";
         SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, message);
@@ -87,7 +87,7 @@ final class MerchantTransactions {
         return false;
     }
 
-    private static void buy(L1PcInstance pc, CBuySell shop, NpcShopView view,
+    private static void buy(User pc, CBuySell shop, NpcShopView view,
             String npcName, int size, long first, byte[] rest) {
         final boolean dynamic = view.dynamic();
         final int npcId = view.shopId();
@@ -103,7 +103,7 @@ final class MerchantTransactions {
             SC_SystemMessage.send(pc, "서버다운 진행중에는 구매가 불가능합니다.");
             return;
         }
-        final List<L1ShopItem> items = shop.getSellingItems();
+        final List<CShopItem> items = shop.getSellingItems();
         if (items.size() < size && !dynamic) {
             if (race) pc.sendPackets("이미 경기가 시작되었습니다.");
             return;
@@ -111,15 +111,15 @@ final class MerchantTransactions {
         final ItemAmountDataStruct orders = shop.newBuyOrderList();
         // Pin the exact products accepted by the order builder. A reload or
         // stock removal can change list indices before the receipt callback.
-        final L1ShopItem[] auditItems = size > 1 ? new L1ShopItem[size] : null;
+        final CShopItem[] auditItems = size > 1 ? new CShopItem[size] : null;
         final int[] auditCounts = size > 1 ? new int[size] : null;
         final int[] auditPrices = size > 1 ? new int[size] : null;
-        L1ShopItem singleItem = null;
+        CShopItem singleItem = null;
         boolean fishing = false;
         for (int i = 0; i < size; i++) {
             final int row = CS_Result.param1(first, rest, i);
             final int count = (int) CS_Result.param2D(first, rest, i);
-            final L1ShopItem offered = view.offer(row);
+            final CShopItem offered = view.offer(row);
             final int catalogIndex = offered == null ? -1 : view.catalogIndex(items, row, offered);
             if (catalogIndex < 0) {
                 if (dynamic) pc.sendPackets("현재 구매할 수 없는 상태입니다.");
@@ -141,7 +141,7 @@ final class MerchantTransactions {
                 if (!dynamic) notifyOrderLimit(pc, count);
                 return;
             }
-            final L1ShopItem accepted = orders.lastOffer();
+            final CShopItem accepted = orders.lastOffer();
             if (accepted != offered) return;
             if (auditItems == null) {
                 singleItem = accepted;
@@ -153,7 +153,7 @@ final class MerchantTransactions {
             if (!dynamic && accepted.getItemId() == 41295) fishing = true;
         }
         final boolean updateFishing = fishing;
-        final L1ShopItem settledItem = singleItem;
+        final CShopItem settledItem = singleItem;
         final int settledPrice = orders.getTotalPriceTaxIncluded();
         shop.sellItems(pc, orders, () -> {
             if (auditItems == null) logBuy(pc, settledItem, npcName, (int) (first >>> 32), settledPrice, dynamic);
@@ -163,10 +163,10 @@ final class MerchantTransactions {
         });
     }
 
-    private static void sell(L1PcInstance pc, CBuySell shop, NpcShopView view,
+    private static void sell(User pc, CBuySell shop, NpcShopView view,
             int size, long first, byte[] rest) {
         final int npcId = view.shopId();
-        final L1ShopSellOrderList orders = shop.newSellOrderList(pc);
+        final CShopSellOrderList orders = shop.newSellOrderList(pc);
         for (int i = 0; i < size; i++) {
             final int id = CS_Result.param1(first, rest, i);
             final int count = (int) CS_Result.param2D(first, rest, i);
@@ -190,22 +190,22 @@ final class MerchantTransactions {
         return false;
     }
 
-    private static void logBuy(L1PcInstance pc, L1ShopItem item, String npcName, int count, int price, boolean dynamic) {
+    private static void logBuy(User pc, CShopItem item, String npcName, int count, int price, boolean dynamic) {
         String name = item.getItem().getName();
         if (dynamic) name = "+" + item.getEnchant() + " " + name;
         CLogD.getInstance().addShop(name, count, price, npcName, pc.getName());
     }
 
-    private static void notifyOrderLimit(L1PcInstance pc, int count) {
+    private static void notifyOrderLimit(User pc, int count) {
         try (var shared = new CAsyncSendConstBuffer(
                 SC_SystemMessage.nativeWriter(pc.getName() + "님 상점 최대구매 수량 (" + count + ")를 초과 하였습니다."),
                 Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (L1PcInstance recipient : CWorld.getInstance().getAllPlayers())
+            for (User recipient : CWorld.getInstance().getAllPlayers())
                 if (recipient == pc || recipient.isGm()) CSharedBroadcast.sendRecipient(shared, recipient);
         }
     }
 
-    private static void handleDogfight(L1PcInstance pc, NpcShopView view, int size,
+    private static void handleDogfight(User pc, NpcShopView view, int size,
             long first, byte[] rest) {
         final int[] ids = new int[size];
         final long[] counts = new long[size];

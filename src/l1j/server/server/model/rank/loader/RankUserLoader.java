@@ -11,7 +11,7 @@ import java.util.stream.Stream;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_TOP_RANKER_NOTI;
 import java.util.logging.Logger;
 import java.util.logging.Level;
@@ -42,7 +42,7 @@ public class RankUserLoader {
         _instance = next;
         // A player may have left through the previous table while the query was running.
         for (SC_TOP_RANKER_NOTI record : next._ranks.values()) {
-            L1PcInstance pc = record.get_characterInstance();
+            User pc = record.get_characterInstance();
             if (pc != null && pc.isLogoutStarted()) record.OnLogout(pc);
         }
     }
@@ -78,7 +78,7 @@ public class RankUserLoader {
         }
     }
 
-    public SC_TOP_RANKER_NOTI create_user_information(L1PcInstance pc){
+    public SC_TOP_RANKER_NOTI create_user_information(User pc){
         SC_TOP_RANKER_NOTI noti = SC_TOP_RANKER_NOTI.newInstance(pc);
         SC_TOP_RANKER_NOTI existing = _ranks.putIfAbsent(pc.getId(), noti);
         if (existing != null) {
@@ -90,7 +90,7 @@ public class RankUserLoader {
         return noti;
     }
     
-    public void onUser(L1PcInstance pc){
+    public void onUser(User pc){
         if(pc == null || pc.isGm() || pc.isLogoutStarted()){
             return;
         }
@@ -118,7 +118,7 @@ public class RankUserLoader {
             noti.get_total_ranker().set_name(pc.getName());
     }
     
-    public void offUser(L1PcInstance pc){
+    public void offUser(User pc){
         if (pc == null) return;
         try {
             if (!pc.isGm()) pc.getInventory().DeleteAllItemsByClassID(RankLoadManager.MRK_TOPPROTECTION_ID);
@@ -128,7 +128,7 @@ public class RankUserLoader {
         }
     }
     
-    public void banUser(L1PcInstance pc){
+    public void banUser(User pc){
         if(pc == null || pc.isGm())
             return;
         pc.getInventory().DeleteAllItemsByClassID(RankLoadManager.MRK_TOPPROTECTION_ID);
@@ -138,7 +138,7 @@ public class RankUserLoader {
             noti.set_characterInstance(null);
     }
     
-    public void removeUser(L1PcInstance pc){
+    public void removeUser(User pc){
         if(pc == null || pc.isGm())
             return;
         
@@ -184,7 +184,7 @@ public class RankUserLoader {
         return _ranks.remove(id);
     }
     
-    public SC_TOP_RANKER_NOTI remove(L1PcInstance pc){
+    public SC_TOP_RANKER_NOTI remove(User pc){
         return _ranks.remove(pc.getId());
     }
     
@@ -207,7 +207,7 @@ public class RankUserLoader {
         return _ranks.size() <= 0 ? null : new ArrayList<SC_TOP_RANKER_NOTI>(_ranks.values());		
     }
     
-    public boolean isRankPoly(L1PcInstance pc){
+    public boolean isRankPoly(User pc){
         SC_TOP_RANKER_NOTI noti = get(pc.getId());
         if(noti == null)
             return false;
@@ -216,12 +216,12 @@ public class RankUserLoader {
                 || noti.get_class_ranker().get_rank() <= Math.min(3, RankLoadManager.MRK_SYS_CLASS_RANGE));
     }
     
-    public int getRankLevel(L1PcInstance pc){
+    public int getRankLevel(User pc){
         SC_TOP_RANKER_NOTI noti = get(pc.getId());
         return noti == null ? 0 :noti.get_total_ranker().get_rating();
     }
     
-    public SC_TOP_RANKER_NOTI getRankNoti(L1PcInstance pc){
+    public SC_TOP_RANKER_NOTI getRankNoti(User pc){
         SC_TOP_RANKER_NOTI noti = get(pc.getId());
         return noti;
     }

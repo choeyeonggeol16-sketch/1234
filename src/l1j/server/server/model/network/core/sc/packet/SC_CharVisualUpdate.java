@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -12,17 +12,17 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 public final class SC_CharVisualUpdate {
     private SC_CharVisualUpdate() {}
 
-    public static long pack(L1PcInstance pc) {
+    public static long pack(User pc) {
         if (pc == null || pc.isFishing() || pc.isFishingReady()) return 0L;
         return pack(pc, pc.isDead() ? EActionCodes.death.toInt() : pc.getCurrentWeapon());
     }
 
-    public static long pack(L1Character subject, int status) {
+    public static long pack(CCreature subject, int status) {
         if (subject == null) return 0L;
         return ((long) subject.getId() << 32) | (status & 0xffL);
     }
 
-    public static boolean sendPacked(L1PcInstance pc, long packed) {
+    public static boolean sendPacked(User pc, long packed) {
         return pc != null && sendPacked(pc.getNetConnection(), packed);
     }
 
@@ -48,12 +48,12 @@ public final class SC_CharVisualUpdate {
         }
     }
 
-    public static void broadcastPacked(L1Character anchor, long packed) {
+    public static void broadcastPacked(CCreature anchor, long packed) {
         if (anchor == null || packed == 0L) return;
         CSharedBroadcast.sendFormatted(anchor, CSharedBroadcast.FORMAT_CHARVISUALUPDATE, Opcodes.S_WIELD, (int)(packed >>> 32), (int)packed, 0, 0, false, -1, null);
     }
 
-    public static void broadcastFastPacked(L1Character anchor, long packed) {
+    public static void broadcastFastPacked(CCreature anchor, long packed) {
         if (anchor == null || packed == 0L) return;
         CSharedBroadcast.sendFormatted(anchor, CSharedBroadcast.FORMAT_CHARVISUALUPDATE, Opcodes.S_WIELD, (int)(packed >>> 32), (int)packed, 0, 0, true, -1, null);
     }

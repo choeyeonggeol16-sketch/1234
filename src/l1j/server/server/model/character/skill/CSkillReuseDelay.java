@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.skill;
 
 import java.util.Arrays;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 
 /**
  * One PC session's normal spell deadlines. The animation gate remains global.
@@ -21,7 +21,7 @@ public final class CSkillReuseDelay {
 
     // Check and reserve together after validation. A resisted spell still
     // used the caster's turn. Do not extend a deadline on a rejected retry.
-    public synchronized boolean tryStart(L1Skills skill) {
+    public synchronized boolean tryStart(CSkillData skill) {
         final int id = skill.getSkillId();
         final int millis = skill.getReuseDelay();
         if (id <= 0) return false;

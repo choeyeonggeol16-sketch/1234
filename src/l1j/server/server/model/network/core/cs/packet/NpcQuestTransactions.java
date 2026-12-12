@@ -2,18 +2,18 @@ package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.quest.CQuestSystem;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 import l1j.server.Config;
 import l1j.server.server.model.CWorld;
@@ -28,7 +28,7 @@ public final class NpcQuestTransactions {
     private NpcQuestTransactions() {}
 
     /** NPC 535: a single receipt for the gun debit and garnet grant. */
-    static String exchangeProtonGun(L1PcInstance pc, int npcObjectId, String command, String htmlid) {
+    static String exchangeProtonGun(User pc, int npcObjectId, String command, String htmlid) {
         final int count;
         if (command.equalsIgnoreCase("a")) count = 1;
         else if (command.equalsIgnoreCase("b")) count = 5;
@@ -39,8 +39,8 @@ public final class NpcQuestTransactions {
             sendProtonGunRequirement(pc, count);
             return "falllovef";
         }
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, 535)) {
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, 535)) {
             if (!tx.debit(3000506, count)) {
                 sendProtonGunRequirement(pc, count);
                 return "falllovef";
@@ -65,7 +65,7 @@ public final class NpcQuestTransactions {
         }
     }
 
-    private static void sendProtonGunRequirement(L1PcInstance pc, int count) {
+    private static void sendProtonGunRequirement(User pc, int count) {
         SC_SystemMessage.send(pc, "프로톤 건(" + count + ")개 를 가져다주시면 오림의 가넷(" + (count * 3) + ")로 드리겠습니다.");
     }
 
@@ -73,7 +73,7 @@ public final class NpcQuestTransactions {
      * Do not send a success page or advance the in-memory quest before confirmation.
      * This executes on the existing CIO owner; no new worker/queue is involved.
      */
-    static void questItemExchange(L1PcInstance pc, L1NpcInstance npc,
+    static void questItemExchange(User pc, CNPC npc,
             int questId, int expectedStep, int nextStep, int materialId, int materialCount,
             int additionalMaterialId, int rewardId, int resetQuestId,
             String successPage, String failurePage) {
@@ -81,7 +81,7 @@ public final class NpcQuestTransactions {
                 additionalMaterialId, rewardId, resetQuestId, successPage, failurePage, null);
     }
 
-    static void questItemExchange(L1PcInstance pc, L1NpcInstance npc,
+    static void questItemExchange(User pc, CNPC npc,
             int questId, int expectedStep, int nextStep, int materialId, int materialCount,
             int additionalMaterialId, int rewardId, int resetQuestId,
             String successPage, String failurePage, Runnable afterCommitted) {
@@ -91,14 +91,14 @@ public final class NpcQuestTransactions {
             SC_NPCTalkReturn.send(pc, npcObjectId, failurePage);
             return;
         }
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, questId)) {
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, questId)) {
             if (!tx.debit(materialId, materialCount)
                     || (additionalMaterialId != 0 && !tx.debit(additionalMaterialId, 1))) {
                 SC_NPCTalkReturn.send(pc, npcObjectId, failurePage);
                 return;
             }
-            final L1ItemInstance reward = rewardId == 0 ? null : tx.grant(rewardId, 1);
+            final CItem reward = rewardId == 0 ? null : tx.grant(rewardId, 1);
             if (rewardId != 0 && reward == null) {
                 SC_NPCTalkReturn.send(pc, npcObjectId, failurePage);
                 return;
@@ -123,17 +123,17 @@ public final class NpcQuestTransactions {
     }
 
     /** Compatibility for existing quest/item callers; SQL staging is owned by CQuestSystem. */
-    static void stageQuestStep(L1InventoryTransaction tx,
-            L1PcInstance pc, int questId, int expectedStep, int nextStep, int resetQuestId) {
+    static void stageQuestStep(CInventoryTransaction tx,
+            User pc, int questId, int expectedStep, int nextStep, int resetQuestId) {
         CQuestSystem.StageQuestStep(tx, pc.getId(), questId, expectedStep, nextStep, resetQuestId);
     }
 
-    public static void requestQuestPage(L1PcInstance pc, CWorldObject npc, int objid,
+    public static void requestQuestPage(User pc, CWorldObject npc, int objid,
             int questId, int expectedStep, int nextStep, String page) {
         requestQuestPage(pc, npc, objid, questId, expectedStep, nextStep, null, page == null ? "" : page);
     }
 
-    static void requestQuestPage(L1PcInstance pc, CWorldObject npc, int objid,
+    static void requestQuestPage(User pc, CWorldObject npc, int objid,
             int questId, int expectedStep, int nextStep, CQuestSystem.ScriptStep[] prerequisites, String page) {
         final CUserSocket client = pc.getNetConnection();
         if (client == null) return;
@@ -148,20 +148,20 @@ public final class NpcQuestTransactions {
     /** Keplisha horoscope: charge both ingredients and grant the ticket atomically.
      * On success the legacy two RNG draws and horoscope page are unchanged.
      */
-    static void keplishaHoroscopeReceipt(L1PcInstance pc, L1NpcInstance npc) {
+    static void keplishaHoroscopeReceipt(User pc, CNPC npc) {
         if (pc.getInventory().HaveItemByClassId(41314)) return;
-        if (!pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, 1000)
+        if (!pc.getInventory().HaveItemByClassId(CItemId.ADENA, 1000)
                 || !pc.getInventory().HaveItemByClassId(41313, 1)) {
             SC_NPCTalkReturn.send(pc, npc.getId(), "keplisha8");
             return;
         }
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, npc.getNpcId())) {
-            if (!tx.debit(L1ItemId.ADENA, 1000) || !tx.debit(41313, 1)) {
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, npc.getNpcId())) {
+            if (!tx.debit(CItemId.ADENA, 1000) || !tx.debit(41313, 1)) {
                 SC_NPCTalkReturn.send(pc, npc.getId(), "keplisha8");
                 return;
             }
-            final L1ItemInstance reward = tx.grant(41314, 1);
+            final CItem reward = tx.grant(41314, 1);
             if (reward == null) {
                 SC_NPCTalkReturn.send(pc, npc.getId(), "keplisha8");
                 return;
@@ -184,16 +184,16 @@ public final class NpcQuestTransactions {
     /** Dragon-eye unseal: material, adena and reward must commit together.
      * Reuses the existing item transaction instead of separate consumeItem/storeItem calls.
      */
-    static void dragonEyeExchange(L1PcInstance pc, L1NpcInstance npc,
+    static void dragonEyeExchange(User pc, CNPC npc,
             int materialId, int count, int adena, int rewardId,
             String failurePage, boolean showResult) {
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, npc.getNpcId())) {
-            if (!tx.debit(materialId, count) || !tx.debit(L1ItemId.ADENA, adena)) {
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, npc.getNpcId())) {
+            if (!tx.debit(materialId, count) || !tx.debit(CItemId.ADENA, adena)) {
                 SC_NPCTalkReturn.send(pc, npc.getId(), failurePage);
                 return;
             }
-            final L1ItemInstance reward = tx.grant(rewardId, 1);
+            final CItem reward = tx.grant(rewardId, 1);
             if (reward == null) {
                 SC_NPCTalkReturn.send(pc, npc.getId(), failurePage);
                 return;
@@ -214,21 +214,21 @@ public final class NpcQuestTransactions {
     /** Higher-tier eyes: materials and adena are always spent on a valid roll,
      * while a successful roll also grants the new eye within the SAME receipt.
      */
-    static void dragonEyeUpgrade(L1PcInstance pc, L1NpcInstance npc,
+    static void dragonEyeUpgrade(User pc, CNPC npc,
             int firstMaterial, int secondMaterial, int rewardId, int percent) {
         if (pc.getInventory().HaveItemByClassId(rewardId)) {
             SC_NPCTalkReturn.send(pc, npc.getId(), "sherme0");
             return;
         }
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, npc.getNpcId())) {
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, npc.getNpcId())) {
             if (!tx.debit(firstMaterial, 1) || !tx.debit(secondMaterial, 1)
-                    || !tx.debit(L1ItemId.ADENA, 200000)) {
+                    || !tx.debit(CItemId.ADENA, 200000)) {
                 SC_NPCTalkReturn.send(pc, npc.getId(), "sherme1");
                 return;
             }
             final boolean success = GameRandom.nextInt(100) + 1 <= percent;
-            final L1ItemInstance reward = success ? tx.grant(rewardId, 1) : null;
+            final CItem reward = success ? tx.grant(rewardId, 1) : null;
             if (success && reward == null) {
                 SC_NPCTalkReturn.send(pc, npc.getId(), "sherme1");
                 return;
@@ -251,16 +251,16 @@ public final class NpcQuestTransactions {
     /** NPC one-input purchases: the cost and reward must share one receipt.
      * Success messages are emitted only after durable inventory publication.
      */
-    static void npcSingleMaterialExchange(L1PcInstance pc, L1NpcInstance npc,
+    static void npcSingleMaterialExchange(User pc, CNPC npc,
             int materialId, int count, int rewardId, String successPage,
             String failurePage, String fixedRewardName) {
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, npc.getNpcId())) {
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, npc.getNpcId())) {
             if (!tx.debit(materialId, count)) {
                 SC_NPCTalkReturn.send(pc, npc.getId(), failurePage);
                 return;
             }
-            final L1ItemInstance reward = tx.grant(rewardId, 1);
+            final CItem reward = tx.grant(rewardId, 1);
             if (reward == null) {
                 SC_NPCTalkReturn.send(pc, npc.getId(), failurePage);
                 return;
@@ -280,11 +280,11 @@ public final class NpcQuestTransactions {
     /** Maenob floor teleport: 300 adena and two floor tokens share one receipt;
      * the world transition cannot start until the item debit is durable.
      */
-    static void npcPaidFloorTeleport(L1PcInstance pc, L1NpcInstance npc,
+    static void npcPaidFloorTeleport(User pc, CNPC npc,
             int floorToken, int x, int y, int destinationMap) {
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, npc.getNpcId())) {
-            if (!tx.debit(L1ItemId.ADENA, 300) || !tx.debit(floorToken, 2)) {
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, npc.getNpcId())) {
+            if (!tx.debit(CItemId.ADENA, 300) || !tx.debit(floorToken, 2)) {
                 SC_NPCTalkReturn.send(pc, npc.getId(), "maetnob2");
                 return;
             }
@@ -300,15 +300,15 @@ public final class NpcQuestTransactions {
     }
 
     /** NPC starter quest gifts: exactly one durable award per expected quest stage. */
-    static void questGrantOnce(L1PcInstance pc, L1NpcInstance npc,
+    static void questGrantOnce(User pc, CNPC npc,
             int questId, int expectedStep, int nextStep, int itemId, int count, String page) {
         if (expectedStep == nextStep || pc.getQuest().get_step(questId) != expectedStep) {
             SC_NPCTalkReturn.send(pc, npc.getId(), page);
             return;
         }
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, questId)) {
-            final L1ItemInstance reward = tx.grant(itemId, count);
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, questId)) {
+            final CItem reward = tx.grant(itemId, count);
             if (reward == null) {
                 SC_SystemMessage.send(pc, "퀘스트 아이템을 수령할 수 없습니다.");
                 return;
@@ -328,7 +328,7 @@ public final class NpcQuestTransactions {
     }
 
     /** NPC 83014: multiple eligible buyback lines form ONE durable debit+grant. */
-    static boolean handleBlessingBuyback(L1PcInstance pc, L1NpcInstance npc, String action) {
+    static boolean handleBlessingBuyback(User pc, CNPC npc, String action) {
         final boolean firstGroup = action.equalsIgnoreCase("1");
         final boolean secondGroup = action.equalsIgnoreCase("2");
         final boolean thirdGroup = action.equalsIgnoreCase("3");
@@ -344,8 +344,8 @@ public final class NpcQuestTransactions {
             if (thirdGroup) SC_NPCTalkReturn.send(pc, npc.getId(), "");
             return true;
         }
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, npc.getNpcId())) {
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, npc.getNpcId())) {
             if ((first && !tx.debit(firstId, 300)) || (second && !tx.debit(secondId, 300))
                     || (third && !tx.debit(thirdId, 300))
                     || tx.grant(400254, (first ? 1 : 0) + (second ? 1 : 0) + (third ? 1 : 0)) == null) {
@@ -373,7 +373,7 @@ public final class NpcQuestTransactions {
     }
 
     /** NPC 71090: material receipt and teleport succeed together, not separately. */
-    static boolean handleCrystalKeeper(L1PcInstance pc, L1NpcInstance npc, String action) {
+    static boolean handleCrystalKeeper(User pc, CNPC npc, String action) {
         if (action.equalsIgnoreCase("a")) {
             crystalKeeperGrant(pc, npc);
             return true;
@@ -393,12 +393,12 @@ public final class NpcQuestTransactions {
         return true;
     }
 
-    static void crystalKeeperPortal(L1PcInstance pc, L1NpcInstance npc, boolean leave) {
+    static void crystalKeeperPortal(User pc, CNPC npc, boolean leave) {
         final int questId = CQuestSystem.QUEST_CRYSTAL;
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, questId)) {
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, questId)) {
             // Reclaim existing crystal stones only on the return route.
-            final L1ItemInstance stones = leave ? pc.getInventory().GetFirstItemByClassID(40660) : null;
+            final CItem stones = leave ? pc.getInventory().GetFirstItemByClassID(40660) : null;
             if ((stones != null && stones.getCount() > 0 && !tx.debit(stones, stones.getCount()))
                     || !tx.debit(246, 1) || !tx.debit(247, 1) || !tx.debit(248, 1)
                     || !tx.debit(249, 1) || !tx.debit(40620, 1)) {
@@ -423,19 +423,19 @@ public final class NpcQuestTransactions {
     }
 
     /** Original five reward IDs and counts preserved, now granted atomically once. */
-    static void crystalKeeperGrant(L1PcInstance pc, L1NpcInstance npc) {
+    static void crystalKeeperGrant(User pc, CNPC npc) {
         final int questId = CQuestSystem.QUEST_CRYSTAL;
         if (pc.getQuest().get_step(questId) != 0) {
             SC_NPCTalkReturn.send(pc, npc.getId(), "");
             return;
         }
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, questId)) {
-            final L1ItemInstance first = tx.grant(246, 1);
-            final L1ItemInstance second = tx.grant(247, 1);
-            final L1ItemInstance third = tx.grant(248, 1);
-            final L1ItemInstance fourth = tx.grant(249, 1);
-            final L1ItemInstance stones = tx.grant(40660, 5);
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, questId)) {
+            final CItem first = tx.grant(246, 1);
+            final CItem second = tx.grant(247, 1);
+            final CItem third = tx.grant(248, 1);
+            final CItem fourth = tx.grant(249, 1);
+            final CItem stones = tx.grant(40660, 5);
             if (first == null || second == null || third == null || fourth == null || stones == null) {
                 SC_SystemMessage.send(pc, "퀘스트 아이템 지급 설정을 확인해 주세요.");
                 SC_NPCTalkReturn.send(pc, npc.getId(), "");
@@ -461,7 +461,7 @@ public final class NpcQuestTransactions {
     }
 
     /** The crystal quest exit must not teleport or advance after a failed debit. */
-    static boolean handleCrystalExit(L1PcInstance pc, L1NpcInstance npc, String action) {
+    static boolean handleCrystalExit(User pc, CNPC npc, String action) {
         if (!action.equalsIgnoreCase("a")) return false;
         questItemExchange(pc, npc, CQuestSystem.QUEST_CRYSTAL,
                 pc.getQuest().get_step(CQuestSystem.QUEST_CRYSTAL), CQuestSystem.QUEST_END,
@@ -471,7 +471,7 @@ public final class NpcQuestTransactions {
     }
 
     /** Lizard rewards are earned only if material debit, quest step and item grant commit. */
-    static boolean handleLizardQuest(L1PcInstance pc, L1NpcInstance npc, String action) {
+    static boolean handleLizardQuest(User pc, CNPC npc, String action) {
         final int questId = CQuestSystem.QUEST_LIZARD;
         if (action.equalsIgnoreCase("A")) {
             final int step = pc.getQuest().get_step(questId);
@@ -487,7 +487,7 @@ public final class NpcQuestTransactions {
         }
         if (action.equalsIgnoreCase("C")) {
             if (!pc.getInventory().HaveUnequippedItemByClassId(40634, 1)) {
-                final L1Item required = CObjectDB.LoadItem().getTemplate(40634);
+                final CItemConstInfo required = CObjectDB.LoadItem().getTemplate(40634);
                 if (required != null) SC_ServerMessage.send(pc, 337, required.getName());
                 SC_NPCTalkReturn.send(pc, npc.getId(), "lelder13");
                 return true;
@@ -499,7 +499,7 @@ public final class NpcQuestTransactions {
         return false;
     }
 
-    static boolean handleTionQuest(L1PcInstance pc, L1NpcInstance npc, String action) {
+    static boolean handleTionQuest(User pc, CNPC npc, String action) {
         final int step = pc.getQuest().get_step(71198);
         if (action.equalsIgnoreCase("A")) {
             if (step == 0 && !pc.getInventory().HaveItemByClassId(21059, 1))
@@ -525,7 +525,7 @@ public final class NpcQuestTransactions {
         return false;
     }
 
-    static boolean handleJeronQuest(L1PcInstance pc, L1NpcInstance npc, String action) {
+    static boolean handleJeronQuest(User pc, CNPC npc, String action) {
         if (action.equalsIgnoreCase("A")) {
             if (pc.getQuest().get_step(71199) != 0 || pc.getInventory().HaveItemByClassId(21059, 1)) return true;
             if (pc.getInventory().HaveItemByClassId(41340, 1)) {
@@ -550,10 +550,10 @@ public final class NpcQuestTransactions {
 
 
     /** Phase49: a one-for-one NPC exchange is one durable debit/grant. */
-    static void npcItemExchange(L1PcInstance pc, L1NpcInstance npc,
+    static void npcItemExchange(User pc, CNPC npc,
             int materialId, int rewardId, String successPage, String failurePage) {
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, npc.getNpcId())) {
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, npc.getNpcId())) {
             if (!tx.debit(materialId, 1) || tx.grant(rewardId, 1) == null) {
                 SC_NPCTalkReturn.send(pc, npc.getId(), failurePage);
                 return;
@@ -566,15 +566,15 @@ public final class NpcQuestTransactions {
     }
 
     /** Phase50/51: a quest debit and step update share a single InnoDB receipt. */
-    static void npcQuestDebit(L1PcInstance pc, L1NpcInstance npc,
+    static void npcQuestDebit(User pc, CNPC npc,
             int questId, int expectedStep, int nextStep, int materialId, int count,
             String successPage, String failurePage) {
         if (pc.getQuest().get_step(questId) != expectedStep) {
             SC_NPCTalkReturn.send(pc, npc.getId(), failurePage);
             return;
         }
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, questId)) {
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, questId)) {
             if (!tx.debit(materialId, count)) {
                 SC_NPCTalkReturn.send(pc, npc.getId(), failurePage);
                 return;
@@ -593,7 +593,7 @@ public final class NpcQuestTransactions {
 
     /** Phase52/53: keep both level-15 quest grants and exchanges in one
      *  receipt per click; no per-request reward/material arrays are allocated. */
-    static void level15ItemReceipt(L1PcInstance pc, L1NpcInstance npc,
+    static void level15ItemReceipt(User pc, CNPC npc,
             boolean silrein, boolean start) {
         final int questId = CQuestSystem.QUEST_LEVEL15;
         final int expectedStep = start ? 0 : 1;
@@ -606,8 +606,8 @@ public final class NpcQuestTransactions {
             SC_NPCTalkReturn.send(pc, npc.getId(), failurePage);
             return;
         }
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, questId)) {
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, questId)) {
             if (!start) {
                 final boolean ready = silrein
                         ? tx.debit(210091, 10) && tx.debit(40510, 1)
@@ -620,10 +620,10 @@ public final class NpcQuestTransactions {
                     return;
                 }
             }
-            final L1ItemInstance first = tx.grant(silrein
+            final CItem first = tx.grant(silrein
                     ? (start ? 210092 : 505) : (start ? 210087 : 502),
                     silrein && start ? 5 : 1);
-            final L1ItemInstance second = silrein
+            final CItem second = silrein
                     ? tx.grant(start ? 210093 : 210004, 1)
                     : (start ? null : tx.grant(210020, 1));
             if (first == null || (silrein || !start) && second == null) {
@@ -644,7 +644,7 @@ public final class NpcQuestTransactions {
 
 
 
-    static String oldBook(L1PcInstance pc, String s, String htmlid) {
+    static String oldBook(User pc, String s, String htmlid) {
 		if (s.equalsIgnoreCase("a")) {
 			if (pc.getInventory().HaveItemByClassId(60032)) {
 				SC_ChatPacket.sendDirect(pc, pc, "이미 낡은 고서를 가지고있네요");
@@ -660,7 +660,7 @@ public final class NpcQuestTransactions {
     }
 
     /** Claim the Hamo pouch and quest completion in one existing durable receipt. */
-    static String hamo(L1PcInstance pc, int npcObjectId, String s, String htmlid) {
+    static String hamo(User pc, int npcObjectId, String s, String htmlid) {
         if (!s.equalsIgnoreCase("a")) return htmlid;
         if (pc.getLevel() < 60) {
             SC_SystemMessage.send(pc, "60이상의 캐릭터만 받을 수 있습니다.");
@@ -669,7 +669,7 @@ public final class NpcQuestTransactions {
         final int questId = CQuestSystem.QUEST_HAMO;
         final int expected = pc.getQuest().get_step(questId);
         if (pc.getInventory().HaveItemByClassId(820000) || expected == CQuestSystem.QUEST_END) return "hamo1";
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, questId)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, questId)) {
             if (tx.grant(820000, 1) == null) {
                 SC_SystemMessage.send(pc, "퀘스트 아이템을 수령할 수 없습니다.");
                 return htmlid;
@@ -688,7 +688,7 @@ public final class NpcQuestTransactions {
         }
     }
 
-    static String claudiaScroll(L1PcInstance pc, String s, String htmlid) {
+    static String claudiaScroll(User pc, String s, String htmlid) {
 		if (s.equalsIgnoreCase("a")) {
 			if (pc.getInventory().HaveItemByClassId(99115, 5)) {
 				SC_SystemMessage.send(pc, "'클라우디아 이동 주문서' 을 소지하고 계십니다.");
@@ -704,7 +704,7 @@ public final class NpcQuestTransactions {
     }
 
 
-    // Required dialogue steps from L1MerchantInstance.
+    // Required dialogue steps from CShopKeeper.
     private static final int[][] MOONBOW_COSTS = {
         {40068,1}, {}, {41348,1}, {40048,10,40049,10,40050,10,40051,10},
         {40514,10,41353,1}, {41349,1},
@@ -727,7 +727,7 @@ public final class NpcQuestTransactions {
     };
 
     /** Case-sensitive legacy commands; reject out-of-order or repeated steps. */
-    static void moonbow(L1PcInstance pc, L1NpcInstance npc, String command, boolean zybril) {
+    static void moonbow(User pc, CNPC npc, String command, boolean zybril) {
         final int objectId = npc.getId();
         final int step;
         if (command.length() != 1) step = -1;
@@ -750,7 +750,7 @@ public final class NpcQuestTransactions {
         }
         final int next = (step + 1) & 7;
         final String failurePage = MOONBOW_FAILURE[step];
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, quest)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, quest)) {
             final int[] costs = MOONBOW_COSTS[step];
             for (int i = 0; i < costs.length; i += 2) {
                 if (!tx.debit(costs[i], costs[i + 1])) {
@@ -782,9 +782,9 @@ public final class NpcQuestTransactions {
         }
     }
 
-    static String 마르바(L1PcInstance pc, CWorldObject obj, String s) {
+    static String 마르바(User pc, CWorldObject obj, String s) {
 		String htmlid = "";
-		L1NpcInstance npc = (L1NpcInstance) obj;
+		CNPC npc = (CNPC) obj;
 		if (pc.getInventory().HaveItemByClassId(40665)) {
 			htmlid = "marba17";
 			if (s.equalsIgnoreCase("B")) {
@@ -799,7 +799,7 @@ public final class NpcQuestTransactions {
 			if (pc.getInventory().HaveItemByClassId(40637)) {
 				htmlid = "marba20";
 			} else {
-				L1ItemInstance item = pc.getInventory().CreateOrAddItem(40637, 1);
+				CItem item = pc.getInventory().CreateOrAddItem(40637, 1);
 				if (item == null) return htmlid;
 				String itemName = item.getItem().getName();
 				String npcName = npc.getNpcTemplate().get_name();
@@ -823,15 +823,15 @@ public final class NpcQuestTransactions {
 		return htmlid;
 	}
 
-    static void getBloodCrystalByKarma(L1PcInstance pc, L1NpcInstance npc, String command) {
+    static void getBloodCrystalByKarma(User pc, CNPC npc, String command) {
         exchangeKarmaCrystal(pc, npc, command, true);
     }
 
-    static void getSoulCrystalByKarma(L1PcInstance pc, L1NpcInstance npc, String command) {
+    static void getSoulCrystalByKarma(User pc, CNPC npc, String command) {
         exchangeKarmaCrystal(pc, npc, command, false);
     }
 
-    private static void exchangeKarmaCrystal(L1PcInstance pc, L1NpcInstance npc, String command, boolean blood) {
+    private static void exchangeKarmaCrystal(User pc, CNPC npc, String command, boolean blood) {
         if (command == null) return;
         final int count = switch (command) {
             case "1" -> 1;
@@ -841,10 +841,10 @@ public final class NpcQuestTransactions {
         };
         if (count == 0) return;
         final int delta = (int) ((blood ? 500 : -500) * count * Config.RATE_KARMA);
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, npc.getNpcId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, npc.getNpcId())) {
             final int karma = pc.GetKarma();
             if (blood ? karma > -10_000_000 : karma < 10_000_000) return;
-            final L1ItemInstance reward = tx.grant(blood ? 40718 : 40678, count);
+            final CItem reward = tx.grant(blood ? 40718 : 40678, count);
             if (reward == null) {
                 sendKarmaExchangeFailure(pc);
                 return;
@@ -863,12 +863,12 @@ public final class NpcQuestTransactions {
         }
     }
 
-    private static void sendKarmaExchangeFailure(L1PcInstance pc) {
+    private static void sendKarmaExchangeFailure(User pc) {
         SC_SystemMessage.send(pc, "결정 교환을 완료하지 못했습니다.");
     }
 
     /** The crystal debit and karma change share one durable receipt. */
-    static boolean exchangeCrystalForKarma(L1PcInstance pc, L1NpcInstance npc, String command, boolean blood) {
+    static boolean exchangeCrystalForKarma(User pc, CNPC npc, String command, boolean blood) {
         final int count;
         final String success;
         if ("a".equalsIgnoreCase(command)) {
@@ -890,7 +890,7 @@ public final class NpcQuestTransactions {
         final long dialogueTarget = CWorld.getInstance().smartIdOf(npc);
         final String failurePage = blood ? "meet104" : "meet004";
         final int delta = (int) ((blood ? -100 : 100) * count * Config.RATE_KARMA);
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, npc.getNpcId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, npc.getNpcId())) {
             if (tx.debit(blood ? 40718 : 40678, count)) {
                 stageKarmaExchange(tx, pc, delta);
                 tx.onFailure(() -> {
@@ -912,12 +912,12 @@ public final class NpcQuestTransactions {
         return true;
     }
 
-    private static void stageKarmaExchange(L1InventoryTransaction tx, L1PcInstance pc, int delta) {
+    private static void stageKarmaExchange(CInventoryTransaction tx, User pc, int delta) {
         final int characterId = pc.getId();
         final long epoch = pc.getCacheDSessionEpoch();
         tx.requireTables("characters");
         tx.sql(con -> CUserDb.writeKarmaReceipt(
-                con, characterId, L1PcInstance.ClampKarma(pc.GetKarma() + delta)));
+                con, characterId, User.ClampKarma(pc.GetKarma() + delta)));
         // Publish while CacheD still blocks saves from this owner. A new save
         // that already captured the old value is rejected by its revision.
         tx.onDurableCommit(() -> CacheD.getInstance().publishKarmaReceipt(
@@ -925,7 +925,7 @@ public final class NpcQuestTransactions {
     }
 
     /** Orc village quest tokens, preserving the original NPC-specific pages. */
-    static String orcQuestToken(L1PcInstance pc, L1NpcInstance npc, int npcId, String command, String initialPage) {
+    static String orcQuestToken(User pc, CNPC npc, int npcId, String command, String initialPage) {
         switch (npcId) {
         case 71038: return orcQuestToken(pc, npc, command, 41060, "orcfnoname9", "orcfnoname11", initialPage);
         case 71040: return orcQuestToken(pc, npc, command, 41065, "orcfnoa4", "orcfnoa7", initialPage);
@@ -938,10 +938,10 @@ public final class NpcQuestTransactions {
         }
     }
 
-    private static String orcQuestToken(L1PcInstance pc, L1NpcInstance npc, String command,
+    private static String orcQuestToken(User pc, CNPC npc, String command,
             int itemId, String grantPage, String redeemPage, String initialPage) {
         if (command.equalsIgnoreCase("A")) {
-            L1ItemInstance item = pc.getInventory().CreateOrAddItem(itemId, 1);
+            CItem item = pc.getInventory().CreateOrAddItem(itemId, 1);
             if (item == null) return null;
             SC_ServerMessage.send(pc, 143, npc.getNpcTemplate().get_name(), item.getItem().getName());
             return grantPage;
@@ -954,7 +954,7 @@ public final class NpcQuestTransactions {
 
     /** Initial spy supplies and quest step are one receipt. Step 1 may re-morph,
      * but never grants the supplies again. Explicit reset permits a fresh start. */
-    static void spyStart(L1PcInstance pc, CUserSocket client, L1NpcInstance npc, boolean shadow) {
+    static void spyStart(User pc, CUserSocket client, CNPC npc, boolean shadow) {
         final int quest=shadow ? CQuestSystem.QUEST_SHADOWS : CQuestSystem.QUEST_DESIRE;
         final int step=pc.getQuest().get_step(quest);
         final int morph=shadow ? 6035 : 6034;
@@ -966,8 +966,8 @@ public final class NpcQuestTransactions {
         }
         final int first=shadow ? 41123 : 41132;
         final String name=npc.getNpcTemplate().get_name();
-        try (L1InventoryTransaction tx=L1InventoryTransaction.begin(pc,quest)) {
-            final L1ItemInstance a=tx.grant(first,1), b=tx.grant(first+1,1), c=tx.grant(first+2,1);
+        try (CInventoryTransaction tx=CInventoryTransaction.begin(pc,quest)) {
+            final CItem a=tx.grant(first,1), b=tx.grant(first+1,1), c=tx.grant(first+2,1);
             if (a==null || b==null || c==null) {
                 SC_SystemMessage.send(pc,"퀘스트 아이템을 수령할 수 없습니다.");
                 return;
@@ -990,7 +990,7 @@ public final class NpcQuestTransactions {
 
     /** Required essence, optional legacy documents, karma and quest completion
      * are committed together. Keep the existing signed karma rule and pages. */
-    static void spyComplete(L1PcInstance pc, L1NpcInstance npc, boolean shadow) {
+    static void spyComplete(User pc, CNPC npc, boolean shadow) {
         final int quest = shadow ? CQuestSystem.QUEST_SHADOWS : CQuestSystem.QUEST_DESIRE;
         final int essence = shadow ? 41129 : 41138;
         final int firstDocument = shadow ? 41121 : 41130;
@@ -1006,7 +1006,7 @@ public final class NpcQuestTransactions {
         if (client == null) return;
         final int version = client.npcDialogueVersion();
         final long target = CWorld.getInstance().smartIdOf(npc);
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, quest)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, quest)) {
             if (pc.getQuest().get_step(quest) != step || pc.GetKarmaLevel() >= 1) return;
             if (!NpcExchangeCommands.debitLegacy(tx, pc, essence, 1)) {
                 SC_NPCTalkReturn.send(pc, objid, failurePage);
@@ -1037,7 +1037,7 @@ public final class NpcQuestTransactions {
         }
     }
 
-    static void spyReset(L1PcInstance pc, L1NpcInstance npc, boolean shadow) {
+    static void spyReset(User pc, CNPC npc, boolean shadow) {
         final int quest=shadow ? CQuestSystem.QUEST_SHADOWS : CQuestSystem.QUEST_DESIRE;
         final int step=pc.getQuest().get_step(quest);
         final int first=shadow ? 41123 : 41132;
@@ -1046,7 +1046,7 @@ public final class NpcQuestTransactions {
             SC_NPCTalkReturn.send(pc,objectId,"");
             return;
         }
-        try (L1InventoryTransaction tx=L1InventoryTransaction.begin(pc,quest)) {
+        try (CInventoryTransaction tx=CInventoryTransaction.begin(pc,quest)) {
             for (int id=first; id<first+7; id++) {
                 if (pc.getInventory().HaveItemByClassId(id,1) && !NpcExchangeCommands.debitLegacy(tx,pc,id,1)) {
                     SC_SystemMessage.send(pc,"퀘스트 아이템을 회수할 수 없습니다.");
@@ -1066,7 +1066,7 @@ public final class NpcQuestTransactions {
     }
 
     /** Slot flag and all costs share the existing quest/inventory receipt. */
-    static boolean unlockEquipmentSlot(L1PcInstance pc, String command) {
+    static boolean unlockEquipmentSlot(User pc, String command) {
         final int quest, level, coupon, discounted, sound;
         final String failurePage;
         if (command.equals("A")) {
@@ -1091,15 +1091,15 @@ public final class NpcQuestTransactions {
             return true;
         }
         final boolean useCoupon = pc.getInventory().HaveItemByClassId(coupon, 1)
-                && pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, discounted);
+                && pc.getInventory().HaveItemByClassId(CItemId.ADENA, discounted);
         final int price = useCoupon ? discounted : discounted * 2;
-        if (pc.getLevel() < level || !pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, price)) {
+        if (pc.getLevel() < level || !pc.getInventory().HaveItemByClassId(CItemId.ADENA, price)) {
             SC_NPCTalkReturn.send(pc, pc.getId(), failurePage);
             return true;
         }
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 5162)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, 5162)) {
             if ((useCoupon && !NpcExchangeCommands.debitLegacy(tx, pc, coupon, 1))
-                    || !NpcExchangeCommands.debitLegacy(tx, pc, L1ItemId.ADENA, price)) {
+                    || !NpcExchangeCommands.debitLegacy(tx, pc, CItemId.ADENA, price)) {
                 SC_NPCTalkReturn.send(pc, pc.getId(), failurePage);
                 return true;
             }
@@ -1120,10 +1120,10 @@ public final class NpcQuestTransactions {
 
     /** Legacy free grants have no debit. Retain their original store policy and repeat
      * eligibility; don't emit successful HTML or dereference a missing reward. */
-    static void grantLegacyNpcItem(L1PcInstance pc, L1NpcInstance npc, int itemId,
+    static void grantLegacyNpcItem(User pc, CNPC npc, int itemId,
             int count, boolean onlyIfAbsent, String page) {
         if (onlyIfAbsent && pc.getInventory().HaveItemByClassId(itemId, 1)) return;
-        final L1ItemInstance item = pc.getInventory().CreateOrAddItem(itemId, count);
+        final CItem item = pc.getInventory().CreateOrAddItem(itemId, count);
         if (item == null) {
             SC_SystemMessage.send(pc, "아이템을 수령할 수 없습니다.");
             return;
@@ -1133,13 +1133,13 @@ public final class NpcQuestTransactions {
     }
 
     /** NPC 71005: one quest token buys 20 potions, or neither row changes. */
-    static void jpePotionExchange(L1PcInstance pc, L1NpcInstance npc) {
+    static void jpePotionExchange(User pc, CNPC npc) {
         if (!pc.getInventory().HaveItemByClassId(41213, 1)) return;
         final int objectId = npc.getId();
         final String name = npc.getNpcTemplate().get_name();
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 71005)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, 71005)) {
             if (!NpcExchangeCommands.debitLegacy(tx, pc, 41213, 1)) return;
-            final L1ItemInstance reward = tx.grant(40029, 20);
+            final CItem reward = tx.grant(40029, 20);
             if (reward == null) {
                 SC_SystemMessage.send(pc, "아이템 교환을 진행할 수 없습니다.");
                 return;
@@ -1156,7 +1156,7 @@ public final class NpcQuestTransactions {
     }
 
     /** Discard both existing documents in one receipt. */
-    static void spyDiscard(L1PcInstance pc, L1NpcInstance npc, boolean shadow) {
+    static void spyDiscard(User pc, CNPC npc, boolean shadow) {
         int first = shadow ? 41121 : 41130;
         int objectId = npc.getId();
         String page = shadow ? "minitos09" : "minicod09";
@@ -1164,7 +1164,7 @@ public final class NpcQuestTransactions {
             SC_NPCTalkReturn.send(pc, objectId, page);
             return;
         }
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, npc.getNpcId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, npc.getNpcId())) {
             for (int id = first; id <= first + 1; id++) {
                 if (pc.getInventory().HaveItemByClassId(id, 1) && !NpcExchangeCommands.debitLegacy(tx, pc, id, 1)) {
                     SC_SystemMessage.send(pc, "퀘스트 아이템을 회수할 수 없습니다.");
@@ -1179,7 +1179,7 @@ public final class NpcQuestTransactions {
     }
 
     /** A replacement contract is available if lost, not repeatedly while held. */
-    static void spyGift(L1PcInstance pc, L1NpcInstance npc, boolean shadow) {
+    static void spyGift(User pc, CNPC npc, boolean shadow) {
         int itemId = shadow ? 41121 : 41130;
         int objectId = npc.getId();
         if (pc.getInventory().HaveItemByClassId(itemId, 1)) {
@@ -1187,8 +1187,8 @@ public final class NpcQuestTransactions {
             return;
         }
         String name = npc.getNpcTemplate().get_name();
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, npc.getNpcId())) {
-            L1ItemInstance reward = tx.grant(itemId, 1);
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, npc.getNpcId())) {
+            CItem reward = tx.grant(itemId, 1);
             if (reward == null) {
                 SC_SystemMessage.send(pc, "퀘스트 아이템을 수령할 수 없습니다.");
                 return;
@@ -1205,7 +1205,7 @@ public final class NpcQuestTransactions {
     }
 
     /** Keep the eligibility marker and all support items in the same inventory receipt. */
-    static void veteranSupport(L1PcInstance pc, L1NpcInstance npc, boolean bundle) {
+    static void veteranSupport(User pc, CNPC npc, boolean bundle) {
         final int objectId = npc.getId();
         if (bundle && pc.getLevel() < 75) {
             SC_NPCTalkReturn.send(pc, objectId, "lind_sm9");
@@ -1216,12 +1216,12 @@ public final class NpcQuestTransactions {
             return;
         }
         final String npcName = npc.getNpcTemplate().get_name();
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 5112)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, 5112)) {
             final String boxName;
             final String markerName;
             if (bundle) {
-                L1ItemInstance box = tx.grant(30071, 1);
-                L1ItemInstance marker = tx.grant(30070, 1);
+                CItem box = tx.grant(30071, 1);
+                CItem marker = tx.grant(30070, 1);
                 if (box == null || marker == null) {
                     SC_SystemMessage.send(pc, "지원품을 수령할 수 없습니다.");
                     return;
@@ -1232,7 +1232,7 @@ public final class NpcQuestTransactions {
                 boxName = null;
                 markerName = null;
             }
-            L1ItemInstance candle = tx.grant(200000, 1);
+            CItem candle = tx.grant(200000, 1);
             if (candle == null) {
                 SC_SystemMessage.send(pc, "지원품을 수령할 수 없습니다.");
                 return;
@@ -1253,14 +1253,14 @@ public final class NpcQuestTransactions {
     }
 
     /** The three optional horoscope items are discarded together or not at all. */
-    static void discardKeplisha(L1PcInstance pc, L1NpcInstance npc, String tail) {
+    static void discardKeplisha(User pc, CNPC npc, String tail) {
         final int objectId = npc.getId();
         if (!pc.getInventory().HaveItemByClassId(41312, 1) && !pc.getInventory().HaveItemByClassId(41313, 1)
                 && !pc.getInventory().HaveItemByClassId(41314, 1)) {
             if (tail != null) SC_NPCTalkReturn.send(pc, objectId, tail);
             return;
         }
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 80079)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, 80079)) {
             for (int id = 41312; id <= 41314; id++) {
                 if (pc.getInventory().HaveItemByClassId(id, 1) && !NpcExchangeCommands.debitLegacy(tx, pc, id, 1)) {
                     SC_SystemMessage.send(pc, "퀘스트 아이템을 회수할 수 없습니다.");
@@ -1274,16 +1274,16 @@ public final class NpcQuestTransactions {
         }
     }
     /** Repeatable replacement gifts must not escape to the floor or overlap a pending grant. */
-    static void grantMissingNpcItem(L1PcInstance pc, L1NpcInstance npc, int itemId,
+    static void grantMissingNpcItem(User pc, CNPC npc, int itemId,
             String successPage, String alreadyPage, boolean announce) {
         final int objectId = npc.getId();
         final String npcName = npc.getNpcTemplate().get_name();
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, npc.getNpcId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, npc.getNpcId())) {
             if (pc.getInventory().HaveItemByClassId(itemId, 1)) {
                 if (alreadyPage != null) SC_NPCTalkReturn.send(pc, objectId, alreadyPage);
                 return;
             }
-            final L1ItemInstance reward = tx.grant(itemId, 1);
+            final CItem reward = tx.grant(itemId, 1);
             if (reward == null) {
                 SC_SystemMessage.send(pc, "아이템을 수령할 수 없습니다.");
                 return;
@@ -1300,18 +1300,18 @@ public final class NpcQuestTransactions {
     }
 
     /** Free support grants must enter inventory, never the floor. */
-    static void tutorialArmor(L1PcInstance pc, L1NpcInstance npc) {
+    static void tutorialArmor(User pc, CNPC npc) {
         final int first = pc.isKnight() || pc.isCrown() || pc.isDarkelf() || pc.isDragonknight()
                 ? 22300 : 22306;
         grantMissingRange(pc, npc, first, 5, 1, "tutorrw5", "tutorrw6");
     }
 
-    static void iceCaveSupplies(L1PcInstance pc, L1NpcInstance npc, boolean wand) {
+    static void iceCaveSupplies(User pc, CNPC npc, boolean wand) {
         grantMissingRange(pc, npc, wand ? 30055 : 30056, 1, wand ? 120 : 100,
                 wand ? "icqwand2" : "icqwand3", "icqwand4");
     }
 
-    private static void grantMissingRange(L1PcInstance pc, L1NpcInstance npc, int first,
+    private static void grantMissingRange(User pc, CNPC npc, int first,
             int size, int quantity, String successPage, String alreadyPage) {
         final int objectId = npc.getId();
         int missing = 0;
@@ -1323,12 +1323,12 @@ public final class NpcQuestTransactions {
             return;
         }
         final String npcName = npc.getNpcTemplate().get_name();
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, npc.getNpcId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, npc.getNpcId())) {
             final String[] names = new String[Integer.bitCount(missing)];
             int n = 0;
             for (int i = 0; i < size; i++) {
                 if ((missing & (1 << i)) == 0 || pc.getInventory().HaveItemByClassId(first + i, 1)) continue;
-                final L1ItemInstance reward = tx.grant(first + i, quantity);
+                final CItem reward = tx.grant(first + i, quantity);
                 if (reward == null) {
                     SC_SystemMessage.send(pc, "지원품을 수령할 수 없습니다.");
                     return;

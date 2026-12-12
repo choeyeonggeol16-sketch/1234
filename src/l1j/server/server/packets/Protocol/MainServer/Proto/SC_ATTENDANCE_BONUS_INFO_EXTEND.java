@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.Attendance.AttendanceLoadManager;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceGroupType;
 
@@ -44,7 +44,7 @@ public final class SC_ATTENDANCE_BONUS_INFO_EXTEND extends ProtoPacket {
     }
 
     /** server send() 이관 — 캐시 공유 전송 */
-    public static void send(L1PcInstance pc){
+    public static void send(User pc){
         l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, _cached);
     }
 
@@ -67,7 +67,7 @@ public final class SC_ATTENDANCE_BONUS_INFO_EXTEND extends ProtoPacket {
     }
 
     public static boolean sendFields(
-            L1PcInstance recipient, int _checkInterval, int _resetPeriod, int _dailyMaxCount, int _weekendMaxCount,
+            User recipient, int _checkInterval, int _resetPeriod, int _dailyMaxCount, int _weekendMaxCount,
             int _totalBonusGroupCount) {
         return sendFields(
                 recipient == null ? null : recipient.getNetConnection(), _checkInterval, _resetPeriod, _dailyMaxCount,
@@ -117,7 +117,7 @@ public final class SC_ATTENDANCE_BONUS_INFO_EXTEND extends ProtoPacket {
             int totalBonusGroupCount) { return sendCtor(protoRecipient, checkInterval, resetPeriod, dailyMaxCount, weekendMaxCount, totalBonusGroupCount); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int checkInterval, int resetPeriod, int dailyMaxCount, int weekendMaxCount,
+            User protoRecipient, int checkInterval, int resetPeriod, int dailyMaxCount, int weekendMaxCount,
             int totalBonusGroupCount) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), checkInterval, resetPeriod, dailyMaxCount, weekendMaxCount, totalBonusGroupCount); }
 
 }

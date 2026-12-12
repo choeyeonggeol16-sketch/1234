@@ -5,7 +5,7 @@ import l1j.server.server.model.item.CDefinitionScript;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.utils.GameUtils;
 
 public class ExpAmplifierLoader {
@@ -61,7 +61,7 @@ public class ExpAmplifierLoader {
 		} catch (Exception e) { throw new IllegalStateException("Cannot load mjexpampsystem definitions", e); }
 	}
 	
-	public void set(L1PcInstance pc){
+	public void set(User pc){
 		if(!pc.getMap().isNormalZone(pc.getX(), pc.getY())){
 			pc.setExpAmplifier(null);
 			return;

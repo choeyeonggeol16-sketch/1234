@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 /**
@@ -83,7 +83,7 @@ public final class SC_BOX_ATTR_CHANGE_NOTI_PACKET extends ProtoPacket {
             w.int32(3, _attribute);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _worldNumber, Box _box, int _attribute) {
+    public static boolean sendFields(User recipient, int _worldNumber, Box _box, int _attribute) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _worldNumber, _box, _attribute);
     }
 
@@ -119,6 +119,6 @@ public final class SC_BOX_ATTR_CHANGE_NOTI_PACKET extends ProtoPacket {
             CUserSocket protoRecipient, int worldNumber, Box box, int attribute) { return sendCtor(protoRecipient, worldNumber, box, attribute); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int worldNumber, Box box, int attribute) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), worldNumber, box, attribute); }
+            User protoRecipient, int worldNumber, Box box, int attribute) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), worldNumber, box, attribute); }
 
 }

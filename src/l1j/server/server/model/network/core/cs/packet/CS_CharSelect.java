@@ -6,12 +6,12 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.combat.arena.CombatObserver;
 import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_Unknown2;
 import l1j.server.server.model.network.core.session.CSessionLifecycle;
@@ -33,7 +33,7 @@ public final class CS_CharSelect {
             return;
         }
 
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
 
         if (pc == null) {
             if (LOGGER.isLoggable(Level.FINE)) {
@@ -45,7 +45,7 @@ public final class CS_CharSelect {
         /*
          * 데스페라도 상태에서는 리스 불가.
          */
-        if (pc.hasSkillEffect(L1SkillId.DESPERADO)) {
+        if (pc.hasSkillEffect(CSkillId.DESPERADO)) {
             return;
         }
 
@@ -57,12 +57,12 @@ public final class CS_CharSelect {
      *
      * 다른 게임 로직에서도 직접 사용하므로 public static 유지.
      */
-    public static void restartProcess(L1PcInstance pc) {
+    public static void restartProcess(User pc) {
         if (pc != null) restartProcess(pc, pc.getNetConnection(), false);
     }
 
     /** A class/appearance change retires the original session after its final visual frame. */
-    public static void requestRestartAfter(L1PcInstance pc, long delayMs) {
+    public static void requestRestartAfter(User pc, long delayMs) {
         final CUserSocket client = pc.getNetConnection();
         if (client == null || client.getActiveChar() != pc) return;
         final int stamp = pc.getSessionStamp();
@@ -84,12 +84,12 @@ public final class CS_CharSelect {
         });
     }
 
-    private static boolean isCurrentRestart(L1PcInstance pc, CUserSocket client, int stamp) {
+    private static boolean isCurrentRestart(User pc, CUserSocket client, int stamp) {
         return client.getActiveChar() == pc && pc.getNetConnection() == client
                 && pc.getSessionStamp() == stamp && client.ownsReadyGameSession();
     }
 
-    private static boolean restartProcess(L1PcInstance pc, CUserSocket client, boolean selectionRequest) {
+    private static boolean restartProcess(User pc, CUserSocket client, boolean selectionRequest) {
         final int stamp = pc.getSessionStamp();
         if (!pc.isItemTransferSession(client, stamp)) return false;
 
@@ -109,9 +109,9 @@ public final class CS_CharSelect {
                 detachPrivateShop(pc, client);
                 return false;
             }
-            if (privateStore && !User.RemovePrivateStoreList(pc)) return false;
+            if (privateStore && !CUserPacketHandler.RemovePrivateStoreList(pc)) return false;
 
-            final L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+            final CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
             if (clan != null) {
                 pc.setOnlineStatus(0);
                 clan.updateClanMemberOnline(pc);
@@ -138,7 +138,7 @@ public final class CS_CharSelect {
         }
     }
 
-    private static void prepareSelection(L1PcInstance pc) {
+    private static void prepareSelection(User pc) {
         if (pc.is_combat_field()) {
             final CombatObserver observer = CombatLoadManager.getInstance()
                     .get_current_observer(pc.get_current_combat_id());
@@ -148,7 +148,7 @@ public final class CS_CharSelect {
         RaidSpace.getInstance().getBackPc(pc);
     }
     /** Explicit .무인상점 command: keep the merchant and inventory, retire only its session. */
-    public static void RequestOfflinePrivateStore(L1PcInstance pc) {
+    public static void RequestOfflinePrivateStore(User pc) {
         if (pc == null) return;
         final CUserSocket client = pc.getNetConnection();
         if (client == null || !pc.isItemTransferSession(client, pc.getSessionStamp())) return;
@@ -169,7 +169,7 @@ public final class CS_CharSelect {
     }
 
     /** Caller owns the same reentrant inventory gate as private-store settlement. */
-    private static void detachPrivateShop(L1PcInstance pc, CUserSocket client) {
+    private static void detachPrivateShop(User pc, CUserSocket client) {
         if (!pc.isItemTransferSession(client, pc.getSessionStamp()) || !pc.isPrivateShop()
                 || !AreaBasedRule.isMarketMap(pc.getMapId()) || pc.isDead() || pc.isGhost() || pc.get_teleport()
                 || pc.is무인상점() || pc.GetTrade() != null
@@ -201,7 +201,7 @@ public final class CS_CharSelect {
         }
         pc.set무인상점(true);
         pc.setPrivateReady(false);
-        final L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+        final CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
         try {
             if (clan != null) clan.updateClanMemberOnline(pc);
         } catch (RuntimeException failure) {

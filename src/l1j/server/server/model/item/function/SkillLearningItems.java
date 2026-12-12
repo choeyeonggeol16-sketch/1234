@@ -1,6 +1,6 @@
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.item.function.ItemLearningRule.Gate;
 import static l1j.server.server.model.item.function.ItemLearningRule.*;
@@ -54,7 +54,7 @@ final class SkillLearningItems {
     private static final ItemLearningRule IMMUNE_BLADE = exchange(70740, Gate.IMMUNE_BLADE, true, true,
             "이미 습득한 스킬입니다.", "현재 [이뮨 투 함 블레이드]를 배울 수 없는 조건입니다");
 
-    static void use(L1PcInstance pc, L1ItemInstance item, int itemId) {
+    static void use(User pc, CItem item, int itemId) {
         ItemLearningRule rule = ruleFor(itemId);
         if (rule != null && rule.canLearn(pc)) rule.learn(pc, item, effectFor(pc, itemId));
     }
@@ -80,7 +80,7 @@ final class SkillLearningItems {
         };
     }
 
-    private static Runnable effectFor(L1PcInstance pc, int itemId) {
+    private static Runnable effectFor(User pc, int itemId) {
         return switch (itemId) {
             case 90905 -> () -> {
                 playLearnSound(pc);

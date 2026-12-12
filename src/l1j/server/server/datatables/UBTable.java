@@ -28,8 +28,8 @@ import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.logd.CLogD;
-import l1j.server.server.model.L1UltimateBattle;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CUltimateBattle;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.CDefinitionScript;
 
 public class UBTable {
@@ -37,14 +37,14 @@ public class UBTable {
 
 	private static volatile UBTable _instance = new UBTable();
 
-	private HashMap<Integer, L1UltimateBattle> _ub = new HashMap<Integer, L1UltimateBattle>();
+	private HashMap<Integer, CUltimateBattle> _ub = new HashMap<Integer, CUltimateBattle>();
 
 	public static UBTable getInstance() {
 		return _instance;
 	}
 
 	public static synchronized boolean reload() {
-        for (L1UltimateBattle ub : _instance._ub.values()) {
+        for (CUltimateBattle ub : _instance._ub.values()) {
             if (ub.isActive() || ub.isNowUb() || ub.getMembersCount() != 0) return false;
         }
         final UBTable next = new UBTable();
@@ -56,12 +56,12 @@ public class UBTable {
 
     /** Serialize scheduled start against replacement of the two UB catalogs. */
     public static synchronized void startBattle(int ubId) {
-        final L1UltimateBattle ub = _instance.getUb(ubId);
+        final CUltimateBattle ub = _instance.getUb(ubId);
         if (ub != null) ub.start();
     }
 
     public static synchronized void stopBattles() {
-        for (L1UltimateBattle ub : _instance._ub.values()) ub.stop();
+        for (CUltimateBattle ub : _instance._ub.values()) ub.stop();
     }
 
 	
@@ -74,10 +74,10 @@ public class UBTable {
 	private void loadTable() {
 
 		try (var rs = CDefinitionScript.open("ub_settings")) {
-			L1UltimateBattle ub = null;
+			CUltimateBattle ub = null;
 			while (rs.next()) {
 
-				ub = new L1UltimateBattle();
+				ub = new CUltimateBattle();
 				ub.setUbId(rs.getInt("ub_id"));
 				ub.setMapId(rs.getShort("ub_mapid"));
 				ub.setLocX1(rs.getInt("ub_area_x1"));
@@ -110,7 +110,7 @@ public class UBTable {
 
 		// ub_managers load
 		try (var rs = CDefinitionScript.open("ub_managers")) {
-			L1UltimateBattle ub = null;
+			CUltimateBattle ub = null;
 			while (rs.next()) {
 				ub = getUb(rs.getInt("ub_id"));
 				if (ub != null) {
@@ -123,7 +123,7 @@ public class UBTable {
 
 		// ub_times load
 		try (var rs = CDefinitionScript.open("ub_times")) {
-			L1UltimateBattle ub = null;
+			CUltimateBattle ub = null;
 			while (rs.next()) {
 				ub = getUb(rs.getInt("ub_id"));
 				if (ub != null) {
@@ -137,16 +137,16 @@ public class UBTable {
 		_log.config("UB리스트 " + _ub.size() + "건 로드");
 	}
 
-	public L1UltimateBattle getUb(int ubId) {
+	public CUltimateBattle getUb(int ubId) {
 		return _ub.get(ubId);
 	}
 
-	public Collection<L1UltimateBattle> getAllUb() {
+	public Collection<CUltimateBattle> getAllUb() {
 		return Collections.unmodifiableCollection(_ub.values());
 	}
 
-	public L1UltimateBattle getUbForNpcId(int npcId) {
-		for (L1UltimateBattle ub : _ub.values()) {
+	public CUltimateBattle getUbForNpcId(int npcId) {
+		for (CUltimateBattle ub : _ub.values()) {
 			if (ub.containsManager(npcId)) {
 				return ub;
 			}
@@ -168,20 +168,20 @@ public class UBTable {
 	/**
 	 * 디비에 UB의 랭킹등록
 	 */
-	public void writeUbScore(int ubId, L1PcInstance pc) {
-        if (pc != null) writeUbScores(ubId, new L1PcInstance[] {pc});
+	public void writeUbScore(int ubId, User pc) {
+        if (pc != null) writeUbScores(ubId, new User[] {pc});
     }
 
     /** One transaction per completed round, not one connection/commit per member.
      * Keep the legacy lookup/update semantics; ub_rank has no unique composite key. */
-    public void writeUbScores(int ubId, L1PcInstance[] members) {
+    public void writeUbScores(int ubId, User[] members) {
         if (members == null || members.length == 0) return;
         final int[] deltas = new int[members.length];
         final int[] totals = new int[members.length];
         final String[] names = new String[members.length];
         final int[] ids = new int[members.length];
         for (int i = 0; i < members.length; i++) {
-            final L1PcInstance pc = members[i];
+            final User pc = members[i];
             if (pc == null) continue;
             deltas[i] = pc.getUbScore();
             names[i] = pc.getName();

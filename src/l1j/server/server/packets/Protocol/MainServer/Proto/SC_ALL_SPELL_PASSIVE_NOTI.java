@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.character.skill.passive.PassiveInfo;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -85,7 +85,7 @@ public final class SC_ALL_SPELL_PASSIVE_NOTI extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, List<SpellPassiveData> _passives) {
+    public static boolean sendFields(User recipient, List<SpellPassiveData> _passives) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _passives);
     }
 
@@ -114,7 +114,7 @@ public final class SC_ALL_SPELL_PASSIVE_NOTI extends ProtoPacket {
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 
     /** Serialize the caller's snapshot without modifying or retaining it. */

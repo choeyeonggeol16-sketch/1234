@@ -1,26 +1,26 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.character.skill.BraveSpeedEffects;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.MovementSpeedEffects;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import static l1j.server.server.model.character.skill.L1SkillId.DANCING_BLADES;
-import static l1j.server.server.model.character.skill.L1SkillId.DECAY_POTION;
-import static l1j.server.server.model.character.skill.L1SkillId.FOCUS_WAVE;
-import static l1j.server.server.model.character.skill.L1SkillId.GREATER_HASTE;
-import static l1j.server.server.model.character.skill.L1SkillId.HASTE;
-import static l1j.server.server.model.character.skill.L1SkillId.HOLY_WALK;
-import static l1j.server.server.model.character.skill.L1SkillId.HURRICANE;
-import static l1j.server.server.model.character.skill.L1SkillId.MOVING_ACCELERATION;
-import static l1j.server.server.model.character.skill.L1SkillId.SAND_STORM;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_BRAVE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_ELFBRAVE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FRUIT;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HASTE;
+import static l1j.server.server.model.character.skill.CSkillId.DANCING_BLADES;
+import static l1j.server.server.model.character.skill.CSkillId.DECAY_POTION;
+import static l1j.server.server.model.character.skill.CSkillId.FOCUS_WAVE;
+import static l1j.server.server.model.character.skill.CSkillId.GREATER_HASTE;
+import static l1j.server.server.model.character.skill.CSkillId.HASTE;
+import static l1j.server.server.model.character.skill.CSkillId.HOLY_WALK;
+import static l1j.server.server.model.character.skill.CSkillId.HURRICANE;
+import static l1j.server.server.model.character.skill.CSkillId.MOVING_ACCELERATION;
+import static l1j.server.server.model.character.skill.CSkillId.SAND_STORM;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_BRAVE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_ELFBRAVE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FRUIT;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HASTE;
 import static l1j.server.server.model.item.function.CreatureItemActions.cancelAbsoluteBarrier;
 
 final class MovementPotionEffects {
@@ -28,9 +28,9 @@ final class MovementPotionEffects {
             java.util.logging.Logger.getLogger(MovementPotionEffects.class.getName());
     private MovementPotionEffects() {}
 
-    static boolean canUseHaste(L1PcInstance pc, int itemId) {
+    static boolean canUseHaste(User pc, int itemId) {
         if (PotionEffects.GetAbnormalTime(STATUS_HASTE, itemId) <= 0) return false;
-        if (pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) return true;
+        if (pc.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER)) return true;
         if (pc.getHasteItemEquipped() > 0) return false;
         return pc.getSkillEffectTimeSec(STATUS_HASTE) < 7200 || pc.getMoveSpeed() != 1
                 || MovementSpeedEffects.activeSlow(pc, 0) != 0
@@ -44,11 +44,11 @@ final class MovementPotionEffects {
         };
     }
 
-    static boolean canUseBrave(L1PcInstance pc, int itemId) {
+    static boolean canUseBrave(User pc, int itemId) {
         final int skill = braveSkill(itemId);
         final int duration = PotionEffects.GetAbnormalTime(skill, itemId);
         if (duration <= 0) return false;
-        if (pc.getSkillEffectTimeSec(skill) < duration || pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)
+        if (pc.getSkillEffectTimeSec(skill) < duration || pc.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER)
                 || pc.getBraveSpeed() != 1) return true;
         // A wafer or honor coin may still remove an incompatible speed source.
         if (skill == STATUS_ELFBRAVE)
@@ -60,7 +60,7 @@ final class MovementPotionEffects {
                 || pc.hasSkillEffect(MOVING_ACCELERATION) || pc.hasSkillEffect(STATUS_FRUIT)));
     }
 
-    public static void useGreenPotion(L1PcInstance pc, int itemId) {
+    public static void useGreenPotion(User pc, int itemId) {
 		if (pc.hasSkillEffect(71) == true) { // 디케이포션 상태
 			sendMessage(pc, 698); // \f1마력에 의해 아무것도 마실 수가
 			// 없습니다.
@@ -108,7 +108,7 @@ final class MovementPotionEffects {
     // Existing potion effect implementation.
 
 
-public static void useBravePotion(L1PcInstance pc, int item_id) {
+public static void useBravePotion(User pc, int item_id) {
 		if (pc.hasSkillEffect(71) == true) { // 디케이포션 상태
 			sendMessage(pc, 698);// \f1마력에 의해 아무것도 마실 수가
 			// 없습니다.
@@ -176,7 +176,7 @@ public static void useBravePotion(L1PcInstance pc, int item_id) {
     // Existing potion effect implementation.
 
 
-public static void useFruit(L1PcInstance pc, int item_id) {
+public static void useFruit(User pc, int item_id) {
 		if (pc.hasSkillEffect(DECAY_POTION) == true) {
 			sendMessage(pc, 698);
 			return;
@@ -191,8 +191,8 @@ public static void useFruit(L1PcInstance pc, int item_id) {
 		if (item_id == 713) {
 			time = 1800;
 		}
-		if (pc.hasSkillEffect(L1SkillId.STATUS_BRAVE)) {
-			BraveSpeedEffects.cancelTimer(pc, L1SkillId.STATUS_BRAVE);
+		if (pc.hasSkillEffect(CSkillId.STATUS_BRAVE)) {
+			BraveSpeedEffects.cancelTimer(pc, CSkillId.STATUS_BRAVE);
 		}
 
 
@@ -210,31 +210,31 @@ public static void useFruit(L1PcInstance pc, int item_id) {
     private static void noticeFailure(String packet, RuntimeException failure) {
         LOG.log(java.util.logging.Level.WARNING, "Movement potion " + packet + " delivery failed", failure);
     }
-    private static void sendMessage(L1PcInstance pc, int message) {
+    private static void sendMessage(User pc, int message) {
         try { SC_ServerMessage.send(pc, message); }
         catch (RuntimeException e) { noticeFailure("message", e); }
     }
-    private static void sendSound(L1PcInstance pc, int id, int sound) {
+    private static void sendSound(User pc, int id, int sound) {
         try { SC_SkillSound.send(pc, id, sound); }
         catch (RuntimeException e) { noticeFailure("sound", e); }
     }
-    private static void broadcastSound(L1PcInstance pc, int id, int sound) {
+    private static void broadcastSound(User pc, int id, int sound) {
         try { SC_SkillSound.broadcast(pc, id, sound); }
         catch (RuntimeException e) { noticeFailure("sound broadcast", e); }
     }
-    private static void sendHaste(L1PcInstance pc, int id, int type, int time) {
+    private static void sendHaste(User pc, int id, int type, int time) {
         try { SC_SkillHaste.send(pc, id, type, time); }
         catch (RuntimeException e) { noticeFailure("haste", e); }
     }
-    private static void broadcastHaste(L1PcInstance pc, int id, int type, int time) {
+    private static void broadcastHaste(User pc, int id, int type, int time) {
         try { SC_SkillHaste.broadcast(pc, id, type, time); }
         catch (RuntimeException e) { noticeFailure("haste broadcast", e); }
     }
-    private static void sendBrave(L1PcInstance pc, int id, int type, int time) {
+    private static void sendBrave(User pc, int id, int type, int time) {
         try { SC_SkillBrave.send(pc, id, type, time); }
         catch (RuntimeException e) { noticeFailure("brave", e); }
     }
-    private static void broadcastBrave(L1PcInstance pc, int id, int type, int time) {
+    private static void broadcastBrave(User pc, int id, int type, int time) {
         try { SC_SkillBrave.broadcast(pc, id, type, time); }
         catch (RuntimeException e) { noticeFailure("brave broadcast", e); }
     }

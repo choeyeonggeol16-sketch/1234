@@ -4,21 +4,21 @@ import l1j.server.server.datatables.CObjectDB;
 import l1j.server.Config;
 import l1j.server.server.datatables.NoDropItem;
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1GroundInventory;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CGroundInventory;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.companion.instance.CPetDB;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.shop.CEquipmentExchange;
 import l1j.server.server.logd.CLogD.ItemActionType;
 import l1j.server.server.logd.CLogD;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 public final class CS_DropItem {
 
@@ -48,7 +48,7 @@ public final class CS_DropItem {
             return;
         }
 
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
 
         /*
          * 비정상 상태라고 접속을 끊지 않는다.
@@ -105,7 +105,7 @@ public final class CS_DropItem {
      * false = 비정상/거절 조건. 현재 C_DROP batch 처리를 즉시 종료
      */
     private static boolean dropOne(
-            L1PcInstance pc,
+            User pc,
             int x,
             int y,
             int objectId,
@@ -146,7 +146,7 @@ public final class CS_DropItem {
         }
 
         final CInventory inventory = pc.getInventory();
-        final L1ItemInstance item = inventory.GetByServerID(objectId);
+        final CItem item = inventory.GetByServerID(objectId);
 
         /*
          * objectId는 반드시 현재 PC inventory가 실제로 소유하고 있어야 한다.
@@ -161,7 +161,7 @@ public final class CS_DropItem {
             return true;
         }
 
-        final L1Item template = item.getItem();
+        final CItemConstInfo template = item.getItem();
 
         if (template == null) {
             return false;
@@ -182,8 +182,8 @@ public final class CS_DropItem {
         }
 
         if ((!pc.isGm() && !template.isTradable())
-                || itemId == L1ItemId.HIGH_CHARACTER_TRADE
-                || itemId == L1ItemId.LOW_CHARACTER_TRADE) {
+                || itemId == CItemId.HIGH_CHARACTER_TRADE
+                || itemId == CItemId.LOW_CHARACTER_TRADE) {
 
             SC_ServerMessage.send(pc, 210, template.getName());
             return false;
@@ -261,7 +261,7 @@ public final class CS_DropItem {
          * 수량을 다시 확인한다. 앞의 검증 도중 다른 경로에서 아이템 상태가
          * 바뀌었더라도 stale L1ItemInstance로 드랍하지 못한다.
          */
-        final L1ItemInstance current = inventory.GetByServerID(objectId);
+        final CItem current = inventory.GetByServerID(objectId);
 
         if (current != item
                 || current.getCount() <= 0
@@ -270,7 +270,7 @@ public final class CS_DropItem {
             return false;
         }
 
-        final L1GroundInventory ground =
+        final CGroundInventory ground =
                 CWorld.getInstance().getInventory(
                         x,
                         y,
@@ -286,7 +286,7 @@ public final class CS_DropItem {
          * 강화된 CInventory.tradeItem()이 내부에서 exact object ownership을
          * 다시 검증하고, 실패하면 null을 반환한다.
          */
-        final L1ItemInstance moved =
+        final CItem moved =
                 inventory.tradeItem(
                         current,
                         count,
@@ -316,7 +316,7 @@ public final class CS_DropItem {
              * 부분 드랍이면 source stack이 inventory에 그대로 남아 있으므로
              * 남은 stack에도 기존 의미의 재드랍 delay를 적용한다.
              */
-            final L1ItemInstance remain = inventory.GetByServerID(objectId);
+            final CItem remain = inventory.GetByServerID(objectId);
 
             if (remain == current) {
                 remain.setItemdelay3(nextDropTime);
@@ -334,21 +334,21 @@ public final class CS_DropItem {
         return true;
     }
 
-    private static boolean isPetItem(L1PcInstance pc, int objectId) {
+    private static boolean isPetItem(User pc, int objectId) {
         final var companion = pc.get_companion();
         return companion != null && companion.get_control_object_id() == objectId;
     }
 
     private static boolean isDollItem(
-            L1PcInstance pc,
+            User pc,
             int objectId) {
 
         for (Object value : pc.getDollList().values()) {
-            if (!(value instanceof L1DollInstance)) {
+            if (!(value instanceof CMagicDoll)) {
                 continue;
             }
 
-            final L1DollInstance doll = (L1DollInstance) value;
+            final CMagicDoll doll = (CMagicDoll) value;
 
             if (doll.getItemObjId() == objectId) {
                 return true;

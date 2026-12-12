@@ -12,7 +12,7 @@ import java.util.concurrent.RejectedExecutionException;
 import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.logd.CLogD;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.statistics.chart.KdaChartScheduler;
 import l1j.server.server.model.gametime.CDateTime;
 import l1j.server.server.model.gametime.CGameTime;
@@ -115,7 +115,7 @@ public final class CUserKillDeathDB implements CTimeListener {
         }
     }
 
-    public void install(L1PcInstance pc, boolean bot) {
+    public void install(User pc, boolean bot) {
         if (pc == null) return;
         CUserKillDeathInfo record;
         synchronized (this) {
@@ -154,7 +154,7 @@ public final class CUserKillDeathDB implements CTimeListener {
         return true;
     }
 
-    public synchronized void setChartView(L1PcInstance pc, boolean shown) {
+    public synchronized void setChartView(User pc, boolean shown) {
         CUserKillDeathInfo record = pc.getKillDeathInfo();
         if (!isRegistered(record) || record.saveState >= DELETING || record.isChartView() == shown) return;
         record.setChartView(shown);
@@ -181,7 +181,7 @@ public final class CUserKillDeathDB implements CTimeListener {
         return true;
     }
 
-    public synchronized void finishPaidReset(L1PcInstance owner, CUserKillDeathInfo record,
+    public synchronized void finishPaidReset(User owner, CUserKillDeathInfo record,
             int beforeKill, int beforeDeath, boolean resetKill, boolean resetDeath) {
         if (record.saveState != HELD || owner.getKillDeathInfo() != record)
             throw new IllegalStateException("K/D reset owner changed");

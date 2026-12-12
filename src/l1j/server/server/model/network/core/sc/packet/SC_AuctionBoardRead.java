@@ -35,7 +35,7 @@ public final class SC_AuctionBoardRead {
 	/**
 	 * DB 조회를 선행 처리하여 완벽한 스냅샷을 만들어내는 정적 팩토리 메서드
 	 */
-	public static void sendAsync(l1j.server.server.model.Instance.L1PcInstance pc,
+	public static void sendAsync(l1j.server.server.model.Instance.User pc,
 			int objectId, String houseNumber) {
 		if (pc == null) return;
 		final CUserSocket owner = pc.getNetConnection();

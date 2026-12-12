@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -11,7 +11,7 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 public final class SC_Invis {
     private SC_Invis() {}
 
-    public static boolean send(L1PcInstance pc, int objectId, int type) {
+    public static boolean send(User pc, int objectId, int type) {
         return pc != null && send(pc.getNetConnection(), objectId, type);
     }
 
@@ -34,14 +34,14 @@ public static boolean send(CUserSocket client, int objectId, int type) {
         }
     }
 
-    public static void broadcast(L1Character anchor, int objectId, int type) {
+    public static void broadcast(CCreature anchor, int objectId, int type) {
         if (anchor == null) return;
         CSharedBroadcast.sendFormatted(
                 anchor, CSharedBroadcast.FORMAT_INVIS,
                 Opcodes.S_INVISIBLE, objectId, type, 0, 0, false, -1, null);
     }
 
-    public static void broadcastFast(L1Character anchor, int objectId, int type) {
+    public static void broadcastFast(CCreature anchor, int objectId, int type) {
         if (anchor == null) return;
         CSharedBroadcast.sendFormatted(
                 anchor, CSharedBroadcast.FORMAT_INVIS,

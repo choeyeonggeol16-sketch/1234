@@ -23,12 +23,12 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1Location;
+import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_Trap;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.types.Point;
@@ -46,11 +46,11 @@ public class CWorldTrap extends CWorldObject {
 	private final String _nameForView;
 
 	// A persistent trap must not retain a disconnected character or its inventory.
-	private final Set<L1PcInstance> _knownPlayers =
+	private final Set<User> _knownPlayers =
 			Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
 
-	public CWorldTrap(int id, CTrap trap, L1Location loc, Point rndPt,
+	public CWorldTrap(int id, CTrap trap, CLocation loc, Point rndPt,
 			int span) {
 		setId(id);
 		_trap = trap;
@@ -64,7 +64,7 @@ public class CWorldTrap extends CWorldObject {
 		if (tile != -1L) SetPos((int) (tile >>> 32), (int) tile);
 	}
 
-	public CWorldTrap(int id, L1Location loc) {
+	public CWorldTrap(int id, CLocation loc) {
 		setId(id);
 		_trap = null;
 		CopyPositionFrom(loc);
@@ -74,7 +74,7 @@ public class CWorldTrap extends CWorldObject {
 
 	private long randomTile() {
 		if (_rndPt.getX() == 0 && _rndPt.getY() == 0) return -1L;
-		L1Map map = getMap();
+		CMap map = getMap();
 		for (int i = 0; i < 50; i++) {
 			int x = _baseLoc.getX() + GameRandom.nextInt(_rndPt.getX() + 1)
 					* (GameRandom.nextInt(2) == 1 ? 1 : -1);
@@ -101,15 +101,15 @@ public class CWorldTrap extends CWorldObject {
 	}
 
 	public void clearViewers() {
-		final L1PcInstance[] viewers;
+		final User[] viewers;
 		synchronized (_knownPlayers) {
 			if (_knownPlayers.isEmpty()) return;
-			viewers = _knownPlayers.toArray(new L1PcInstance[0]);
+			viewers = _knownPlayers.toArray(new User[0]);
 			_knownPlayers.clear();
 		}
 		try (var sharedRemove = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
 			        SC_RemoveObject.nativeWriter(getId()), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-			for (L1PcInstance pc : viewers) {
+			for (User pc : viewers) {
 				if (pc == null) continue;
 				pc.removeKnownObject(this);
 				l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedRemove, pc);
@@ -133,17 +133,17 @@ public class CWorldTrap extends CWorldObject {
 		return _span;
 	}
 
-	void Activate(L1PcInstance trodFrom) {
+	void Activate(User trodFrom) {
 		_trap.Activate(trodFrom, this);
 	}
 
-	void OnDetected(L1PcInstance caster) {
+	void OnDetected(User caster) {
 		_trap.OnDetected(caster, this);
 	}
 
 	@Override
-	public void onPerceive(L1PcInstance perceivedFrom) {
-		if (perceivedFrom == null || !perceivedFrom.hasSkillEffect(L1SkillId.GMSTATUS_SHOWTRAPS)) return;
+	public void onPerceive(User perceivedFrom) {
+		if (perceivedFrom == null || !perceivedFrom.hasSkillEffect(CSkillId.GMSTATUS_SHOWTRAPS)) return;
 		synchronized (_knownPlayers) {
 			if (_isEnable && !perceivedFrom.knownsObject(this)
 					&& SC_Trap.send(perceivedFrom, getX(), getY(), getId(), _nameForView)) {

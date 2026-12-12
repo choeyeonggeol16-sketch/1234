@@ -1,23 +1,23 @@
 package l1j.server.server.model.character.skill.helper;
 
-import static l1j.server.server.model.character.skill.L1SkillId.*;
+import static l1j.server.server.model.character.skill.CSkillId.*;
 
 import java.util.BitSet;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.character.skill.L1BuffUtil;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CBuffUtil;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.world.trap.CWorldTrapDB;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 
 public final class SkillUseHelper {
 	private SkillUseHelper() {}
@@ -212,22 +212,22 @@ public final class SkillUseHelper {
 		S_NOT_CANCELABLE.addAll(notCancelable);
 		
 		int[] useSkillSilence = {
-		        L1SkillId.SHOCK_STUN,
-		        L1SkillId.REDUCTION_ARMOR,
-		        L1SkillId.BOUNCE_ATTACK,
-		        L1SkillId.SOLID_CARRIAGE,
-		        L1SkillId.COUNTER_BARRIER,
-		        L1SkillId.PRIDE,
-		        L1SkillId.BLOW_ATTACK,
-		        L1SkillId.HOWL,
-		        L1SkillId.POWERRIP,
-		        L1SkillId.DESPERADO,
-		        L1SkillId.TOMAHAWK,
-		        L1SkillId.GIGANTIC,
-		        L1SkillId.TITANL_RISING,
-		        L1SkillId.ABSOLUTE_BLADE,
-		        L1SkillId.BURNING_SLASH,
-		        L1SkillId.FOU_SLAYER
+		        CSkillId.SHOCK_STUN,
+		        CSkillId.REDUCTION_ARMOR,
+		        CSkillId.BOUNCE_ATTACK,
+		        CSkillId.SOLID_CARRIAGE,
+		        CSkillId.COUNTER_BARRIER,
+		        CSkillId.PRIDE,
+		        CSkillId.BLOW_ATTACK,
+		        CSkillId.HOWL,
+		        CSkillId.POWERRIP,
+		        CSkillId.DESPERADO,
+		        CSkillId.TOMAHAWK,
+		        CSkillId.GIGANTIC,
+		        CSkillId.TITANL_RISING,
+		        CSkillId.ABSOLUTE_BLADE,
+		        CSkillId.BURNING_SLASH,
+		        CSkillId.FOU_SLAYER
 		};
 		S_USE_SKILL_SILENCE.addAll(useSkillSilence);
 
@@ -392,7 +392,7 @@ public final class SkillUseHelper {
 			20077, 20062, 120077
 		};
 
-	public static void unequipInvisItemsIfAny(L1PcInstance pc) {
+	public static void unequipInvisItemsIfAny(User pc) {
 		if (pc == null) {
 			return;
 		}
@@ -403,7 +403,7 @@ public final class SkillUseHelper {
 		}
 
 		for (int i = 0; i < INVIS_EQUIP_ITEM_IDS.length; i++) {
-			final L1ItemInstance item =
+			final CItem item =
 					inv.GetFirstEquippedItemByClassID(INVIS_EQUIP_ITEM_IDS[i]);
 
 			if (item != null) {
@@ -417,7 +417,7 @@ public final class SkillUseHelper {
 	 * 내가 직접 디텍해서 내 투망을 해제한 경우.
 	 * 텍피 방지를 위해 3초 invisDelay 적용.
 	 */
-	public static void detectionSelf(L1PcInstance pc) {
+	public static void detectionSelf(User pc) {
 		if (pc == null) {
 			return;
 		}
@@ -436,12 +436,12 @@ public final class SkillUseHelper {
 	 * 대상에게는 invisDelay를 걸지 않는다.
 	 * 즉시 공격/스킬 가능.
 	 */
-	public static void detectionAround(L1PcInstance pc) {
+	public static void detectionAround(User pc) {
 		if (pc == null) return;
 
 		final CWorld world = CWorld.getInstance();
 
-		for (L1PcInstance tgt : world.getVisiblePlayer(pc)) {
+		for (User tgt : world.getVisiblePlayer(pc)) {
 			if (tgt == null) continue;
 
 			if (tgt.getId() == pc.getId()) continue;
@@ -458,7 +458,7 @@ public final class SkillUseHelper {
 
 		CWorldTrapDB.getInstance().OnDetected(pc);
 	}
-	public static void detection(L1PcInstance pc, boolean detectAll) {
+	public static void detection(User pc, boolean detectAll) {
 		if (pc == null) return;
 
 		detectionSelf(pc);
@@ -475,20 +475,20 @@ public final class SkillUseHelper {
         return skillId == DETECTION || skillId == IZE_BREAK || skillId == EYE_OF_DRAGON;
     }
 
-    public static boolean isInvisibilityBlockingSpell(L1PcInstance pc, int skillId) {
+    public static boolean isInvisibilityBlockingSpell(User pc, int skillId) {
         if (pc.isInvisble()) return !isInvisibilityRevealSkill(skillId);
         if (!pc.isInvisDelay()) return false;
         return isHostileDuringInvisibilityRecovery(CSkillDB.getInstance().getTemplate(skillId));
     }
 
-    public static boolean isHostileDuringInvisibilityRecovery(L1Skills skill) {
+    public static boolean isHostileDuringInvisibilityRecovery(CSkillData skill) {
         if (skill == null) return true;
         final int id = skill.getSkillId();
         if (id == FREEZEENG_ARMOR || id == ENCHANT_ACURUCY) return false;
         final int type = skill.getType();
         return id == COUNTER_DETECTION || "attack".equals(skill.getTarget())
-                || type == L1Skills.TYPE_ATTACK || type == L1Skills.TYPE_CURSE
-                || type == L1Skills.TYPE_PROBABILITY || type == L1Skills.TYPE_DEATH;
+                || type == CSkillData.TYPE_ATTACK || type == CSkillData.TYPE_CURSE
+                || type == CSkillData.TYPE_PROBABILITY || type == CSkillData.TYPE_DEATH;
     }
 	public static boolean isExceptCounterMagic(int skillId) { return S_EXCEPT_COUNTER_MAGIC.contains(skillId); }
 
@@ -506,14 +506,14 @@ public final class SkillUseHelper {
 	// =========================
 	// actions
 	// =========================
-	public static void removeEraseMagicIfPresent(L1Character cha) {
+	public static void removeEraseMagicIfPresent(CCreature cha) {
 		if (cha == null || !cha.claimEraseMagicWard(false)) return;
-		if (cha instanceof L1PcInstance targetPc) {
+		if (cha instanceof User targetPc) {
 			SC_PacketBox.send(targetPc, SC_PacketBox.ICON_AURA);
 		}
 	}
 
-	public static void deleteRepeatedSkills(L1Character cha, int skillId) {
+	public static void deleteRepeatedSkills(CCreature cha, int skillId) {
 		if (cha == null) return;
 		
 		if(handleScaleSkillBeforeApply(cha, skillId)) {
@@ -539,7 +539,7 @@ public final class SkillUseHelper {
 			}
 		}
 	}
-	public static boolean handleScaleSkillBeforeApply(L1Character cha, int applyingSkillId) {
+	public static boolean handleScaleSkillBeforeApply(CCreature cha, int applyingSkillId) {
 	    if (cha == null) return false;
 	    if (!isScaleSkill(applyingSkillId)) return false;
 
@@ -579,54 +579,54 @@ public final class SkillUseHelper {
 		return false;
 	}
 
-	public static boolean weaponTypeIs(L1ItemInstance weapon, int type) {
+	public static boolean weaponTypeIs(CItem weapon, int type) {
 	    if (weapon == null || weapon.getItem() == null) return false;
 	    return weapon.getItem().getType() == type;
 	}
 
 	public static boolean isSpecialOrderSkill(int skillId) {
-		return (skillId == L1SkillId.DANCING_BLADES
-				|| skillId == L1SkillId.SOLID_CARRIAGE
-				|| skillId == L1SkillId.SAND_STORM
-				|| skillId == L1SkillId.HURRICANE
-                || skillId == L1SkillId.FOCUS_WAVE
-                || skillId == L1SkillId.NPC_MURYAN_HOLD);
+		return (skillId == CSkillId.DANCING_BLADES
+				|| skillId == CSkillId.SOLID_CARRIAGE
+				|| skillId == CSkillId.SAND_STORM
+				|| skillId == CSkillId.HURRICANE
+                || skillId == CSkillId.FOCUS_WAVE
+                || skillId == CSkillId.NPC_MURYAN_HOLD);
 	}
 
 	/** PC/NPC 공통: 얼림/바인드류면 damage/drain 무효 */
-	public static boolean isCommonDamageBlocked(L1Character target) {
+	public static boolean isCommonDamageBlocked(CCreature target) {
 		if (target == null) return true;
 
-		if (target.hasSkillEffect(L1SkillId.ICE_LANCE)) return true;
-		if (target.hasSkillEffect(L1SkillId.EARTH_BIND)) return true;
-		if (target.hasSkillEffect(L1SkillId.MOB_BASILL)) return true;
-		if (target.hasSkillEffect(L1SkillId.MOB_COCA)) return true;
+		if (target.hasSkillEffect(CSkillId.ICE_LANCE)) return true;
+		if (target.hasSkillEffect(CSkillId.EARTH_BIND)) return true;
+		if (target.hasSkillEffect(CSkillId.MOB_BASILL)) return true;
+		if (target.hasSkillEffect(CSkillId.MOB_COCA)) return true;
 		return false;
 	}
 
 	/** PC 전용: 앱솔루트 배리어 */
-	public static boolean isPcExtraDamageBlocked(L1PcInstance pc) {
+	public static boolean isPcExtraDamageBlocked(User pc) {
 		if (pc == null) return true;
-		return pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER);
+		return pc.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER);
 	}
 
-	public static boolean shouldZeroCommitPc(L1PcInstance targetPc) {
+	public static boolean shouldZeroCommitPc(User targetPc) {
 		if (targetPc == null) return true;
 		return isPcExtraDamageBlocked(targetPc) || isCommonDamageBlocked(targetPc);
 	}
 
-	public static boolean shouldZeroCommitNpc(L1NpcInstance targetNpc) {
+	public static boolean shouldZeroCommitNpc(CNPC targetNpc) {
 		if (targetNpc == null) return true;
 		return isCommonDamageBlocked(targetNpc);
 	}
 
-	public static boolean shouldZeroFireWallPc(L1PcInstance targetPc) {
+	public static boolean shouldZeroFireWallPc(User targetPc) {
 		if (targetPc == null) return true;
-		if (targetPc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) return true;
+		if (targetPc.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER)) return true;
 		return isCommonDamageBlocked(targetPc);
 	}
 
-	public static boolean shouldZeroFireWallNpc(L1NpcInstance targetNpc) {
+	public static boolean shouldZeroFireWallNpc(CNPC targetNpc) {
 		if (targetNpc == null) return true;
 		return isCommonDamageBlocked(targetNpc);
 	}
@@ -641,17 +641,17 @@ public final class SkillUseHelper {
 	 * - 제외(Set)에 없는 것만 true
 	 */
 	public static boolean isMagicStackableAttack(final int skillId, final int skillType) {
-		if (skillType != L1Skills.TYPE_ATTACK) return false;
+		if (skillType != CSkillData.TYPE_ATTACK) return false;
 		return !S_MAGIC_STACK_EXCEPT.contains(skillId);
 	}
 
-	public static boolean isSkillBlock(L1Character body) {
+	public static boolean isSkillBlock(CCreature body) {
 		if (body == null) return true;
 		return hasAnyEffect(body, S_SKILL_BLOCK);
 	}
 
 	/** 등록된 스킬ID(int[] 목록)만 순회 -> BitSet nextSetBit 제거 */
-	private static boolean hasAnyEffect(L1Character cha, SkillIdSet set) {
+	private static boolean hasAnyEffect(CCreature cha, SkillIdSet set) {
 		final int[] ids = set.idsUnsafe();
 		for (int i = 0; i < ids.length; i++) {
 			if (cha.hasSkillEffect(ids[i])) return true;
@@ -659,19 +659,19 @@ public final class SkillUseHelper {
 		return false;
 	}
 	
-	public static void cancelAbsoluteBarrier(L1PcInstance pc) {
-		L1BuffUtil.cancelBarrier(pc);
+	public static void cancelAbsoluteBarrier(User pc) {
+		CBuffUtil.cancelBarrier(pc);
 	}
 
-	public static void cancelMoebius(L1PcInstance pc) {
-		if (pc.hasSkillEffect(L1SkillId.MOEBIUS)) {
-			pc.removeSkillEffect(L1SkillId.MOEBIUS);
+	public static void cancelMoebius(User pc) {
+		if (pc.hasSkillEffect(CSkillId.MOEBIUS)) {
+			pc.removeSkillEffect(CSkillId.MOEBIUS);
 		}
 	}
 	
-	public static void cancelMeditation(L1PcInstance pc) {
-		if (pc.hasSkillEffect(L1SkillId.MEDITATION)) {
-			pc.removeSkillEffect(L1SkillId.MEDITATION);
+	public static void cancelMeditation(User pc) {
+		if (pc.hasSkillEffect(CSkillId.MEDITATION)) {
+			pc.removeSkillEffect(CSkillId.MEDITATION);
 		}
 	}
 	
@@ -742,19 +742,19 @@ public final class SkillUseHelper {
     // =========================================================
     // 변신지배반지 + 캔슬레이션이면 이팩트 숨김
     // =========================================================
-	private static boolean isPolyRingMaster(final L1Character target) {
-        if (!(target instanceof L1PcInstance)) return false;
-        return ((L1PcInstance) target).hasSkillEffect(L1SkillId.POLY_RING_MASTER);
+	private static boolean isPolyRingMaster(final CCreature target) {
+        if (!(target instanceof User)) return false;
+        return ((User) target).hasSkillEffect(CSkillId.POLY_RING_MASTER);
     }
 
 	private static boolean isCancellationSkill(final int skillId) {
-        return (skillId == L1SkillId.CANCELLATION)
-                || (skillId == L1SkillId.OMAN_CANCELLATION)
-                || (skillId == L1SkillId.ANTA_CANCELLATION)
-                || (skillId == L1SkillId.PHOENIX_CANCELLATION);
+        return (skillId == CSkillId.CANCELLATION)
+                || (skillId == CSkillId.OMAN_CANCELLATION)
+                || (skillId == CSkillId.ANTA_CANCELLATION)
+                || (skillId == CSkillId.PHOENIX_CANCELLATION);
     }
 		
-	public static boolean shouldHideCancellationEffect(final int skillId, final L1Character target) {
+	public static boolean shouldHideCancellationEffect(final int skillId, final CCreature target) {
         return isCancellationSkill(skillId) && isPolyRingMaster(target);
     }
 	

@@ -1,9 +1,9 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.world.siege.CCastle;
@@ -23,7 +23,7 @@ public final class CS_Deposit {
             return;
         }
 
-        final L1PcInstance player =
+        final User player =
                 client.getActiveChar();
 
         if (player == null
@@ -41,7 +41,7 @@ public final class CS_Deposit {
             return;
         }
 
-        final L1Clan clan =
+        final CPledge clan =
                 CWorld
                         .getInstance()
                         .getClan(
@@ -110,9 +110,9 @@ public final class CS_Deposit {
             return;
         }
 
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(player, CCastleSiegeManager.TREASURY_ORDER_KEY)) {
-            if (!tx.debit(L1ItemId.ADENA, amount)) return;
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(player, CCastleSiegeManager.TREASURY_ORDER_KEY)) {
+            if (!tx.debit(CItemId.ADENA, amount)) return;
             final Runnable treasury = business.stageTreasury(tx, castleId, amount);
             tx.commit(treasury);
         } catch (RuntimeException failure) {

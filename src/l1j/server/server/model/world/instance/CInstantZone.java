@@ -9,11 +9,11 @@ import java.util.logging.Logger;
 import java.util.function.BooleanSupplier;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CSetting;
-import l1j.server.server.model.map.L1WorldMap;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.map.CWorldMap;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import java.util.concurrent.Future;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 
 /** One dungeon generation. Callbacks retain this handle, never just its reusable map number. */
 public final class CInstantZone<T> {
@@ -22,7 +22,7 @@ public final class CInstantZone<T> {
     final CInstantZoneManager<T> manager;
     final boolean borrowed;
     private final int id;
-    private volatile L1Map map;
+    private volatile CMap map;
     private T encounter;
     private boolean closing;
     private boolean cleaned;
@@ -48,12 +48,12 @@ public final class CInstantZone<T> {
         this.borrowed = borrowed;
     }
 
-    void publish(L1Map map) { this.map = map; }
+    void publish(CMap map) { this.map = map; }
     public int mapId() { return id; }
-    public L1Map map() { return map; }
+    public CMap map() { return map; }
     public boolean ownsMap() { return map != null && CInstantZoneManager.destination(id) == this; }
 
-    public synchronized boolean acceptsTeleport(L1Map expected) {
+    public synchronized boolean acceptsTeleport(CMap expected) {
         return !closing && encounter != null && map == expected && ownsMap();
     }
 
@@ -68,12 +68,12 @@ public final class CInstantZone<T> {
     /** Encounters with a capacity limit reserve a place before starting the
      * asynchronous PC teleport. Only actual arrivals become participants. */
     public interface UserAdmission {
-        boolean RequestEnterZone(L1PcInstance pc);
-        boolean OnEnterZone(L1PcInstance pc, boolean arrived);
-        void LeaveZoneWithoutTeleport(L1PcInstance pc);
+        boolean RequestEnterZone(User pc);
+        boolean OnEnterZone(User pc, boolean arrived);
+        void LeaveZoneWithoutTeleport(User pc);
     }
 
-    public boolean EnterZone(L1PcInstance pc) {
+    public boolean EnterZone(User pc) {
         return tryEnter(() -> {
             if (!(encounter() instanceof UserAdmission admission)) return false;
             synchronized (pc) {
@@ -85,14 +85,14 @@ public final class CInstantZone<T> {
 
     /** Called with the PC monitor held by finish/cancel/session teardown.
      * A forced move can supersede an outstanding request to another terrain. */
-    public void OnEnterZone(L1PcInstance pc, boolean arrived) {
+    public void OnEnterZone(User pc, boolean arrived) {
         if (encounter() instanceof UserAdmission admission
                 && admission.OnEnterZone(pc, arrived && pc.getMap() == map && !pc.isLogoutStarted())) {
             rememberUser(userKey(pc), pc.getCacheDSessionEpoch());
         }
     }
 
-    public static void LeaveZoneWithoutTeleport(L1PcInstance pc, L1Map previous) {
+    public static void LeaveZoneWithoutTeleport(User pc, CMap previous) {
         if (previous == null) return;
         final var room = CInstantZoneManager.destination(previous.getId());
         if (room != null && room.map() == previous && room.encounter() instanceof UserAdmission admission)
@@ -101,7 +101,7 @@ public final class CInstantZone<T> {
 
     /** Scripts call this only after party, ticket and encounter checks. Pin
      * this generation through teleport admission, never through its ACK. */
-    public boolean EnterZoneWithNoCheck(L1PcInstance pc, int x, int y, int heading, int effect, boolean showEffect) {
+    public boolean EnterZoneWithNoCheck(User pc, int x, int y, int heading, int effect, boolean showEffect) {
         return tryEnter(() -> {
             synchronized (pc) {
                 if (pc.get_teleport() || pc.isLogoutStarted() || !ownsMap()) return false;
@@ -113,7 +113,7 @@ public final class CInstantZone<T> {
         });
     }
 
-    private static long userKey(L1PcInstance pc) {
+    private static long userKey(User pc) {
         return (long) pc.getId() << 32 | Integer.toUnsignedLong(pc.getSessionStamp());
     }
 
@@ -142,12 +142,12 @@ public final class CInstantZone<T> {
 
     /** Called under user-state ownership, including while a room drains.
      * Admission alone does not take effect until the actual terrain changes. */
-    public long GetSavingPos(L1PcInstance pc, CSetting settings) {
-        final L1Map terrain = map;
+    public long GetSavingPos(User pc, CSetting settings) {
+        final CMap terrain = map;
         if (terrain == null || pc.getMap() != terrain || pc.isDead() || pc.getCurrentHp() <= 0
                 || pc.isGhost() || !entered(userKey(pc), pc.getCacheDSessionEpoch())
                 || !ownsMap()) return CSetting.NO_RESTART_POINT;
-        final L1WorldMap world = L1WorldMap.getInstance();
+        final CWorldMap world = CWorldMap.getInstance();
         if (world.findMap(id) != terrain) return CSetting.NO_RESTART_POINT;
         long point = settings.GetRestartPointForMap(id);
         final int template = terrain.getBaseMapId();
@@ -157,7 +157,7 @@ public final class CInstantZone<T> {
         if (point == CSetting.NO_RESTART_POINT) return point;
         final int x = settings.GetRestartX(point), y = settings.GetRestartY(point);
         final int target = settings.GetRestartMap(point);
-        final L1Map destination = world.findMap(target);
+        final CMap destination = world.findMap(target);
         if (!validLocation(x, y, target) || destination == null || !destination.isInMap(x, y)
                 || CInstantZoneManager.destination(target) != null) return CSetting.NO_RESTART_POINT;
 
@@ -167,7 +167,7 @@ public final class CInstantZone<T> {
             // template key so login applies its configured rule exactly once.
             if (template == id || settings.GetRestartPointForMap(template) != point)
                 return CSetting.NO_RESTART_POINT;
-            final L1Map base = world.findMap(template);
+            final CMap base = world.findMap(template);
             final int tileX = pc.getX(), tileY = pc.getY();
             if (base == null || !validLocation(tileX, tileY, template) || !base.isInMap(tileX, tileY))
                 return CSetting.NO_RESTART_POINT;
@@ -177,7 +177,7 @@ public final class CInstantZone<T> {
     }
 
     void evacuateRemaining() {
-        final L1Map terrain;
+        final CMap terrain;
         final int x, y, destination;
         synchronized (this) {
             if (map == null || exitMap < 0 || !cleaned
@@ -187,7 +187,7 @@ public final class CInstantZone<T> {
             y = exitY;
             destination = exitMap;
         }
-        for (L1PcInstance pc : CWorld.getInstance().getVisiblePlayers(terrain)) {
+        for (User pc : CWorld.getInstance().getVisiblePlayers(terrain)) {
             if (pc.get_teleport()) continue;
             final var socket = pc.getNetConnection();
             if (socket == null || !socket.isConnected() || socket.getActiveChar() != pc) continue;
@@ -247,7 +247,7 @@ public final class CInstantZone<T> {
     }
 
     /** Finish a corpse/ground transaction on its original terrain, including during evacuation. */
-    public boolean trySettle(L1Map expected, BooleanSupplier action) {
+    public boolean trySettle(CMap expected, BooleanSupplier action) {
         synchronized (this) {
             if (expected == null || map != expected || retiring || (closing && cleanup == null && !cleaned))
                 return false;

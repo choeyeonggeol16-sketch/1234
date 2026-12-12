@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.effect;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
@@ -15,20 +15,20 @@ public final class PcPassiveEffects {
     }
     
     public enum Kind {
-        포우브레이브 (L1SkillId.포우브레이브, 3890),
-        램페이지 (L1SkillId.램페이지, 3891),
-        래스트 (L1SkillId.래스트, 3889),
-        엠파이어오버로드 (L1SkillId.엠파이어오버로드, 5399),
-        포스스턴 (L1SkillId.포스스턴, 5385),
-        네메시스 (L1SkillId.네메시스, 5375),
-        가드피어 (L1SkillId.가드피어, 5096),
-        가드피어호러 (L1SkillId.가드피어호러, 5097),
-        에테리얼 (L1SkillId.에테리얼, 5098),
-        비욘드 (L1SkillId.비욘드, 5124),
-        어드밴스 (L1SkillId.어드밴스, 5122),
-        게일샷 (L1SkillId.게일샷, 6913),
+        포우브레이브 (CSkillId.포우브레이브, 3890),
+        램페이지 (CSkillId.램페이지, 3891),
+        래스트 (CSkillId.래스트, 3889),
+        엠파이어오버로드 (CSkillId.엠파이어오버로드, 5399),
+        포스스턴 (CSkillId.포스스턴, 5385),
+        네메시스 (CSkillId.네메시스, 5375),
+        가드피어 (CSkillId.가드피어, 5096),
+        가드피어호러 (CSkillId.가드피어호러, 5097),
+        에테리얼 (CSkillId.에테리얼, 5098),
+        비욘드 (CSkillId.비욘드, 5124),
+        어드밴스 (CSkillId.어드밴스, 5122),
+        게일샷 (CSkillId.게일샷, 6913),
         세인트 (0, 0),
-        레이징포스 (L1SkillId.레이징포스, 6082);
+        레이징포스 (CSkillId.레이징포스, 6082);
         private final int skillId;
         private final int iconId;
         
@@ -38,11 +38,11 @@ public final class PcPassiveEffects {
         }
     }
     
-    public static void apply(L1PcInstance pc, Kind kind) {
+    public static void apply(User pc, Kind kind) {
         switch (kind) {
         case 비욘드 -> {
-            if (pc.hasSkillEffect(L1SkillId.MEDITATION)) {
-                pc.removeSkillEffect(L1SkillId.MEDITATION);
+            if (pc.hasSkillEffect(CSkillId.MEDITATION)) {
+                pc.removeSkillEffect(CSkillId.MEDITATION);
             }
         }
         case 어드밴스 -> {
@@ -97,10 +97,10 @@ public final class PcPassiveEffects {
     }
 
     /** Replace the captured bonus in its existing skill lane after base growth. */
-    public static void refreshLegacyAdvanceFromOwner(L1PcInstance pc) {
+    public static void refreshLegacyAdvanceFromOwner(User pc) {
         final int hp = pc.getBaseMaxHp() / 5;
         final int mp = pc.getBaseMaxMp() / 5;
-        pc.applySkillModifierFromOwner(L1SkillId.어드밴스,
+        pc.applySkillModifierFromOwner(CSkillId.어드밴스,
                 ((long) mp << 32) | Integer.toUnsignedLong(hp));
     }
 }

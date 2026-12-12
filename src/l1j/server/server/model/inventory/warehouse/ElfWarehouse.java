@@ -8,7 +8,7 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.utils.SQLUtil;
 
 public class ElfWarehouse extends Warehouse {
@@ -52,25 +52,25 @@ public class ElfWarehouse extends Warehouse {
     }
 
     /** Read detached items only; no warehouse/world mutation or JDBC writes. */
-    public static java.util.List<L1ItemInstance> readDetachedSnapshot(ResultSet rs) throws SQLException {
+    public static java.util.List<CItem> readDetachedSnapshot(ResultSet rs) throws SQLException {
         return readWarehouseRows(rs, ELF_ROWS);
     }
 
 
 	@Override
-	public synchronized void insertItem(L1ItemInstance item) {
+	public synchronized void insertItem(CItem item) {
         assertWarehouseActive();
         submitWarehouseInsert(ELF_ROWS, item);
 	}
 
 	@Override
-	public synchronized void updateItem(L1ItemInstance item) {
+	public synchronized void updateItem(CItem item) {
         assertWarehouseActive();
         submitWarehouseUpdate(ELF_ROWS, item);
 	}
 
 	@Override
-	public synchronized void deleteItem(L1ItemInstance item) {
+	public synchronized void deleteItem(CItem item) {
         assertWarehouseActive();
         if (item == null || GetByServerID(item.getId()) != item) {
             throw new IllegalArgumentException("Warehouse item is not owned: " + getName());

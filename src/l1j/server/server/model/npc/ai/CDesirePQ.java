@@ -3,17 +3,17 @@ package l1j.server.server.model.npc.ai;
 import l1j.server.server.shared.GameRandom;
 
 
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.npc.CIceMan;
-import l1j.server.server.model.npc.ai.action.CCreatureController;
+import l1j.server.server.model.npc.ai.action.CNpcController;
 
 /**
  * Verified retail behavior used here:
@@ -140,13 +140,13 @@ public final class CDesirePQ {
 
     // L1 admits one nearest ground-item desire at a time. Identity is kept
     // separately from its primitive heap key so reused IDs never alias.
-    private L1ItemInstance getItemDesire;
-    private L1ItemInstance getItemAction;
+    private CItem getItemDesire;
+    private CItem getItemAction;
 
     // Temporary target override uses the already allocated desire queue.
     // Neither actor is inserted into the ordinary hate or attack ledgers here.
-    private volatile L1PcInstance cloakFocus;
-    private L1Character cloakOriginal;
+    private volatile User cloakFocus;
+    private CCreature cloakOriginal;
 
     private long lastDecayAt;
 
@@ -156,17 +156,17 @@ public final class CDesirePQ {
 
     /** A patrol can specialize an idle walk only after the normal PQ has picked
      * it. Never insert a second movement key that could outlive the route. */
-    public static boolean canMoveSuperPoint(L1NpcInstance npc) {
+    public static boolean canMoveSuperPoint(CNPC npc) {
         return npc != null && npc.getTarget() == null && npc.getMaster() == null
                 && npc.isMovable() && !npc.isRest() && !npc.HasSpecialAction()
                 && npc.getMobGroupInfo() == null && !npc.isDestroyed() && !npc.isDead()
-                && npc.getCurrentHp() > 0 && npc.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_NONE
-                && (npc instanceof L1MonsterInstance monster && !hasBlockedAttack(monster)
-                    || npc instanceof l1j.server.server.model.Instance.L1GuardInstance
-                    || npc instanceof l1j.server.server.model.Instance.L1CastleGuardInstance);
+                && npc.getCurrentHp() > 0 && npc.getHiddenStatus() == CNPC.HIDDEN_STATUS_NONE
+                && (npc instanceof CMonster monster && !hasBlockedAttack(monster)
+                    || npc instanceof l1j.server.server.model.Instance.CGuard
+                    || npc instanceof l1j.server.server.model.Instance.CCastleGuard);
     }
 
-    public static boolean isActive(final L1MonsterInstance npc) {
+    public static boolean isActive(final CMonster npc) {
         return npc != null && npc._desirePQ != null;
     }
 
@@ -178,7 +178,7 @@ public final class CDesirePQ {
      * dispatcher calls this when it is about to choose a desire.
      */
     public static void onNoDesire(
-            final L1MonsterInstance npc,
+            final CMonster npc,
             final long nowMs) {
 
         if (npc == null) {
@@ -194,7 +194,7 @@ public final class CDesirePQ {
     }
 
     private static CDesirePQ ensure(
-            final L1MonsterInstance npc,
+            final CMonster npc,
             final long nowMs) {
 
         CDesirePQ pq = npc._desirePQ;
@@ -210,8 +210,8 @@ public final class CDesirePQ {
     // ------------------------------------------------------------------
 
     public static void addSightAttack(
-            final L1MonsterInstance npc,
-            final L1Character target,
+            final CMonster npc,
+            final CCreature target,
             final long nowMs) {
 
         if (!validActorTarget(npc, target)) {
@@ -222,8 +222,8 @@ public final class CDesirePQ {
     }
 
     public static void addAttacked(
-            final L1MonsterInstance npc,
-            final L1Character attacker,
+            final CMonster npc,
+            final CCreature attacker,
             final int damage,
             final long nowMs) {
 
@@ -247,8 +247,8 @@ public final class CDesirePQ {
     }
 
     public static boolean addClanAttacked(
-            final L1MonsterInstance npc,
-            final L1Character attacker,
+            final CMonster npc,
+            final CCreature attacker,
             final int damage,
             final long nowMs) {
 
@@ -288,8 +288,8 @@ public final class CDesirePQ {
      * none exists, ordinary PS_MOVE_AROUND becomes the runnable fallback.
      */
     public static void blockAttackForMoveAround(
-            final L1MonsterInstance npc,
-            final L1Character target,
+            final CMonster npc,
+            final CCreature target,
             final int blockedX,
             final int blockedY) {
 
@@ -310,8 +310,8 @@ public final class CDesirePQ {
     }
 
     public static void blockAttackForMoveAroundRing(
-            final L1MonsterInstance npc,
-            final L1Character target) {
+            final CMonster npc,
+            final CCreature target) {
 
         if (!validActorTarget(npc, target)) {
             return;
@@ -326,7 +326,7 @@ public final class CDesirePQ {
     }
 
     public static byte blockedAttackMode(
-            final L1MonsterInstance npc) {
+            final CMonster npc) {
 
         return npc != null
                 ? npc._desireBlockedAttackMode
@@ -334,14 +334,14 @@ public final class CDesirePQ {
     }
 
     public static boolean hasBlockedAttack(
-            final L1MonsterInstance npc) {
+            final CMonster npc) {
 
         return npc != null
                 && npc._desireBlockedAttackTargetId != 0;
     }
 
-    public static L1Character blockedAttackTarget(
-            final L1MonsterInstance npc) {
+    public static CCreature blockedAttackTarget(
+            final CMonster npc) {
 
         if (npc == null
                 || npc._desireBlockedAttackTargetId == 0) {
@@ -360,7 +360,7 @@ public final class CDesirePQ {
      * melee slot until the reservation TTL expires.
      */
     private static void clearResumeReservation(
-            final L1MonsterInstance npc) {
+            final CMonster npc) {
 
         if (npc == null) {
             return;
@@ -389,7 +389,7 @@ public final class CDesirePQ {
      * never removed, so the next topState() immediately re-evaluates it.
      */
     public static void releaseBlockedAttack(
-            final L1MonsterInstance npc) {
+            final CMonster npc) {
 
         if (npc != null) {
             // The blocked ATTACK gate and a newly selected melee claim may
@@ -407,8 +407,8 @@ public final class CDesirePQ {
     }
 
     public static void releaseBlockedAttack(
-            final L1MonsterInstance npc,
-            final L1Character target) {
+            final CMonster npc,
+            final CCreature target) {
 
         if (npc == null || target == null) {
             return;
@@ -431,8 +431,8 @@ public final class CDesirePQ {
      * cancel the caller's newly refreshed TileOccupancyNpc claim.
      */
     public static void releaseBlockedAttackGateOnly(
-            final L1MonsterInstance npc,
-            final L1Character target) {
+            final CMonster npc,
+            final CCreature target) {
 
         if (npc == null || target == null
                 || npc._desireBlockedAttackTargetId != target.getId()) {
@@ -449,7 +449,7 @@ public final class CDesirePQ {
 
     /** Special CDesirePQ::AddValue(-1.0f) branch, independent of heap size. */
     public static void addImmediateDesire(
-            final L1MonsterInstance npc,
+            final CMonster npc,
             final byte state,
             final int targetId,
             final long nowMs) {
@@ -466,8 +466,8 @@ public final class CDesirePQ {
      * CDesirePQ::AddValue's dedicated immediate slot unchanged.
      */
     public static boolean addAttackDesire(
-            final L1MonsterInstance npc,
-            final L1Character target,
+            final CMonster npc,
+            final CCreature target,
             final float desireValue,
             final long nowMs) {
         return addAttackDesire(npc, target, 0, false,
@@ -475,8 +475,8 @@ public final class CDesirePQ {
     }
 
     public static boolean addAttackDesire(
-            final L1MonsterInstance npc,
-            final L1Character target,
+            final CMonster npc,
+            final CCreature target,
             final int moveType,
             final boolean flag,
             final float desireValue,
@@ -519,8 +519,8 @@ public final class CDesirePQ {
     }
 
     public static boolean addAttackDesireEx(
-            final L1MonsterInstance npc,
-            final L1Character target,
+            final CMonster npc,
+            final CCreature target,
             final float desireValue,
             final long nowMs) {
         if (npc == null || npc.isDead() || npc.getCurrentHp() <= 0
@@ -530,12 +530,12 @@ public final class CDesirePQ {
         }
         // Native AddAttackDesireEx adds a secondary master desire *before*
         // adding the original target desire (0x00485D9D / 0x00485DCC).
-        if (target instanceof L1NpcInstance) {
-            final L1Character master;
-            if (target instanceof L1CompanionInstance) {
-                master = ((L1CompanionInstance) target).get_master();
+        if (target instanceof CNPC) {
+            final CCreature master;
+            if (target instanceof CCompanion) {
+                master = ((CCompanion) target).get_master();
             } else {
-                master = ((L1NpcInstance) target).getMaster();
+                master = ((CNPC) target).getMaster();
             }
             if (master != null && validActorTarget(npc, master)) {
                 CDesireFactory.MakeAttack(npc, master,
@@ -571,7 +571,7 @@ public final class CDesirePQ {
     }
 
     /** Read fields from the active CDesireFactory::MakeAttack payload. */
-    public static int activeAttackMoveType(final L1MonsterInstance npc) {
+    public static int activeAttackMoveType(final CMonster npc) {
         final CDesirePQ pq = npc != null ? npc._desirePQ : null;
         if (pq == null || pq.activeState != PS_ATTACK) return 0;
         if (pq.activeImmediate) return pq.immediateAttackMoveType;
@@ -580,7 +580,7 @@ public final class CDesirePQ {
                 ? pq.attackPayload[i << 2] : 0;
     }
 
-    public static boolean activeAttackFlag(final L1MonsterInstance npc) {
+    public static boolean activeAttackFlag(final CMonster npc) {
         final CDesirePQ pq = npc != null ? npc._desirePQ : null;
         if (pq == null || pq.activeState != PS_ATTACK) return false;
         if (pq.activeImmediate) return pq.immediateAttackFlag != 0;
@@ -589,7 +589,7 @@ public final class CDesirePQ {
                 && pq.attackPayload[(i << 2) + 1] != 0;
     }
 
-    public static float activeAttackAuxFloat(final L1MonsterInstance npc) {
+    public static float activeAttackAuxFloat(final CMonster npc) {
         final CDesirePQ pq = npc != null ? npc._desirePQ : null;
         if (pq == null || pq.activeState != PS_ATTACK) return 0;
         final int v;
@@ -605,7 +605,7 @@ public final class CDesirePQ {
         return Float.intBitsToFloat(v);
     }
 
-    public static int activeAttackAuxInt(final L1MonsterInstance npc) {
+    public static int activeAttackAuxInt(final CMonster npc) {
         final CDesirePQ pq = npc != null ? npc._desirePQ : null;
         if (pq == null || pq.activeState != PS_ATTACK) return 0;
         if (pq.activeImmediate) return pq.immediateAttackOffset;
@@ -615,7 +615,7 @@ public final class CDesirePQ {
     }
 
     public static boolean addUseSkillDesire(
-            final L1MonsterInstance npc,
+            final CMonster npc,
             final int targetId,
             final int skillId,
             final int moveType,
@@ -636,30 +636,30 @@ public final class CDesirePQ {
     }
 
     /** Snapshot of the currently selected skill desire; never scans the heap. */
-    public static int activeSkillId(final L1MonsterInstance npc) {
+    public static int activeSkillId(final CMonster npc) {
         final CDesirePQ pq = npc != null ? npc._desirePQ : null;
         return pq != null && pq.activeState == PS_USE_SKILL
                 ? pq.activeSkillId : 0;
     }
 
-    public static int activeSkillTargetId(final L1MonsterInstance npc) {
+    public static int activeSkillTargetId(final CMonster npc) {
         final CDesirePQ pq = npc != null ? npc._desirePQ : null;
         return pq != null && pq.activeState == PS_USE_SKILL
                 ? pq.activeTargetId : 0;
     }
 
-    public static L1Character activeSkillTarget(final L1MonsterInstance npc) {
+    public static CCreature activeSkillTarget(final CMonster npc) {
         final int targetId = activeSkillTargetId(npc);
         if (targetId == 0) {
             return npc; // self-cast desire
         }
-        final L1Character target = resolveTarget(npc, targetId);
+        final CCreature target = resolveTarget(npc, targetId);
         return validActorTarget(npc, target) ? target : null;
     }
 
     /** Consumes only the executed skill key, leaving ATTACK and other skills. */
     public static boolean removeUseSkillDesire(
-            final L1MonsterInstance npc,
+            final CMonster npc,
             final int targetId,
             final int skillId) {
         final CDesirePQ pq = npc != null ? npc._desirePQ : null;
@@ -684,7 +684,7 @@ public final class CDesirePQ {
     }
 
     public static boolean UseSkillFinished(
-            final L1MonsterInstance npc,
+            final CMonster npc,
             final int targetId,
             final int skillId,
             final boolean well) {
@@ -713,8 +713,8 @@ public final class CDesirePQ {
         return true;
     }
 
-    public static boolean addGetItem(final L1MonsterInstance npc,
-            final L1ItemInstance item, final float value, final long nowMs) {
+    public static boolean addGetItem(final CMonster npc,
+            final CItem item, final float value, final long nowMs) {
         if (npc == null || item == null || npc.isDead() || npc.isDestroyed()
                 || npc.getCurrentHp() <= 0 || item.getId() <= 0
                 || item.getMapId() != npc.getMapId()
@@ -733,21 +733,21 @@ public final class CDesirePQ {
         return true;
     }
 
-    public static L1ItemInstance getItemDesire(final L1MonsterInstance npc) {
+    public static CItem getItemDesire(final CMonster npc) {
         return npc._desirePQ == null ? null : npc._desirePQ.getItemDesire;
     }
 
-    public static void SetAsGetItem(final L1MonsterInstance npc,
-            final L1ItemInstance item) {
+    public static void SetAsGetItem(final CMonster npc,
+            final CItem item) {
         if (npc._desirePQ != null) npc._desirePQ.getItemAction = item;
     }
 
-    public static L1ItemInstance getItemAction(final L1MonsterInstance npc) {
+    public static CItem getItemAction(final CMonster npc) {
         return npc._desirePQ == null ? null : npc._desirePQ.getItemAction;
     }
 
-    public static void RemoveGetItem(final L1MonsterInstance npc,
-            final L1ItemInstance item) {
+    public static void RemoveGetItem(final CMonster npc,
+            final CItem item) {
         final CDesirePQ pq = npc._desirePQ;
         if (pq != null && item != null && pq.getItemDesire == item) {
             pq.getItemDesire = null;
@@ -755,15 +755,15 @@ public final class CDesirePQ {
         }
     }
 
-    public static boolean beginCloakFocus(L1MonsterInstance npc, L1PcInstance wearer, long nowMs) {
+    public static boolean beginCloakFocus(CMonster npc, User wearer, long nowMs) {
         final CDesirePQ pq = npc._desirePQ;
-        final L1Character original = npc.getTarget();
+        final CCreature original = npc.getTarget();
         if (pq == null || pq.cloakOriginal != null || original == wearer
                 || npc.isCastingSkill()
                 || (npc instanceof CIceMan iceMan && iceMan.isCastAnimationActive())
                 || !canResumeCloakOriginal(npc, original)
                 || !NpcEventFactory.isCloakFocusCandidate(npc, wearer)) return false;
-        if (!CCreatureController.isCombatAction(CCreatureController.currentAction(npc))
+        if (!CNpcController.isCombatAction(CNpcController.currentAction(npc))
                 && pq.activateTop(npc, nowMs) != PS_ATTACK) return false;
         pq.cloakOriginal = original;
         pq.cloakFocus = wearer;
@@ -771,18 +771,18 @@ public final class CDesirePQ {
         return true;
     }
 
-    public static boolean hasCloakFocus(L1MonsterInstance npc, L1PcInstance wearer) {
+    public static boolean hasCloakFocus(CMonster npc, User wearer) {
         final CDesirePQ pq = npc._desirePQ;
         return pq != null && pq.cloakFocus == wearer;
     }
 
-    public static boolean isCloakFocus(L1MonsterInstance npc, L1Character target) {
-        return target instanceof L1PcInstance wearer && hasCloakFocus(npc, wearer)
+    public static boolean isCloakFocus(CMonster npc, CCreature target) {
+        return target instanceof User wearer && hasCloakFocus(npc, wearer)
                 && npc.getTarget() == wearer && NpcEventFactory.isCloakFocusCandidate(npc, wearer);
     }
 
     /** The next attack consumes the resume after the original target is chosen. */
-    public static boolean refreshCloakFocus(L1MonsterInstance npc) {
+    public static boolean refreshCloakFocus(CMonster npc) {
         final CDesirePQ pq = npc._desirePQ;
         if (pq == null || pq.cloakFocus == null) return false;
         if (npc.getTarget() == pq.cloakFocus && canResumeCloakOriginal(npc, pq.cloakOriginal)
@@ -790,10 +790,10 @@ public final class CDesirePQ {
         return releaseCloakFocus(npc);
     }
 
-    public static boolean releaseCloakFocus(L1MonsterInstance npc) {
+    public static boolean releaseCloakFocus(CMonster npc) {
         final CDesirePQ pq = npc._desirePQ;
         if (pq == null || pq.cloakFocus == null) return false;
-        final L1PcInstance former = pq.cloakFocus;
+        final User former = pq.cloakFocus;
         pq.cloakFocus = null;
         if (npc.getTarget() != former) {
             pq.cloakOriginal = null;
@@ -804,20 +804,20 @@ public final class CDesirePQ {
         return true;
     }
 
-    public static void completeCloakResume(L1MonsterInstance npc, L1Character target) {
+    public static void completeCloakResume(CMonster npc, CCreature target) {
         final CDesirePQ pq = npc._desirePQ;
         if (pq != null && pq.cloakFocus == null && pq.cloakOriginal == target) pq.cloakOriginal = null;
     }
 
-    private static boolean canResumeCloakOriginal(L1MonsterInstance npc, L1Character original) {
+    private static boolean canResumeCloakOriginal(CMonster npc, CCreature original) {
         if (!validActorTarget(npc, original) || original.getMap() != npc.getMap()
                 || CWorld.getInstance().findObject(original.getId()) != original) return false;
-        if (original instanceof L1NpcInstance actor && actor.isDestroyed()) return false;
-        return !(original instanceof L1PcInstance pc)
+        if (original instanceof CNPC actor && actor.isDestroyed()) return false;
+        return !(original instanceof User pc)
                 || (!pc.get_teleport() && !pc.isGhost() && !pc.isPrivateShop() && !pc.isLogoutStarted());
     }
 
-    private L1Character cloakAttackTarget(L1MonsterInstance npc) {
+    private CCreature cloakAttackTarget(CMonster npc) {
         if (cloakOriginal == null) return null;
         if (cloakFocus != null) return isCloakFocus(npc, cloakFocus) ? cloakFocus : null;
         if (canResumeCloakOriginal(npc, cloakOriginal)) return cloakOriginal;
@@ -826,7 +826,7 @@ public final class CDesirePQ {
     }
 
     public static byte topState(
-            final L1MonsterInstance npc,
+            final CMonster npc,
             final long nowMs) {
 
         final CDesirePQ pq = npc != null ? npc._desirePQ : null;
@@ -839,14 +839,14 @@ public final class CDesirePQ {
     }
 
     public static boolean isMoveAroundTop(
-            final L1MonsterInstance npc,
+            final CMonster npc,
             final long nowMs) {
 
         return topState(npc, nowMs) == PS_MOVE_AROUND;
     }
 
-    public static L1Character topAttackTarget(
-            final L1MonsterInstance npc,
+    public static CCreature topAttackTarget(
+            final CMonster npc,
             final long nowMs) {
 
         final CDesirePQ pq = npc != null ? npc._desirePQ : null;
@@ -854,7 +854,7 @@ public final class CDesirePQ {
             return null;
         }
 
-        final L1Character cloakTarget = pq.cloakAttackTarget(npc);
+        final CCreature cloakTarget = pq.cloakAttackTarget(npc);
         if (cloakTarget != null) return cloakTarget;
         for (int guard = pq.size; guard >= 0; guard--) {
             if (pq.activateTop(npc, nowMs) != PS_ATTACK) {
@@ -877,7 +877,7 @@ public final class CDesirePQ {
             final int targetId = index == IMMEDIATE_INDEX
                     ? pq.immediateTargetId
                     : pq.targetIdAt(index);
-            final L1Character target =
+            final CCreature target =
                     resolveTarget(npc, targetId);
 
             if (target == null) {
@@ -900,8 +900,8 @@ public final class CDesirePQ {
      * BLOCKED retarget must not keep stacking +200 every retry tick.
      */
     public static boolean ensureAttackCandidate(
-            final L1MonsterInstance npc,
-            final L1Character target,
+            final CMonster npc,
+            final CCreature target,
             final long nowMs) {
 
         if (!validActorTarget(npc, target)) {
@@ -945,8 +945,8 @@ public final class CDesirePQ {
     }
 
     public static boolean prioritizeMoveAroundAttacker(
-            final L1MonsterInstance npc,
-            final L1Character attacker,
+            final CMonster npc,
+            final CCreature attacker,
             final long nowMs) {
 
         if (!ensureAttackCandidate(npc, attacker, nowMs)) {
@@ -965,7 +965,7 @@ public final class CDesirePQ {
             if (i == index || pq.states[i] != PS_ATTACK) {
                 continue;
             }
-            final L1Character other = resolveTarget(npc, pq.targetIds[i]);
+            final CCreature other = resolveTarget(npc, pq.targetIds[i]);
             if (validActorTarget(npc, other) && pq.values[i] >= priority) {
                 priority = pq.values[i] + 1.0f;
             }
@@ -983,8 +983,8 @@ public final class CDesirePQ {
      * never for ordinary alternate-player retargeting.
      */
     public static boolean promotePhysicalBlocker(
-            final L1MonsterInstance npc,
-            final L1Character target,
+            final CMonster npc,
+            final CCreature target,
             final long nowMs) {
 
         if (!ensureAttackCandidate(
@@ -1023,7 +1023,7 @@ public final class CDesirePQ {
                 continue;
             }
 
-            final L1Character other =
+            final CCreature other =
                     resolveTarget(
                             npc,
                             pq.targetIds[i]);
@@ -1051,8 +1051,8 @@ public final class CDesirePQ {
         return true;
     }
 
-    public static L1Character GetTopDesire(
-            final L1MonsterInstance npc,
+    public static CCreature GetTopDesire(
+            final CMonster npc,
             final int excludedTargetId) {
 
         final CDesirePQ pq = npc != null ? npc._desirePQ : null;
@@ -1063,7 +1063,7 @@ public final class CDesirePQ {
         if (pq.immediatePresent
                 && pq.immediateState == PS_ATTACK
                 && pq.immediateTargetId != excludedTargetId) {
-            final L1Character immediate =
+            final CCreature immediate =
                     resolveTarget(npc, pq.immediateTargetId);
             if (isAttackRunnable(npc, immediate)) {
                 return immediate;
@@ -1072,11 +1072,11 @@ public final class CDesirePQ {
 
         if (pq.states == null) {
             if (pq.size == 0 || pq.inlineState != PS_ATTACK || pq.inlineTargetId == excludedTargetId) return null;
-            final L1Character target = resolveTarget(npc, pq.inlineTargetId);
+            final CCreature target = resolveTarget(npc, pq.inlineTargetId);
             return isAttackRunnable(npc, target) ? target : null;
         }
 
-        L1Character best = null;
+        CCreature best = null;
         float bestValue = -Float.MAX_VALUE;
         for (int i = 0; i < pq.size; i++) {
             if (pq.states[i] != PS_ATTACK
@@ -1085,7 +1085,7 @@ public final class CDesirePQ {
                 continue;
             }
 
-            final L1Character candidate =
+            final CCreature candidate =
                     resolveTarget(npc, pq.targetIds[i]);
             if (isAttackRunnable(npc, candidate)) {
                 best = candidate;
@@ -1096,13 +1096,13 @@ public final class CDesirePQ {
     }
 
     public static boolean hasOtherAttack(
-            final L1MonsterInstance npc,
+            final CMonster npc,
             final int excludedTargetId) {
         return GetTopDesire(npc, excludedTargetId) != null;
     }
 
     private static void retireAttackHandoff(
-            final L1MonsterInstance npc,
+            final CMonster npc,
             final int targetId) {
         if (npc == null || targetId == 0) return;
         if (npc._desireResumeAttackTargetId == targetId) {
@@ -1116,13 +1116,13 @@ public final class CDesirePQ {
     }
 
     public static boolean removeAttack(
-            final L1MonsterInstance npc,
-            final L1Character target) {
+            final CMonster npc,
+            final CCreature target) {
         return target != null && removeAttack(npc, target.getId());
     }
 
     public static boolean removeAttack(
-            final L1MonsterInstance npc,
+            final CMonster npc,
             final int targetId) {
         if (npc == null || npc._desirePQ == null || targetId == 0) {
             return false;
@@ -1135,7 +1135,7 @@ public final class CDesirePQ {
     }
 
     public static void removeAllAttack(
-            final L1MonsterInstance npc) {
+            final CMonster npc) {
 
         if (npc == null || npc._desirePQ == null) {
             return;
@@ -1149,7 +1149,7 @@ public final class CDesirePQ {
     }
 
     public static void randomizeAttack(
-            final L1MonsterInstance npc) {
+            final CMonster npc) {
 
         if (npc == null || npc._desirePQ == null) {
             return;
@@ -1158,7 +1158,7 @@ public final class CDesirePQ {
         npc._desirePQ.randomize(PS_ATTACK);
     }
 
-    public static void clear(final L1MonsterInstance npc) {
+    public static void clear(final CMonster npc) {
         if (npc == null) {
             return;
         }
@@ -1177,7 +1177,7 @@ public final class CDesirePQ {
         npc._desireMoveAroundWaitKind = 0;
     }
 
-    public static void leaveMoveAround(final L1MonsterInstance npc) {
+    public static void leaveMoveAround(final CMonster npc) {
         if (npc == null) {
             return;
         }
@@ -1345,14 +1345,14 @@ public final class CDesirePQ {
     }
 
     private byte activateTop(
-            final L1MonsterInstance npc,
+            final CMonster npc,
             final long nowMs) {
 
         decay(nowMs);
         pruneHardInvalidAttackTargets(npc);
         if (getItemDesire != null && (npc._targetItem != getItemDesire
                 || getItemDesire.getMapId() != npc.getMapId())) {
-            final L1ItemInstance retired = getItemDesire;
+            final CItem retired = getItemDesire;
             getItemDesire = null;
             removeKey(PS_GET_ITEM, retired.getId());
             if (npc._targetItem == retired) npc._targetItem = null;
@@ -1416,7 +1416,7 @@ public final class CDesirePQ {
     }
 
     private int findTopRunnableIndex(
-            final L1MonsterInstance npc) {
+            final CMonster npc) {
 
         // The L1 body-occupancy adapter must still suppress an ATTACK whose
         // target is temporarily blocked, or immediate A would endlessly
@@ -1450,7 +1450,7 @@ public final class CDesirePQ {
         return top;
     }
 
-    private boolean isRunnable(final L1MonsterInstance npc, final byte state, final int targetId) {
+    private boolean isRunnable(final CMonster npc, final byte state, final int targetId) {
         if (state == PS_ATTACK) {
             return isAttackRunnable(npc, resolveTarget(npc, targetId));
         }
@@ -1523,10 +1523,10 @@ public final class CDesirePQ {
     }
 
     private void pruneHardInvalidAttackTargets(
-            final L1MonsterInstance npc) {
+            final CMonster npc) {
 
         if (immediatePresent && immediateState == PS_ATTACK) {
-            final L1Character target = resolveTarget(npc, immediateTargetId);
+            final CCreature target = resolveTarget(npc, immediateTargetId);
             if (!validActorTarget(npc, target)) {
                 final int invalidId = immediateTargetId;
                 removeImmediate();
@@ -1574,15 +1574,15 @@ public final class CDesirePQ {
         }
     }
 
-    private static L1Character resolveTarget(
-            final L1MonsterInstance npc,
+    private static CCreature resolveTarget(
+            final CMonster npc,
             final int targetId) {
 
         if (npc == null || targetId == 0) {
             return null;
         }
 
-        final L1Character current =
+        final CCreature current =
                 npc.getTarget();
 
         if (current != null
@@ -1594,14 +1594,14 @@ public final class CDesirePQ {
                 CWorld.getInstance()
                         .findObject(targetId);
 
-        return obj instanceof L1Character
-                ? (L1Character) obj
+        return obj instanceof CCreature
+                ? (CCreature) obj
                 : null;
     }
 
     private static boolean isAttackRunnable(
-            final L1MonsterInstance npc,
-            final L1Character target) {
+            final CMonster npc,
+            final CCreature target) {
 
         /*
          * Native ATTACK desire runnable filtering is hard target validity.
@@ -1924,8 +1924,8 @@ public final class CDesirePQ {
     }
 
     public static void boostExecutedAttack(
-            final L1MonsterInstance npc,
-            final L1Character capturedTarget) {
+            final CMonster npc,
+            final CCreature capturedTarget) {
         final CDesirePQ pq = npc != null ? npc._desirePQ : null;
         if (pq == null || capturedTarget == null || pq.activeImmediate
                 || pq.activeState != PS_ATTACK
@@ -1968,8 +1968,8 @@ public final class CDesirePQ {
     }
 
     private static boolean validActorTarget(
-            final L1MonsterInstance npc,
-            final L1Character target) {
+            final CMonster npc,
+            final CCreature target) {
 
         if (npc == null
                 || target == null
@@ -1982,9 +1982,9 @@ public final class CDesirePQ {
             return false;
         }
 
-//        if (target instanceof L1PcInstance) {
-//            final L1PcInstance pc =
-//                    (L1PcInstance) target;
+//        if (target instanceof User) {
+//            final User pc =
+//                    (User) target;
 //
 //            if (pc.isGm()
 //                    || pc.isGmInvis()

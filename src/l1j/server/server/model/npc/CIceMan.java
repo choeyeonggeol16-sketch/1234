@@ -4,19 +4,19 @@ import java.util.concurrent.TimeUnit;
 
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.thread.CIOThreadCallback.WheelTask;
 import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.npc.ai.action.CSkillAction2;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
-public final class CIceMan extends L1MonsterInstance {
+public final class CIceMan extends CMonster {
     private volatile IceLanceFollowUp followUp;
 
-    public CIceMan(L1Npc template) {
+    public CIceMan(CNPCClassConst template) {
         super(template);
     }
 
@@ -25,12 +25,12 @@ public final class CIceMan extends L1MonsterInstance {
     }
 
     public static boolean canTriggerIceLanceFollowUp(int skillId) {
-        return skillId == L1SkillId.CONE_OF_COLD_mob || skillId == L1SkillId.ICE_LANCE;
+        return skillId == CSkillId.CONE_OF_COLD_mob || skillId == CSkillId.ICE_LANCE;
     }
 
-    public void beginIceLanceFollowUp(L1PcInstance primary, long aimTile, int range, int leverage,
+    public void beginIceLanceFollowUp(User primary, long aimTile, int range, int leverage,
             long animationMs) {
-        final L1Map terrain = getMap();
+        final CMap terrain = getMap();
         final long originTile = publishedTileOn(terrain);
         if (primary != getTarget() || primary.getMap() != terrain || range <= 0 || animationMs <= 0
                 || originTile == NO_PUBLISHED_TILE || aimTile == NO_PUBLISHED_TILE || originTile == aimTile) {
@@ -56,7 +56,7 @@ public final class CIceMan extends L1MonsterInstance {
     }
 
     /** Called with the old and new tile of an accepted player walk. */
-    public void onPlayerWalk(L1PcInstance player, L1Map terrain, int oldX, int oldY, int x, int y,
+    public void onPlayerWalk(User player, CMap terrain, int oldX, int oldY, int x, int y,
             long steppedAtNanos) {
         final IceLanceFollowUp cast = followUp;
         if (cast != null && cast.terrain == terrain) {
@@ -96,7 +96,7 @@ public final class CIceMan extends L1MonsterInstance {
     }
 
     private final class IceLanceFollowUp implements WheelTask {
-        private final L1Map terrain;
+        private final CMap terrain;
         private final long originTile;
         private final int originX;
         private final int originY;
@@ -112,7 +112,7 @@ public final class CIceMan extends L1MonsterInstance {
         private int crossingSession;
         private int crossingTeleportEpoch;
 
-        IceLanceFollowUp(L1Map terrain, long originTile, long aimTile, int primaryId, int range,
+        IceLanceFollowUp(CMap terrain, long originTile, long aimTile, int primaryId, int range,
                 int leverage, long startedAt, long durationNanos) {
             this.terrain = terrain;
             this.originTile = originTile;
@@ -136,12 +136,12 @@ public final class CIceMan extends L1MonsterInstance {
             return followUp == this && actionGeneration == npcActionGeneration()
                     && aiEngineIsRunning() && getCurrentHp() > 0
                     && getHiddenStatus() == HIDDEN_STATUS_NONE && supports(getNpcId())
-                    && getTarget() instanceof L1PcInstance primary && primary.getId() == primaryId
+                    && getTarget() instanceof User primary && primary.getId() == primaryId
                     && primary.getMap() == terrain && !primary.isDead() && !primary.get_teleport()
                     && publishedTileOn(terrain) == originTile;
         }
 
-        private boolean canTarget(L1PcInstance player) {
+        private boolean canTarget(User player) {
             return player.getId() != primaryId && player.getMap() == terrain && player.getCurrentHp() > 0
                     && !player.isDead() && !player.isGhost() && !player.isGmInvis()
                     && !player.isPrivateShop() && !player.isLogoutStarted() && !player.get_teleport()
@@ -153,7 +153,7 @@ public final class CIceMan extends L1MonsterInstance {
                     && terrain.isRayTraceable(originX, originY, x, y);
         }
 
-        private void onWalk(L1PcInstance player, int oldX, int oldY, int x, int y, long steppedAtNanos) {
+        private void onWalk(User player, int oldX, int oldY, int x, int y, long steppedAtNanos) {
             if (crossingId != 0 || !isDuringAnimation(steppedAtNanos) || !isCurrent() || !canTarget(player)
                     || !crossesAttackLine(originX, originY, aimX, aimY, oldX, oldY, x, y)
                     || !canReach(x, y)) return;
@@ -181,7 +181,7 @@ public final class CIceMan extends L1MonsterInstance {
             final int id = crossingId;
             if (id == 0 || !isCurrent()) return;
             final CWorldObject object = CWorld.getInstance().findObject(id);
-            if (!(object instanceof L1PcInstance player) || !canTarget(player)
+            if (!(object instanceof User player) || !canTarget(player)
                     || player.getSessionStamp() != crossingSession
                     || player.teleportTimerEpoch() != crossingTeleportEpoch) return;
 

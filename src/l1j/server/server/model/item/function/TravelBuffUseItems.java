@@ -1,15 +1,15 @@
 package l1j.server.server.model.item.function;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_BARLOG;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_YAHEE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_BARLOG;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_YAHEE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
 import static l1j.server.server.model.item.function.TravelUseTables.*;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillInfo;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -17,16 +17,16 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 final class TravelBuffUseItems {
     private TravelBuffUseItems() {}
-    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId) {
+    static void use(CUserSocket client, User pc, CItem itemInstance, int itemId) {
         int[] loc = null;
         switch (itemId) {
 		case 731: {
-			if (pc.hasSkillEffect(L1SkillId.TOGO_BUFF)) {
+			if (pc.hasSkillEffect(CSkillId.TOGO_BUFF)) {
 				SC_ServerMessage.send(pc, 79);
 				return;
 			}
-			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
-				CSkillInfo.pumpStartFromOwner(pc, L1SkillId.TOGO_BUFF, CSkillInfo.TOGO_BUFF_SECONDS);
+			ItemReceiptOperations.UseDurableConsume(pc, itemInstance, () -> {
+				CSkillInfo.pumpStartFromOwner(pc, CSkillId.TOGO_BUFF, CSkillInfo.TOGO_BUFF_SECONDS);
 				SC_SkillSound.send(pc, pc.getId(), 7470);
 				SC_SkillSound.broadcast(pc, pc.getId(), 7470);
 			});
@@ -38,7 +38,7 @@ final class TravelBuffUseItems {
 				SC_ServerMessage.send(pc, 79);
 				return;
 			}
-			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
+			ItemReceiptOperations.UseDurableConsume(pc, itemInstance, () -> {
 				pc.setSkillEffect(STATUS_CURSE_BARLOG, 1020 * 1000); // 1020
 				SC_PacketBox.send(pc, SC_PacketBox.ICON_AURA, 1, 1020);
 				SC_SkillSound.send(pc, pc.getId(), 750);
@@ -53,7 +53,7 @@ final class TravelBuffUseItems {
 				SC_ServerMessage.send(pc, 79);
 				return;
 			}
-			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
+			ItemReceiptOperations.UseDurableConsume(pc, itemInstance, () -> {
 				pc.setSkillEffect(STATUS_CURSE_YAHEE, 1020 * 1000);
 				SC_PacketBox.send(pc, SC_PacketBox.ICON_AURA, 2, 1020);
 				SC_SkillSound.send(pc, pc.getId(), 750);
@@ -73,12 +73,12 @@ final class TravelBuffUseItems {
 				return;
 			}
 			final boolean bow = pc.getWeapon().getItem().getType1() == 20;
-			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
+			ItemReceiptOperations.UseDurableConsume(pc, itemInstance, () -> {
                 final int[] skills = bow ? AUTO_BUFF_BOW : AUTO_BUFF_MELEE;
 				pc.setBuffnoch(1);
 				for (int skill : skills) {
-					L1SkillUse.cast(pc, skill, pc.getId(), pc.getX(), pc.getY(), null, 0,
-							L1SkillUse.TYPE_GMBUFF);
+					CSkillUse.cast(pc, skill, pc.getId(), pc.getX(), pc.getY(), null, 0,
+							CSkillUse.TYPE_GMBUFF);
 				}
 				SC_SkillSound.send(pc, pc.getId(), 830);
 				pc.curePoison();
@@ -87,9 +87,9 @@ final class TravelBuffUseItems {
 		}
 
 		case 3000128: {// 메티스의 축복주문서
-			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () ->
-				L1SkillUse.cast(pc, L1SkillId.메티스축복주문서, pc.getId(), pc.getX(), pc.getY(), null, 0,
-					L1SkillUse.TYPE_GMBUFF));
+			ItemReceiptOperations.UseDurableConsume(pc, itemInstance, () ->
+				CSkillUse.cast(pc, CSkillId.메티스축복주문서, pc.getId(), pc.getX(), pc.getY(), null, 0,
+					CSkillUse.TYPE_GMBUFF));
 		}
 		break;
 
@@ -97,7 +97,7 @@ final class TravelBuffUseItems {
 		case 60208:
 		case 60209:
 		case 60210:
-			IceBuffItem.use(pc, l1iteminstance);
+			IceBuffItem.use(pc, itemInstance);
 			break;
 
         }

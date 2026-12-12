@@ -1,31 +1,31 @@
 package l1j.server.server.model.item.function;
 import l1j.server.server.model.network.core.cs.packet.CS_Attr;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.L1NeigeItemBox;
+import l1j.server.server.model.CNeigeItemBox;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.L1SpawnUtil;
+import l1j.server.server.utils.CSpawnUtil;
 import l1j.server.server.model.network.core.sc.packet.SC_Sound;
 
 final class WorldDollPotentialItems {
     private WorldDollPotentialItems() {}
-    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId, L1ItemInstance l1iteminstance1) {
+    static void use(CUserSocket client, User pc, CItem itemInstance, int itemId, CItem otherItemInstance) {
         switch (itemId) {
 case 300001:
-			DollPotentialItems.apply(pc, l1iteminstance, l1iteminstance1);
+			DollPotentialItems.apply(pc, itemInstance, otherItemInstance);
 			break;
 		
 case 700001:
-			DollPotentialItems.apply(pc, l1iteminstance, l1iteminstance1);
+			DollPotentialItems.apply(pc, itemInstance, otherItemInstance);
 			break;
 		
 case 900001:
@@ -40,15 +40,15 @@ case 900001:
 			break;
 		
 case 400001:
-			DollPotentialItems.apply(pc, l1iteminstance, l1iteminstance1);
+			DollPotentialItems.apply(pc, itemInstance, otherItemInstance);
 			break;
 		
 case 500001:
-			DollPotentialItems.apply(pc, l1iteminstance, l1iteminstance1);
+			DollPotentialItems.apply(pc, itemInstance, otherItemInstance);
 			break;
 		
 case 600001:
-			DollPotentialItems.apply(pc, l1iteminstance, l1iteminstance1);
+			DollPotentialItems.apply(pc, itemInstance, otherItemInstance);
 			break;
 		
         }

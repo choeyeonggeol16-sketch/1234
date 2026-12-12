@@ -8,12 +8,12 @@ import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGame
 import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGameInfo;
 import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.shared.KeyValuePair;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 public class DogFightHistoryInfo {
 	public static DogFightHistoryInfo newInstance(int game_number, DogFightGameInfo gInfo){
@@ -177,12 +177,12 @@ public class DogFightHistoryInfo {
 		m_tickets_info = new ArrayList<DogFightTicketInfo>(m_ticket_width);
 		int[] tick_ids = DogFightTicketIdManager.getInstance().next_ids(m_ticket_width);
 		
-        L1Item template = CObjectDB.LoadItem().getTemplate(DogFightSettings.TICKET_ITEM_ID);
+        CItemConstInfo template = CObjectDB.LoadItem().getTemplate(DogFightSettings.TICKET_ITEM_ID);
 		int idx = 0;
 		double win_rate = create_win_rate();
 		for(Integer corner_id : keys){
 			String corner_name = gInfo.get_corner_name(corner_id);
-            L1Item ticket_template = CObjectDB.LoadItem().create_dogfight_ticket(template, tick_ids[idx], String.format(DogFightSettings.TICKET_NAME,
+            CItemConstInfo ticket_template = CObjectDB.LoadItem().create_dogfight_ticket(template, tick_ids[idx], String.format(DogFightSettings.TICKET_NAME,
 					DogFightHistory.getInstance().get_current_game_number(), corner_id + 1, corner_name));
 			int count = DogFightSettings.DEFAULT_TICKET_COUNT;
 			int price = count * get_ticket_price();
@@ -229,8 +229,8 @@ public class DogFightHistoryInfo {
 	    return this;
 	}
 	
-	public synchronized void on_buy_ticket(L1PcInstance pc, ArrayList<KeyValuePair<Integer, Integer>> pairs, int total_price){
-	    final ArrayList<L1ItemInstance> tickets = new ArrayList<>();
+	public synchronized void on_buy_ticket(User pc, ArrayList<KeyValuePair<Integer, Integer>> pairs, int total_price){
+	    final ArrayList<CItem> tickets = new ArrayList<>();
 	    int delivered = 0;
 	    boolean paid = false;
 	    try{
@@ -259,7 +259,7 @@ public class DogFightHistoryInfo {
 	            return;
 	        }
 
-	        if(!pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, total_price)){
+	        if(!pc.getInventory().HaveItemByClassId(CItemId.ADENA, total_price)){
 	            pc.sendPackets("구입에 필요한 아데나가 부족합니다.");
 	            return;
 	        }
@@ -268,14 +268,14 @@ public class DogFightHistoryInfo {
 	        tickets.ensureCapacity(pairs.size());
 	        for(KeyValuePair<Integer, Integer> pair : pairs){
 	            DogFightTicketInfo tInfo = m_tickets_info.get(pair.key);
-                L1ItemInstance ticket = CObjectDB.LoadItem().createItem(tInfo.get_template());
+                CItem ticket = CObjectDB.LoadItem().createItem(tInfo.get_template());
 	            tickets.add(ticket);
 	            ticket.setIdentified(true);
 	            ticket.setCount(pair.value);
 	        }
 
 	        // ── 결제 ──
-	        if(!pc.getInventory().DeleteItemInInventory(L1ItemId.ADENA, total_price)){
+	        if(!pc.getInventory().DeleteItemInInventory(CItemId.ADENA, total_price)){
 	            pc.sendPackets("구입에 필요한 아데나를 소비 할 수 없습니다.");
 	            return;
 	        }
@@ -284,10 +284,10 @@ public class DogFightHistoryInfo {
 	        // ── 지급 + 상태 갱신 (여기서부턴 실패하면 안 되는 구간) ──
 	        for(int i = 0; i < pairs.size(); ++i){
 	            KeyValuePair<Integer, Integer> pair = pairs.get(i);
-	            L1ItemInstance ticket = tickets.get(i);
+	            CItem ticket = tickets.get(i);
 	            DogFightTicketInfo tInfo = m_tickets_info.get(pair.key);
 
-	            final L1ItemInstance granted = pc.getInventory().CreateOrAddItem(ticket);
+	            final CItem granted = pc.getInventory().CreateOrAddItem(ticket);
 	            if (granted != ticket) CWorld.getInstance().removeObject(ticket);
 	            tickets.set(i, granted);
 	            delivered++;
@@ -308,7 +308,7 @@ public class DogFightHistoryInfo {
 	    }catch(Exception e){
 	        if(paid){
 	            try{
-	                pc.getInventory().CreateOrAddItem(L1ItemId.ADENA, total_price);
+	                pc.getInventory().CreateOrAddItem(CItemId.ADENA, total_price);
 	                pc.sendPackets("구매 처리 중 오류가 발생하여 아데나를 환불했습니다.");
 	            }catch(Exception ignore){}
 	        }else{
@@ -320,7 +320,7 @@ public class DogFightHistoryInfo {
 	        // createItem registers every preflight ticket. A declined payment or
 	        // interrupted grant must release all images that were never adopted.
 	        for (int i = delivered; i < tickets.size(); i++) {
-	            L1ItemInstance ticket = tickets.get(i);
+	            CItem ticket = tickets.get(i);
 	            if (ticket != null && pc.getInventory().GetByServerID(ticket.getId()) != ticket)
 	                CWorld.getInstance().removeObject(ticket);
 	        }
@@ -328,7 +328,7 @@ public class DogFightHistoryInfo {
 	    // The whole legacy purchase completed without refund. No SQL audit job.
 	    final CLogD log = CLogD.getInstance();
 	    for(int i = 0; i < pairs.size(); i++){
-	        final L1ItemInstance ticket = tickets.get(i);
+	        final CItem ticket = tickets.get(i);
 	        if(ticket == null) continue;
 	        final int count = pairs.get(i).value;
 	        log.addDogFightTicket(false, pc, ticket.getItemId(), ticket.getName(), count,

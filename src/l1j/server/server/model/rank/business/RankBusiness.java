@@ -2,8 +2,8 @@ package l1j.server.server.model.rank.business;
 
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.datatables.ExpTable;
@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import l1j.server.Config;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.gametime.CDateTime;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.gametime.CTimeListener;
@@ -243,7 +243,7 @@ public class RankBusiness implements CTimeListener{
     private static final Logger ITEM_LOG = Logger.getLogger(RankBusiness.class.getName());
 
     /** The rank reward and its consumable must survive or roll back together. */
-    public void onExpendiantItem(L1PcInstance pc, L1ItemInstance input) {
+    public void onExpendiantItem(User pc, CItem input) {
         if (pc == null || input == null || input.getItemId() != 5990
                 || pc.getInventory().GetByServerID(input.getId()) != input) return;
         if (_expendiant <= 0 || !RankLoadManager.MRK_SYS_ISON) {
@@ -268,7 +268,7 @@ public class RankBusiness implements CTimeListener{
         try {
             // Serialize the character save ahead of the item+EXP receipt.
             CacheD.getInstance().saveCharacter(new CharacterSnapshot(pc));
-            try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, input.getId())) {
+            try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, input.getId())) {
                 if (!tx.debit(input, 1)) return;
                 tx.requireTables("characters");
                 tx.sql(con -> {
@@ -297,7 +297,7 @@ public class RankBusiness implements CTimeListener{
         }
     }
 
-    public boolean onExpendiant(L1PcInstance pc){
+    public boolean onExpendiant(User pc){
         try{
             if(pc == null)
                 return false;
@@ -339,7 +339,7 @@ public class RankBusiness implements CTimeListener{
         }
     }
     
-    public void ack_private_version(L1PcInstance pc, long version){
+    public void ack_private_version(User pc, long version){
         final long current = _ranking.version();
         if(!RankLoadManager.MRK_SYS_ISON){
             SC_MY_RANKING_ACK.send_not_service(pc);
@@ -353,7 +353,7 @@ public class RankBusiness implements CTimeListener{
         }
     }
     
-    public void ack(L1PcInstance pc, int classId, long version){
+    public void ack(User pc, int classId, long version){
         final CUserRanking published = _ranking;
         if (!RankLoadManager.MRK_SYS_ISON) {
             Proto.sendRaw(pc, _nowNotServiceAck);

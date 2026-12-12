@@ -13,7 +13,7 @@ import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.monsterbook.MonsterBookCard;
 import l1j.server.server.model.monsterbook.WeeklyMonsterBookTimer;
 import l1j.server.server.model.monsterbook.UserMonsterBook;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -24,7 +24,7 @@ import l1j.server.server.shared.PropertyReader;
 import l1j.server.server.shared.command.Command;
 import l1j.server.server.shared.command.CommandArgs;
 import l1j.server.server.shared.command.CommandTree;
-import l1j.server.server.utils.L1SpawnUtil;
+import l1j.server.server.utils.CSpawnUtil;
 
 public class MonsterBookManager implements Command{
     private static MonsterBookManager _instance;
@@ -215,8 +215,8 @@ public class MonsterBookManager implements Command{
             @Override
             protected void to_handle_command(CommandArgs args) throws Exception{
                 String character_name = args.nextString();
-                L1PcInstance pc = CWorld.getInstance().getPlayer(character_name);
-                L1PcInstance gm = args.getOwner();
+                User pc = CWorld.getInstance().getPlayer(character_name);
+                User gm = args.getOwner();
                 if(pc == null){
                     args.notify("케릭터 이름 %s을(를) 찾을 수 없습니다.");
                     return;					
@@ -241,7 +241,7 @@ public class MonsterBookManager implements Command{
         })
         .add_command(new CommandTree("전체초기화", "현재 접속중인 모든 케릭터의 도감을 초기화합니다.", null){
             protected void to_handle_command(CommandArgs args) throws Exception{
-                L1PcInstance gm = args.getOwner();
+                User gm = args.getOwner();
                 CWorldWork.execute(new Runnable(){
                     @Override
                     public void run(){
@@ -251,7 +251,7 @@ public class MonsterBookManager implements Command{
                         try{
                             try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
        SC_SystemMessage.nativeWriter(message),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
+for(User pc : CWorld.getInstance().getAllPlayers()){
                                 if(pc == null)
                                     continue;
                                 
@@ -301,8 +301,8 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
             @Override
             protected void to_handle_command(CommandArgs args) throws Exception{
                 String character_name = args.nextString();
-                L1PcInstance pc = CWorld.getInstance().getPlayer(character_name);
-                L1PcInstance gm = args.getOwner();
+                User pc = CWorld.getInstance().getPlayer(character_name);
+                User gm = args.getOwner();
                 if(pc == null){
                     args.notify("케릭터 이름 %s을(를) 찾을 수 없습니다.");
                     return;					
@@ -331,7 +331,7 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
         })
         .add_command(new CommandTree("전체초기화", "현재 접속중인 모든 케릭터의 주간퀘스트를 초기화합니다.", null){
             protected void to_handle_command(CommandArgs args) throws Exception{
-                L1PcInstance gm = args.getOwner();
+                User gm = args.getOwner();
                 CWorldWork.execute(new Runnable(){
                     @Override
                     public void run(){
@@ -354,7 +354,7 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
                     return;
                 }
                 for(int i=count - 1; i>=0; --i)
-                    L1SpawnUtil.spawn(args.getOwner(), bqsInfo.getNpcId(), 0, 0);
+                    CSpawnUtil.spawn(args.getOwner(), bqsInfo.getNpcId(), 0, 0);
                 args.notify(String.format("%s(%d:%d)을(를) %d마리 소환했습니다.", bqsInfo.getNpcName(), bqsInfo.getNpcId(), criteria_id, count));
             }
         };
@@ -367,8 +367,8 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
                 String character_name = args.nextString();
                 int criteria_id = args.nextInt();
                 int count = args.nextInt();
-                L1PcInstance gm = args.getOwner();
-                L1PcInstance pc = CWorld.getInstance().getPlayer(character_name);
+                User gm = args.getOwner();
+                User pc = CWorld.getInstance().getPlayer(character_name);
                 if(pc == null){
                     args.notify("케릭터 이름 %s을(를) 찾을 수 없습니다.");
                     return;

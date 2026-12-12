@@ -1,8 +1,8 @@
 package l1j.server.server.model.npc.ai;
 
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CSummon;
 
 /**
  * The whole set of class bindings changes together. A single volatile read pins
@@ -24,13 +24,13 @@ final class CReloadableNPCEventHandler {
         m_pRealHandler = handler;
     }
 
-    boolean InterlockedHandleEvent(L1NpcInstance npc, CNpcSpecialAction.Event event) {
+    boolean InterlockedHandleEvent(CNPC npc, CNpcSpecialAction.Event event) {
         final var template = npc.getNpcTemplate();
         if (template == null) return false;
         final CNpcSpecialAction handler = InterlockedGetEventHandler().FindClass(template.get_npcId());
         // Tamed creatures can reuse a monster template. They retain their
         // companion/summon controller, as in the deferred constructor path.
-        return handler != null && !(npc instanceof L1SummonInstance) && !(npc instanceof L1CompanionInstance)
+        return handler != null && !(npc instanceof CSummon) && !(npc instanceof CCompanion)
                 && npc.getNpcTemplate() == template && handler.HandleEvent(npc, event);
     }
 }

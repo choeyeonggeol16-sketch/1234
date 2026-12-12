@@ -3,18 +3,18 @@ package l1j.server.server.model.shop;
 import java.util.ArrayList;
 import java.util.List;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1TaxCalculator;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CTaxCalculator;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.templates.L1ShopItem;
+import l1j.server.server.templates.CShopItem;
 
 public final class ItemAmountDataStruct {
     private static final int MAX_BUY_COUNT = 9999;
     private static final long MAX_WEIGHT = (long) Integer.MAX_VALUE * 3000;
 
     private final CBuySell shop;
-    private final L1TaxCalculator taxes;
+    private final CTaxCalculator taxes;
     private List<ItemAmountData> orders = List.of();
     private boolean invalid;
     private int nonStackables;
@@ -24,17 +24,17 @@ public final class ItemAmountDataStruct {
 
     ItemAmountDataStruct(CBuySell shop) {
         this.shop = shop;
-        taxes = new L1TaxCalculator(shop.getNpcId());
+        taxes = new CTaxCalculator(shop.getNpcId());
     }
 
-    public void add(int row, int packages, L1PcInstance pc) {
+    public void add(int row, int packages, User pc) {
         if (invalid) return;
-        List<L1ShopItem> catalog = shop.getSellingItems();
+        List<CShopItem> catalog = shop.getSellingItems();
         if (row < 0 || row >= catalog.size() || packages <= 0 || packages > MAX_BUY_COUNT) {
             invalid = true;
             return;
         }
-        L1ShopItem offer = catalog.get(row);
+        CShopItem offer = catalog.get(row);
         if (!shop.canOffer(offer, pc)) {
             invalid = true;
             return;
@@ -78,11 +78,11 @@ public final class ItemAmountDataStruct {
 
     boolean readyFor(CBuySell owner) { return shop == owner && !invalid && !orders.isEmpty(); }
     public int BugOk() { return invalid ? 1 : 0; }
-    public L1ShopItem lastOffer() { return orders.getLast().getItem(); }
+    public CShopItem lastOffer() { return orders.getLast().getItem(); }
     List<ItemAmountData> orders() { return orders; }
     public int getTotalWeight() { return (int) Math.min(totalWeight, Integer.MAX_VALUE); }
     public long getTotalWeightLong() { return totalWeight; }
     public int getTotalPrice() { return totalPrice; }
     public int getTotalPriceTaxIncluded() { return totalTaxedPrice; }
-    L1TaxCalculator getTaxCalculator() { return taxes; }
+    CTaxCalculator getTaxCalculator() { return taxes; }
 }

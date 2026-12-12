@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -35,10 +35,10 @@ public static boolean send(CUserSocket client, int objectId, int motionNum, int 
         }
     }
 
-    public static boolean send(L1PcInstance pc, int objectId, int motionNum, int x, int y) {
+    public static boolean send(User pc, int objectId, int motionNum, int x, int y) {
         return pc != null && send(pc.getNetConnection(), objectId, motionNum, x, y);
     }
-    public static void broadcast(L1Character anchor, int objectId, int motionNum, int x, int y) {
+    public static void broadcast(CCreature anchor, int objectId, int motionNum, int x, int y) {
         if (anchor == null) return;
         CSharedBroadcast.sendFormatted(
                 anchor, CSharedBroadcast.FORMAT_FISHING,

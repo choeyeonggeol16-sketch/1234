@@ -1,9 +1,9 @@
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
@@ -16,10 +16,10 @@ public class Stun extends TargetedRaidBossSkill{
     }
 
     @Override
-    protected void processAction(L1NpcInstance own, L1PcInstance pc){
+    protected void processAction(CNPC own, User pc){
     	
         int time = calcStunTime();
-        pc.setSkillEffect(L1SkillId.SHOCK_STUN, time);
+        pc.setSkillEffect(CSkillId.SHOCK_STUN, time);
         SC_Paralysis.send(pc, SC_Paralysis.TYPE_STUN, true);
         pc.receiveDamage(own, calcDamage(own, pc));
         SC_DoActionGFX.send(pc.getNetConnection(), pc.getId(), ActionCodes.ACTION_Damage);

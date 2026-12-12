@@ -7,15 +7,15 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.model.character.fishing.CFishingController;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.Instance.L1SupportInstance;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1HauntedHouse;
-import l1j.server.server.model.L1Location;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.Instance.CSupport;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CHauntedHouse;
+import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorld.TeleportResult;
@@ -25,9 +25,9 @@ import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.character.companion.instance.CompanionTeleportHandler;
 import l1j.server.server.model.character.experience.amplifier.ExpAmplifierLoader;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
@@ -54,26 +54,26 @@ public final class CCharacterTeleport {
     private CCharacterTeleport() {}
 
     /** The caller captures this terrain and its lease when admitting the request. */
-    public static boolean isDestination(L1Character actor, int x, int y, L1Map map) {
-        return map != null && (map.isInMap(x, y) || actor instanceof L1PcInstance pc && pc.isGm());
+    public static boolean isDestination(CCreature actor, int x, int y, CMap map) {
+        return map != null && (map.isInMap(x, y) || actor instanceof User pc && pc.isGm());
     }
 
     /** Runs on the player completion path with the original destination pinned. */
-    public static boolean OnTeleport(L1PcInstance pc, int x, int y, L1Map destination, boolean immediateEffect) {
+    public static boolean OnTeleport(User pc, int x, int y, CMap destination, boolean immediateEffect) {
         return completeTeleport(pc, x, y, destination, immediateEffect, -1);
     }
 
-    public static boolean onRaidRecall(L1PcInstance pc, L1Map destination, int bossX, int bossY, int heading) {
+    public static boolean onRaidRecall(User pc, CMap destination, int bossX, int bossY, int heading) {
         return (heading & ~7) == 0 && completeTeleport(pc, bossX, bossY, destination, false, heading);
     }
 
-    private static boolean completeTeleport(L1PcInstance pc, int x, int y, L1Map destination,
+    private static boolean completeTeleport(User pc, int x, int y, CMap destination,
             boolean immediateEffect, int raidRecallHeading) {
         if (!isDestination(pc, x, y, destination)) return false;
-        final L1Map previous = pc.getMap();
+        final CMap previous = pc.getMap();
         final int oldMap = pc.getMapId(), oldX = pc.getX(), oldY = pc.getY();
         final var world = CWorld.getInstance();
-        final List<L1PcInstance> oldViewers = world.borrowVisiblePlayerFast(pc, Config.PC_RECOGNIZE_RANGE);
+        final List<User> oldViewers = world.borrowVisiblePlayerFast(pc, Config.PC_RECOGNIZE_RANGE);
         boolean moved = false;
         boolean clientMapReady = false;
         try {
@@ -91,7 +91,7 @@ public final class CCharacterTeleport {
                 SC_SkillSound.sendPacked(pc, sound);
                 try (var shared = new CAsyncSendConstBuffer(SC_SkillSound.nativeWriter(pc.getId(), 169),
                         Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-                    for (L1PcInstance viewer : oldViewers) {
+                    for (User viewer : oldViewers) {
                         if (viewer != pc && viewer.getNetConnection() != null)
                             shared.send(viewer.getNetConnection(), viewer.getId());
                     }
@@ -124,11 +124,11 @@ public final class CCharacterTeleport {
     private static final int LANDING_RADIUS = 8;
     private static final WorldCollisionHash COLLISION = WorldCollisionHash.getInstance();
 
-    public static boolean hasRaidRecallLanding(L1PcInstance pc, L1Map map, int bossX, int bossY, int heading) {
+    public static boolean hasRaidRecallLanding(User pc, CMap map, int bossX, int bossY, int heading) {
         return (heading & ~7) == 0 && findRaidRecallLanding(pc, map, bossX, bossY, heading, false);
     }
 
-    private static boolean findRaidRecallLanding(L1PcInstance pc, L1Map map, int bossX, int bossY,
+    private static boolean findRaidRecallLanding(User pc, CMap map, int bossX, int bossY,
             int heading, boolean claim) {
         // Claiming takes the world object lock. Door updates take that lock
         // before the terrain monitor, so do not hold the terrain monitor here.
@@ -137,7 +137,7 @@ public final class CCharacterTeleport {
                 || tryRaidRecallLanding(pc, map, bossX, bossY, (heading + 7) & 7, claim);
     }
 
-    private static boolean tryRaidRecallLanding(L1PcInstance pc, L1Map map, int bossX, int bossY,
+    private static boolean tryRaidRecallLanding(User pc, CMap map, int bossX, int bossY,
             int heading, boolean claim) {
         final int x = bossX + GameUtils.HEADING_TABLE_X[heading], y = bossY + GameUtils.HEADING_TABLE_Y[heading];
         if (!CMoveAction.canWalkTile(map, heading, bossX, bossY, x, y)
@@ -147,7 +147,7 @@ public final class CCharacterTeleport {
                 : world.canClaimRaidRecallTile(pc, x, y, map);
     }
 
-    private static boolean canStandAndLeave(L1PcInstance pc, L1Map map, int x, int y,
+    private static boolean canStandAndLeave(User pc, CMap map, int x, int y,
             int excludedHeading, boolean ignoreCreatureOccupancy) {
         if (!map.isInMap(x, y) || map.isTileBlocked(x, y) || map.isClosedDoorCached(x, y)) return false;
         final short mapId = (short) map.getId();
@@ -163,17 +163,17 @@ public final class CCharacterTeleport {
     }
 
     /** Shared world transition for restart, which publishes its own resurrection packets. */
-    public static boolean relocateForRestart(L1PcInstance pc, int x, int y, int mapId) {
+    public static boolean relocateForRestart(User pc, int x, int y, int mapId) {
         final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
-        final L1Map map = L1WorldMap.getInstance().findMap(mapId);
-        final L1Map previous = pc.getMap();
+        final CMap map = CWorldMap.getInstance().findMap(mapId);
+        final CMap previous = pc.getMap();
         final boolean moved = map != null && (zone == null || zone.map() == map)
                 && CInstantZoneManager.tryEnterDestination(mapId, zone, () -> moveToLandingTile(pc, x, y, map));
         if (moved && previous != map) CInstantZone.LeaveZoneWithoutTeleport(pc, previous);
         return moved;
     }
 
-    private static boolean moveToLandingTile(L1Character actor, int x, int y, L1Map destination) {
+    private static boolean moveToLandingTile(CCreature actor, int x, int y, CMap destination) {
         if (!isDestination(actor, x, y, destination)) return false;
         final var world = CWorld.getInstance();
         final TeleportResult result = world.tryTeleportVisibleObject(actor, x, y, destination);
@@ -185,11 +185,11 @@ public final class CCharacterTeleport {
     }
 
     /** Check that a receipt has a viable destination before its item write. The move still claims the tile. */
-    public static boolean hasLandingTile(L1PcInstance pc, int x, int y, L1Map destination) {
+    public static boolean hasLandingTile(User pc, int x, int y, CMap destination) {
         return findPlayerLanding(pc, x, y, destination, false);
     }
 
-    private static boolean findPlayerLanding(L1PcInstance pc, int x, int y, L1Map destination, boolean claim) {
+    private static boolean findPlayerLanding(User pc, int x, int y, CMap destination, boolean claim) {
         if (!isDestination(pc, x, y, destination)) return false;
         if (claim && (pc.isGm() || pc.isGhost())) return moveToLandingTile(pc, x, y, destination);
         final var world = CWorld.getInstance();
@@ -200,7 +200,7 @@ public final class CCharacterTeleport {
                         tryPlayerLanding(pc, destination, world, nx, ny, checkExit, ignoreCreatures, claim));
     }
 
-    private static boolean tryPlayerLanding(L1PcInstance pc, L1Map map, CWorld world, int x, int y,
+    private static boolean tryPlayerLanding(User pc, CMap map, CWorld world, int x, int y,
             boolean checkExit, boolean ignoreCreatures, boolean claim) {
         if (checkExit && !canStandAndLeave(pc, map, x, y, -1, ignoreCreatures)) return false;
         return claim ? world.teleportVisibleObject(pc, x, y, map) : world.canClaimTeleportTile(pc, x, y, map);
@@ -211,7 +211,7 @@ public final class CCharacterTeleport {
         boolean available(int x, int y);
     }
 
-    private static boolean searchLandingRing(L1Map map, int x, int y, LandingTile landing) {
+    private static boolean searchLandingRing(CMap map, int x, int y, LandingTile landing) {
         for (int ring = 1; ring <= LANDING_RADIUS; ring++) {
             for (int offset = -ring; offset < ring; offset++) {
                 if (tryLanding(map, landing, x + offset, y - ring)
@@ -223,11 +223,11 @@ public final class CCharacterTeleport {
         return false;
     }
 
-    private static boolean tryLanding(L1Map map, LandingTile landing, int x, int y) {
+    private static boolean tryLanding(CMap map, LandingTile landing, int x, int y) {
         return map.isInMap(x, y) && map.isPassable(x, y) && landing.available(x, y);
     }
 
-    private static void updateEssentialState(L1PcInstance pc) {
+    private static void updateEssentialState(User pc) {
         // 안전지대 UI
         boolean isSafety = pc.getZoneType() != 0;
         if (pc.getSafetyZone() != isSafety) {
@@ -243,7 +243,7 @@ public final class CCharacterTeleport {
     }
 
     private static void refreshVisibility(
-            L1PcInstance pc,
+            User pc,
             int oldMap,
             int oldX,
             int oldY, boolean restoreGroundSight) {
@@ -263,29 +263,29 @@ public final class CCharacterTeleport {
         SC_CharVisualUpdate.sendPacked(pc, SC_CharVisualUpdate.pack(pc));
     }
 
-    private static void syncBuffsAndEffects(L1PcInstance pc) {
-        if (!pc.hasSkillEffect(L1SkillId.비욘드)) {
-            pc.killSkillEffectTimer(L1SkillId.MEDITATION);
+    private static void syncBuffsAndEffects(User pc) {
+        if (!pc.hasSkillEffect(CSkillId.비욘드)) {
+            pc.killSkillEffectTimer(CSkillId.MEDITATION);
         }
 
         if (pc.IsGuilty()) {
             SC_PinkName.send(pc, pc.getId(), pc.GetGuiltyRemainingTime());
         }
 
-        if (pc.hasSkillEffect(L1SkillId.STATUS_DRAGON_PEARL)) {
-            int sec = pc.getSkillEffectTimeSec(L1SkillId.STATUS_DRAGON_PEARL);
+        if (pc.hasSkillEffect(CSkillId.STATUS_DRAGON_PEARL)) {
+            int sec = pc.getSkillEffectTimeSec(CSkillId.STATUS_DRAGON_PEARL);
             SC_Liquor.send(pc, pc.getId(), 8);
             SC_PacketBox.send(pc, SC_PacketBox.DRAGON_PEARL, 8, sec / 4);
             pc.setPearl(1);
         }
 
-        if (pc.isGm() && pc.hasSkillEffect(L1SkillId.INVISIBILITY)) {
+        if (pc.isGm() && pc.hasSkillEffect(CSkillId.INVISIBILITY)) {
             SC_RemoveObject.broadcast(pc);
         }
 
         // 주변 핑크네임 유저 확인
         CParty party = pc.getParty();
-        for (L1PcInstance visible : CWorld.getInstance().getVisiblePlayerFast(pc)) {
+        for (User visible : CWorld.getInstance().getVisiblePlayerFast(pc)) {
             if (visible.IsGuilty()) {
                 SC_PinkName.send(pc, visible.getId(), visible.GetGuiltyRemainingTime());
             }
@@ -295,37 +295,37 @@ public final class CCharacterTeleport {
         }
     }
 
-    public static boolean canTakePets(L1PcInstance pc, L1Map map) {
+    public static boolean canTakePets(User pc, CMap map) {
         return !pc.isGhost() && map.isTakePets() && isPetAllowedMap(map.getId());
     }
 
-    private static void processCompanions(L1PcInstance pc, L1Map map) {
+    private static void processCompanions(User pc, CMap map) {
         final boolean allowed = canTakePets(pc, map);
         final int epoch = pc.teleportTimerEpoch(), session = pc.getSessionStamp();
         final int ownerX = pc.getX(), ownerY = pc.getY();
-        for (L1NpcInstance pet : pc.getPetList().values())
+        for (CNPC pet : pc.getPetList().values())
             postFollower(pc, pet, map, ownerX, ownerY, epoch, session, allowed);
-        final L1CompanionInstance companion = pc.get_companion();
+        final CCompanion companion = pc.get_companion();
         if (companion != null) postFollower(pc, companion, map, ownerX, ownerY, epoch, session, allowed);
         // Doll projection shares this PC owner; no NPC-owner handoff.
         for (Object value : pc.getDollList().values().toArray()) {
-            if (!(value instanceof L1DollInstance doll) || !doll.isActive() || !doll.hasCurrentOwner(pc)) continue;
+            if (!(value instanceof CMagicDoll doll) || !doll.isActive() || !doll.hasCurrentOwner(pc)) continue;
             if (allowed) moveDoll(pc, doll, map, ownerX, ownerY);
             else doll.deleteDoll(false);
         }
     }
 
     /** Also used by the doll's next owner tick if the first relocation could not land. */
-    public static boolean moveDoll(L1PcInstance pc, L1DollInstance doll, L1Map map, int x, int y) {
+    public static boolean moveDoll(User pc, CMagicDoll doll, CMap map, int x, int y) {
         synchronized (pc) {
             if (!doll.isActive() || !doll.hasCurrentOwner(pc) || pc.isDead() || pc.getMap() != map
                     || CWorld.getInstance().findObject(pc.getId()) != pc || pc.getDollList().get(doll.getId()) != doll
-                    || L1WorldMap.getInstance().findMap(map.getId()) != map
+                    || CWorldMap.getInstance().findMap(map.getId()) != map
                     || !canTakePets(pc, map)) return false;
             final CInstantZone<?> zone = CInstantZoneManager.destination(map.getId());
             if (zone != null && zone.map() != map) return false;
             return CInstantZoneManager.tryEnterDestination(map.getId(), zone, () -> {
-                final L1Location location = new L1Location(x, y, map).randomLocation(3, false);
+                final CLocation location = new CLocation(x, y, map).randomLocation(3, false);
                 final boolean fixed = isFixedCoordMap(map.getId());
                 final int nx = fixed ? 32799 + CommonUtil.random(5) - 3 : location.getX();
                 final int ny = fixed ? 32864 + CommonUtil.random(5) - 3 : location.getY();
@@ -334,14 +334,14 @@ public final class CCharacterTeleport {
         }
     }
 
-    private static void postFollower(L1PcInstance pc, L1NpcInstance follower, L1Map map,
+    private static void postFollower(User pc, CNPC follower, CMap map,
             int x, int y, int epoch, int session, boolean allowed) {
         final var world = CWorld.getInstance();
         final long identity = world.smartIdOf(follower);
         if (identity == 0L) return;
         final CInstantZone<?> zone = CInstantZoneManager.destination(map.getId());
         final var engine = CNPCServer.getInstance();
-        if (allowed && !pc.isDead() && follower instanceof L1CompanionInstance companion && companion.getMap() != map
+        if (allowed && !pc.isDead() && follower instanceof CCompanion companion && companion.getMap() != map
                 && !companion.isDead() && companion.getCurrentHp() > 0) {
             final long ownerIdentity = world.smartIdOf(pc);
             if (ownerIdentity != 0L) {
@@ -373,10 +373,10 @@ public final class CCharacterTeleport {
             }
 
             private void move() {
-                if (follower instanceof L1SummonInstance || follower instanceof L1CompanionInstance)
+                if (follower instanceof CSummon || follower instanceof CCompanion)
                     follower.allTargetClear();
                 if (!allowed) {
-                    if (follower instanceof L1CompanionInstance) {
+                    if (follower instanceof CCompanion) {
                         final var client = pc.getNetConnection();
                         if (client != null) CIOThreadCallback.getInstance().completeSession(client, () -> {
                             synchronized (pc) {
@@ -384,15 +384,15 @@ public final class CCharacterTeleport {
                             }
                         });
 
-                    } else if (follower instanceof L1SummonInstance summon) {
-                        for (L1PcInstance viewer : world.getVisiblePlayerFast(summon))
+                    } else if (follower instanceof CSummon summon) {
+                        for (User viewer : world.getVisiblePlayerFast(summon))
                             SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(viewer, summon, viewer);
                     }
                     return;
                 }
                 CInstantZoneManager.enterDestination(map.getId(), zone, () -> {
                     if (isCancelled()) return;
-                    if (follower instanceof L1CompanionInstance companion) {
+                    if (follower instanceof CCompanion companion) {
                         CompanionTeleportHandler.TeleportCompanion(pc, companion, x, y, map);
                         return;
                     }
@@ -407,9 +407,9 @@ public final class CCharacterTeleport {
 
     /** One transfer alternates between the existing wheel and the companion's owner. */
     private static final class CompanionTransfer implements CIOThreadCallback.WheelTask, BooleanSupplier {
-        private final L1PcInstance owner;
-        private final L1CompanionInstance companion;
-        private final L1Map destination;
+        private final User owner;
+        private final CCompanion companion;
+        private final CMap destination;
         private final CInstantZone<?> zone;
         private final int epoch;
         private final int session;
@@ -420,7 +420,7 @@ public final class CCharacterTeleport {
         private boolean firstAttempt = true;
         private long retryMillis = 100L;
 
-        CompanionTransfer(L1PcInstance owner, L1CompanionInstance companion, L1Map destination,
+        CompanionTransfer(User owner, CCompanion companion, CMap destination,
                 CInstantZone<?> zone, int epoch, int session, long ownerIdentity, long companionIdentity) {
             this.owner = owner;
             this.companion = companion;
@@ -430,7 +430,7 @@ public final class CCharacterTeleport {
             this.session = session;
             this.ownerIdentity = ownerIdentity;
             this.companionIdentity = companionIdentity;
-            ownerLife = L1PcInstance.focusWaveLifeOf(owner);
+            ownerLife = User.focusWaveLifeOf(owner);
             companionLife = companion.npcEventEpoch();
         }
 
@@ -439,13 +439,13 @@ public final class CCharacterTeleport {
             final var world = CWorld.getInstance();
             return (current != epoch && current != epoch + 1) || owner.getSessionStamp() != session
                     || owner.isLogoutStarted() || owner.isDead() || owner.getMap() != destination
-                    || L1PcInstance.focusWaveLifeOf(owner) != ownerLife || !canTakePets(owner, destination)
+                    || User.focusWaveLifeOf(owner) != ownerLife || !canTakePets(owner, destination)
                     || owner.get_companion() != companion || companion.get_master() != owner
                     || companion.isDestroyed() || companion.isDead() || companion.getCurrentHp() <= 0
                     || companion.npcEventEpoch() != companionLife
                     || world.findObjectBySmartId(ownerIdentity) != owner
                     || world.findObjectBySmartId(companionIdentity) != companion
-                    || L1WorldMap.getInstance().findMap(destination.getId()) != destination;
+                    || CWorldMap.getInstance().findMap(destination.getId()) != destination;
         }
 
         @Override public void run() {
@@ -464,7 +464,7 @@ public final class CCharacterTeleport {
             if (!admitted) retry();
         }
 
-        @Override public void runOnNpc(L1NpcInstance npc) {
+        @Override public void runOnNpc(CNPC npc) {
             boolean attempted = false;
             try {
                 synchronized (owner) {
@@ -503,8 +503,8 @@ public final class CCharacterTeleport {
         }
     }
 
-    private static void retryFollower(L1PcInstance owner, int epoch, CNPCServer engine,
-            L1NpcInstance follower, CIOThreadCallback.WheelTask work, int attempt) {
+    private static void retryFollower(User owner, int epoch, CNPCServer engine,
+            CNPC follower, CIOThreadCallback.WheelTask work, int attempt) {
         final var socket = owner.getNetConnection();
         if (attempt >= 4 || work.isCancelled() || socket == null) {
             owner.retireFollowerTeleport(epoch);
@@ -520,26 +520,26 @@ public final class CCharacterTeleport {
         });
     }
 
-    private static boolean stillOwned(L1PcInstance pc, L1NpcInstance npc) {
-        if (npc instanceof L1CompanionInstance) return pc.get_companion() == npc;
-        if (npc instanceof L1SupportInstance) return false;
+    private static boolean stillOwned(User pc, CNPC npc) {
+        if (npc instanceof CCompanion) return pc.get_companion() == npc;
+        if (npc instanceof CSupport) return false;
         return pc.getPetList().get(npc.getId()) == npc;
     }
 
-    private static void moveFollower(L1PcInstance owner, L1NpcInstance follower, int x, int y, L1Map map) {
-        final L1Location location = new L1Location(x, y, map).randomLocation(3, false);
+    private static void moveFollower(User owner, CNPC follower, int x, int y, CMap map) {
+        final CLocation location = new CLocation(x, y, map).randomLocation(3, false);
         final int nx = isFixedCoordMap(map.getId()) ? 32799 + CommonUtil.random(5) - 3 : location.getX();
         final int ny = isFixedCoordMap(map.getId()) ? 32864 + CommonUtil.random(5) - 3 : location.getY();
         final var world = CWorld.getInstance();
-        final List<L1PcInstance> oldViewers = world.borrowVisiblePlayerFast(follower, Config.PC_RECOGNIZE_RANGE);
+        final List<User> oldViewers = world.borrowVisiblePlayerFast(follower, Config.PC_RECOGNIZE_RANGE);
         try {
             if (!TeleportNpc(follower, nx, ny, map, owner.getHeading())) return;
-            for (L1PcInstance viewer : oldViewers) viewer.outOfSight(follower);
-            if (follower instanceof L1SummonInstance summon)
+            for (User viewer : oldViewers) viewer.outOfSight(follower);
+            if (follower instanceof CSummon summon)
                 SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(owner, summon, owner);
-            final List<L1PcInstance> viewers = world.borrowVisiblePlayerFast(follower, Config.PC_RECOGNIZE_RANGE);
+            final List<User> viewers = world.borrowVisiblePlayerFast(follower, Config.PC_RECOGNIZE_RANGE);
             try {
-                for (L1PcInstance viewer : viewers) viewer.reconcileSight(follower);
+                for (User viewer : viewers) viewer.reconcileSight(follower);
             } finally {
                 world.releaseVisiblePlayerFast(viewers);
             }
@@ -548,7 +548,7 @@ public final class CCharacterTeleport {
         }
     }
 
-    private static void processMapContentLogic(L1PcInstance pc, int oldMapId, int newMapId) {
+    private static void processMapContentLogic(User pc, int oldMapId, int newMapId) {
         // 인스턴스 던전 밖으로 나갈 때 아이템 삭제
         if (!isIndunMap(pc.getMap().getBaseMapId())) {
             cleanupIndunItems(pc);
@@ -556,7 +556,7 @@ public final class CCharacterTeleport {
 
         // 공포의 집 버프 해제
         if ((oldMapId == 5140 || oldMapId == 5143) && oldMapId != newMapId) {
-            L1HauntedHouse.getInstance().clearBuff(pc);
+            CHauntedHouse.getInstance().clearBuff(pc);
         }
 
         // 특정 퀘스트/던전 상태 업데이트
@@ -572,7 +572,7 @@ public final class CCharacterTeleport {
         }
     }
 
-    private static void updateQuestState(L1PcInstance pc, int mapid) {
+    private static void updateQuestState(User pc, int mapid) {
         if (pc.isInFantasy && pc.getMap().getBaseMapId() != 1936) {
             if (isIndunMap(pc.getMap().getBaseMapId())) {
                 pc.getInventory().DeleteItemInInventory(810006);
@@ -624,23 +624,23 @@ public final class CCharacterTeleport {
         return (mid >= 2101 && mid <= 2201) || (mid >= 12152 && mid <= 12252);
     }
 
-    private static void updateRulerIcon(L1PcInstance pc) {
+    private static void updateRulerIcon(User pc) {
         if (pc.getInventory().HaveItemByClassId(900111)) {
             if (isRulerMap(pc.getMapId())) {
-                SC_InventoryIcon.iconNewUnLimit(pc, L1SkillId.TELEPORT_RULER, 5119, true);
+                SC_InventoryIcon.iconNewUnLimit(pc, CSkillId.TELEPORT_RULER, 5119, true);
             } else {
-                SC_InventoryIcon.icoEnd(pc, L1SkillId.TELEPORT_RULER);
+                SC_InventoryIcon.icoEnd(pc, CSkillId.TELEPORT_RULER);
             }
         }
     }
 
-    private static void cleanupIndunItems(L1PcInstance pc) {
+    private static void cleanupIndunItems(User pc) {
         pc.getInventory().DeleteItemInInventory(203003);
         pc.getInventory().DeleteItemInInventory(810006);
         pc.getInventory().DeleteItemInInventory(810007);
     }
 
-    public static boolean TeleportNpc(L1NpcInstance npc, int x, int y, L1Map map, int heading) {
+    public static boolean TeleportNpc(CNPC npc, int x, int y, CMap map, int heading) {
         if (npc.isDestroyed() || !moveToLandingTile(npc, x, y, map)) return false;
         npc.ResetPassingPos(npc.getX(), npc.getY(), npc.getMapId());
         npc.setHeading(heading);
@@ -648,8 +648,8 @@ public final class CCharacterTeleport {
         return true;
     }
 
-    public static L1Location summonPosition(L1Character target, int distance) {
-        L1Location loc = new L1Location();
+    public static CLocation summonPosition(CCreature target, int distance) {
+        CLocation loc = new CLocation();
         int lx = target.getX(), ly = target.getY(), h = target.getHeading();
         loc.setMap(target.getMapId());
         switch (h) {
@@ -666,19 +666,19 @@ public final class CCharacterTeleport {
         return loc;
     }
 
-    public static void teleportToTargetFront(L1Character cha, L1Character target, int distance, boolean check) {
-        L1Location loc = summonPosition(target, distance);
+    public static void teleportToTargetFront(CCreature cha, CCreature target, int distance, boolean check) {
+        CLocation loc = summonPosition(target, distance);
         if (target.getMap().isPassable(loc.getX(), loc.getY())) {
-            if (cha instanceof L1PcInstance) {
-                ((L1PcInstance) cha).TeleportToLocation(loc.getX(), loc.getY(), (short)loc.getMapId(), cha.getHeading(), 169, true, check);
+            if (cha instanceof User) {
+                ((User) cha).TeleportToLocation(loc.getX(), loc.getY(), (short)loc.getMapId(), cha.getHeading(), 169, true, check);
             }
         }
     }
 
-    public static void clearOldViewers(L1PcInstance pc, List<L1PcInstance> viewers) {
+    public static void clearOldViewers(User pc, List<User> viewers) {
         try (var shared = new CAsyncSendConstBuffer(SC_RemoveObject.nativeWriter(pc.getId()),
                 Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (L1PcInstance viewer : viewers) {
+            for (User viewer : viewers) {
                 if (viewer == pc) continue;
                 viewer.removeKnownObject(pc);
                 final var socket = viewer.getNetConnection();

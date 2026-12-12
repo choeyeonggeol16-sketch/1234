@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.shared.listener.InstanceObserver;
 
@@ -80,19 +80,19 @@ public final class CopyMapObservable extends AbstractInstanceObservable<Short> {
         return observer == null ? mapId : observer._sourceMapId;
     }
 
-	public void resetTeleport(L1PcInstance pc){
+	public void resetTeleport(User pc){
 		if(pc.getMapId() >= 30000){
 			pc.TeleportImmediately(RESET_X, RESET_Y, RESET_MAPID);
 		}
 	}
 	
-	public void resetPosition(L1PcInstance pc){
+	public void resetPosition(User pc){
 		if(pc.getMapId() >= 30000){
 			resetAlwaysPositon(pc);
 		}
 	}
 	
-	public void resetAlwaysPositon(L1PcInstance pc){
+	public void resetAlwaysPositon(User pc){
 		CWorld.setPlayerExitPosition(pc, RESET_X, RESET_Y, RESET_MAPID);
 	}
 }

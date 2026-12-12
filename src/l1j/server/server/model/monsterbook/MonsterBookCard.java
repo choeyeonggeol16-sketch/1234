@@ -6,7 +6,7 @@ import l1j.server.server.model.item.function.TeleportItemPayment;
 
 import java.sql.ResultSet;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ACHIEVEMENT_TELEPORT_ACk.eResultCode;
 
 public class MonsterBookCard {
@@ -111,7 +111,7 @@ public class MonsterBookCard {
 		return teleport_mapId;
 	}
 	
-	public eResultCode doTeleport(L1PcInstance pc){
+	public eResultCode doTeleport(User pc){
 		if(teleport_need_item_id <= 0 || teleport_need_item_amount <= 0 || !pc.getMap().isEscapable())
 			return eResultCode.TELEPORT_FAIL_WRONG_LOCATION;
 		

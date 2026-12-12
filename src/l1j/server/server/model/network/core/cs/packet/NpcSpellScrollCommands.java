@@ -1,12 +1,12 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -43,7 +43,7 @@ final class NpcSpellScrollCommands {
         return -1;
     }
 
-    static void handle(L1PcInstance pc, int objid, String command) {
+    static void handle(User pc, int objid, String command) {
         final int selection = selectionIndex(command);
         if (selection >= 0) {
             pc._x = AMOUNTS[selection];
@@ -72,7 +72,7 @@ final class NpcSpellScrollCommands {
             sendResult(pc, objid, false);
             return;
         }
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 900088)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, 900088)) {
             if (!tx.debit(material, amount) || !tx.debit(40308, fee)
                     || (extra && !tx.debit(40318, amount))
                     || tx.grant(REWARD_IDS[recipe], amount) == null) {
@@ -86,12 +86,12 @@ final class NpcSpellScrollCommands {
         }
     }
 
-    private static void sendResult(L1PcInstance pc, int objid, boolean success) {
+    private static void sendResult(User pc, int objid, boolean success) {
         SC_NPCTalkReturn.send(pc, objid, success ? "bs_m1" : "bs_m2", EMPTY_PAGE_ARGS);
     }
 
-    private static void buff(L1PcInstance pc, int objid) {
-        L1ItemInstance weapon = pc.getWeapon();
+    private static void buff(User pc, int objid) {
+        CItem weapon = pc.getWeapon();
         if (weapon == null) {
             SC_ChatPacket.sendDirect(pc, pc, "무기를 착용하고 받을 수 있습니다.");
             return;
@@ -105,12 +105,12 @@ final class NpcSpellScrollCommands {
         cast(pc, 37);
         cast(pc, 42);
         cast(pc, bow ? 149 : 48);
-        L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
-        if (clan != null && clan.getCastleId() != 0) cast(pc, L1SkillId.성혈버프);
+        CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
+        if (clan != null && clan.getCastleId() != 0) cast(pc, CSkillId.성혈버프);
         SC_NPCTalkReturn.send(pc, objid, "", EMPTY_PAGE_ARGS);
     }
 
-    private static void cast(L1PcInstance pc, int skillId) {
-        L1SkillUse.cast(pc, skillId, pc.getId(), pc.getX(), pc.getY(), null, 0, L1SkillUse.TYPE_GMBUFF);
+    private static void cast(User pc, int skillId) {
+        CSkillUse.cast(pc, skillId, pc.getId(), pc.getX(), pc.getY(), null, 0, CSkillUse.TYPE_GMBUFF);
     }
 }

@@ -9,8 +9,8 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.util.logging.Logger;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 
 
 
@@ -18,7 +18,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 
 
@@ -60,17 +60,17 @@ final class ArmorBlessingScrollEffects {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private ArmorBlessingScrollEffects() {}
 
-    static void 방어구축복100(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+    static void 방어구축복100(User pc, CItem scroll, CItem target,
             CEnchantOptionDB options) {
         applyArmorBlessing(pc, scroll, target, options, true);
     }
 
-    static void 방어구축복(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+    static void 방어구축복(User pc, CItem scroll, CItem target,
             CEnchantOptionDB options) {
         applyArmorBlessing(pc, scroll, target, options, false);
     }
 
-    private static void applyArmorBlessing(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+    private static void applyArmorBlessing(User pc, CItem scroll, CItem target,
             CEnchantOptionDB options, boolean guaranteed) {
     if (!isOwnedScrollTarget(pc, scroll, target)) return;
     if (target.getBless() >= 128) {
@@ -94,8 +94,8 @@ final class ArmorBlessingScrollEffects {
         if (roll < options.setting("방어구축복1단")) nextLevel = 1; else if (roll < options.setting("방어구축복2단")) nextLevel = 2; else if (roll < options.setting("방어구축복3단")) nextLevel = 3; else nextLevel = 0;
     }
     final String targetName = target.getLogName();
-    try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-            User.CheckAndSetPendingUseETCItem(pc,
+    try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+            CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                     l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
         if (!tx.debit(scroll, 1)) return;
         if (nextLevel != 0) tx.change(target, image -> {

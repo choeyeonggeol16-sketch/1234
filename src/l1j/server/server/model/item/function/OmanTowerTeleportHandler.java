@@ -1,10 +1,10 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.L1Location;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.CLocation;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 /** Floor scrolls 830001..830011 target maps 101..111. */
@@ -25,7 +25,7 @@ public final class OmanTowerTeleportHandler {
 
     private OmanTowerTeleportHandler() { }
 
-    public void clickItem(L1PcInstance pc, int itemId, L1ItemInstance item) {
+    public void clickItem(User pc, int itemId, CItem item) {
         if (pc == null || item == null || item.getItemId() != itemId
                 || pc.getInventory().GetByServerID(item.getId()) != item) return;
         if (CCreatureSkillMod.IsParalyzedOrAsleep(pc) || pc.isDead() || !pc.getMap().isEscapable()) return;
@@ -37,7 +37,7 @@ public final class OmanTowerTeleportHandler {
         final int y;
         final short map;
         if (pc.getMapId() == destinationMap) {
-            L1Location location = pc.randomLocation(200, true);
+            CLocation location = pc.randomLocation(200, true);
             x = location.getX();
             y = location.getY();
             map = (short) location.getMapId();
@@ -50,7 +50,7 @@ public final class OmanTowerTeleportHandler {
         if (request == null) return;
 
         // No teleport until this exact scroll has been durably consumed.
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, item.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, item.getId())) {
             if (!tx.debit(item, 1)) return;
             TeleportItemPayment.checkBeforeCharge(tx, pc, request);
             tx.onFailure(() -> {

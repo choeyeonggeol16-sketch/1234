@@ -4,7 +4,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
@@ -17,18 +17,18 @@ final class InventoryTransactionOwners {
     private static final AtomicIntegerFieldUpdater<InventoryTransactionOwners> RESERVED =
             AtomicIntegerFieldUpdater.newUpdater(InventoryTransactionOwners.class, "reserved");
 
-    private final L1PcInstance primary;
-    private final L1PcInstance first, second;
+    private final User primary;
+    private final User first, second;
     private final CUserSocket firstSession, secondSession;
     private final int firstStamp, secondStamp;
     private final int firstToken, secondToken;
     // Only party transactions allocate these arrays. One/two-owner hot paths remain flat.
-    private final L1PcInstance[] additional;
+    private final User[] additional;
     private final CUserSocket[] additionalSessions;
     private final int[] additionalStamps, additionalTokens;
     private volatile int reserved;
 
-    InventoryTransactionOwners(L1PcInstance primary, L1PcInstance other, boolean trade) {
+    InventoryTransactionOwners(User primary, User other, boolean trade) {
         this.primary = primary;
         boolean ordered = other == null || primary.getId() <= other.getId();
         first = ordered ? primary : other;
@@ -63,14 +63,14 @@ final class InventoryTransactionOwners {
     }
 
     /** Sorted admission gates for an atomic multi-player dungeon debit. */
-    InventoryTransactionOwners(L1PcInstance primary, L1PcInstance[] players) {
+    InventoryTransactionOwners(User primary, User[] players) {
         this.primary = java.util.Objects.requireNonNull(primary);
         if (players == null || players.length < 3)
             throw new IllegalArgumentException("Party transaction needs at least three owners");
-        L1PcInstance[] sorted = players.clone();
-        for (L1PcInstance pc : sorted) if (pc == null)
+        User[] sorted = players.clone();
+        for (User pc : sorted) if (pc == null)
             throw new IllegalArgumentException("Null party owner");
-        Arrays.sort(sorted, Comparator.comparingInt(L1PcInstance::getId));
+        Arrays.sort(sorted, Comparator.comparingInt(User::getId));
         boolean hasPrimary = false;
         for (int i = 0; i < sorted.length; i++) {
             if (sorted[i] == primary) hasPrimary = true;
@@ -114,13 +114,13 @@ final class InventoryTransactionOwners {
         reserved = 1;
     }
 
-    private static CUserSocket captureSession(L1PcInstance pc) {
+    private static CUserSocket captureSession(User pc) {
         final CUserSocket session = pc.getNetConnection();
         return session != null && session.isConnected() && session.getActiveChar() == pc
                 ? session : null;
     }
 
-    private int admit(L1PcInstance pc, boolean trade, CUserSocket session, int stamp) {
+    private int admit(User pc, boolean trade, CUserSocket session, int stamp) {
         if ((trade && session == null) || !current(pc, session, stamp)
                 || (!trade && (pc.getTradeID() != 0 || pc.isTradeResolving())))
             throw new IllegalStateException("Inventory owner unavailable or busy");
@@ -136,20 +136,20 @@ final class InventoryTransactionOwners {
 
     int size() { return second == null ? 1 : 2 + (additional == null ? 0 : additional.length); }
 
-    L1PcInstance get(int index) {
+    User get(int index) {
         if (index == 0) return first;
         if (index == 1 && second != null) return second;
         if (additional != null && index >= 2 && index - 2 < additional.length) return additional[index - 2];
         throw new IndexOutOfBoundsException("Inventory owner index: " + index);
     }
 
-    boolean contains(L1PcInstance pc) {
+    boolean contains(User pc) {
         if (pc == first || (pc != null && pc == second)) return true;
-        if (additional != null) for (L1PcInstance extra : additional) if (pc == extra) return true;
+        if (additional != null) for (User extra : additional) if (pc == extra) return true;
         return false;
     }
 
-    int stamp(L1PcInstance pc) {
+    int stamp(User pc) {
         if (pc == first) return firstStamp;
         if (pc != null && pc == second) return secondStamp;
         if (additional != null) for (int i = 0; i < additional.length; i++)
@@ -157,7 +157,7 @@ final class InventoryTransactionOwners {
         throw new IllegalArgumentException("Unreserved inventory owner");
     }
 
-    CUserSocket session(L1PcInstance pc) {
+    CUserSocket session(User pc) {
         if (pc == first) return firstSession;
         if (pc != null && pc == second) return secondSession;
         if (additional != null) for (int i = 0; i < additional.length; i++)
@@ -165,23 +165,23 @@ final class InventoryTransactionOwners {
         throw new IllegalArgumentException("Unreserved inventory owner");
     }
 
-    Object monitor(L1PcInstance pc) {
+    Object monitor(User pc) {
         CUserSocket session = session(pc);
         return session == null ? pc.getInventory() : session;
     }
 
-    boolean current(L1PcInstance pc) {
+    boolean current(User pc) {
         return current(pc, session(pc), stamp(pc));
     }
 
-    private boolean current(L1PcInstance pc, CUserSocket session, int stamp) {
+    private boolean current(User pc, CUserSocket session, int stamp) {
         if (pc.isLogoutStarted() || pc.getSessionStamp() != stamp) return false;
         if (session != null && pc.isItemTransferSession(session, stamp)) return true;
         return isDetachedMerchant(pc, session);
     }
 
     /** Replay is allowed to finish while transport drains the admitted session. */
-    boolean currentForReplay(L1PcInstance pc) {
+    boolean currentForReplay(User pc) {
         if (pc.isLogoutStarted() || CWorld.getInstance().findObject(pc.getId()) != pc) return false;
         final CUserSocket session = session(pc);
         final int stamp = stamp(pc);
@@ -190,7 +190,7 @@ final class InventoryTransactionOwners {
         return pc.getSessionStamp() == stamp && pc.ownsItemTransferToken(token) && isDetachedMerchant(pc, session);
     }
 
-    private boolean isDetachedMerchant(L1PcInstance pc, CUserSocket session) {
+    private boolean isDetachedMerchant(User pc, CUserSocket session) {
         // A disconnected merchant still owns the reserved world inventory.
         // The customer remains bound to its original online session.
         final CUserSocket current = pc.getNetConnection();
@@ -201,7 +201,7 @@ final class InventoryTransactionOwners {
                 && CWorld.getInstance().findObject(pc.getId()) == pc;
     }
 
-    private int token(L1PcInstance pc) {
+    private int token(User pc) {
         if (pc == first) return firstToken;
         if (pc != null && pc == second) return secondToken;
         if (additional != null) for (int i = 0; i < additional.length; i++)
@@ -211,7 +211,7 @@ final class InventoryTransactionOwners {
 
     boolean beginContinuations() {
         for (int i = 0; i < size(); i++) {
-            final L1PcInstance pc = get(i);
+            final User pc = get(i);
             final CUserSocket session = session(pc);
             final int stamp = stamp(pc);
             final int token = token(pc);
@@ -224,7 +224,7 @@ final class InventoryTransactionOwners {
 
     boolean startContinuations() {
         for (int i = 0; i < size(); i++) {
-            final L1PcInstance pc = get(i);
+            final User pc = get(i);
             if (CWorld.getInstance().findObject(pc.getId()) != pc) return false;
             final CUserSocket session = session(pc);
             if (!pc.isItemTransferContinuationSession(session, stamp(pc), token(pc))
@@ -256,7 +256,7 @@ final class InventoryTransactionOwners {
             quarantine(additional[i], additionalSessions[i], additionalStamps[i]);
     }
 
-    private void quarantine(L1PcInstance pc, CUserSocket session, int stamp) {
+    private void quarantine(User pc, CUserSocket session, int stamp) {
         pc.quarantineItemTransferSession(session, stamp);
     }
 }

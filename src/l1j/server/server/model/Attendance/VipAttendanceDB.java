@@ -3,7 +3,7 @@ package l1j.server.server.model.Attendance;
 import java.util.ArrayList;
 import java.util.List;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceBonusGroup;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceGroupType;
@@ -69,17 +69,17 @@ public final class VipAttendanceDB {
         return day.get_attendaceIndex() == index + 1 ? day : null;
     }
 
-    public static void send(L1PcInstance pc, AttendanceGroupType type) {
+    public static void send(User pc, AttendanceGroupType type) {
         send(pc, current.get(type));
     }
 
-    public static void send(L1PcInstance pc) {
+    public static void send(User pc) {
         final Catalogs snapshot = current;
         send(pc, snapshot.normal());
         send(pc, snapshot.cafe());
     }
 
-    private static void send(L1PcInstance pc, Catalog catalog) {
+    private static void send(User pc, Catalog catalog) {
         if (catalog != null) pc.sendPackets(catalog.packet(), false);
     }
 }

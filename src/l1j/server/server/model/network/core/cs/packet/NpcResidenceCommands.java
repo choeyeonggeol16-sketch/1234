@@ -1,12 +1,12 @@
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.datatables.TownTable;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.L1TownLocation;
+import l1j.server.server.model.CTownLocation;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -15,12 +15,12 @@ import l1j.server.server.model.world.town.CResidenceSettlement;
 final class NpcResidenceCommands {
     private NpcResidenceCommands() {}
 
-    static boolean handle(L1PcInstance pc, CWorldObject object, int objectId, String command) {
+    static boolean handle(User pc, CWorldObject object, int objectId, String command) {
         boolean enroll = "set".equalsIgnoreCase(command);
         boolean leave = "clear".equalsIgnoreCase(command);
         if (!enroll && !leave && !"ask".equalsIgnoreCase(command)) return false;
-        if (!(object instanceof L1NpcInstance npc)) return true;
-        int id = L1TownLocation.getTownIdByNpcid(npc.getNpcId());
+        if (!(object instanceof CNPC npc)) return true;
+        int id = CTownLocation.getTownIdByNpcid(npc.getNpcId());
         if (!CResidenceSettlement.isTown(id)) return true;
         var town = TownTable.getInstance().getTownTable(id);
         if (!enroll && !leave) {
@@ -44,7 +44,7 @@ final class NpcResidenceCommands {
         return true;
     }
 
-    private static void enroll(L1PcInstance pc, int townId) {
+    private static void enroll(User pc, int townId) {
         int current = pc.getHomeTownId();
         if (current == -1) {
             SC_ServerMessage.send(pc, 759);
@@ -62,7 +62,7 @@ final class NpcResidenceCommands {
             return;
         }
         long cost = 10L * pc.getLevel() * pc.getLevel();
-        if (cost > CInventory.MAX_AMOUNT || !pc.getInventory().DeleteItemInInventory(L1ItemId.ADENA, (int) cost)) {
+        if (cost > CInventory.MAX_AMOUNT || !pc.getInventory().DeleteItemInInventory(CItemId.ADENA, (int) cost)) {
             SC_ServerMessage.send(pc, 337, "$4");
             return;
         }
@@ -70,7 +70,7 @@ final class NpcResidenceCommands {
         pc.save();
     }
 
-    private static void leave(L1PcInstance pc, int townId) {
+    private static void leave(User pc, int townId) {
         int current = pc.getHomeTownId();
         if (current == townId) {
             pc.setHomeTownId(-1);

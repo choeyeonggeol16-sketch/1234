@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -37,7 +37,7 @@ public final class SC_FISHING_NOT extends ProtoPacket {
         w.int32(1, 1).int32(2, _time).int32(3, 2);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _time) {
+    public static boolean sendFields(User recipient, int _time) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _time);
     }
 
@@ -70,12 +70,12 @@ public final class SC_FISHING_NOT extends ProtoPacket {
         return sendCtor(protoRecipient, time);
     }
 
-    public static boolean sendCreate(L1PcInstance protoRecipient, int time) {
+    public static boolean sendCreate(User protoRecipient, int time) {
         return sendCreate(protoRecipient == null ? null : protoRecipient.getNetConnection(), time);
     }
     public static boolean sendConstructed(CUserSocket protoRecipient, int time) { return sendCtor(protoRecipient, time); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int time) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), time); }
+            User protoRecipient, int time) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), time); }
 
 }

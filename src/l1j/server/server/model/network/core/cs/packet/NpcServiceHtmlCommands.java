@@ -5,23 +5,23 @@ import l1j.server.server.shared.GameRandom;
 
 import l1j.server.server.model.world.instance.dungeon.hadin.HadinSystem;
 import l1j.server.server.model.world.residence.HouseTable;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1HousekeeperInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1MerchantInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.world.residence.L1HouseLocation;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CHousekeeper;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CShopKeeper;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.world.residence.CHouseLocation;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.warehouse.CWareHouseWithdraw;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ApplyAuction;
 import l1j.server.server.model.network.core.sc.packet.SC_AuctionBoardRead;
@@ -39,14 +39,14 @@ import l1j.server.server.model.network.core.sc.packet.SC_TaxRate;
 import l1j.server.server.model.world.instance.inn.InnRoom;
 import l1j.server.server.model.world.siege.CCastle;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
-import l1j.server.server.model.world.residence.L1House;
+import l1j.server.server.model.world.residence.CHouse;
 import l1j.server.server.model.item.function.StatReset;
 
 /** General HTML commands and NPC services. */
 final class NpcServiceHtmlCommands {
     private NpcServiceHtmlCommands() {}
 
-    static void handle(CUserSocket client, L1PcInstance pc, CWorldObject obj, int objid,
+    static void handle(CUserSocket client, User pc, CWorldObject obj, int objid,
             String s, String s2, String htmlid, int templateId) throws Exception {
         int[] materials = null;
         int[] counts = null;
@@ -81,25 +81,25 @@ final class NpcServiceHtmlCommands {
         } else if (templateId == 1000004) {
             htmlid = NpcTravelCommands.hyosue(pc, s, htmlid);
         } else if (s.equalsIgnoreCase("get")) {
-            L1NpcInstance npc = (L1NpcInstance) obj;
-            if (((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 70099
-                    || ((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 70796) {
+            CNPC npc = (CNPC) obj;
+            if (((CNPC) obj).getNpcTemplate().get_npcId() == 70099
+                    || ((CNPC) obj).getNpcTemplate().get_npcId() == 70796) {
                 final int step = pc.getQuest().get_step(CQuestSystem.QUEST_OILSKINMANT);
                 if (step != CQuestSystem.QUEST_END && pc.getLevel() > 13)
                     NpcQuestTransactions.questGrantOnce(pc, npc, CQuestSystem.QUEST_OILSKINMANT,
                             step, CQuestSystem.QUEST_END, 20081, 1, "");
                 else SC_NPCTalkReturn.send(pc, objid, "");
                 return;
-            } else if (((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 70528
-                    || ((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 70546
-                    || ((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 70567
-                    || ((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 70594
-                    || ((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 70654
-                    || ((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 70748
-                    || ((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 70774
-                    || ((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 70799
-                    || ((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 70815
-                    || ((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 70860) {
+            } else if (((CNPC) obj).getNpcTemplate().get_npcId() == 70528
+                    || ((CNPC) obj).getNpcTemplate().get_npcId() == 70546
+                    || ((CNPC) obj).getNpcTemplate().get_npcId() == 70567
+                    || ((CNPC) obj).getNpcTemplate().get_npcId() == 70594
+                    || ((CNPC) obj).getNpcTemplate().get_npcId() == 70654
+                    || ((CNPC) obj).getNpcTemplate().get_npcId() == 70748
+                    || ((CNPC) obj).getNpcTemplate().get_npcId() == 70774
+                    || ((CNPC) obj).getNpcTemplate().get_npcId() == 70799
+                    || ((CNPC) obj).getNpcTemplate().get_npcId() == 70815
+                    || ((CNPC) obj).getNpcTemplate().get_npcId() == 70860) {
 
                 if (pc.getHomeTownId() > 0) {
 
@@ -107,16 +107,16 @@ final class NpcServiceHtmlCommands {
 
                 }
             }
-        } else if(((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 8500147 && s.equalsIgnoreCase("B")){
-            L1CompanionInstance companion = pc.get_companion();
+        } else if(((CNPC) obj).getNpcTemplate().get_npcId() == 8500147 && s.equalsIgnoreCase("B")){
+            CCompanion companion = pc.get_companion();
             if(companion == null){
                 pc.sendPackets("펫을 소환한 후 시도해주세요.");
                 return;
             }
             companion.do_traning(false);
             return;
-        } else if(((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 8500150){
-            L1CompanionInstance companion = pc.get_companion();
+        } else if(((CNPC) obj).getNpcTemplate().get_npcId() == 8500150){
+            CCompanion companion = pc.get_companion();
             if(companion == null){
                 pc.sendPackets("펫을 소환한 후 시도해주세요.");
                 return;
@@ -144,7 +144,7 @@ final class NpcServiceHtmlCommands {
 
                     htmlid = "inn5";
                 else {
-                    L1ItemInstance item = pc.getInventory().GetFirstItemByClassID(40308);
+                    CItem item = pc.getInventory().GetFirstItemByClassID(40308);
                     if(item != null && item.getCount() >= 300){
                         materials = Recipes.RECIPE_VALUES_1;
                         counts = Recipes.RECIPE_VALUES_2;
@@ -236,7 +236,7 @@ final class NpcServiceHtmlCommands {
                     SC_SystemMessage.send(pc, "대여한 방 또는 홀이 없습니다.");
                 }
             }
-        } else if (s.equalsIgnoreCase("hall") && obj instanceof L1MerchantInstance) {
+        } else if (s.equalsIgnoreCase("hall") && obj instanceof CShopKeeper) {
 
         } else if (s.equalsIgnoreCase("return")) {
 
@@ -246,7 +246,7 @@ final class NpcServiceHtmlCommands {
                     if (pc.getParty().isLeader(pc)) {
                         if (pc.getParty().getNumOfMembers() >= 1) {
                             boolean ck = true;
-                            for (L1PcInstance Ppc : pc.getParty().getMembers()) {
+                            for (User Ppc : pc.getParty().getMembers()) {
                                 if (pc.getMapId() != Ppc.getMapId()) {
                                     SC_SystemMessage.send(pc, "파티원이 다 모이지 않았습니다.");
                                     ck = false;
@@ -279,43 +279,43 @@ final class NpcServiceHtmlCommands {
                 }
             }
         } else if (s.equalsIgnoreCase("openigate")) {
-            L1NpcInstance npc = (L1NpcInstance) obj;
+            CNPC npc = (CNPC) obj;
             NpcCastleActions.openCloseGate(pc, npc.getNpcTemplate().get_npcId(), true);
             htmlid = "";
         } else if (s.equalsIgnoreCase("closeigate")) {
-            L1NpcInstance npc = (L1NpcInstance) obj;
+            CNPC npc = (CNPC) obj;
             NpcCastleActions.openCloseGate(pc, npc.getNpcTemplate().get_npcId(), false);
             htmlid = "";
         } else if (s.equalsIgnoreCase("askwartime")) {
-            L1NpcInstance npc = (L1NpcInstance) obj;
+            CNPC npc = (CNPC) obj;
             if (npc.getNpcTemplate().get_npcId() == 60514) {
-                htmldata = NpcCastleActions.makeWarTimeStrings(L1CastleLocation.KENT_CASTLE_ID);
+                htmldata = NpcCastleActions.makeWarTimeStrings(CCastleLocation.KENT_CASTLE_ID);
                 htmlid = "ktguard7";
             } else if (npc.getNpcTemplate().get_npcId() == 60560) {
-                htmldata = NpcCastleActions.makeWarTimeStrings(L1CastleLocation.OT_CASTLE_ID);
+                htmldata = NpcCastleActions.makeWarTimeStrings(CCastleLocation.OT_CASTLE_ID);
                 htmlid = "orcguard7";
             } else if (npc.getNpcTemplate().get_npcId() == 60552 || npc.getNpcTemplate().get_npcId() == 5155) {
-                htmldata = NpcCastleActions.makeWarTimeStrings(L1CastleLocation.WW_CASTLE_ID);
+                htmldata = NpcCastleActions.makeWarTimeStrings(CCastleLocation.WW_CASTLE_ID);
                 htmlid = "wdguard7";
             } else if (npc.getNpcTemplate().get_npcId() == 60524 || npc.getNpcTemplate().get_npcId() == 60525
                     || npc.getNpcTemplate().get_npcId() == 60529 || npc.getNpcTemplate().get_npcId() == 7320232) {
-                htmldata = NpcCastleActions.makeWarTimeStrings(L1CastleLocation.GIRAN_CASTLE_ID);
+                htmldata = NpcCastleActions.makeWarTimeStrings(CCastleLocation.GIRAN_CASTLE_ID);
                 htmlid = "grguard7";
             } else if (npc.getNpcTemplate().get_npcId() == 70857) {
-                htmldata = NpcCastleActions.makeWarTimeStrings(L1CastleLocation.HEINE_CASTLE_ID);
+                htmldata = NpcCastleActions.makeWarTimeStrings(CCastleLocation.HEINE_CASTLE_ID);
                 htmlid = "heguard7";
             } else if (npc.getNpcTemplate().get_npcId() == 60530 || npc.getNpcTemplate().get_npcId() == 60531) {
-                htmldata = NpcCastleActions.makeWarTimeStrings(L1CastleLocation.DOWA_CASTLE_ID);
+                htmldata = NpcCastleActions.makeWarTimeStrings(CCastleLocation.DOWA_CASTLE_ID);
                 htmlid = "dcguard7";
             } else if (npc.getNpcTemplate().get_npcId() == 60533 || npc.getNpcTemplate().get_npcId() == 60534) {
-                htmldata = NpcCastleActions.makeWarTimeStrings(L1CastleLocation.ADEN_CASTLE_ID);
+                htmldata = NpcCastleActions.makeWarTimeStrings(CCastleLocation.ADEN_CASTLE_ID);
                 htmlid = "adguard7";
             } else if (npc.getNpcTemplate().get_npcId() == 81156) {
-                htmldata = NpcCastleActions.makeWarTimeStrings(L1CastleLocation.DIAD_CASTLE_ID);
+                htmldata = NpcCastleActions.makeWarTimeStrings(CCastleLocation.DIAD_CASTLE_ID);
                 htmlid = "dfguard3";
             }
         } else if (s.equalsIgnoreCase("inex")) {
-            L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+            CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
             if (clan != null) {
                 int castle_id = clan.getCastleId();
                 if (castle_id != 0) {
@@ -325,11 +325,11 @@ final class NpcServiceHtmlCommands {
                 }
             }
         } else if (s.equalsIgnoreCase("tax")) {
-            L1Clan clan = pc.getClan();
+            CPledge clan = pc.getClan();
             if (clan != null && clan.getCastleId() != 0)
                 SC_TaxRate.send(pc, pc.getId(), CCastleSiegeManager.getInstance().getTaxRate(clan.getCastleId()));
         } else if (s.equalsIgnoreCase("withdrawal")) {
-            L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+            CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
             if (clan != null) {
                 int castle_id = clan.getCastleId();
                 if (castle_id != 0) {
@@ -339,7 +339,7 @@ final class NpcServiceHtmlCommands {
         } else if (s.equalsIgnoreCase("cdeposit")) {
             SC_Deposit.send(pc, pc.getId());
         } else if (s.equalsIgnoreCase("employ")) {
-            if (!NpcCastleActions.hireMercenary(pc, (L1NpcInstance) obj, false)) return;
+            if (!NpcCastleActions.hireMercenary(pc, (CNPC) obj, false)) return;
         } else if (s.equalsIgnoreCase("arrange")) {
             SC_SystemMessage.send(pc, "현재 리뉴얼 중입니다. 조만간 이용해보실수 있습니다.");
         } else if (s.equalsIgnoreCase("castlegate")) {
@@ -349,7 +349,7 @@ final class NpcServiceHtmlCommands {
             NpcBuffCommands.paidEquipmentBuff(pc, true);
             htmlid = "";
         } else if (s.equalsIgnoreCase("demand")) {
-            if (!NpcCastleActions.hireMercenary(pc, (L1NpcInstance) obj, true)) return;
+            if (!NpcCastleActions.hireMercenary(pc, (CNPC) obj, true)) return;
         } else if (s.equalsIgnoreCase("enca")) {
             NpcBuffCommands.paidEquipmentBuff(pc, false);
             htmlid = "";
@@ -365,13 +365,13 @@ final class NpcServiceHtmlCommands {
             SC_MessageYN.send(pc, 325, "");
         } else if (s.equalsIgnoreCase("attackchr")) {
             if (pc.getZoneType() != 1) {
-                if (obj instanceof L1Character) {
-                    L1Character cha = (L1Character) obj;
+                if (obj instanceof CCreature) {
+                    CCreature cha = (CCreature) obj;
                     SC_SelectTarget.send(pc, cha.getId());
                 }
             } else {
-                if (obj instanceof L1Character) {
-                    L1Character cha = (L1Character) obj;
+                if (obj instanceof CCreature) {
+                    CCreature cha = (CCreature) obj;
                     SC_SelectTarget.send(pc, cha.getId());
                 }
             }
@@ -380,7 +380,7 @@ final class NpcServiceHtmlCommands {
         } else if (s.equalsIgnoreCase("map")) {
             SC_HouseMap.send(pc, objid, s2);
         } else if (s.equalsIgnoreCase("apply")) {
-            L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+            CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
             if (clan != null) {
                 if (pc.isCrown() && pc.getId() == clan.getLeaderId()) {
                     if (pc.getLevel() >= 15) {
@@ -403,28 +403,28 @@ final class NpcServiceHtmlCommands {
                 htmlid = "";
             }
         } else if (s.equalsIgnoreCase("open") || s.equalsIgnoreCase("close")) {
-            L1NpcInstance npc = (L1NpcInstance) obj;
+            CNPC npc = (CNPC) obj;
             NpcCastleActions.openCloseDoor(pc, npc, s);
             htmlid = "";
         } else if (s.equalsIgnoreCase("expel")) {
-            L1NpcInstance npc = (L1NpcInstance) obj;
+            CNPC npc = (CNPC) obj;
             NpcCastleActions.expelOtherClan(pc, npc.getNpcTemplate().get_npcId());
             htmlid = "";
         } else if (s.equalsIgnoreCase("pay")) {
-            L1NpcInstance npc = (L1NpcInstance) obj;
+            CNPC npc = (CNPC) obj;
             htmldata = NpcCastleActions.makeHouseTaxStrings(pc, npc);
             htmlid = "agpay";
         } else if (s.equalsIgnoreCase("payfee")) {
-            L1NpcInstance npc = (L1NpcInstance) obj;
+            CNPC npc = (CNPC) obj;
             NpcCastleActions.payFee(pc, npc);
             htmlid = "";
         } else if (s.equalsIgnoreCase("name")) {
-            L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+            CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
             if (clan != null) {
                 int houseId = clan.getHouseId();
                 if (houseId != 0 && pc.isCrown() && clan.getLeaderId() == pc.getId()) {
-                    L1House house = HouseTable.getInstance().getHouseTable(houseId);
-                    if (house != null && !house.isOnSale() && obj instanceof L1NpcInstance npc
+                    CHouse house = HouseTable.getInstance().getHouseTable(houseId);
+                    if (house != null && !house.isOnSale() && obj instanceof CNPC npc
                             && npc.getNpcTemplate().get_npcId() == house.getKeeperId()) {
                         pc.setTempID(houseId);
                         SC_MessageYN.send(pc, 512, "");
@@ -435,16 +435,16 @@ final class NpcServiceHtmlCommands {
         } else if (s.equalsIgnoreCase("rem")) {
         } else if (s.equalsIgnoreCase("tel0") || s.equalsIgnoreCase("tel1") || s.equalsIgnoreCase("tel2")
                 || s.equalsIgnoreCase("tel3")) {
-            L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+            CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
             if (clan != null) {
                 int houseId = clan.getHouseId();
                 if (houseId != 0) {
-                    L1House house = HouseTable.getInstance().getHouseTable(houseId);
+                    CHouse house = HouseTable.getInstance().getHouseTable(houseId);
                     if (house == null) return;
                     int keeperId = house.getKeeperId();
-                    L1NpcInstance npc = (L1NpcInstance) obj;
+                    CNPC npc = (CNPC) obj;
                     if (npc.getNpcTemplate().get_npcId() == keeperId) {
-                        int[] loc = L1HouseLocation.getHouseTeleportLoc(houseId, s.charAt(3) - '0');
+                        int[] loc = CHouseLocation.getHouseTeleportLoc(houseId, s.charAt(3) - '0');
                         if (loc != null && loc.length >= 3 && loc[0] > 0 && loc[1] > 0)
                             pc.TeleportToLocation(loc[0], loc[1], loc[2], 5, 169, true, false);
                     }
@@ -452,20 +452,20 @@ final class NpcServiceHtmlCommands {
             }
             htmlid = "";
         } else if (s.equalsIgnoreCase("upgrade")) {
-            L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+            CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
             if (clan != null) {
                 int houseId = clan.getHouseId();
                 if (houseId != 0) {
-                    L1House house = HouseTable.getInstance().getHouseTable(houseId);
+                    CHouse house = HouseTable.getInstance().getHouseTable(houseId);
                     if (house == null) return;
                     int keeperId = house.getKeeperId();
-                    L1NpcInstance npc = (L1NpcInstance) obj;
+                    CNPC npc = (CNPC) obj;
                     if (npc.getNpcTemplate().get_npcId() == keeperId) {
                         if (pc.isCrown() && pc.getId() == clan.getLeaderId()) {
                             if (house.isPurchaseBasement()) {
                                 SC_ServerMessage.send(pc, 1135);
                             } else {
-                                if (l1j.server.server.model.world.residence.L1AuctionTransaction.upgradeBasement(pc, house)) {
+                                if (l1j.server.server.model.world.residence.CAuctionTransaction.upgradeBasement(pc, house)) {
                                     SC_ServerMessage.send(pc, 1099);
                                 } else {
                                     SC_SystemMessage.send(pc, "지하실 확장을 완료하지 못했습니다. 아데나와 소유권을 확인해 주세요.");
@@ -478,18 +478,18 @@ final class NpcServiceHtmlCommands {
                 }
             }
             htmlid = "";
-        } else if (s.equalsIgnoreCase("hall") && obj instanceof L1HousekeeperInstance) {
-            L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+        } else if (s.equalsIgnoreCase("hall") && obj instanceof CHousekeeper) {
+            CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
             if (clan != null) {
                 int houseId = clan.getHouseId();
                 if (houseId != 0) {
-                    L1House house = HouseTable.getInstance().getHouseTable(houseId);
+                    CHouse house = HouseTable.getInstance().getHouseTable(houseId);
                     if (house == null) return;
                     int keeperId = house.getKeeperId();
-                    L1NpcInstance npc = (L1NpcInstance) obj;
+                    CNPC npc = (CNPC) obj;
                     if (npc.getNpcTemplate().get_npcId() == keeperId) {
                         if (house.isPurchaseBasement()) {
-                            int[] loc = L1HouseLocation.getBasementLoc(houseId);
+                            int[] loc = CHouseLocation.getBasementLoc(houseId);
                             if (loc != null && loc.length >= 3 && loc[0] > 0 && loc[1] > 0)
                                 pc.TeleportToLocation(loc[0], loc[1], loc[2], 5, 169, true, false);
                         } else {
@@ -501,7 +501,7 @@ final class NpcServiceHtmlCommands {
             htmlid = "";
         }
 
-        else if (((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 9291) {
+        else if (((CNPC) obj).getNpcTemplate().get_npcId() == 9291) {
             NpcLocalCommands.elementalAttribute(pc, objid, s, htmlid);
             return;
         } else if (s.equalsIgnoreCase("exp")) {// 신녀 아가타
@@ -542,7 +542,7 @@ final class NpcServiceHtmlCommands {
             } else if (pc.get_PKcount() < 5) {
                 SC_ServerMessage.send(pc, 560);
             } else {
-                if (pc.getInventory().DeleteItemInInventory(L1ItemId.ADENA, 700000)) {
+                if (pc.getInventory().DeleteItemInInventory(CItemId.ADENA, 700000)) {
                     pc.set_PKcount(pc.get_PKcount() - 5);
                     SC_ServerMessage.send(pc, 561, String.valueOf(pc.get_PKcount()));
                 } else {
@@ -551,7 +551,7 @@ final class NpcServiceHtmlCommands {
             }
             htmlid = "";
         } else if (s.equalsIgnoreCase("ent")) {
-            int npcId = ((L1NpcInstance) obj).getNpcId();
+            int npcId = ((CNPC) obj).getNpcId();
             if (npcId == 80085) {
                 htmlid = NpcGameEventActions.enterHauntedHouse(pc);
             } else if (npcId == 50037) {
@@ -570,10 +570,10 @@ final class NpcServiceHtmlCommands {
                 htmlid = NpcGameEventActions.enterUb(pc, npcId);
             }
         } else if (s.equalsIgnoreCase("par")) {
-            htmlid = NpcGameEventActions.enterUb(pc, ((L1NpcInstance) obj).getNpcId());
+            htmlid = NpcGameEventActions.enterUb(pc, ((CNPC) obj).getNpcId());
             //pc.sendPackets("이용이 불가능 합니다.");
         } else if (s.equalsIgnoreCase("info")) {
-            int npcId = ((L1NpcInstance) obj).getNpcId();
+            int npcId = ((CNPC) obj).getNpcId();
             if (npcId == 80085) {
             } else {
                 htmlid = "colos2";
@@ -583,10 +583,10 @@ final class NpcServiceHtmlCommands {
             htmlid = "colos3";
                 //TODO 헤이스트 사
         } else if (s.equalsIgnoreCase("haste")) {
-            if (pc.hasSkillEffect(L1SkillId.HASTE))
-                pc.removeSkillEffect(L1SkillId.HASTE);
+            if (pc.hasSkillEffect(CSkillId.HASTE))
+                pc.removeSkillEffect(CSkillId.HASTE);
 
-            L1SkillUse.cast(pc, L1SkillId.HASTE, pc.getId(), pc.getX(), pc.getY(), null, 0,L1SkillUse.TYPE_GMBUFF);
+            CSkillUse.cast(pc, CSkillId.HASTE, pc.getId(), pc.getX(), pc.getY(), null, 0,CSkillUse.TYPE_GMBUFF);
 
                 //TODO 변신술사
         } else if ((beginnerMorphId = NpcLocalCommands.beginnerMorphId(s)) != 0) {
@@ -602,8 +602,8 @@ final class NpcServiceHtmlCommands {
         } else if (s.equalsIgnoreCase("pandora6") || s.equalsIgnoreCase("cold6") || s.equalsIgnoreCase("balsim3")
                 || s.equalsIgnoreCase("mellin3") || s.equalsIgnoreCase("glen3")) {
             htmlid = s;
-            int npcid = ((L1NpcInstance) obj).getNpcTemplate().get_npcId();
-            int taxRatesCastle = L1CastleLocation.getCastleTaxRateByNpcId(npcid);
+            int npcid = ((CNPC) obj).getNpcTemplate().get_npcId();
+            int taxRatesCastle = CCastleLocation.getCastleTaxRateByNpcId(npcid);
             htmldata = new String[] { String.valueOf(taxRatesCastle) };
         } else if (NpcResidenceCommands.handle(pc, obj, objid, s)) {
             return;

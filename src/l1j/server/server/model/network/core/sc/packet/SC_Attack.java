@@ -3,7 +3,7 @@ package l1j.server.server.model.network.core.sc.packet;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.config.CIOConfig;
@@ -17,7 +17,7 @@ public final class SC_Attack {
 
     private SC_Attack() {}
 
-    public static void sendAndBroadcastFast(L1PcInstance pc, int targetId, int effect,
+    public static void sendAndBroadcastFast(User pc, int targetId, int effect,
                                             boolean isHit, int heading, int x, int y, int endX, int endY) {
         if (pc == null) return;
         final int attackerId = pc.getId();
@@ -29,7 +29,7 @@ public final class SC_Attack {
                 isHit ? 1 : 0, 0, true);
     }
 
-    public static boolean send(L1PcInstance pc, int attackerId, int targetId,
+    public static boolean send(User pc, int attackerId, int targetId,
                                int damage, int heading, int seq, int effect,
                                int x, int y, int endX, int endY) {
         return pc != null && send(pc.getNetConnection(), attackerId, targetId, damage, heading,

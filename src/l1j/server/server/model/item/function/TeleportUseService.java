@@ -1,11 +1,11 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.shared.GameRandom;
@@ -15,7 +15,7 @@ public final class TeleportUseService {
     private TeleportUseService() {}
 
     /** Ordinary GM teleport; keeps the original client/PSS checks. */
-    public static boolean canBypassMapRestrictions(L1PcInstance pc) {
+    public static boolean canBypassMapRestrictions(User pc) {
         return AreaBasedRule.canBypassTeleportMapRestrictions(pc);
     }
 
@@ -25,9 +25,9 @@ public final class TeleportUseService {
     // =========================================================
     // Public API (아이템용)
     // =========================================================
-    public static void clickItem(L1PcInstance pc, int itemId,
+    public static void clickItem(User pc, int itemId,
                                  int bookmarkX, int bookmarkY, short bookmarkMapId,
-                                 L1ItemInstance consumeItem) {
+                                 CItem consumeItem) {
         if (pc == null) return;
 
         try {
@@ -84,7 +84,7 @@ public final class TeleportUseService {
     // =========================================================
     // Public API (스킬 TELEPORT/MASS_TELEPORT용)
     // =========================================================
-    public static void handleSkillTeleport(L1PcInstance pc,
+    public static void handleSkillTeleport(User pc,
                                            int skillId,
                                            int bookmarkX, int bookmarkY, short bookmarkMapId) {
         if (pc == null) return;
@@ -104,9 +104,9 @@ public final class TeleportUseService {
                     return;
                 }
 
-                final L1Map map = L1WorldMap.getInstance().getMap(bookmarkMapId);
+                final CMap map = CWorldMap.getInstance().getMap(bookmarkMapId);
 
-                if (skillId == L1SkillId.MASS_TELEPORT) {
+                if (skillId == CSkillId.MASS_TELEPORT) {
                     TeleportClanBookmarkTravel.teleportClanMembersAroundBookmarkMass(pc, bookmarkX, bookmarkY, bookmarkMapId, map);
                 }
                 final boolean precise = pc.getInventory().checkEquippedAtOnce(EQUIP_PRECISE_TELEPORT);

@@ -1,13 +1,13 @@
 package l1j.server.server.model.world.instance.raid;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.templates.CNPCClassConst;
 
-public class CRaidDoor extends L1NpcInstance{
+public class CRaidDoor extends CNPC{
 	private RaidObject _raidObj;
 	
-	public CRaidDoor(L1Npc template) {
+	public CRaidDoor(CNPCClassConst template) {
 		super(template);
 	}
 
@@ -20,7 +20,7 @@ public class CRaidDoor extends L1NpcInstance{
 	}
 	
 	@Override
-	public void onTalkAction(L1PcInstance pc){
+	public void onTalkAction(User pc){
 		if(_raidObj == null)
 			return;
 		

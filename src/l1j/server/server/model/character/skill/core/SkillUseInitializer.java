@@ -1,25 +1,25 @@
 package l1j.server.server.model.character.skill.core;
 
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ClanJoinInstance;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.model.Instance.CClanJoin;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.templates.CSkillData;
 
 public enum SkillUseInitializer {
     INSTANCE;
 
     public boolean init(
-            L1SkillUse su,
-            L1PcInstance player,
+            CSkillUse su,
+            User player,
             int skillId,
             int targetId,
             int x,
@@ -27,7 +27,7 @@ public enum SkillUseInitializer {
             String message,
             int time,
             int type,
-            L1Character attacker) {
+            CCreature attacker) {
 
     	if (su == null || (player == null && attacker == null)) {
     	    return false;
@@ -37,12 +37,12 @@ public enum SkillUseInitializer {
         su.setCheckedUseSkill(true);
 
         // 스킬 세팅
-        if (!su.initSkill(skillId, x, y, time, type, attacker instanceof L1NpcInstance)) {
+        if (!su.initSkill(skillId, x, y, time, type, attacker instanceof CNPC)) {
             return false;
         }
 
         // 스킬 정보
-        final L1Skills skill = su.exSkill();
+        final CSkillData skill = su.exSkill();
         if (skill == null) {
             return false;
         }
@@ -62,7 +62,7 @@ public enum SkillUseInitializer {
 
         final boolean groundSkill = su.isGroundSkill(skillId);
         if (groundSkill && attacker == null
-                && (type == L1SkillUse.TYPE_NORMAL || type == L1SkillUse.TYPE_SPELLSC)
+                && (type == CSkillUse.TYPE_NORMAL || type == CSkillUse.TYPE_SPELLSC)
                 && !canPlaceGroundSkill(player, skillId, skill, su.exTargetX(), su.exTargetY())) {
             return false;
         }
@@ -88,8 +88,8 @@ public enum SkillUseInitializer {
             return false;
         }
 
-        if (skillId == L1SkillId.ARMOR_BRAKE && attacker == null
-                && (!(su.hdTarget() instanceof L1PcInstance victim) || victim == player
+        if (skillId == CSkillId.ARMOR_BRAKE && attacker == null
+                && (!(su.hdTarget() instanceof User victim) || victim == player
                     || victim.isDead() || victim.isInvisble() || victim.getMap() != player.getMap()
                     || player.getTileLineDistance(victim) > 1)) {
             return false;
@@ -117,7 +117,7 @@ public enum SkillUseInitializer {
         su.makeTargetList();
 
         if (su.exTargetsEmpty()
-                && (su.hdUser() instanceof L1NpcInstance || skillId == L1SkillId.ARMOR_BRAKE)) {
+                && (su.hdUser() instanceof CNPC || skillId == CSkillId.ARMOR_BRAKE)) {
 
             return false;
         }
@@ -125,19 +125,19 @@ public enum SkillUseInitializer {
         return true;
     }
 
-    public static boolean canPlaceGroundSkill(L1PcInstance player, int skillId, L1Skills skill, int x, int y) {
-        final L1Map map = player.getMap();
+    public static boolean canPlaceGroundSkill(User player, int skillId, CSkillData skill, int x, int y) {
+        final CMap map = player.getMap();
         if (map == null || !map.isInMap(x, y)) return false;
         // Fire Wall derives its direction from the selected tile and limits the path itself.
-        if (skillId == L1SkillId.FIRE_WALL) return true;
+        if (skillId == CSkillId.FIRE_WALL) return true;
         final double range = skill.getRanged() < 0 ? 15D : skill.getRanged();
         return player.getLineDistance(x, y) <= range + 4.5D;
     }
 
     /**
-     * targetId -> 실제 L1Character resolve
+     * targetId -> 실제 CCreature resolve
      */
-    private boolean resolveTargetObject(L1SkillUse su) {
+    private boolean resolveTargetObject(CSkillUse su) {
         final int targetId = su.hdTargetId();
 
         if (targetId == 0) {
@@ -152,21 +152,21 @@ public enum SkillUseInitializer {
         }
 
         // 아이템은 스킬 캐릭터 타겟이 아님
-        if (obj instanceof L1ItemInstance) {
+        if (obj instanceof CItem) {
             return false;
         }
 
         // 혈맹 가입 관련 객체 제외
-        if (obj instanceof L1ClanJoinInstance) {
+        if (obj instanceof CClanJoin) {
             return false;
         }
 
-        if (!(obj instanceof L1Character)) {
+        if (!(obj instanceof CCreature)) {
             return false;
         }
 
         su.exSetResolvedTarget(
-                (L1Character) obj);
+                (CCreature) obj);
 
         return true;
     }
@@ -175,13 +175,13 @@ public enum SkillUseInitializer {
      * 컴패니언에는 일반 buff 타겟 금지.
      */
     private boolean checkCompanionBuffForbidden(
-            L1SkillUse su,
+            CSkillUse su,
             String skillTarget) {
 
-        final L1NpcInstance targetNpc =
+        final CNPC targetNpc =
                 su.exTargetNpc();
 
-        if (targetNpc instanceof L1CompanionInstance) {
+        if (targetNpc instanceof CCompanion) {
             return !"buff".equals(skillTarget);
         }
 
@@ -193,20 +193,20 @@ public enum SkillUseInitializer {
      * PvP 성격의 스킬로 표시.
      */
     private void setPkFlagIfNeeded(
-            L1SkillUse su,
+            CSkillUse su,
             String skillTarget) {
 
-        final L1Character user =
+        final CCreature user =
                 su.hdUser();
 
-        final L1Character target =
+        final CCreature target =
                 su.hdTarget();
 
         if (user == null || target == null) {
             return;
         }
 
-        if (!(target instanceof L1MonsterInstance)
+        if (!(target instanceof CMonster)
                 && "attack".equals(skillTarget)
                 && user.getId() != su.hdTargetId()) {
 

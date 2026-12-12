@@ -2,14 +2,14 @@ package l1j.server.server.model.character.skill.core;
 
 import l1j.server.server.datatables.MonsterParalyzeDelay;
 import l1j.server.server.datatables.MonsterParalyzeDelay.MonsterParalyze;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 
 public enum DurationResolver {
     INSTANCE;
 
-    public int resolveDurationMs(L1SkillUse su) {
+    public int resolveDurationMs(CSkillUse su) {
         if (su == null || su.exSkill() == null) return 0;
 
         int d;
@@ -18,9 +18,9 @@ public enum DurationResolver {
             d = sec * 1000;
 
             if (sec == 0) {
-                if (su.hdSkillId() == L1SkillId.INVISIBILITY) {
+                if (su.hdSkillId() == CSkillId.INVISIBILITY) {
                     try {
-                        if (su.hdTarget() != null) su.hdTarget().setSkillEffect(L1SkillId.INVISIBILITY, 0);
+                        if (su.hdTarget() != null) su.hdTarget().setSkillEffect(CSkillId.INVISIBILITY, 0);
                     } catch (Throwable ignore) {}
                 }
                 return 0;
@@ -32,7 +32,7 @@ public enum DurationResolver {
         if (SkillUseHelper.isShockStunDurationSkill(su.hdSkillId())) {
             d = su.exShockStunDurationMs();
         }
-        if (su.hdSkillId() == L1SkillId.EARTH_BIND) {
+        if (su.hdSkillId() == CSkillId.EARTH_BIND) {
             d = su.exEarthBindDurationMs();
         }
 

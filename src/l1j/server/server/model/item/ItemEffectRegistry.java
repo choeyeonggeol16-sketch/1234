@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 /**
  * 특수 아이템 효과 정의
@@ -108,7 +108,7 @@ public final class ItemEffectRegistry {
          * 장착(+1)/해제(-1). 같은 정의를 역적용하므로 음수를 손으로 쓰는 실수가 구조적으로 불가능.
          * classType이 0~7 범위 밖(-1 등, 소유자 불명)이면 전 직업 공통 보너스만 적용.
          */
-        public void apply(L1PcInstance pc, int classType, int enchantLevel, int sign) {
+        public void apply(User pc, int classType, int enchantLevel, int sign) {
             applyOrCollect(pc, classType, enchantLevel, sign, null);
         }
 
@@ -116,7 +116,7 @@ public final class ItemEffectRegistry {
             applyOrCollect(null, classType, enchantLevel, 1, totals);
         }
 
-        private void applyOrCollect(L1PcInstance pc, int classType, int enchantLevel, int sign, int[] totals) {
+        private void applyOrCollect(User pc, int classType, int enchantLevel, int sign, int[] totals) {
             ensureIndex();
             final List<Bonus> source = (classType >= 0 && classType < byClass.length)
                     ? byClass[classType] : bonuses;

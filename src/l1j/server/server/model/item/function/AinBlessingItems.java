@@ -1,14 +1,14 @@
 package l1j.server.server.model.item.function;
-import l1j.server.server.model.item.L1ItemId;
-import l1j.server.server.model.character.skill.L1SkillId;
-import static l1j.server.server.model.character.skill.L1SkillId.DRAGON_PUPLE;
-import static l1j.server.server.model.character.skill.L1SkillId.DRAGON_TOPAZ;
+import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.character.skill.CSkillId;
+import static l1j.server.server.model.character.skill.CSkillId.DRAGON_PUPLE;
+import static l1j.server.server.model.character.skill.CSkillId.DRAGON_TOPAZ;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -17,9 +17,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.Account;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
 
@@ -30,7 +30,7 @@ public final class AinBlessingItems {
 
 	private AinBlessingItems() {}
 
-	public static void consume(L1PcInstance pc, L1ItemInstance input, int delta,
+	public static void consume(User pc, CItem input, int delta,
 			int maximumBefore, Runnable afterCommitted) {
 		if (pc == null || input == null || delta <= 0 || maximumBefore < 0
 				|| maximumBefore > MAX_BLESS || pc.getAccount() == null
@@ -39,7 +39,7 @@ public final class AinBlessingItems {
 		final String login = account.getName();
 		if (login == null || login.isEmpty()) return;
 		if (account.getBlessOfAin() > maximumBefore) return;
-		try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc,
+		try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
 				CacheD.accountOrderKey(login))) {
 			if (!tx.debit(input, 1)) return;
 			tx.requireTables("accounts");
@@ -82,7 +82,7 @@ public final class AinBlessingItems {
 	// true skips the original per-use delay bookkeeping, as a direct return did.
 
 	// Preserve the public item-use entrypoint for existing callers.
-	public static boolean useGemCase(L1PcInstance pc, L1ItemInstance item, int itemId) {
+	public static boolean useGemCase(User pc, CItem item, int itemId) {
 		return AinBlessingGemConsumables.useGemCase(pc, item, itemId);
 	}
 

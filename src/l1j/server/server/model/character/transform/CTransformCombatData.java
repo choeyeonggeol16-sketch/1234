@@ -1,8 +1,8 @@
 package l1j.server.server.model.character.transform;
 
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 
 /** Existing L1 equipment masks and combat restrictions for a form. */
 public record CTransformCombatData(int weaponMask, int armorMask, boolean canUseSkill) {
@@ -28,10 +28,10 @@ public record CTransformCombatData(int weaponMask, int armorMask, boolean canUse
     }
 
     /** A dragon knight's native chainsword action is actor-specific. */
-    public static int weaponAction(L1Character actor, L1ItemInstance weapon) {
+    public static int weaponAction(CCreature actor, CItem weapon) {
         var template = weapon.getItem();
         int action = template.getType1();
-        return action == 50 && template.getType() == 18 && actor instanceof L1PcInstance pc && pc.isDragonknight()
+        return action == 50 && template.getType() == 18 && actor instanceof User pc && pc.isDragonknight()
                 && pc.getTransformId() == 0 ? 83 : action;
     }
 }

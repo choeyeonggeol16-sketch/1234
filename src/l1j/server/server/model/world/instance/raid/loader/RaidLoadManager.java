@@ -9,9 +9,9 @@ import java.util.Iterator;
 import java.util.Properties;
 
 import l1j.server.server.Account;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.world.instance.raid.RaidObject;
 import l1j.server.server.model.world.instance.raid.RaidSpace;
@@ -48,7 +48,7 @@ public class RaidLoadManager {
 	private static final String _basicMenus = 
 			"[1. 상태], [2. 리로드], [3. 강제종료]\n" +
 			"[4. 전체유저초기화], [5. 유저초기화]";
-	public static void commands(L1PcInstance gm, String param){
+	public static void commands(User gm, String param){
 		try{
 			ArrayDeque<Integer> argsQ = parseToIntArray(param);
 			if(argsQ == null || argsQ.isEmpty())
@@ -83,7 +83,7 @@ public class RaidLoadManager {
 	private static final String _statusMenus = 
 			"[사용방법].레이드 1\n" +
 			"[1. 남은공간], [2. 열린맵], [3. 상세정보]";
-	private static void statusCommands(L1PcInstance gm, ArrayDeque<Integer> argsQ){
+	private static void statusCommands(User gm, ArrayDeque<Integer> argsQ){
 
 		if(argsQ.isEmpty()){
 			SC_SystemMessage.send(gm, _statusMenus);
@@ -147,7 +147,7 @@ public class RaidLoadManager {
 			"[1. 컨픽], [2. 타입], [3. 레이드 키]\n" +
 			"[4. 보상], [5. 스폰], [6. 스킬]\n" +
 			"[7. 공간], [8. 액션], [9, 전체]";
-	private static void reloadCommands(L1PcInstance gm, ArrayDeque<Integer> argsQ){
+	private static void reloadCommands(User gm, ArrayDeque<Integer> argsQ){
 		if(argsQ.isEmpty()){
 			SC_SystemMessage.send(gm, _reloadMenus);
 			return;
@@ -200,7 +200,7 @@ public class RaidLoadManager {
 	
 	private static final String _closeMenus = 
 			"[사용방법].레이드3 [맵아이디]";
-	private static void closeCommands(L1PcInstance gm, ArrayDeque<Integer> argsQ){
+	private static void closeCommands(User gm, ArrayDeque<Integer> argsQ){
 		if(argsQ.isEmpty()){
 			SC_SystemMessage.send(gm, _closeMenus);
 			return;
@@ -218,29 +218,29 @@ public class RaidLoadManager {
 		SC_SystemMessage.send(gm, sb.toString());
 	}
 	
-	private static void allUserInitializeCommands(L1PcInstance gm){
+	private static void allUserInitializeCommands(User gm){
         boolean saved = true;
-        for (L1PcInstance pc : new ArrayList<>(CWorld.getInstance().getAllPlayers())) {
+        for (User pc : new ArrayList<>(CWorld.getInstance().getAllPlayers())) {
             final Account account = pc == null ? null : pc.getAccount();
             if (account == null) continue;
             if (!RaidUserTimeStore.update(account, 1L)) saved = false;
-            if (pc.hasSkillEffect(L1SkillId.DRAGONRAID_BUFF))
-                pc.removeSkillEffect(L1SkillId.DRAGONRAID_BUFF);
+            if (pc.hasSkillEffect(CSkillId.DRAGONRAID_BUFF))
+                pc.removeSkillEffect(CSkillId.DRAGONRAID_BUFF);
         }
         SC_SystemMessage.send(gm, saved ? "모든 유저의 레이드 시간을 초기화 했습니다."
                 : "레이드 시간을 초기화했지만 일부 계정의 저장 요청이 거절되었습니다.");
 	}
 
-	private static void userInitializeCommands(L1PcInstance gm, String name){
-		L1PcInstance pc = CWorld.getInstance().getPlayer(name);
+	private static void userInitializeCommands(User gm, String name){
+		User pc = CWorld.getInstance().getPlayer(name);
 		StringBuilder sb = new StringBuilder(256);
         final Account account = pc == null ? null : pc.getAccount();
         if (account == null) {
             sb.append("[").append(name).append("] 유저를 찾을 수 없습니다.");
         } else {
             final boolean saved = RaidUserTimeStore.update(account, 1L);
-            if (pc.hasSkillEffect(L1SkillId.DRAGONRAID_BUFF))
-                pc.removeSkillEffect(L1SkillId.DRAGONRAID_BUFF);
+            if (pc.hasSkillEffect(CSkillId.DRAGONRAID_BUFF))
+                pc.removeSkillEffect(CSkillId.DRAGONRAID_BUFF);
             sb.append("[").append(name).append(saved ? "] 레이드 시간을 초기화 했습니다."
                     : "] 레이드 시간을 초기화했지만 저장 요청이 거절되었습니다.");
         }

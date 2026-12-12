@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -24,7 +24,7 @@ public final class SC_MONSTER_BOOK_V2_UPDATE_AMOUNT_NOTI extends ProtoPacket {
         return new SC_MONSTER_BOOK_V2_UPDATE_AMOUNT_NOTI();
     }
 
-    public static void send(L1PcInstance pc, int deckIndex, int cardIndex, int amount) {
+    public static void send(User pc, int deckIndex, int cardIndex, int amount) {
         if (pc == null) return;
 
         int pWire_deckIndex = 0;
@@ -63,7 +63,7 @@ public final class SC_MONSTER_BOOK_V2_UPDATE_AMOUNT_NOTI extends ProtoPacket {
             w.uint32(3, _amount);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _deckIndex, int _cardIndex, int _amount) {
+    public static boolean sendFields(User recipient, int _deckIndex, int _cardIndex, int _amount) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _deckIndex, _cardIndex, _amount);
     }
 
@@ -97,11 +97,11 @@ public final class SC_MONSTER_BOOK_V2_UPDATE_AMOUNT_NOTI extends ProtoPacket {
         return sendCtor(protoRecipient);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient) {
+    public static boolean sendNewInstance(User protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 }

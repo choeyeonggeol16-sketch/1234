@@ -24,12 +24,12 @@ import java.util.logging.Logger;
 
 import l1j.server.server.datatables.MonsterParalyzeDelay;
 import l1j.server.server.datatables.MonsterParalyzeDelay.MonsterParalyze;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1Paralysis;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CParalysis;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -41,12 +41,12 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SPELL_BUFF_NOTI.eN
  * Curse-paralysis lifetime. The existing PC controller/NPC shard executes all
  * phases; the CIO wheel only delivers the two deadlines.
  */
-public final class CurseParalysis extends L1Paralysis implements CIOThreadCallback.WheelTask {
+public final class CurseParalysis extends CParalysis implements CIOThreadCallback.WheelTask {
     private static final Logger LOG = Logger.getLogger(CurseParalysis.class.getName());
     private static final int START_NOTICE_BITS = 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128 | 512 | 1024;
     private static final int END_NOTICE_BITS = 1 | 2 | 8 | 1024;
 
-    private final L1Character target;
+    private final CCreature target;
     private final int delay;
     private final int duration;
     private final int sessionStamp;
@@ -56,18 +56,18 @@ public final class CurseParalysis extends L1Paralysis implements CIOThreadCallba
     private boolean started;
     private boolean frozen;
 
-    private CurseParalysis(L1Character target, MonsterParalyze rule) {
+    private CurseParalysis(CCreature target, MonsterParalyze rule) {
         this.target = target;
         this.delay = rule.paralyze_delay;
         this.duration = rule.paralyze_millis;
-        this.sessionStamp = target instanceof L1PcInstance pc ? pc.getSessionStamp() : 0;
+        this.sessionStamp = target instanceof User pc ? pc.getSessionStamp() : 0;
     }
 
-    public static boolean curse(L1Character target, int skillId) {
-        if (!(target instanceof L1PcInstance || target instanceof L1MonsterInstance)
+    public static boolean curse(CCreature target, int skillId) {
+        if (!(target instanceof User || target instanceof CMonster)
                 || target.getParalysis() != null
-                || target.hasSkillEffect(L1SkillId.STATUS_CURSE_PARALYZING)
-                || target.hasSkillEffect(L1SkillId.STATUS_CURSE_PARALYZED)) return false;
+                || target.hasSkillEffect(CSkillId.STATUS_CURSE_PARALYZING)
+                || target.hasSkillEffect(CSkillId.STATUS_CURSE_PARALYZED)) return false;
 
         final MonsterParalyze rule = MonsterParalyzeDelay.getInstance().get_paralyze(skillId);
         if (rule == null) return false;
@@ -86,12 +86,12 @@ public final class CurseParalysis extends L1Paralysis implements CIOThreadCallba
     }
 
     private boolean staleTarget() {
-        if (target instanceof L1PcInstance pc) {
+        if (target instanceof User pc) {
             return pc.getSessionStamp() != sessionStamp
                     || pc.getCreatureController() == null
                     || pc.getCreatureController().actor() != pc;
         }
-        return target instanceof L1NpcInstance npc && npc.isDestroyed();
+        return target instanceof CNPC npc && npc.isDestroyed();
     }
 
     private void abandon() {
@@ -113,12 +113,12 @@ public final class CurseParalysis extends L1Paralysis implements CIOThreadCallba
     }
 
     @Override
-    public void runOnController(L1PcInstance pc) {
+    public void runOnController(User pc) {
         if (target == pc) onOwner();
     }
 
     @Override
-    public void runOnNpc(L1NpcInstance npc) {
+    public void runOnNpc(CNPC npc) {
         if (target == npc) onOwner();
     }
 
@@ -135,16 +135,16 @@ public final class CurseParalysis extends L1Paralysis implements CIOThreadCallba
         try {
             if (!started) {
                 // Admission and status mutation run in one creature execution order.
-                if (target.hasSkillEffect(L1SkillId.STATUS_CURSE_PARALYZING)
-                        || target.hasSkillEffect(L1SkillId.STATUS_CURSE_PARALYZED)) {
+                if (target.hasSkillEffect(CSkillId.STATUS_CURSE_PARALYZING)
+                        || target.hasSkillEffect(CSkillId.STATUS_CURSE_PARALYZED)) {
                     abandon();
                     return;
                 }
                 started = true;
                 startEffect();
-                if (target instanceof L1PcInstance && !arm(Math.max(1L, delay))) finish();
+                if (target instanceof User && !arm(Math.max(1L, delay))) finish();
             } else if (!frozen) {
-                if (target instanceof L1PcInstance pc) {
+                if (target instanceof User pc) {
                     if (pc.isDead()) {
                         finish();
                         return;
@@ -169,12 +169,12 @@ public final class CurseParalysis extends L1Paralysis implements CIOThreadCallba
     }
 
     private void startEffect() {
-        if (target instanceof L1PcInstance pc) {
+        if (target instanceof User pc) {
             SC_ServerMessage.send(pc, 212);
         }
         target.setPoisonEffect(2);
-        target.setSkillEffect(L1SkillId.STATUS_CURSE_PARALYZING, delay);
-        if (target instanceof L1PcInstance pc)
+        target.setSkillEffect(CSkillId.STATUS_CURSE_PARALYZING, delay);
+        if (target instanceof User pc)
             sendNotice(pc, delay / 1000, 212, false);
         // Original NPC case only sets the initial status/visual and awaits cure.
     }
@@ -184,10 +184,10 @@ public final class CurseParalysis extends L1Paralysis implements CIOThreadCallba
                 .scheduleCharacterEffectTick(target, this, milliseconds);
     }
 
-    private static void sendNotice(L1PcInstance pc, int seconds, int tooltipId, boolean end) {
+    private static void sendNotice(User pc, int seconds, int tooltipId, boolean end) {
         SC_SPELL_BUFF_NOTI.sendFields(pc,
                 end ? eNotiType.END : eNotiType.RESTAT,
-                L1SkillId.CURSE_PARALYZE, end ? 0 : seconds,
+                CSkillId.CURSE_PARALYZE, end ? 0 : seconds,
                 eDurationShowType.TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC,
                 end ? 0 : 5270, end ? 0 : 5270, end ? 0 : 10,
                 end ? 0 : tooltipId, 0, 0, false, 0, 0, 0,
@@ -202,14 +202,14 @@ public final class CurseParalysis extends L1Paralysis implements CIOThreadCallba
                 target.setCurseParalyzed(false);
                 if (!target.isParalyzed() && !CCreatureSkillMod.HasSkillFreeze(target, -1))
                     target.setPoisonEffect(0);
-                if (target instanceof L1PcInstance pc) {
+                if (target instanceof User pc) {
                     sendNotice(pc, 0, 0, true);
                     if (!pc.isDead() && !pc.isParalyzed()
                             && !CCreatureSkillMod.HasSkillFreeze(pc, -1))
                         SC_Paralysis.send(pc, SC_Paralysis.TYPE_FREEZE, false);
                 }
-                target.removeSkillEffect(L1SkillId.STATUS_CURSE_PARALYZING);
-                target.removeSkillEffect(L1SkillId.STATUS_CURSE_PARALYZED);
+                target.removeSkillEffect(CSkillId.STATUS_CURSE_PARALYZING);
+                target.removeSkillEffect(CSkillId.STATUS_CURSE_PARALYZED);
             }
         } finally {
             target.clearParalysisIfSame(this);

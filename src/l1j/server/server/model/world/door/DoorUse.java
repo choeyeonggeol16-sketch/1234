@@ -5,8 +5,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.inventory.CUserInventory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
@@ -23,7 +23,7 @@ final class DoorUse {
 
     static void Submit(CDoor door, CDoor.PendingUse use, boolean chest, boolean egg) {
         final var pc = use.pc;
-        final int key = chest ? L1ItemId.GIRANCAVE_BOXKEY : egg ? 0 : 40163;
+        final int key = chest ? CItemId.GIRANCAVE_BOXKEY : egg ? 0 : 40163;
         boolean submitted = false;
         try {
             if (key != 0) {
@@ -36,7 +36,7 @@ final class DoorUse {
             }
             // The door lane also fences other users if CacheD cannot determine the outcome.
             final int doorLane = CacheD.accountOrderKey("door-use:" + door.getMapId() + "/", door.getDoorId());
-            try (var transaction = L1InventoryTransaction.begin(pc, doorLane)) {
+            try (var transaction = CInventoryTransaction.begin(pc, doorLane)) {
                 if (key != 0 && !transaction.debit(key, 1)) return;
                 final Prize prize = chest ? chestPrize() : egg ? eggPrize() : null;
                 final var reward = prize == null ? null : transaction.grant(prize.itemId(), prize.count());

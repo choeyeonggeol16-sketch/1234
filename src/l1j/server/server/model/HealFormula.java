@@ -5,7 +5,7 @@ import java.io.IOException;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.shared.GameRandom;
 
@@ -16,13 +16,13 @@ public final class HealFormula {
     private static final int MOB_EXTRA_HEAL = 20032;
     private static final int ALIGNMENT_DENOMINATOR = 65_536;
     private static final int[] REQUIRED_SKILLS = {
-        L1SkillId.HEAL, L1SkillId.EXTRA_HEAL, L1SkillId.GREATER_HEAL, L1SkillId.HEAL_ALL,
-        L1SkillId.FULL_HEAL, L1SkillId.NATURES_BLESSING, MOB_EXTRA_HEAL
+        CSkillId.HEAL, CSkillId.EXTRA_HEAL, CSkillId.GREATER_HEAL, CSkillId.HEAL_ALL,
+        CSkillId.FULL_HEAL, CSkillId.NATURES_BLESSING, MOB_EXTRA_HEAL
     };
 
     private HealFormula() {}
 
-    public static int calculate(L1Character caster, int skillId) {
+    public static int calculate(CCreature caster, int skillId) {
         final CSkillDB definitions = CSkillDB.getInstance();
         return definitions.healing().calculate(caster, skillId, definitions.magicBalance().healingMultiplier());
     }
@@ -42,7 +42,7 @@ public final class HealFormula {
             return skills.containsKey(skillId);
         }
 
-        public int calculate(L1Character caster, int skillId, double healingMultiplier) {
+        public int calculate(CCreature caster, int skillId, double healingMultiplier) {
             final Parameters definition = skills.get(skillId);
             if (definition == null)
                 throw new IllegalArgumentException("No spell healing definition for skill " + skillId);

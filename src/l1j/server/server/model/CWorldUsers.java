@@ -11,14 +11,14 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.world.town.CResidenceSettlement;
 
 /** Online users by character name and the other characters on their account. */
 final class CWorldUsers {
-    record OnlineClanPlayers(long revision, L1PcInstance[] players) {}
-    private static final OnlineClanPlayers NO_CLAN_PLAYERS = new OnlineClanPlayers(0L, new L1PcInstance[0]);
+    record OnlineClanPlayers(long revision, User[] players) {}
+    private static final OnlineClanPlayers NO_CLAN_PLAYERS = new OnlineClanPlayers(0L, new User[0]);
     private static final java.util.concurrent.atomic.AtomicLong CLAN_REVISION = new java.util.concurrent.atomic.AtomicLong();
 
     private static final class Keys {
@@ -28,30 +28,30 @@ final class CWorldUsers {
         int onlineClan;
     }
 
-    private final ConcurrentHashMap<String, L1PcInstance> byName = new ConcurrentHashMap<>(8192);
-    private final Collection<L1PcInstance> online = Collections.unmodifiableCollection(byName.values());
-    private final ConcurrentSkipListMap<String, L1PcInstance[]> byAccount =
+    private final ConcurrentHashMap<String, User> byName = new ConcurrentHashMap<>(8192);
+    private final Collection<User> online = Collections.unmodifiableCollection(byName.values());
+    private final ConcurrentSkipListMap<String, User[]> byAccount =
             new ConcurrentSkipListMap<>(String.CASE_INSENSITIVE_ORDER);
     // Writers also need the keys from before an in-place rename or account change.
     // Indexed reads never acquire this monitor or call into the world under it.
-    private final java.util.Set<L1PcInstance> residents = ConcurrentHashMap.newKeySet();
-    private final Collection<L1PcInstance> residentView = Collections.unmodifiableSet(residents);
-    private final HashSet<L1PcInstance> gms = new HashSet<>();
-    private volatile List<L1PcInstance> gmAudience = List.of();
+    private final java.util.Set<User> residents = ConcurrentHashMap.newKeySet();
+    private final Collection<User> residentView = Collections.unmodifiableSet(residents);
+    private final HashSet<User> gms = new HashSet<>();
+    private volatile List<User> gmAudience = List.of();
     private final ConcurrentHashMap<Integer, OnlineClanPlayers> clanPlayers = new ConcurrentHashMap<>();
-    private final IdentityHashMap<L1PcInstance, Keys> keys = new IdentityHashMap<>();
+    private final IdentityHashMap<User, Keys> keys = new IdentityHashMap<>();
     private final IdentityHashMap<CUserSocket, Integer> countedSockets = new IdentityHashMap<>();
     private volatile int connectedCount;
 
-    Collection<L1PcInstance> online() {
+    Collection<User> online() {
         return online;
     }
 
-    Collection<L1PcInstance> residents() {
+    Collection<User> residents() {
         return residentView;
     }
 
-    Collection<L1PcInstance> gms() { return gmAudience; }
+    Collection<User> gms() { return gmAudience; }
 
     int connectedCount() { return connectedCount; }
 
@@ -59,7 +59,7 @@ final class CWorldUsers {
         return clanPlayers.getOrDefault(clanId, NO_CLAN_PLAYERS);
     }
 
-    synchronized void stateChanged(L1PcInstance pc) {
+    synchronized void stateChanged(User pc) {
         final Keys entry = keys.get(pc);
         if (entry != null) publishState(pc, entry, entry.name != null && byName.get(entry.name) == pc, null, 0);
     }
@@ -69,7 +69,7 @@ final class CWorldUsers {
         if (count != null) connectedCount -= count;
     }
 
-    synchronized void townChanged(L1PcInstance pc) {
+    synchronized void townChanged(User pc) {
         Keys entry = keys.get(pc);
         if (entry != null && entry.name != null && byName.get(entry.name) == pc && CResidenceSettlement.isTracked(pc.getHomeTownId()))
             residents.add(pc);
@@ -77,16 +77,16 @@ final class CWorldUsers {
             residents.remove(pc);
     }
 
-    L1PcInstance find(String name) {
+    User find(String name) {
         return name == null ? null : byName.get(name.toUpperCase(Locale.ROOT));
     }
 
-    boolean contains(L1PcInstance pc) {
+    boolean contains(User pc) {
         final String key = pc.getWorldNameKey();
         return key != null && byName.get(key) == pc;
     }
 
-    synchronized void register(L1PcInstance pc) {
+    synchronized void register(User pc) {
         Keys entry = keys.get(pc);
         if (entry == null) {
             entry = new Keys();
@@ -95,12 +95,12 @@ final class CWorldUsers {
         update(pc, entry, true);
     }
 
-    synchronized void keysChanged(L1PcInstance pc) {
+    synchronized void keysChanged(User pc) {
         Keys entry = keys.get(pc);
         if (entry != null) update(pc, entry, false);
     }
 
-    private void update(L1PcInstance pc, Keys entry, boolean registering) {
+    private void update(User pc, Keys entry, boolean registering) {
         String key = pc.getWorldNameKey();
         String account = pc.getAccountName();
         boolean renamed = !Objects.equals(entry.name, key);
@@ -119,7 +119,7 @@ final class CWorldUsers {
             publishState(pc, entry, false, null, 0);
             return;
         }
-        L1PcInstance displaced = null;
+        User displaced = null;
         int connectedDelta = 0;
         if (renamed || registering) {
             displaced = byName.put(key, pc);
@@ -137,7 +137,7 @@ final class CWorldUsers {
         publishState(pc, entry, byName.get(key) == pc, displaced, connectedDelta);
     }
 
-    synchronized void remove(L1PcInstance pc) {
+    synchronized void remove(User pc) {
         residents.remove(pc);
         Keys entry = keys.remove(pc);
         if (entry != null && entry.name != null && byName.remove(entry.name, pc)) {
@@ -147,7 +147,7 @@ final class CWorldUsers {
     }
 
     // Readers of either index see the previous or final state for a name replacement.
-    private void publishState(L1PcInstance pc, Keys entry, boolean indexed, L1PcInstance displaced,
+    private void publishState(User pc, Keys entry, boolean indexed, User displaced,
             int connectedDelta) {
         final boolean removedGm = displaced != null && gms.remove(displaced);
         final boolean gmChanged = indexed && pc.isGm() ? gms.add(pc) : gms.remove(pc);
@@ -156,7 +156,7 @@ final class CWorldUsers {
         if (delta != 0) connectedCount += delta;
     }
 
-    private int updateState(L1PcInstance pc, Keys entry, boolean indexed) {
+    private int updateState(User pc, Keys entry, boolean indexed) {
         int delta = 0;
         final CUserSocket socket = indexed && !pc.isNoPlayerCK() && !pc.isNoPlayerck2()
                 ? pc.getNetConnection() : null;
@@ -185,8 +185,8 @@ final class CWorldUsers {
             if (entry.onlineClan != 0) removeClanPlayer(entry.onlineClan, pc);
             entry.onlineClan = clan;
             if (clan != 0) {
-                final L1PcInstance[] previous = clanPlayers(clan).players();
-                final L1PcInstance[] next = Arrays.copyOf(previous, previous.length + 1);
+                final User[] previous = clanPlayers(clan).players();
+                final User[] next = Arrays.copyOf(previous, previous.length + 1);
                 next[previous.length] = pc;
                 publishClanPlayers(clan, next);
             }
@@ -194,13 +194,13 @@ final class CWorldUsers {
         return delta;
     }
 
-    private void removeClanPlayer(int clan, L1PcInstance pc) {
-        final L1PcInstance[] previous = clanPlayers(clan).players();
+    private void removeClanPlayer(int clan, User pc) {
+        final User[] previous = clanPlayers(clan).players();
         for (int i = 0; i < previous.length; i++) {
             if (previous[i] != pc) continue;
             if (previous.length == 1) clanPlayers.remove(clan);
             else {
-                final L1PcInstance[] next = Arrays.copyOf(previous, previous.length - 1);
+                final User[] next = Arrays.copyOf(previous, previous.length - 1);
                 System.arraycopy(previous, i + 1, next, i, next.length - i);
                 publishClanPlayers(clan, next);
             }
@@ -208,32 +208,32 @@ final class CWorldUsers {
         }
     }
 
-    private void publishClanPlayers(int clan, L1PcInstance[] players) {
+    private void publishClanPlayers(int clan, User[] players) {
         clanPlayers.put(clan, new OnlineClanPlayers(CLAN_REVISION.incrementAndGet(), players));
     }
 
-    private void addAccount(String account, L1PcInstance pc) {
+    private void addAccount(String account, User pc) {
         if (account == null) return;
-        L1PcInstance[] members = byAccount.get(account);
+        User[] members = byAccount.get(account);
         if (members == null) {
-            byAccount.put(account, new L1PcInstance[] {pc});
+            byAccount.put(account, new User[] {pc});
         } else {
-            L1PcInstance[] next = Arrays.copyOf(members, members.length + 1);
+            User[] next = Arrays.copyOf(members, members.length + 1);
             next[members.length] = pc;
             byAccount.put(account, next);
         }
     }
 
-    private void removeAccount(String account, L1PcInstance pc) {
+    private void removeAccount(String account, User pc) {
         if (account == null) return;
-        L1PcInstance[] members = byAccount.get(account);
+        User[] members = byAccount.get(account);
         if (members == null) return;
         for (int i = 0; i < members.length; i++) {
             if (members[i] != pc) continue;
             if (members.length == 1) {
                 byAccount.remove(account);
             } else {
-                L1PcInstance[] next = Arrays.copyOf(members, members.length - 1);
+                User[] next = Arrays.copyOf(members, members.length - 1);
                 System.arraycopy(members, i + 1, next, i, next.length - i);
                 byAccount.put(account, next);
             }
@@ -241,11 +241,11 @@ final class CWorldUsers {
         }
     }
 
-    boolean hasOtherPrivateShop(L1PcInstance pc) {
+    boolean hasOtherPrivateShop(User pc) {
         String account = pc.getAccountName();
-        L1PcInstance[] members = account == null ? null : byAccount.get(account);
+        User[] members = account == null ? null : byAccount.get(account);
         if (members != null) {
-            for (L1PcInstance other : members) {
+            for (User other : members) {
                 if (other.getId() != pc.getId() && account.equalsIgnoreCase(other.getAccountName())
                         && other.isPrivateShop()) return true;
             }

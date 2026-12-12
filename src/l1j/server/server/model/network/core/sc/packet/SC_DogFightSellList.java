@@ -3,7 +3,7 @@ package l1j.server.server.model.network.core.sc.packet;
 import java.util.ArrayList;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -12,7 +12,7 @@ import l1j.server.server.shared.KeyValuePair;
 public final class SC_DogFightSellList {
     private SC_DogFightSellList() {}
 
-    public static boolean send(L1PcInstance pc, int npcObjectId, ArrayList<KeyValuePair<Integer, Integer>> pairs) {
+    public static boolean send(User pc, int npcObjectId, ArrayList<KeyValuePair<Integer, Integer>> pairs) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;

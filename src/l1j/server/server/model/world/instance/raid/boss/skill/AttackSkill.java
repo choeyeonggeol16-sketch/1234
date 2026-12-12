@@ -2,8 +2,8 @@ package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 
 public class AttackSkill extends TargetedRaidBossSkill {
     @Override
@@ -12,17 +12,17 @@ public class AttackSkill extends TargetedRaidBossSkill {
     }
 
     @Override
-    public void action(L1NpcInstance owner, ArrayList<L1PcInstance> targets) {
+    public void action(CNPC owner, ArrayList<User> targets) {
         super.action(owner, targets);
     }
 
     @Override
-    public void actionNoDelay(L1NpcInstance owner, ArrayList<L1PcInstance> targets) {
+    public void actionNoDelay(CNPC owner, ArrayList<User> targets) {
         super.actionNoDelay(owner, targets);
     }
 
     @Override
-    protected void processAction(L1NpcInstance owner, L1PcInstance target) {
+    protected void processAction(CNPC owner, User target) {
         target.receiveDamageWithMotion(owner, Math.max(0, calcDamage(owner, target)));
     }
 }

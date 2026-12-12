@@ -14,7 +14,7 @@ import l1j.server.server.model.monsterbook.UserMonsterBookDB;
 import l1j.server.server.model.monsterbook.MonsterBookManager;
 import l1j.server.server.model.monsterbook.WeeklyMonsterBookDeckDB;
 import l1j.server.server.model.monsterbook.WeeklyMonsterBookRewardDB;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ACHIEVEMENT_COMPLETE_NOTI;
@@ -265,7 +265,7 @@ public class UserMonsterBook {
 
     /** L1 keeps reward eligibility authoritative immediately; ordinary
      * progress notifications are merged on the existing User timer. */
-    public synchronized void IncrementMonsterCardKillCount(L1PcInstance pc, int npcId) {
+    public synchronized void IncrementMonsterCardKillCount(User pc, int npcId) {
         if (!Owns(pc)) return;
         final var cards = MonsterBookScript.getInstance().GetCardsByNpcId(npcId);
         boolean weeklyCompleted = false;
@@ -280,19 +280,19 @@ public class UserMonsterBook {
     }
 
     /** GM progression uses the same checked mutation and completion path. */
-    public synchronized void IncrementMonsterCardKillCount(L1PcInstance pc, MonsterBookCard card) {
+    public synchronized void IncrementMonsterCardKillCount(User pc, MonsterBookCard card) {
         if (!Owns(pc) || card == null) return;
         final boolean completed = AccumulateCard(card);
         if (onDeck(pc, card) || completed) MergeMonsterBook(pc);
     }
 
-    private boolean Owns(L1PcInstance pc) {
+    private boolean Owns(User pc) {
         return pc != null && !pc.isLogoutStarted() && pc.GetMonsterBook() == this
                 && persistenceGeneration == UserMonsterBookDB.generation() && !UserMonsterBookDB.resetFenced()
                 && has_object_id() && _object_id == pc.getId();
     }
 
-    private boolean onDeck(L1PcInstance pc, MonsterBookCard card) {
+    private boolean onDeck(User pc, MonsterBookCard card) {
         final int difficulty = card.getWeekDifficulty();
         if (difficulty < 0 || difficulty > 2) return false;
         final MonsterBookV2Info.DeckT deck = get_deck(difficulty);
@@ -325,7 +325,7 @@ public class UserMonsterBook {
         }
     }
 
-    public UserMonsterBook send_decks_noti(L1PcInstance pc){
+    public UserMonsterBook send_decks_noti(User pc){
         MonsterBookV2Info v2Info = MonsterBookV2Info.newInstance();
         v2Info.set_system(WeeklyMonsterBookRewardDB.getInstance().get());
         v2Info.set_decks(_decks);
@@ -365,7 +365,7 @@ public class UserMonsterBook {
 
     /** Existing User timer/critical completion only. Failed admission or
      * backpressure retains dirty state for the next heartbeat. */
-    public void MergeMonsterBook(L1PcInstance pc) {
+    public void MergeMonsterBook(User pc) {
         final var activeCalendar = MonsterBookManager.BQS_UPDATE_CALENDAR;
         final boolean weeklyDue = activeCalendar != null
                 && (!has_decks_version() || Math.abs(activeCalendar.getTimeInMillis() - get_decks_version()) > 1000L);
@@ -405,7 +405,7 @@ public class UserMonsterBook {
         }
     }
 
-    synchronized eResultCode BeginReward(L1PcInstance pc, MonsterBookCard card, int achievementId) {
+    synchronized eResultCode BeginReward(User pc, MonsterBookCard card, int achievementId) {
         if (!MonsterBookManager.BQS_IS_ONUPDATE_BOOKS || !Owns(pc)
                 || card == null || m_PendingAchievementId != 0)
             return eResultCode.REQUEST_REWARD_FAIL;
@@ -434,7 +434,7 @@ public class UserMonsterBook {
         if (m_PendingAchievementId == achievementId) m_PendingAchievementId = 0;
     }
 
-    synchronized void CompleteReward(L1PcInstance pc, int criteriaId, int achievementId, int level) {
+    synchronized void CompleteReward(User pc, int criteriaId, int achievementId, int level) {
         if (pc.GetMonsterBook() != this || m_PendingAchievementId != achievementId)
             throw new IllegalStateException("Monster book receipt owner changed");
         final UserCard progress = get_progress(criteriaId);
@@ -471,7 +471,7 @@ public class UserMonsterBook {
         return ids;
     }
 
-    synchronized void CompleteWeeklyReward(L1PcInstance pc, long version, int index) {
+    synchronized void CompleteWeeklyReward(User pc, long version, int index) {
         var deck = get_deck(index);
         // The durable reward key is the week and slot. A forced refresh of
         // that same week can replace the object before the receipt replays.
@@ -479,7 +479,7 @@ public class UserMonsterBook {
             deck.set_state(eMonsterBookV2DeckState.DS_REWARDED);
     }
 
-    synchronized MonsterBookV2Info.DeckT rewardedWeeklyDeck(L1PcInstance pc, long version, int index) {
+    synchronized MonsterBookV2Info.DeckT rewardedWeeklyDeck(User pc, long version, int index) {
         var deck = get_deck(index);
         return pc.GetMonsterBook() == this && _decks_version == version && deck != null
                 && deck.get_state() == eMonsterBookV2DeckState.DS_REWARDED ? deck : null;
@@ -500,11 +500,11 @@ public class UserMonsterBook {
         return ids;
     }
 
-    public UserMonsterBook send_bqs_batch(L1PcInstance pc){
+    public UserMonsterBook send_bqs_batch(User pc){
         return send_bqs_batch(pc, true);
     }
 
-    public UserMonsterBook send_bqs_batch(L1PcInstance pc, boolean persist){
+    public UserMonsterBook send_bqs_batch(User pc, boolean persist){
         if (persist) UserMonsterBookDB.UpdateMonsterBookToDB(this, false);
     	  
         ArrayList<SC_ADD_COMPLETED_ACHIEVEMENT_BATCH.Achievement> achievementBatch = new ArrayList<>();
@@ -577,7 +577,7 @@ public class UserMonsterBook {
     public ArrayList<MonsterBookV2Info.DeckT> get_decks(){
         return _decks;
     }
-    public synchronized UserMonsterBook realloc_decks(L1PcInstance pc){
+    public synchronized UserMonsterBook realloc_decks(User pc){
         final var week = WeeklyMonsterBookDeckDB.GetWeekGeneration();
         if (week == null || !has_object_id()) return this;
         if(!has_decks_version() || Math.abs(week.version() - get_decks_version()) > 1000L){
@@ -591,7 +591,7 @@ public class UserMonsterBook {
 
     /** The rollover publisher never holds its definition lock while entering
      * a user book. Login and timer copy a single committed date/deck pair. */
-    public synchronized boolean RefreshWeeklyDecks(L1PcInstance pc, boolean force) {
+    public synchronized boolean RefreshWeeklyDecks(User pc, boolean force) {
         if (!Owns(pc)) return false;
         final var week = WeeklyMonsterBookDeckDB.GetWeekGeneration();
         if (week == null) return false;

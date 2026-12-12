@@ -3,10 +3,10 @@ package l1j.server.server.model.character.effect.poison;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 
@@ -23,22 +23,22 @@ public abstract class PoisonEffect implements CIOThreadCallback.WheelTask {
         20298, 20117, 22196, 22197, 22198, 22199, 123111, 123112, 123113
     };
 
-    protected final L1Character target;
+    protected final CCreature target;
     private final int sessionStamp;
     private volatile boolean cureRequested;
     private volatile boolean stopped;
     private boolean started;
 
-    protected PoisonEffect(L1Character target) {
+    protected PoisonEffect(CCreature target) {
         this.target = target;
-        this.sessionStamp = target instanceof L1PcInstance pc ? pc.getSessionStamp() : 0;
+        this.sessionStamp = target instanceof User pc ? pc.getSessionStamp() : 0;
     }
 
-    public final L1Character target() {
+    public final CCreature target() {
         return target;
     }
 
-    protected static boolean isValidTarget(L1Character target) {
+    protected static boolean isValidTarget(CCreature target) {
         return target != null && target.getPoison() == null && canInfect(target);
     }
 
@@ -49,27 +49,27 @@ public abstract class PoisonEffect implements CIOThreadCallback.WheelTask {
         return false;
     }
 
-    private static boolean canInfect(L1Character target) {
-        if (!(target instanceof L1PcInstance player)) return true;
-        if (target.hasSkillEffect(L1SkillId.ICE_LANCE)
-                || target.hasSkillEffect(L1SkillId.MOB_COCA)
-                || target.hasSkillEffect(L1SkillId.MOB_BASILL)
-                || target.hasSkillEffect(L1SkillId.EARTH_BIND)
-                || player.hasSkillEffect(L1SkillId.VENOM_RESIST)) return false;
+    private static boolean canInfect(CCreature target) {
+        if (!(target instanceof User player)) return true;
+        if (target.hasSkillEffect(CSkillId.ICE_LANCE)
+                || target.hasSkillEffect(CSkillId.MOB_COCA)
+                || target.hasSkillEffect(CSkillId.MOB_BASILL)
+                || target.hasSkillEffect(CSkillId.EARTH_BIND)
+                || player.hasSkillEffect(CSkillId.VENOM_RESIST)) return false;
         for (int itemId : IMMUNE_ITEMS) {
             if (player.getInventory().IsEquippedByClassID(itemId)) return false;
         }
         return true;
     }
 
-    protected static void sendMessageIfPlayer(L1Character target, int messageId) {
-        if (target instanceof L1PcInstance player) SC_ServerMessage.send(player, messageId);
+    protected static void sendMessageIfPlayer(CCreature target, int messageId) {
+        if (target instanceof User player) SC_ServerMessage.send(player, messageId);
     }
 
     /** Reserve one poison slot before posting to the character owner. */
     protected final boolean install() {
         if (!isValidTarget(target) || !target.claimPoison(this)) return false;
-        if (target instanceof L1PcInstance || target instanceof L1NpcInstance) {
+        if (target instanceof User || target instanceof CNPC) {
             if (!CIOThreadCallback.getInstance().postPoisonOnOwner(this)
                     && !CIOThreadCallback.getInstance().schedulePoisonTick(this, 50L)) {
                 target.clearPoisonIfSame(this);
@@ -88,12 +88,12 @@ public abstract class PoisonEffect implements CIOThreadCallback.WheelTask {
     protected abstract void onCure();
 
     private boolean staleTarget() {
-        if (target instanceof L1PcInstance pc) {
+        if (target instanceof User pc) {
             return pc.getSessionStamp() != sessionStamp
                     || pc.getCreatureController() == null
                     || pc.getCreatureController().actor() != pc;
         }
-        return target instanceof L1NpcInstance npc && npc.isDestroyed();
+        return target instanceof CNPC npc && npc.isDestroyed();
     }
 
     @Override
@@ -113,12 +113,12 @@ public abstract class PoisonEffect implements CIOThreadCallback.WheelTask {
     }
 
     @Override
-    public final void runOnController(L1PcInstance pc) {
+    public final void runOnController(User pc) {
         if (target == pc) onOwner();
     }
 
     @Override
-    public final void runOnNpc(L1NpcInstance npc) {
+    public final void runOnNpc(CNPC npc) {
         if (target == npc) onOwner();
     }
 
@@ -177,7 +177,7 @@ public abstract class PoisonEffect implements CIOThreadCallback.WheelTask {
     public final void cure() {
         if (isCancelled() || cureRequested) return;
         cureRequested = true;
-        if (!(target instanceof L1PcInstance || target instanceof L1NpcInstance)) {
+        if (!(target instanceof User || target instanceof CNPC)) {
             onOwner();
         } else if (!CIOThreadCallback.getInstance().postPoisonOnOwner(this)
                 && !CIOThreadCallback.getInstance().schedulePoisonTick(this, 50L)) {

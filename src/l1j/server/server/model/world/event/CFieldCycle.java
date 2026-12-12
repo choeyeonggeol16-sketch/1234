@@ -2,9 +2,9 @@ package l1j.server.server.model.world.event;
 
 import java.util.List;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -75,7 +75,7 @@ public final class CFieldCycle extends CEvent_World {
             return;
         }
         for (short mapId : maps) {
-            if (!current.containsMap(mapId)) CFieldReturn.Request(L1WorldMap.getInstance().findMap(mapId));
+            if (!current.containsMap(mapId)) CFieldReturn.Request(CWorldMap.getInstance().findMap(mapId));
         }
     }
 
@@ -88,7 +88,7 @@ public final class CFieldCycle extends CEvent_World {
             opening = continuing ? new Opening(old.identity(), old.openedAt(), state.openUntil())
                     : new Opening(new Object(), state.lastOpening(), state.openUntil());
             if (!continuing) {
-                for (short mapId : maps) CFieldReturn.Reopen(L1WorldMap.getInstance().findMap(mapId));
+                for (short mapId : maps) CFieldReturn.Reopen(CWorldMap.getInstance().findMap(mapId));
                 final boolean shouldAnnounce = state.lastOpening() > openedThrough;
                 openedThrough = Math.max(openedThrough, state.lastOpening());
                 announced = state.period();
@@ -114,14 +114,14 @@ public final class CFieldCycle extends CEvent_World {
 
     private void close() {
         opening = null;
-        for (short mapId : maps) CFieldReturn.Request(L1WorldMap.getInstance().findMap(mapId));
+        for (short mapId : maps) CFieldReturn.Request(CWorldMap.getInstance().findMap(mapId));
         final String message = announced == null || announced.closedMessage() == null
                 ? destination + "이(가) 종료되었습니다." : announced.closedMessage();
         SC_PacketBox.broadcastGreen(message);
     }
 
     /** A paid entry admitted before closure may finish its receipt on a later owner turn. */
-    public void OnArrival(L1PcInstance pc, L1Map source, Object token) {
+    public void OnArrival(User pc, CMap source, Object token) {
         if (token != null && pc.getMap() == source && !Accepts(token, source.getId())) CFieldReturn.Request(source);
     }
 

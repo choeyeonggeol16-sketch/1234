@@ -1,0 +1,738 @@
+package l1j.server.server.model.network.core.cs.packet;
+
+import l1j.server.server.model.AreaBasedRule;
+import l1j.server.server.model.item.function.TelBook;
+import l1j.server.server.model.network.buffer.Disassemble;
+
+import l1j.server.server.model.character.transform.CTransformForModeChange;
+import java.util.ArrayList;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import l1j.server.server.ActionCodes;
+import l1j.server.server.model.character.fishing.CFishingController;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
+import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
+import l1j.server.server.model.network.core.sc.packet.SC_Disconnect;
+import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
+import l1j.server.server.model.network.core.sc.packet.SC_DoActionShop;
+import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
+import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
+import l1j.server.server.model.shop.PlayerPrivateStore;
+import l1j.server.server.model.shop.dynamic.DynamicShopItem;
+import l1j.server.server.model.inventory.CTrade;
+import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.character.post.PostUtil;
+import l1j.server.server.datatables.NoTradable;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.character.companion.instance.CPetDB;
+import l1j.server.server.logd.CLogD.ItemActionType;
+import l1j.server.server.logd.CLogD;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.item.function.ExtendedItemActions;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
+import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+
+public final class CUserPacketHandler {
+    private CUserPacketHandler() {}
+
+    // Synchronous on the already admitted execution context; never enqueue again.
+    static void OnNpcActionPacket(CUserSocket client, int objId, String command,
+            String argument, byte[] actionData) {
+        HtmlCmdHandler.handle(client, objId, command, argument, actionData);
+    }
+
+    static void OnNpcTalkPacket(CUserSocket client, int objId) {
+        NpcTalkHandler.handle(client, objId);
+    }
+
+    static void OnUseItemPacket(CUserSocket client, int itemObjid, int targetId,
+            int x, int y, String name, int skillId, Disassemble request) {
+        OnUseItemPacket0(client, itemObjid, targetId, x, y, name, skillId, request);
+    }
+
+    /** OFF DestroyItem -> User::OnDestroyItemPacket. L1 keeps its multi-item wire format. */
+    static void OnDestroyItemPacket(CUserSocket client, int length, int objectId, int count, int[] pairs) {
+        if (client == null || length <= 0 || length > 100) return;
+        final User pc = client.getActiveChar();
+        if (pc == null || pc.isDead() || pc.isGhost() || pc.get_teleport()
+                || pc.isPrivateShop() || pc.isLogoutStarted()
+                || pc.isItemTransferBusy() || pc.GetTrade() != null) return;
+
+        if (length == 1) {
+            if (objectId <= 0 || count < 0) return;
+        } else {
+            if (pairs == null || pairs.length != (length << 1)) return;
+            // A row may appear only once in one destroy request. No partial batch.
+            for (int i = 0; i < pairs.length; i += 2) {
+                if (pairs[i] <= 0 || pairs[i + 1] < 0) return;
+                for (int j = 0; j < i; j += 2)
+                    if (pairs[j] == pairs[i]) return;
+            }
+        }
+        RequestDestroyItem(pc, length, objectId, count, pairs);
+    }
+
+    private static boolean CanDestroyItem(User pc, CItem item) {
+        if (item == null || item.getItem() == null || item.getCount() <= 0) return false;
+        if (item.isEquipped() || (!pc.isGm() && item.getItem().isCantDelete())) {
+            SC_ServerMessage.send(pc, 125);
+            return false;
+        }
+        final CCompanion companion = pc.get_companion();
+        if ((!pc.isGm() && item.getBless() >= 128)
+                || !CPetDB.is_companion_oblivion(item.getId())
+                || (companion != null && companion.get_control_object_id() == item.getId())) {
+            SC_ServerMessage.send(pc, 210, item.getItem().getName());
+            return false;
+        }
+        for (Object value : pc.getDollList().values()) {
+            if (value instanceof CMagicDoll doll && doll.getItemObjId() == item.getId()) {
+                SC_ServerMessage.send(pc, 210, item.getItem().getName());
+                return false;
+            }
+        }
+        // Deployed furniture owns a live world object. Require retrieval first;
+        // the receipt also checks the persisted placement under the SQL lock.
+        if (item.getItemId() >= 41383 && item.getItemId() <= 41400
+                && !CWorld.getInstance().findFurnitureByItem(item.getId()).isEmpty()) {
+            SC_SystemMessage.send(pc, "설치된 가구를 회수한 뒤 삭제해 주세요.");
+            return false;
+        }
+        return true;
+    }
+
+    /** Prepare all deletions under one owner gate; nothing visible changes before COMMIT.
+     * The existing mailbox lane also orders physical letter deletion against mail operations. */
+    private static void RequestDestroyItem(User pc, int length, int objectId, int count, int[] pairs) {
+        final CInventoryTransaction receipt;
+        try {
+            receipt = CInventoryTransaction.begin(pc, PostUtil.mailboxOrderKey(pc.getId()));
+        } catch (IllegalStateException | java.util.concurrent.RejectedExecutionException unavailable) {
+            return;
+        }
+        try (receipt) {
+            final CItem[] items = new CItem[length];
+            final int[] amounts = new int[length];
+            for (int i = 0; i < length; i++) {
+                final int id = length == 1 ? objectId : pairs[i << 1];
+                final int requested = length == 1 ? count : pairs[(i << 1) + 1];
+                final CItem item = pc.getInventory().GetByServerID(id);
+                if (!CanDestroyItem(pc, item)) return;
+                // The L1 client uses zero to request deletion of the entire stack.
+                final int amount = requested == 0 ? item.getCount() : requested;
+                if (amount <= 0 || amount > item.getCount() || amount > CInventory.MAX_AMOUNT
+                        || (!item.isStackable() && amount != 1)) return;
+                if (!receipt.StageDestroyItem(item, amount)) return;
+                items[i] = item;
+                amounts[i] = amount;
+            }
+            receipt.onFailure(() -> SC_SystemMessage.send(pc, "아이템 삭제에 실패했습니다."));
+            receipt.commit(() -> DestroyItemReturn(pc, items, amounts));
+        } catch (IllegalStateException | java.util.concurrent.RejectedExecutionException unavailable) {
+            SC_SystemMessage.send(pc, "아이템 삭제에 실패했습니다.");
+        }
+    }
+
+    /** Only the confirmed CacheD/CIO reply may report successful deletion.
+     * CInventoryTransaction has already applied counts/removal and inventory packets. */
+    private static void DestroyItemReturn(User pc, CItem[] items, int[] amounts) {
+        for (int i = 0; i < items.length; i++)
+            CLogD.getInstance().addItemAction(ItemActionType.Delete, pc, items[i], amounts[i]);
+        pc.refreshLight();
+    }
+
+    // Do not add a second pending flag or release it on DB submission.
+    public static l1j.server.server.model.inventory.CInventoryTransaction CheckAndSetPendingUseETCItem(
+            User pc, int resourceKey) {
+        return l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, resourceKey);
+    }
+
+    // Called only after the existing CacheD receipt and owner-CIO replay succeed.
+    // Inventory images and the FIFO owner-apply barrier have been retired.
+    // Do not require the old gate here: legacy effects may legitimately reserve
+    // a new receipt or change equipment, and must not borrow a replay bypass.
+    static void OnReplyUseItemPacket(User pc, Runnable afterCommitted) {
+        if (afterCommitted != null) afterCommitted.run();
+    }
+
+	private static void OnUseItemPacket0(
+			CUserSocket client,
+			int itemObjid,
+			int targetId,
+			int x,
+			int y,
+			String name,
+			int skillId, Disassemble request) {
+
+		final User pc = client.getActiveChar();
+		if (pc == null || !client.ownsReadyGameSession() || client.getActiveChar() != pc
+				|| CWorld.getInstance().findObject(pc.getId()) != pc) return;
+		final CItem itemInstance = pc.getInventory().GetByServerID(itemObjid);
+
+        // This item only opens an owned settings window. It has no item effects,
+        // consumption, transfer or PSS start, so it must not enter effect gates.
+        if (l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.tryOpenItem(client, pc, itemInstance)) return;
+		if (pc.isDead() || pc.isGhost() || pc.getMapId() == 5166) {
+			return;
+		}
+
+        // Reject before effects, charges, materials or direct item setters.
+        if (pc.isItemTransferBusy() || pc.isTradeResolving() || pc.getTradeID() != 0) return;
+
+		if (!CanUseItem(pc, itemInstance)) return;
+		final int action = itemInstance.getItemId() == TelBook.DOMINATION_AMULET_ID
+                ? CS_ItemUse.readTowerMenuSlot(request, skillId) : Math.max(0, skillId);
+		UseItem(client, pc, itemInstance, itemObjid, targetId, x, y, name, action);
+	}
+
+	private static boolean CanUseItem(User pc, CItem item) {
+		if (!CItemUseCondition.CheckItemUseCondition(pc, item)) return false;
+
+		if (pc.get_teleport() || pc.isDead()) {
+			return false;
+		}
+
+		if (!AreaBasedRule.canUseItemsHere(pc)) {
+			SC_ServerMessage.send(pc, 563);
+			SC_Paralysis.send(pc, 7, false);
+			return false;
+		}
+
+		if (pc.isDead() || CCreatureSkillMod.IsParalyzedOrAsleep(pc)
+                || (CCreatureSkillMod.HasTeleportItemRestriction(pc) && item.getItem().getType() == 17)) {
+			SC_Paralysis.send(pc, 7, false);
+			SC_ServerMessage.send(pc, 647);
+			return false;
+		}
+
+		return true;
+	}
+
+    private static void UseItem(CUserSocket client, User pc, CItem item,
+            int itemObjectId, int targetId, int x, int y, String name, int skillId) {
+        ExtendedItemActions.use(client, pc, item, itemObjectId, targetId, x, y, name, skillId);
+    }
+
+
+    private static final Logger PRIVATE_STORE_LOG = Logger.getLogger(CUserPacketHandler.class.getName());
+
+    private static final int MAX_SHOP_ITEMS = PlayerPrivateStore.MAX_ITEMS_PER_SIDE;
+
+    private static final byte[] EMPTY_CHAT = new byte[0];
+
+    private static final int[] RUNE_ARMOR_IDS = {
+            22232, 22233, 22234, 22235,
+            22236, 22237, 22238, 22239,
+            22240, 22241, 22242, 22243,
+            22244, 22245, 22246, 22247,
+            22248, 22249
+    };
+
+
+    /** The L1 client submits both store lists in one packet. The OFF User
+     * admission and list-set/quit roles are kept without inventing a manage packet. */
+    static void OnPrivateStorePacket(CUserSocket client, int type, byte[] data) {
+        OnPrivateStorePacket(client, type, data, null, false);
+    }
+
+    static void OnPrivateStorePacket(CUserSocket client, int type, CS_ActionUi.ShopPayload payload) {
+        OnPrivateStorePacket(client, type, null, payload, true);
+    }
+
+    private static void OnPrivateStorePacket(CUserSocket client, int type, byte[] data,
+            CS_ActionUi.ShopPayload payload, boolean actionUi) {
+        if (client == null || (type != 0 && type != 1)) return;
+        final User pc = client.getActiveChar();
+        if (pc == null) return;
+        final int stamp = pc.getSessionStamp();
+        if (!pc.isItemTransferSession(client, stamp)) return;
+
+        // Both packet forms already own their decoded arrays. Resolve listings
+        // against live inventory under the controller's gate, in action order.
+        final var controller = pc.getCreatureController();
+        final boolean accepted;
+        if (type == 1) {
+            accepted = controller.ClosePrivateStore(client, stamp, () -> {
+                if (pc.isPrivateShop() && (!actionUi || !pc.isPrivateReady())) QuitPrivateStore(pc);
+            });
+        } else {
+            accepted = controller.StartPrivateStore(client, stamp, () -> {
+                if (!CanOpenPrivateStore(pc, actionUi)) return;
+                if (actionUi) SetPrivateStoreList(pc, client, stamp, payload);
+                else SetPrivateStoreList(pc, client, stamp, data);
+            });
+        }
+        if (!accepted) sendPrivateStoreRetry(pc, client, stamp, type == 0);
+    }
+
+    private static void sendPrivateStoreRetry(User pc, CUserSocket session, int stamp, boolean opening) {
+        if (!pc.isItemTransferSession(session, stamp)) return;
+        SC_SystemMessage.send(pc, opening
+                ? "잠시 후 개인상점을 다시 열어 주세요."
+                : "잠시 후 개인상점을 다시 닫아 주세요.");
+    }
+
+    private static boolean CanOpenPrivateStore(User pc, boolean actionUi) {
+        if (pc.isDead() || pc.isGhost() || pc.get_teleport() || pc.isLogoutStarted()
+                || pc.GetTrade() != null || CTrade.HasPendingTradeBlocker(pc)) return false;
+        if (pc.isInvisble()) {
+            SC_ServerMessage.send(pc, 755);
+            return false;
+        }
+        if (!AreaBasedRule.isMarketMap(pc.getMapId())) {
+            if (pc.isFishing()) stopFishing(pc);
+            else SC_SystemMessage.send(pc, "개인상점은 시장에서만 열 수 있습니다.");
+            return false;
+        }
+        if (pc.isFishing()) return false;
+        if (hasEquippedRune(pc)) {
+            SC_ChatPacket.sendDirect(pc, pc, "룬을 착용하셨다면 해제하시기 바랍니다.");
+            return false;
+        }
+        if (!actionUi && pc.getCurrentSpriteId() != pc.getClassId() && !pc.isPrivateShop()
+                && pc.getSkillEffectTimeSec(CSkillId.SHAPE_CHANGE) <= 0) {
+            SC_SystemMessage.send(pc, "변신 아이템을 해제하세요.");
+            return false;
+        }
+        return true;
+    }
+
+    static boolean CanUsePrivateStore(User customer) {
+        return customer != null && !customer.isDead() && !customer.isGhost()
+                && !customer.get_teleport() && !customer.isLogoutStarted()
+                && !customer.isPrivateShop() && !customer.isFishing()
+                && customer.GetTrade() == null && !CTrade.HasPendingTradeBlocker(customer);
+    }
+
+    static void PrivateStoreBuy(User customer, User shop,
+            boolean purchase, int size, long first, byte[] rest) {
+        PlayerShopTransactions.execute(customer, shop, purchase, size, first, rest);
+    }
+
+    // =========================================================
+    // OPEN
+    // =========================================================
+
+    private static void SetPrivateStoreList(User pc, CUserSocket session, int stamp, byte[] data) {
+
+        if (data == null || data.length < 4) {
+            return;
+        }
+
+        int cursor = 0;
+
+        /*
+         * H sellCount
+         */
+        if (!has(data, cursor, 2)) {
+            return;
+        }
+
+        final int sellCount = readH(data, cursor);
+        cursor += 2;
+
+        if (sellCount > MAX_SHOP_ITEMS) {
+            sendMaxItems(pc);
+            return;
+        }
+
+        final int sellBytes = sellCount * 12;
+
+        if (!has(data, cursor, sellBytes)) {
+            return;
+        }
+
+        boolean tradable = true;
+        final ArrayList<DynamicShopItem> sells = sellCount == 0 ? null : new ArrayList<>(sellCount);
+
+        for (int i = 0; i < sellCount; i++) {
+            final int objectId = readD(data, cursor);
+            final int price = readD(data, cursor + 4);
+            int count = readD(data, cursor + 8);
+
+            cursor += 12;
+
+            final CItem item = pc.getInventory().GetByServerID(objectId);
+
+            if (price <= 0 || item == null || item.getItem() == null || objectId <= 0 || objectId != item.getId() || item.isEquipped()
+                    || item.getItemId() == CItemId.ADENA || (long) price * count > CInventory.MAX_AMOUNT
+                    || (!item.isStackable() && count != 1) || item.getCount() < count || count <= 0
+                    || containsListing(sells, objectId)) {
+                SC_Disconnect.send(pc);
+                return;
+            }
+
+            if (item.getBless() >= 128) {
+                SC_ServerMessage.send(pc, 210, item.getItem().getName());
+                return;
+            }
+
+            if (!item.getItem().isTradable() || NoTradable.blocksPlayerTransfer(pc.isGm(), item.getItemId())) {
+                tradable = false;
+                sendNotTradable(pc, item);
+            }
+
+            if (!CPetDB.is_companion_oblivion(item.getId())) {
+                sendNotTradable(pc, item);
+                return;
+            }
+
+            if (IsCompanionItem(pc, item.getId())) {
+                tradable = false;
+                sendNotTradable(pc, item);
+            }
+
+            if (IsDollItem(pc, item.getId())) {
+                tradable = false;
+                sendNotTradable(pc, item);
+            }
+
+            sells.add(DynamicShopItem.create(item, count, price, false));
+        }
+
+        
+        if (!has(data, cursor, 2)) {
+            return;
+        }
+
+        final int buyCount = readH(data, cursor);
+        cursor += 2;
+
+        if (buyCount > MAX_SHOP_ITEMS) {
+            sendMaxItems(pc);
+            return;
+        }
+
+        final int buyBytes = buyCount * 12;
+
+        if (!has(data, cursor, buyBytes)) {
+            return;
+        }
+
+        final ArrayList<DynamicShopItem> buys = buyCount == 0 ? null : new ArrayList<>(buyCount);
+        for (int i = 0; i < buyCount; i++) {
+            final int objectId = readD(data, cursor);
+            final int price = readD(data, cursor + 4);
+            final int count = readD(data, cursor + 8);
+            cursor += 12;
+            if (!SetPrivateStoreBuyList(pc, sells, buys, objectId, price, count, false)) return;
+        }
+
+        if (!tradable || (sellCount == 0 && buyCount == 0)) return;
+
+        final int chatLength = data.length - cursor;
+        final byte[] chat;
+
+        if (chatLength <= 0) {
+            chat = EMPTY_CHAT;
+        } else {
+            chat = new byte[chatLength];
+            System.arraycopy(data, cursor, chat, 0, chatLength);
+        }
+
+        CompletePrivateStoreOpen(pc, session, stamp, sells, buys, chat, resolveShopPoly(chat), false);
+    }
+
+    /** The inventory object specifies the item condition. The requested amount is
+     * independent of the sample stack, and settlement checks actual stock and adena. */
+    private static boolean SetPrivateStoreBuyList(User pc, ArrayList<DynamicShopItem> sells,
+            ArrayList<DynamicShopItem> buys, int id, int price, int amount, boolean actionUi) {
+        if (buys.size() >= MAX_SHOP_ITEMS) {
+            sendMaxItems(pc);
+            return false;
+        }
+        final CItem sample = pc.getInventory().GetByServerID(id);
+        if (id <= 0 || sample == null || sample.getId() != id || sample.getItem() == null
+                || sample.getCount() <= 0 || amount <= 0 || price <= 0
+                || sample.getItemId() == CItemId.ADENA || (long) price * amount > CInventory.MAX_AMOUNT
+                || (!actionUi && sample.getBless() >= 128) // Legacy invalid-request response.
+                || (!sample.isStackable() && amount != 1)
+                || containsListing(sells, id) || containsListing(buys, id)) {
+            SC_Disconnect.send(pc);
+            return false;
+        }
+        if (sample.getBless() >= 128 || !sample.getItem().isTradable()
+                || NoTradable.blocksPlayerTransfer(pc.isGm(), sample.getItemId())
+                || !CPetDB.is_companion_oblivion(id) || IsCompanionItem(pc, id) || IsDollItem(pc, id)) {
+            sendNotTradable(pc, sample);
+            return false;
+        }
+        buys.add(DynamicShopItem.create(sample, amount, price, true));
+        return true;
+    }
+
+    /** ActionUI uses explicit entry tags and a separate skin string, not the old wire layout. */
+    private static void SetPrivateStoreList(User pc, CUserSocket session, int stamp,
+            CS_ActionUi.ShopPayload payload) {
+        if (payload == null || payload.count <= 0 || payload.count > MAX_SHOP_ITEMS * 2
+                || payload.entries == null || payload.entries.length < payload.count * 4) return;
+        if (!pc.getInventory().HaveItemByClassId(CItemId.ADENA, 1000)) {
+            SC_ChatPacket.sendDirect(pc, pc, "\\aG상점 설치는 1,000원이 필요합니다.");
+            return;
+        }
+        if (CWorld.getInstance().hasOtherPrivateShop(pc)) {
+            SC_SystemMessage.send(pc, "이미 당신의 보조 캐릭터가 무인상점 상태입니다.");
+            if (pc.isPrivateShop()) QuitPrivateStore(pc);
+            return;
+        }
+        ArrayList<DynamicShopItem> sells = null, buys = null;
+        for (int i = 0; i < payload.count; i++) {
+            final int base = i << 2;
+            final int type = payload.entries[base];
+            if (type != 0x12 && type != 0x1A) return;
+            final boolean purchase = type == 0x1A;
+            final int id = payload.entries[base + 1], price = payload.entries[base + 2],
+                    amount = payload.entries[base + 3];
+            if (purchase) {
+                if (buys == null) buys = new ArrayList<>(MAX_SHOP_ITEMS);
+                if (!SetPrivateStoreBuyList(pc, sells, buys, id, price, amount, true)) return;
+                continue;
+            }
+            final CItem item = pc.getInventory().GetByServerID(id);
+            if (id <= 0 || item == null || item.getId() != id || item.getItem() == null
+                    || item.getCount() <= 0 || amount <= 0 || price <= 0
+                    || item.getItemId() == CItemId.ADENA || (long) price * amount > CInventory.MAX_AMOUNT
+                    || (!item.isStackable() && amount != 1)
+                    || item.isEquipped() || amount > item.getCount()
+                    || containsListing(sells, id) || containsListing(buys, id)) {
+                SC_Disconnect.send(pc);
+                return;
+            }
+            if (item.getBless() >= 128 || !item.getItem().isTradable() || NoTradable.blocksPlayerTransfer(pc.isGm(), item.getItemId())
+                    || !CPetDB.is_companion_oblivion(id)
+                    || IsCompanionItem(pc, id) || IsDollItem(pc, id)) {
+                sendNotTradable(pc, item);
+                return;
+            }
+            if (sells == null) sells = new ArrayList<>(MAX_SHOP_ITEMS);
+            if (sells.size() >= MAX_SHOP_ITEMS) {
+                sendMaxItems(pc);
+                return;
+            }
+            sells.add(DynamicShopItem.create(item, amount, price, false));
+        }
+        final byte[] chat = payload.chat == null ? EMPTY_CHAT : payload.chat;
+        CompletePrivateStoreOpen(pc, session, stamp, sells, buys, chat, resolveShopPoly(payload.polyNum), true);
+    }
+
+    private static void CompletePrivateStoreOpen(User pc, CUserSocket session, int stamp,
+            ArrayList<DynamicShopItem> sells, ArrayList<DynamicShopItem> buys,
+            byte[] chat, int poly, boolean actionUi) {
+        if (!pc.isItemTransferSession(session, stamp) || !CanOpenPrivateStore(pc, actionUi)) return;
+        if (!PublishPrivateStoreList(pc, session, stamp, sells, buys, chat)) return;
+        if (actionUi) {
+            // Same ActionUI morph semantics as before; after accepted list and
+            // under the reentrant gate, never against a rejected registration.
+            pc.CancelTransform();
+        }
+        final CUserSocket client = session;
+
+        if (client != null && client.getAccount() != null) {
+            SC_PacketBox.send(pc, SC_PacketBox.상점개설횟수, client.getAccount().Shop_open_count);
+        }
+
+        SC_DoActionShop.send(pc, pc.getId(), ActionCodes.ACTION_Shop, chat);
+        SC_DoActionShop.broadcast(pc, pc.getId(), ActionCodes.ACTION_Shop, chat);
+
+        CTransformForModeChange.SetTransformData(pc, poly);
+
+        SC_WorldPutObject.broadcastPc(pc);
+        pc.curePoison();
+    }
+
+    // =========================================================
+    // CLOSE
+    // =========================================================
+
+    private static void QuitPrivateStore(User pc) {
+        if (!RemovePrivateStoreList(pc)) return;
+        sendIdle(pc);
+        CTransformForModeChange.CancelTransform(pc);
+    }
+
+    private static boolean PublishPrivateStoreList(User pc, CUserSocket session, int stamp,
+            ArrayList<DynamicShopItem> sells, ArrayList<DynamicShopItem> buys, byte[] chat) {
+        try {
+            pc.openPrivateStore(sells, buys, chat);
+            return true;
+        } catch (RejectedExecutionException rejected) {
+            PRIVATE_STORE_LOG.log(Level.WARNING, "Private shop listing admission rejected", rejected);
+            sendPrivateStoreRetry(pc, session, stamp, true);
+            return false;
+        }
+    }
+
+    /** Caller owns the same inventory gate as store admission and settlement. */
+    static boolean RemovePrivateStoreList(User pc) {
+        final CUserSocket session = pc.getNetConnection();
+        final int stamp = pc.getSessionStamp();
+        try {
+            pc.closePrivateStore();
+            return true;
+        } catch (RejectedExecutionException rejected) {
+            sendPrivateStoreRetry(pc, session, stamp, false);
+            return false;
+        }
+    }
+
+    private static boolean containsListing(ArrayList<DynamicShopItem> list, int objectId) {
+        if (list == null) return false;
+        for (int i = 0; i < list.size(); i++)
+            if (list.get(i).objId == objectId) return true;
+        return false;
+    }
+
+    // =========================================================
+    // VALIDATION
+    // =========================================================
+
+    private static boolean hasEquippedRune(User pc) {
+
+        for (int i = 0; i < RUNE_ARMOR_IDS.length; i++) {
+            if (pc.getInventory().isEquippedAny(RUNE_ARMOR_IDS[i])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static boolean IsCompanionItem(User pc, int itemObjectId) {
+        final var companion = pc.get_companion();
+        return companion != null && companion.get_control_object_id() == itemObjectId;
+    }
+
+    public static boolean IsDollItem(User pc, int itemObjectId) {
+
+        for (Object value : pc.getDollList().values()) {
+            if (value instanceof CMagicDoll) {
+                final CMagicDoll doll = (CMagicDoll) value;
+
+                if (doll.getItemObjId() == itemObjectId) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // =========================================================
+    // CHAT -> POLY (상점 스킨 변신)
+    // =========================================================
+
+    private static int resolveShopPoly(String skin) {
+        if (skin == null || skin.length() != 10 || !skin.regionMatches(true, 0, "tradezone", 0, 9)) return 0;
+        return CTransformForModeChange.FindShopSprite(skin.charAt(9) - '0');
+    }
+
+    private static int resolveShopPoly(byte[] chat) {
+
+        if (containsAscii(chat, "tradezone1")) {
+            return CTransformForModeChange.FindShopSprite(1);
+        }
+        if (containsAscii(chat, "tradezone2")) {
+            return CTransformForModeChange.FindShopSprite(2);
+        }
+        if (containsAscii(chat, "tradezone3")) {
+            return CTransformForModeChange.FindShopSprite(3);
+        }
+        if (containsAscii(chat, "tradezone4")) {
+            return CTransformForModeChange.FindShopSprite(4);
+        }
+        if (containsAscii(chat, "tradezone5")) {
+            return CTransformForModeChange.FindShopSprite(5);
+        }
+        if (containsAscii(chat, "tradezone6")) {
+            return CTransformForModeChange.FindShopSprite(6);
+        }
+        if (containsAscii(chat, "tradezone7")) {
+            return CTransformForModeChange.FindShopSprite(7);
+        }
+        if (containsAscii(chat, "tradezone8")) {
+            return CTransformForModeChange.FindShopSprite(8);
+        }
+        return 0;
+    }
+
+    private static boolean containsAscii(byte[] data, String target) {
+
+        if (data == null) {
+            return false;
+        }
+
+        final int targetLength = target.length();
+        final int last = data.length - targetLength;
+
+        if (last < 0) {
+            return false;
+        }
+
+        for (int i = 0; i <= last; i++) {
+            int j = 0;
+
+            while (j < targetLength && (data[i + j] & 0xFF) == target.charAt(j)) {
+                j++;
+            }
+
+            if (j == targetLength) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // =========================================================
+    // WIRE (네트워크 버퍼 읽기)
+    // =========================================================
+
+    private static boolean has(byte[] data, int offset, int length) {
+        return offset >= 0 && length >= 0 && offset <= data.length - length;
+    }
+
+    private static int readH(byte[] data, int offset) {
+        return (data[offset] & 0xFF) | ((data[offset + 1] & 0xFF) << 8);
+    }
+
+    private static int readD(byte[] data, int offset) {
+        return (data[offset] & 0xFF)
+                | ((data[offset + 1] & 0xFF) << 8)
+                | ((data[offset + 2] & 0xFF) << 16)
+                | ((data[offset + 3] & 0xFF) << 24);
+    }
+
+    // =========================================================
+    // COMMON (공통 유틸리티)
+    // =========================================================
+
+    private static void stopFishing(User pc) {
+        CFishingController.getInstance().CancelFishing(pc, 2120, false);
+    }
+
+    private static void sendNotTradable(User pc, CItem item) {
+        SC_ServerMessage.send(pc, 166, item.getItem().getName(), "거래 불가능합니다.");
+    }
+
+    private static void sendMaxItems(User pc) {
+        SC_ChatPacket.sendDirect(pc, pc, "물품 등록은 " + MAX_SHOP_ITEMS + "개까지만 가능합니다.");
+    }
+
+    private static void sendIdle(User pc) {
+        SC_DoActionGFX.send(
+                pc.getNetConnection(),
+                pc.getId(),
+                ActionCodes.ACTION_Idle);
+        SC_DoActionGFX.broadcast(pc, ActionCodes.ACTION_Idle);
+    }
+
+}

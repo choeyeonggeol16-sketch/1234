@@ -1,8 +1,8 @@
 package l1j.server.server.model.inventory.warehouse;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -20,7 +20,7 @@ public class WarehouseManager {
         return lease;
     }
 
-    static boolean currentSession(L1PcInstance pc, CUserSocket session, int stamp, long lease) {
+    static boolean currentSession(User pc, CUserSocket session, int stamp, long lease) {
         return session != null && session.ownsReadyGameSession() && session.isCurrentCharacter(pc)
                 && pc.getSessionStamp() == stamp && !pc.isLogoutStarted()
                 && pc.getWarehouseCacheLease() == lease
@@ -32,7 +32,7 @@ public class WarehouseManager {
      * was admitted, joined, or this request was refused. No new executor/queue.
      * SQL and publication share the existing character/warehouse DB lanes.
      */
-    public static boolean RequestLoadItems(L1PcInstance pc, Warehouse warehouse, int generation, Runnable onReady) {
+    public static boolean RequestLoadItems(User pc, Warehouse warehouse, int generation, Runnable onReady) {
         if (pc == null || warehouse == null || onReady == null) return false;
         final CUserSocket session = pc.getNetConnection();
         final int stamp = pc.getSessionStamp();
@@ -114,7 +114,7 @@ public class WarehouseManager {
 
     /** Shared pledge cache: one SELECT per cold vault, independent of account lease.
      * Other members retry while the single request is pending. No waiter queue. */
-    public static boolean RequestClanLoadItems(L1PcInstance pc, L1Clan clan, ClanWarehouse vault,
+    public static boolean RequestClanLoadItems(User pc, CPledge clan, ClanWarehouse vault,
             int objectId, int kind, int generation, Runnable onReady) {
         if (pc == null || clan == null || vault == null || onReady == null) return false;
         final CUserSocket session = pc.getNetConnection();
@@ -212,7 +212,7 @@ public class WarehouseManager {
         return false;
     }
 
-    private static boolean currentClan(L1Clan clan, ClanWarehouse vault) {
+    private static boolean currentClan(CPledge clan, ClanWarehouse vault) {
         return !vault.isRetired() && !clan.IsDismissed()
                 && CWorld.getInstance().getClan(clan.getClanId()) == clan
                 && vault.getName().equals(clan.getClanName());
@@ -241,7 +241,7 @@ public class WarehouseManager {
         return (SpecialWarehouse) speciallist.bindWarehouse(name, lease);
     }
 
-    public CPackageWareHouse GetPackageWareHouse(L1PcInstance pc, CUserSocket session,
+    public CPackageWareHouse GetPackageWareHouse(User pc, CUserSocket session,
             int objectId, int generation) {
         if (pc == null || session == null) return null;
         final long lease = pc.getWarehouseCacheLease();
@@ -259,7 +259,7 @@ public class WarehouseManager {
         }
     }
 
-    public CPackageWareHouse findPackageWareHouse(L1PcInstance pc) {
+    public CPackageWareHouse findPackageWareHouse(User pc) {
         if (pc == null) return null;
         final long lease = pc.getWarehouseCacheLease();
         if (lease <= 0L) return null;
@@ -318,7 +318,7 @@ public class WarehouseManager {
         return (ClanWarehouse) clist.findExistingWarehouse(name);
     }
 
-    public void releaseOfflineClanWarehouse(L1Clan clan) {
+    public void releaseOfflineClanWarehouse(CPledge clan) {
         if (clan == null || clan.hasAtLeastOnlineMembers(1)) return;
         final ClanWarehouse vault = findExistingClanWarehouse(clan.getClanName());
         if (vault != null) clist.unloadOfflineClanWhenIdle(clan, vault);

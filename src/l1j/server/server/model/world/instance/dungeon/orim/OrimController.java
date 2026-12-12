@@ -7,19 +7,19 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.L1Location;
+import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1EffectInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CEffect;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.CommonUtil;
-import l1j.server.server.utils.L1SpawnUtil;
+import l1j.server.server.utils.CSpawnUtil;
 
 public class OrimController extends Thread {
 	private static final Logger LOG = Logger.getLogger(OrimController.class.getName());
@@ -30,16 +30,16 @@ public class OrimController extends Thread {
 
 	private volatile boolean _InDunOpen = false;
 
-	private final ArrayList<L1PcInstance> playmember = new ArrayList<L1PcInstance>();
+	private final ArrayList<User> playmember = new ArrayList<User>();
 
-	private L1Location[] dependLoc;
-	private L1Location attackLoc;
-	private ArrayList<L1NpcInstance> _list = new ArrayList<L1NpcInstance>();
-	private ArrayList<L1MonsterInstance> _list1 = new ArrayList<L1MonsterInstance>();
+	private CLocation[] dependLoc;
+	private CLocation attackLoc;
+	private ArrayList<CNPC> _list = new ArrayList<CNPC>();
+	private ArrayList<CMonster> _list1 = new ArrayList<CMonster>();
 	private int spawnCount;
 	private int shipType;
-	private L1NpcInstance shellNpc1 = null;
-	private L1NpcInstance shellNpc2 = null;
+	private CNPC shellNpc1 = null;
+	private CNPC shellNpc2 = null;
 	private int totalScore;
 	private int dependCount;
 	private int attackCount;
@@ -84,11 +84,11 @@ public class OrimController extends Thread {
 		}
 	}
 
-	public void startAdmission(L1PcInstance[] players) {
+	public void startAdmission(User[] players) {
 		synchronized (OrimController.class) {
 			if (_instance != this || !admissionReserved || _InDunOpen)
 				throw new IllegalStateException("Orim admission is no longer reserved");
-			for (L1PcInstance pc : players) addPlayMember(pc);
+			for (User pc : players) addPlayMember(pc);
 			_InDunOpen = true;
 			try {
 				start();
@@ -118,7 +118,7 @@ public class OrimController extends Thread {
 		_InDunOpen = indun;
 	}
 
-	private synchronized void addPlayMember(L1PcInstance pc) {
+	private synchronized void addPlayMember(User pc) {
 		playmember.add(pc);
 	}
 
@@ -126,7 +126,7 @@ public class OrimController extends Thread {
 		return playmember.size();
 	}
 
-	private synchronized void removePlayMember(L1PcInstance pc) {
+	private synchronized void removePlayMember(User pc) {
 		playmember.remove(pc);
 	}
 
@@ -134,16 +134,16 @@ public class OrimController extends Thread {
 		playmember.clear();
 	}
 
-	public synchronized boolean isPlayMember(L1PcInstance pc) {
+	public synchronized boolean isPlayMember(User pc) {
 		return playmember.contains(pc);
 	}
 
-	public synchronized L1PcInstance[] getPlayMemberArray() {
-		return (L1PcInstance[]) playmember.toArray(new L1PcInstance[getPlayMembersCount()]);
+	public synchronized User[] getPlayMemberArray() {
+		return (User[]) playmember.toArray(new User[getPlayMembersCount()]);
 	}
 
 	private void checkMember() {
-		for (L1PcInstance pc : getPlayMemberArray())
+		for (User pc : getPlayMemberArray())
 			try {
 				if (((pc == null ? 1 : 0) | (pc.getMapId() != 9101 ? 1 : 0)) != 0) {
 					removePlayMember(pc);
@@ -160,26 +160,26 @@ public class OrimController extends Thread {
 		attackLoc = null;
 	}
 
-	public L1NpcInstance getShell1() {
+	public CNPC getShell1() {
 		return shellNpc1;
 	}
 
-	public L1NpcInstance getShell2() {
+	public CNPC getShell2() {
 		return shellNpc2;
 	}
 
-	public void setShell1(L1NpcInstance npc) {
+	public void setShell1(CNPC npc) {
 		shellNpc1 = npc;
 	}
 
-	public void setShell2(L1NpcInstance npc) {
+	public void setShell2(CNPC npc) {
 		shellNpc2 = npc;
 	}
 
 	public void spawnShell() {
-		L1SpawnUtil.spawn5(32792, 32809, (short)9101, 4, 91240, 1, false);
-		L1SpawnUtil.spawn5(32803, 32809, (short)9101, 5, 91240, 1, false);
-		L1SpawnUtil.spawn5(32798, 32806, (short)9101, 5, 91232, 1, false);
+		CSpawnUtil.spawn5(32792, 32809, (short)9101, 4, 91240, 1, false);
+		CSpawnUtil.spawn5(32803, 32809, (short)9101, 5, 91240, 1, false);
+		CSpawnUtil.spawn5(32798, 32806, (short)9101, 5, 91232, 1, false);
 	}
 
 	public void addScore(int i) {
@@ -403,7 +403,7 @@ public class OrimController extends Thread {
 		int subScore = 0;
 		try{
 		for (int i = 0; i < _list1.size(); i++) {
-			L1MonsterInstance mon = (L1MonsterInstance) _list1.get(i);
+			CMonster mon = (CMonster) _list1.get(i);
 			if ((mon.getCurrentHp() <= 0) || (mon.isDead())) {
 				subScore += mon.getLevel() / getPlayMembersCount();
 				_list1.remove(i);
@@ -419,56 +419,56 @@ public class OrimController extends Thread {
 		_list.clear();
 		_list1.clear();
 
-		L1MonsterInstance mob = null;
-		L1EffectInstance efNpc = null;
-		L1NpcInstance Npc = null;
+		CMonster mob = null;
+		CEffect efNpc = null;
+		CNPC Npc = null;
 
 		Iterator<CWorldObject> localIterator = CWorld.getInstance().getMapObjects(9101).iterator();
 	
 		while (localIterator.hasNext()) {
 			Object obj = localIterator.next();
-			if ((obj instanceof L1MonsterInstance)) {
-				mob = (L1MonsterInstance) obj;
+			if ((obj instanceof CMonster)) {
+				mob = (CMonster) obj;
 				if (!mob.isDead()) {
 					mob.setDead(true);
 					mob.setStatus(8);
 					mob.setCurrentHp(0);
 					mob.deleteMe();
 				}
-			} else if ((obj instanceof L1EffectInstance)) {
-				efNpc = (L1EffectInstance) obj;
+			} else if ((obj instanceof CEffect)) {
+				efNpc = (CEffect) obj;
 				if (efNpc.getNpcTemplate().get_npcId() != 91232)
 					efNpc.deleteMe();
-			} else if ((obj instanceof L1NpcInstance)) {
-				Npc = (L1NpcInstance) obj;
+			} else if ((obj instanceof CNPC)) {
+				Npc = (CNPC) obj;
 				Npc.deleteMe();
 			}
 		}
 	}
 
 	private void Boss(int i) {
-		L1SpawnUtil.spawn3(32797, 32801, (short) 9101, 0, 91243, 1, false, 2000);
+		CSpawnUtil.spawn3(32797, 32801, (short) 9101, 0, 91243, 1, false, 2000);
 		switch (i) {
 		case 4:
 			int k1 = 91223 + CommonUtil.random(3);
-			L1SpawnUtil.spawn5(32797, 32801, (short)9101, 4, k1, 1, false);
+			CSpawnUtil.spawn5(32797, 32801, (short)9101, 4, k1, 1, false);
 			break;
 		case 8:
 			int k2 = 91223 + CommonUtil.random(3);
-			L1SpawnUtil.spawn5(32797, 32801, (short)9101, 4, k2, 1, false);
+			CSpawnUtil.spawn5(32797, 32801, (short)9101, 4, k2, 1, false);
 			break;
 		case 12:
 			for (int j = 0; j < 3; j++) {
 				int bossId = 91226 + CommonUtil.random(6);
-				L1SpawnUtil.spawn5(32797, 32801, (short)9101, 4, bossId, 1, false);
+				CSpawnUtil.spawn5(32797, 32801, (short)9101, 4, bossId, 1, false);
 			}
 		}
 	}
 
 	private void cuttleSpawn() {
-		L1SpawnUtil.spawn5(32801, 32795, (short)9101, 4, 91200, 1, false);
-		L1SpawnUtil.spawn5(32804, 32796, (short)9101, 4, 91201, 1, false);
-		L1SpawnUtil.spawn5(32793, 32796, (short)9101, 4, 91201, 1, false);
+		CSpawnUtil.spawn5(32801, 32795, (short)9101, 4, 91200, 1, false);
+		CSpawnUtil.spawn5(32804, 32796, (short)9101, 4, 91201, 1, false);
+		CSpawnUtil.spawn5(32793, 32796, (short)9101, 4, 91201, 1, false);
 	}
 
 	private void eventSpawn(int i) {
@@ -477,7 +477,7 @@ public class OrimController extends Thread {
 			try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                     SC_EffectLocation.nativeWriter(32801,32788,8142),
                     Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-                    for (L1PcInstance pc:getPlayMemberArray())
+                    for (User pc:getPlayMemberArray())
                         try {
                             l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
                             l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
@@ -487,24 +487,24 @@ public class OrimController extends Thread {
 			break;
 		case 1:
 			for (int j = 0; j < 5; j++) {
-				L1SpawnUtil.spawn6(32799, 32788, (short)9101, 91241, 15, 10000, 9101);
+				CSpawnUtil.spawn6(32799, 32788, (short)9101, 91241, 15, 10000, 9101);
 			}
 			break;
 		case 2:
 			for (int j = 0; j < 5; j++)
-				L1SpawnUtil.spawn6(32799, 32788, (short)9101, 91242, 20, 10000, 9101);
+				CSpawnUtil.spawn6(32799, 32788, (short)9101, 91242, 20, 10000, 9101);
 		}
 	}
 
 	private void spawnShip(int stageNum, int heading) {
 		if ((stageNum == 4) && (totalScore > 1000)) {
-			L1SpawnUtil.spawn3(32797, 32819, (short)9101, heading, 91236, 1, false, 125000);
+			CSpawnUtil.spawn3(32797, 32819, (short)9101, heading, 91236, 1, false, 125000);
 			shipType = 1;
 		} else if ((stageNum == 8) && (totalScore > 2000)) {
-			L1SpawnUtil.spawn3(32797, 32819, (short)9101, heading, 91237, 1, false, 125000);
+			CSpawnUtil.spawn3(32797, 32819, (short)9101, heading, 91237, 1, false, 125000);
 			shipType = 2;
 		} else {
-			L1SpawnUtil.spawn3(32797, 32819, (short)9101, heading, 91234, 1, false, 125000);
+			CSpawnUtil.spawn3(32797, 32819, (short)9101, heading, 91234, 1, false, 125000);
 			shipType = 0;
 		}
 	}
@@ -515,7 +515,7 @@ public class OrimController extends Thread {
 		if (j == 0) {
 			for (int k = 0; k < spawnCount * 3 / 2; k++) {
 				ran = CommonUtil.random(_MonsterList[stageNum].length);
-				L1SpawnUtil.spawn5(32797, 32801, (short) 9101, 4, _MonsterList[stageNum][ran], 5, false);
+				CSpawnUtil.spawn5(32797, 32801, (short) 9101, 4, _MonsterList[stageNum][ran], 5, false);
 			}
 		} else {
 			for (int k = 0; k < spawnCount; k++) {
@@ -523,9 +523,9 @@ public class OrimController extends Thread {
 				int x = 32789 + GameRandom.nextInt(18);
 				int y = 32796 + GameRandom.nextInt(13);
 
-				L1SpawnUtil.spawn3(x, y, (short)9101, 0, 91244, 1, false, 2000);
+				CSpawnUtil.spawn3(x, y, (short)9101, 0, 91244, 1, false, 2000);
 
-				L1SpawnUtil.spawn5(x, y, (short)9101, 4, _MonsterList[stageNum][ran], 1, false);
+				CSpawnUtil.spawn5(x, y, (short)9101, 4, _MonsterList[stageNum][ran], 1, false);
 			}
 
 			Effect(0);
@@ -538,21 +538,21 @@ public class OrimController extends Thread {
 		      int x = 32789 + GameRandom.nextInt(18);
 		      int y = 32796 + GameRandom.nextInt(13);
 			int time = j == 0 ? 10000 : 10000 + GameRandom.nextInt(10) * 1000;
-			L1SpawnUtil.spawn3(x, y, (short)9101, 0, 91238, 1, false, time);
-			attackLoc = new L1Location(x, y, 9101);
+			CSpawnUtil.spawn3(x, y, (short)9101, 0, 91238, 1, false, time);
+			attackLoc = new CLocation(x, y, 9101);
 		}
 
 		if (j == 1) {
 			if (spawnCount <= 2) {
 				return;
 			}
-			dependLoc = new L1Location[spawnCount - 2];
+			dependLoc = new CLocation[spawnCount - 2];
 			for (int k = 0; k < spawnCount - 2; k++) {
-				dependLoc[k] = new L1Location();
+				dependLoc[k] = new CLocation();
 			      int x1 = 32789 + GameRandom.nextInt(18);
 			      int y1 = 32796 + GameRandom.nextInt(13);
-				L1SpawnUtil.spawn3(x1, y1, (short)9101, 0, 91239, 1, false, 10000 + GameRandom.nextInt(5) * 1000);
-				dependLoc[k] = new L1Location(x1, y1, 9101);
+				CSpawnUtil.spawn3(x1, y1, (short)9101, 0, 91239, 1, false, 10000 + GameRandom.nextInt(5) * 1000);
+				dependLoc[k] = new CLocation(x1, y1, 9101);
 			}
 		}
 	}
@@ -574,9 +574,9 @@ public class OrimController extends Thread {
 
 	private void talkPartyleader(String msg) {
         checkMember();
-        final L1PcInstance[] members = getPlayMemberArray();
+        final User[] members = getPlayMemberArray();
         if (members == null || members.length == 0 || members[0] == null) return;
-        final L1PcInstance leader = members[0];
+        final User leader = members[0];
         final var party = leader.getParty();
         if (party == null || !party.isLeader(leader)) return;
         final var chatWire = SC_ChatPacket.nativeWriter(
@@ -589,7 +589,7 @@ public class OrimController extends Thread {
             // The original loop sent the same packet to the leader once for
             // *each* viewer. Self must be sent once, before visible members.
             l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared, leader);
-            for (L1PcInstance viewer : CWorld.getInstance().getVisiblePlayer(leader)) {
+            for (User viewer : CWorld.getInstance().getVisiblePlayer(leader)) {
                 if (viewer == leader) continue; // Do not duplicate the self SEND if AOI includes self.
                 l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared, viewer);
             }
@@ -839,14 +839,14 @@ public class OrimController extends Thread {
                   SC_PacketBox.nativeScoreWriter(Integer.toString(totalScore)));
       }
 
-	public void addMonList(L1NpcInstance npc) {
+	public void addMonList(CNPC npc) {
 		if (npc == null) return;
 		_list.add(npc);
 	}
 
 	private void EndTelePort() {
 		checkMember();
-		for (L1PcInstance c : getPlayMemberArray())
+		for (User c : getPlayMemberArray())
 		c.TeleportToLocation(32596, 32916, 0, 5, 169, true, false);
 	}
 
@@ -864,7 +864,7 @@ public class OrimController extends Thread {
             var secondary=i==0 ? new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                 SC_PacketBox.nativeHadinDisplayWriter(2),
                 Integer.MIN_VALUE,Integer.MAX_VALUE) : null) {
-            for(L1PcInstance c:getPlayMemberArray())
+            for(User c:getPlayMemberArray())
                 try {
                     l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(primary,c);
                     if(secondary!=null)
@@ -877,7 +877,7 @@ public class OrimController extends Thread {
 	private void spawnShelling() {
 		checkMember();
 		for (int shellCount = 0; shellCount < 5 - attackCount / 2; shellCount++) {
-			for (L1PcInstance pc : getPlayMemberArray())
+			for (User pc : getPlayMemberArray())
 				try {
 					int x = 32789 + GameRandom.nextInt(18);
 					int y = 32796 + GameRandom.nextInt(13);
@@ -896,7 +896,7 @@ public class OrimController extends Thread {
 				int x = 32789 + GameRandom.nextInt(18);
 				int y = 32796 + GameRandom.nextInt(13);
 
-				L1SpawnUtil.spawn5(x, y, (short)9101, 4, 91233, 1, false);
+				CSpawnUtil.spawn5(x, y, (short)9101, 4, 91233, 1, false);
 				dangerCount += 1;
 				if (dangerCount == 15) {
 					MSGOrim(7, 0);
@@ -928,7 +928,7 @@ public class OrimController extends Thread {
 			return Boolean.valueOf(false);
 		}
 		for (int i = 0; i < dependLoc.length; i++) {
-			for (L1PcInstance pc : getPlayMemberArray())
+			for (User pc : getPlayMemberArray())
 				try {
 					if ((pc.getX() == dependLoc[i].getX()) && (pc.getY() == dependLoc[i].getY()))
 						count++;
@@ -947,7 +947,7 @@ public class OrimController extends Thread {
 		if (attackLoc == null)
 			return Boolean.valueOf(false);
 		boolean tr = false;
-		for (L1PcInstance pc : getPlayMemberArray()) {
+		for (User pc : getPlayMemberArray()) {
 			try {
 				if ((pc.getX() == attackLoc.getX()) && (pc.getY() == attackLoc.getY()))
 					tr = true;

@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -33,23 +33,23 @@ public final class SC_Sound {
         }
     }
 
-    public static boolean send(L1Character target, int sound) {
-        return target instanceof L1PcInstance && send(((L1PcInstance) target).getNetConnection(), sound);
+    public static boolean send(CCreature target, int sound) {
+        return target instanceof User && send(((User) target).getNetConnection(), sound);
     }
 
-    public static void broadcast(L1Character anchor, int sound) {
+    public static void broadcast(CCreature anchor, int sound) {
         CSharedBroadcast.sendFormattedBestEffort(
                 anchor, CSharedBroadcast.FORMAT_SOUND,
                 Opcodes.S_SOUND_EFFECT, sound, 0, 0, 0, false, -1, null);
     }
 
-    public static void broadcastFast(L1Character anchor, int sound) {
+    public static void broadcastFast(CCreature anchor, int sound) {
         CSharedBroadcast.sendFormattedBestEffort(
                 anchor, CSharedBroadcast.FORMAT_SOUND,
                 Opcodes.S_SOUND_EFFECT, sound, 0, 0, 0, true, -1, null);
     }
 
-    public static void sendAndBroadcastFast(L1Character anchor, int sound) {
+    public static void sendAndBroadcastFast(CCreature anchor, int sound) {
         if (anchor == null) return;
         send(anchor, sound);
         broadcastFast(anchor, sound);

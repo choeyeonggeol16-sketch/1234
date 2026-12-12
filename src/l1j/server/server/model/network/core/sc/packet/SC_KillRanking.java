@@ -6,8 +6,8 @@ import java.util.TimeZone;
 import l1j.server.Config;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -79,7 +79,7 @@ public final class SC_KillRanking {
 
     
 
-    public static boolean sendList(L1PcInstance pc, L1NpcInstance board) {
+    public static boolean sendList(User pc, CNPC board) {
         return pc != null && new Data(board).writeTo(pc.getNetConnection());
     }
 
@@ -98,7 +98,7 @@ private final String _date;
 
 private final String _content;
 
-public Data(L1NpcInstance board) {
+public Data(CNPC board) {
 		_mode = 1;
 		_boardObjId = board != null ? board.getId() : 0;
 		_rankConfig = Config.랭킹순위;
@@ -108,7 +108,7 @@ public Data(L1NpcInstance board) {
 		_content = "";
 	}
 
-public Data(L1PcInstance pc, int number) {
+public Data(User pc, int number) {
 		_mode = 2;
 		_boardObjId = 0;
 		_rankConfig = 0;

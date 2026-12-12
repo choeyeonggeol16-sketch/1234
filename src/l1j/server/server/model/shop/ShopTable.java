@@ -7,8 +7,8 @@ import java.util.logging.Logger;
 import gnu.trove.map.hash.TIntIntHashMap;
 import l1j.server.Config;
 import l1j.server.server.model.item.CDefinitionScript;
-import l1j.server.server.model.item.L1ItemId;
-import l1j.server.server.templates.L1ShopItem;
+import l1j.server.server.model.item.CItemId;
+import l1j.server.server.templates.CShopItem;
 
 public final class ShopTable {
     private static final Logger LOG = Logger.getLogger(ShopTable.class.getName());
@@ -67,8 +67,8 @@ public final class ShopTable {
         TIntIntHashMap sales = new TIntIntHashMap();
         for (CBuySell shop : catalogs) {
             if (!shop.policy().capsBuyback(shop.getNpcId())
-                    || shop.policy().buybackCurrency(shop.getNpcId()) != L1ItemId.ADENA) continue;
-            for (L1ShopItem offer : shop.getSellingItems()) {
+                    || shop.policy().buybackCurrency(shop.getNpcId()) != CItemId.ADENA) continue;
+            for (CShopItem offer : shop.getSellingItems()) {
                 if (offer.getPrice() <= 0) continue;
                 int existing = sales.putIfAbsent(offer.getItemId(), offer.getPrice());
                 if (existing > offer.getPrice()) sales.put(offer.getItemId(), offer.getPrice());
@@ -76,8 +76,8 @@ public final class ShopTable {
         }
         for (CBuySell shop : catalogs) {
             if (!shop.policy().capsBuyback(shop.getNpcId())
-                    || shop.policy().buybackCurrency(shop.getNpcId()) != L1ItemId.ADENA) continue;
-            for (L1ShopItem offer : shop.getBuyingItems()) {
+                    || shop.policy().buybackCurrency(shop.getNpcId()) != CItemId.ADENA) continue;
+            for (CShopItem offer : shop.getBuyingItems()) {
                 int selling = sales.get(offer.getItemId());
                 if (selling > 0 && selling < offer.getPrice())
                     LOG.warning("NPC " + shop.getNpcId() + " item " + offer.getItemId()

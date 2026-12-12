@@ -1,15 +1,15 @@
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.datatables.NpcActionTable;
-import l1j.server.server.model.Instance.L1AuctionBoardInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CAuctionBoard;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_AuctionBoard;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.npc.action.L1NpcAction;
+import l1j.server.server.model.npc.action.CNpcAction;
 import l1j.server.server.model.world.instance.inn.loader.InnHelperLoader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_TELEPORT_INFO_NOTI;
 
@@ -193,19 +193,19 @@ final class NpcTalkHandler {
             return;
         }
 
-        final L1PcInstance pc =
+        final User pc =
                 client.getActiveChar();
 
         if (!HtmlCmdHandler.canInteractWithNpc(client, pc)) return;
 
         final CWorldObject obj =CWorld.getInstance().findObject(objId);
 
-        if (!(obj instanceof L1NpcInstance)) {
+        if (!(obj instanceof CNPC)) {
             return;
         }
 
-        final L1NpcInstance npc =
-                (L1NpcInstance) obj;
+        final CNPC npc =
+                (CNPC) obj;
 
         if (!HtmlCmdHandler.isNpcTargetInRange(pc, npc)) return;
         HtmlCmdHandler.trackDialogue(client, npc, true);
@@ -233,7 +233,7 @@ final class NpcTalkHandler {
         /*
          * 경매장.
          */
-        if (obj instanceof L1AuctionBoardInstance) {
+        if (obj instanceof CAuctionBoard) {
 
             SC_AuctionBoard.sendAsync(pc, npc);
 
@@ -243,7 +243,7 @@ final class NpcTalkHandler {
         /*
          * NpcActionTable.
          */
-        final L1NpcAction action =
+        final CNpcAction action =
                 NpcActionTable
                         .getInstance()
                         .get(pc, obj);
@@ -262,8 +262,8 @@ final class NpcTalkHandler {
     }
 
     private static void handleTargetEffect(
-            L1PcInstance pc,
-            L1NpcInstance npc) {
+            User pc,
+            CNPC npc) {
 
         if (!pc.isOnTargetEffect()) {
             return;
@@ -285,7 +285,7 @@ final class NpcTalkHandler {
     }
 
     private static void handleSpecialNpcActions(
-            L1PcInstance pc,
+            User pc,
             int npcId,
             int objId) {
 

@@ -1,7 +1,7 @@
 package l1j.server.server.model.item;
 
 import l1j.server.Config;
-import l1j.server.server.model.item.L1TreasureBox.TYPE;
+import l1j.server.server.model.item.CTreasureBox.TYPE;
 import l1j.server.server.utils.TYUtil;
 
 /** Resolves one broadcast rule for a committed box reward. */

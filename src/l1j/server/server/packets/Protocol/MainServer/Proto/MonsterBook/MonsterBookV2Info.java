@@ -13,11 +13,11 @@ import l1j.server.server.model.monsterbook.WeeklyMonsterBookInfo;
 import l1j.server.server.model.monsterbook.MonsterBookScript;
 import l1j.server.server.model.monsterbook.MonsterBookManager;
 import l1j.server.server.model.monsterbook.WeeklyMonsterBookInfoDB;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MONSTER_BOOK_V2_UPDATE_AMOUNT_NOTI;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 /**
  * MonsterBookV2Info — 몬스터북 V2 스키마 트리 
@@ -221,7 +221,7 @@ public final class MonsterBookV2Info {
             public void set_item_id(int val){
                 _item_id = val;
                 if(_item_id != 0){
-                    L1Item item = CObjectDB.GetItem(_item_id);
+                    CItemConstInfo item = CObjectDB.GetItem(_item_id);
                     if(item == null){
                         System.out.println(String.format("[도감]아이템 테이블에서 아이템을 찾을 수 없습니다. 아이템아이디 : %d", _item_id));
                         set_item_name_id(0);
@@ -359,7 +359,7 @@ public final class MonsterBookV2Info {
                 }
                 public void set_item_id(int i){
                     _item_id = i;
-                    L1Item item = CObjectDB.GetItem(i);
+                    CItemConstInfo item = CObjectDB.GetItem(i);
                     if(item == null){
                         System.out.println(String.format("[도감]아이템 테이블에서 아이템을 찾을 수 없습니다. 아이템아이디 : %d", i));
                         set_item_name_id(0);
@@ -515,7 +515,7 @@ public final class MonsterBookV2Info {
             return null;
         }
 
-        public boolean onUpdateIsComplete(L1PcInstance pc, int criteria_id){
+        public boolean onUpdateIsComplete(User pc, int criteria_id){
             if(_state != eMonsterBookV2DeckState.DS_IN_PROGRESS || _cards == null || _cards.isEmpty())
                 return false;
 

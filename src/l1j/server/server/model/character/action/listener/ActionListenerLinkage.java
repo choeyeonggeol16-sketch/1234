@@ -5,8 +5,8 @@ import l1j.server.server.model.item.CDefinitionScript;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.listener.npc.TeleporterActionListener;
 
 public class ActionListenerLinkage{
@@ -59,7 +59,7 @@ public class ActionListenerLinkage{
 		return _item_id;
 	}
 	
-	public void use_item(L1PcInstance pc, L1ItemInstance item){
+	public void use_item(User pc, CItem item){
 		ActionListener listener = ActionListenerLoader.getInstance().findListener(get_npc_id(), get_action());
 		if(listener == null){
 			pc.sendPackets("현재 사용할 수 없는 상태입니다.");

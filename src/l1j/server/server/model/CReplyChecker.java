@@ -1,7 +1,7 @@
 package l1j.server.server.model;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -33,18 +33,18 @@ public final class CReplyChecker {
         final int sourceClanId, targetClanId, mapId;
         final int token, kind, replierMapId;
         CParty party;
-        L1ChatParty chatParty;
+        CChatParty chatParty;
         private boolean claimed;
         final long expiresAt;
-        L1PcInstance requester, replier;
-        L1Clan sourceClan, targetClan;
+        User requester, replier;
+        CPledge sourceClan, targetClan;
         private volatile boolean cancelled;
         private boolean ready;
 
         Pending(Registry registry, int requesterId, int replierId,
-                L1PcInstance requester, L1PcInstance replier,
-                int requesterStamp, int replierStamp, L1Clan sourceClan,
-                L1Clan targetClan, int sourceClanId, int targetClanId,
+                User requester, User replier,
+                int requesterStamp, int replierStamp, CPledge sourceClan,
+                CPledge targetClan, int sourceClanId, int targetClanId,
                 int mapId, int token, long expiresAt, int kind) {
             this.registry = registry;
             this.requesterId = requesterId;
@@ -96,18 +96,18 @@ public final class CReplyChecker {
         }
 
         synchronized Pending attach(int requesterId, int replierId,
-                L1PcInstance requester, L1PcInstance replier,
-                int requesterStamp, int replierStamp, L1Clan sourceClan,
-                L1Clan targetClan, int sourceClanId, int targetClanId,
+                User requester, User replier,
+                int requesterStamp, int replierStamp, CPledge sourceClan,
+                CPledge targetClan, int sourceClanId, int targetClanId,
                 int mapId, long now) {
             return attach(requesterId, replierId, requester, replier, requesterStamp, replierStamp,
                     sourceClan, targetClan, sourceClanId, targetClanId, mapId, now, PLEDGE);
         }
 
         synchronized Pending attach(int requesterId, int replierId,
-                L1PcInstance requester, L1PcInstance replier,
-                int requesterStamp, int replierStamp, L1Clan sourceClan,
-                L1Clan targetClan, int sourceClanId, int targetClanId,
+                User requester, User replier,
+                int requesterStamp, int replierStamp, CPledge sourceClan,
+                CPledge targetClan, int sourceClanId, int targetClanId,
                 int mapId, long now, int kind) {
             if (kind != PLEDGE && kind != DUEL && kind != CHAT_PARTY && kind != PARTY && kind != RANDOM_PARTY)
                 return null;
@@ -150,7 +150,7 @@ public final class CReplyChecker {
             return true;
         }
 
-        synchronized Pending finish(int replierId, L1PcInstance session,
+        synchronized Pending finish(int replierId, User session,
                 int stamp, int token, long now) {
             Pending p = byId.get(replierId);
             if (p == null || p.kind != PLEDGE || !p.ready || p.replierId != replierId || token != p.token
@@ -168,7 +168,7 @@ public final class CReplyChecker {
 
         // Keep both participants reserved while a social reply is being
         // dispatched. A duplicate reply or a different dialog cannot claim it.
-        synchronized Pending claimSocial(int replierId, L1PcInstance session,
+        synchronized Pending claimSocial(int replierId, User session,
                 int stamp, int kind, int token, long now) {
             Pending p = byId.get(replierId);
             if (p == null || p.kind == PLEDGE || p.kind != kind || !p.ready || p.claimed
@@ -191,7 +191,7 @@ public final class CReplyChecker {
             p.clearReferences();
         }
 
-        synchronized void cancelSession(int id, L1PcInstance session, int stamp) {
+        synchronized void cancelSession(int id, User session, int stamp) {
             Pending p = byId.get(id);
             if (p == null) return;
             if ((p.requesterId == id && p.requester == session && p.requesterStamp == stamp)
@@ -203,7 +203,7 @@ public final class CReplyChecker {
         synchronized int size() { return byId.size(); }
     }
 
-    private static boolean live(L1PcInstance pc, int stamp) {
+    private static boolean live(User pc, int stamp) {
         if (pc == null || pc.isLogoutStarted() || pc.getSessionStamp() != stamp
                 || pc.isDead() || pc.isGhost()) return false;
         CUserSocket socket = pc.getNetConnection();
@@ -211,13 +211,13 @@ public final class CReplyChecker {
                 && CWorld.getInstance().findObject(pc.getId()) == pc;
     }
 
-    private static boolean valid(Pending p, L1PcInstance requester, L1PcInstance replier,
-            L1Clan source, L1Clan target) {
+    private static boolean valid(Pending p, User requester, User replier,
+            CPledge source, CPledge target) {
         if (!live(requester, p.requesterStamp) || !live(replier, p.replierStamp)) return false;
         if (requester.getClanid() != p.sourceClanId || replier.getClanid() != p.targetClanId
                 || requester.getMapId() != p.mapId || replier.getMapId() != p.mapId
                 || target == null || target.IsDismissed() || CWorld.getInstance().getClan(p.targetClanId) != target
-                || (!replier.isCrown() && replier.getClanRank() != L1Clan.수호)) return false;
+                || (!replier.isCrown() && replier.getClanRank() != CPledge.수호)) return false;
         if (p.sourceClanId == 0) return source == null;
         return source != null && !source.IsDismissed() && source != target
                 && CWorld.getInstance().getClan(p.sourceClanId) == source
@@ -225,14 +225,14 @@ public final class CReplyChecker {
                 && source.getCastleId() == 0 && source.getHouseId() == 0;
     }
 
-    public static boolean AttachReplyChecker(L1PcInstance requester, L1PcInstance replier,
-            L1Clan target) {
+    public static boolean AttachReplyChecker(User requester, User replier,
+            CPledge target) {
         if (requester == null || replier == null || target == null) return false;
         final int requesterStamp = requester.getSessionStamp();
         final int replierStamp = replier.getSessionStamp();
         if (!live(requester, requesterStamp) || !live(replier, replierStamp)) return false;
         final int sourceClanId = requester.getClanid();
-        final L1Clan source = sourceClanId == 0 ? null : CWorld.getInstance().getClan(sourceClanId);
+        final CPledge source = sourceClanId == 0 ? null : CWorld.getInstance().getClan(sourceClanId);
         final Pending p = WAITING.attach(requester.getId(), replier.getId(), requester, replier,
                 requesterStamp, replierStamp, source, target, sourceClanId, target.getClanId(),
                 requester.getMapId(), System.nanoTime());
@@ -250,7 +250,7 @@ public final class CReplyChecker {
                 if (p.isCancelled()) return;
                 final boolean allowed;
                 try {
-                    allowed = L1ClanJoin.CheckAccountPledge(account, p.requesterId,
+                    allowed = CPledgeJoin.CheckAccountPledge(account, p.requesterId,
                             p.sourceClanId, p.targetClanId);
                 } catch (SQLException | RuntimeException failure) {
                     LOG.log(Level.WARNING, "Pledge account check failed: " + p.requesterId, failure);
@@ -272,7 +272,7 @@ public final class CReplyChecker {
     }
 
     private static void completeAccountCheck(Pending p, CUserSocket requesterSocket,
-            L1PcInstance requester, L1PcInstance replier, L1Clan source, L1Clan target,
+            User requester, User replier, CPledge source, CPledge target,
             String account, boolean allowed, boolean dbFailure) {
         if (p.isCancelled()) return;
         try {
@@ -290,7 +290,7 @@ public final class CReplyChecker {
                     }
                     if (replier.isAutoClanjoin()) {
                         if (WAITING.claimAuto(p, System.nanoTime()))
-                            L1ClanJoin.getInstance().ClanJoinChecked(replier, requester, account);
+                            CPledgeJoin.getInstance().ClanJoinChecked(replier, requester, account);
                         return;
                     }
                     if (!WAITING.publish(p, System.nanoTime())) return;
@@ -310,13 +310,13 @@ public final class CReplyChecker {
         }
     }
 
-    public static void FinishWaitingReplyByReplier(L1PcInstance replier, int token, int answer) {
+    public static void FinishWaitingReplyByReplier(User replier, int token, int answer) {
         if (replier == null || (answer != 0 && answer != 1) || token <= 0) return;
         final Pending p = WAITING.finish(replier.getId(), replier, replier.getSessionStamp(),
                 token, System.nanoTime());
         if (p == null) return;
-        final L1PcInstance requester = p.requester;
-        final L1Clan source = p.sourceClan, target = p.targetClan;
+        final User requester = p.requester;
+        final CPledge source = p.sourceClan, target = p.targetClan;
         p.clearReferences();
         if (!valid(p, requester, replier, source, target)) return;
         if (answer == 0) {
@@ -333,7 +333,7 @@ public final class CReplyChecker {
                     || !valid(p, requester, replier, source, target)
                     || !account.equals(requester.getAccountName())) return;
             try {
-                L1ClanJoin.getInstance().ClanJoinChecked(target, requester, account);
+                CPledgeJoin.getInstance().ClanJoinChecked(target, requester, account);
             } catch (Exception failure) {
                 LOG.log(Level.WARNING, "Pledge reply admission failed: " + p.requesterId, failure);
                 SC_SystemMessage.send(requester, "혈맹 가입을 시작하지 못했습니다.");
@@ -341,7 +341,7 @@ public final class CReplyChecker {
         });
     }
 
-    private static boolean validSocial(Pending p, L1PcInstance requester, L1PcInstance replier) {
+    private static boolean validSocial(Pending p, User requester, User replier) {
         if (p.isCancelled() || !live(requester, p.requesterStamp) || !live(replier, p.replierStamp)
                 || requester.getMapId() != p.mapId || replier.getMapId() != p.replierMapId)
             return false;
@@ -352,7 +352,7 @@ public final class CReplyChecker {
         }
         if (!requester.is_world() || !replier.is_world() || requester.getAutoHunt()) return false;
         if (p.kind == CHAT_PARTY) {
-            final L1ChatParty current = requester.getChatParty();
+            final CChatParty current = requester.getChatParty();
             return replier.getChatParty() == null && current == p.chatParty
                     && (current == null || current.isLeader(requester));
         }
@@ -367,7 +367,7 @@ public final class CReplyChecker {
     }
 
     /** Only the request record holds pending IDs and the division mode. */
-    public static boolean AttachReplyChecker(L1PcInstance requester, L1PcInstance replier, int kind) {
+    public static boolean AttachReplyChecker(User requester, User replier, int kind) {
         if (requester == null || replier == null || kind == PLEDGE) return false;
         final int rs = requester.getSessionStamp(), ts = replier.getSessionStamp();
         if (!live(requester, rs) || !live(replier, ts)) return false;
@@ -386,12 +386,12 @@ public final class CReplyChecker {
         }
     }
 
-    public static void FinishWaitingReplyByReplier(L1PcInstance replier, int kind, int token, int answer) {
+    public static void FinishWaitingReplyByReplier(User replier, int kind, int token, int answer) {
         if (replier == null || token <= 0 || (answer != 0 && answer != 1)) return;
         final Pending p = WAITING.claimSocial(replier.getId(), replier, replier.getSessionStamp(),
                 kind, token, System.nanoTime());
         if (p == null) return;
-        final L1PcInstance requester = p.requester;
+        final User requester = p.requester;
         if (requester == null) { WAITING.remove(p); return; }
         try {
             CIOThreadCallback.getInstance().completeSession(requester.getNetConnection(), () -> {
@@ -415,9 +415,9 @@ public final class CReplyChecker {
                         SC_PacketBox.send(requester, SC_PacketBox.MSG_DUEL, requester.getFightId(), requester.getId());
                         SC_PacketBox.send(replier, SC_PacketBox.MSG_DUEL, replier.getFightId(), replier.getId());
                     } else if (kind == CHAT_PARTY) {
-                        L1ChatParty current = requester.getChatParty();
+                        CChatParty current = requester.getChatParty();
                         if (current == null) {
-                            current = new L1ChatParty();
+                            current = new CChatParty();
                             current.addMember(requester);
                         }
                         if (current.isVacancy() || requester.isGm()) current.addMember(requester, replier);
@@ -446,7 +446,7 @@ public final class CReplyChecker {
     }
 
     /** Either participant's exact session may cancel; old logout is a no-op. */
-    public static void FinishWaitingReplyByRequester(L1PcInstance pc) {
+    public static void FinishWaitingReplyByRequester(User pc) {
         if (pc != null) WAITING.cancelSession(pc.getId(), pc, pc.getSessionStamp());
     }
 }

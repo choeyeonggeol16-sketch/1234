@@ -2,7 +2,7 @@ package l1j.server.server.model.item.collection.loader;
 
 import java.util.ArrayDeque;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.collection.CollectionObject;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 public class CollectionLoadManager {
@@ -34,7 +34,7 @@ public class CollectionLoadManager {
 			".구슬\n" +
 			"[1. 캐릭터정보] [2. 인벤토리] [3. 스킬]\n" + 
 			"[캐릭터 이름]";
-	public static void commands(L1PcInstance pc, String param){
+	public static void commands(User pc, String param){
 		try{
 			ArrayDeque<String> argsQ = parseToStringArray(param);
 			if(argsQ == null || argsQ.isEmpty())
@@ -62,7 +62,7 @@ public class CollectionLoadManager {
 	}
 	
 	public static final String _invalidCharacter = "캐릭터 정보를 찾을 수 없습니다.";
-	public static void infoAskCommands(L1PcInstance pc, String cName){
+	public static void infoAskCommands(User pc, String cName){
 		CollectionObject obj = CollectionSystemLoader.getInstance().get(cName);
 		if(obj == null){
 			SC_SystemMessage.send(pc, _invalidCharacter);
@@ -73,7 +73,7 @@ public class CollectionLoadManager {
 			obj.infoPck.send(pc.getNetConnection());
 	}
 	
-	public static void inventoryAskCommands(L1PcInstance pc, String cName){
+	public static void inventoryAskCommands(User pc, String cName){
 		CollectionObject obj = CollectionSystemLoader.getInstance().get(cName);
 		if(obj == null){
 			SC_SystemMessage.send(pc, _invalidCharacter);
@@ -84,7 +84,7 @@ public class CollectionLoadManager {
 			l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, obj.invPck);
 	}
 	
-	public static void skillsAskCommands(L1PcInstance pc, String cName){
+	public static void skillsAskCommands(User pc, String cName){
 		CollectionObject obj = CollectionSystemLoader.getInstance().get(cName);
 		if(obj == null){
 			SC_SystemMessage.send(pc, _invalidCharacter);

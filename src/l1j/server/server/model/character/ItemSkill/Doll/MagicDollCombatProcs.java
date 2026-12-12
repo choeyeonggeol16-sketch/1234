@@ -4,11 +4,11 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1DollInstance;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.item.doll.DollRegistry;
 import l1j.server.server.model.item.doll.DollRegistry.CombatProc;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
 import l1j.server.server.shared.GameRandom;
 
@@ -21,35 +21,35 @@ public final class MagicDollCombatProcs {
         return DollRegistry.combatProc(dollType) != CombatProc.NONE;
     }
 
-    public static int applyOnHit(L1PcInstance attacker, L1Character target, int damage, boolean meleePhysicalHit) {
+    public static int applyOnHit(User attacker, CCreature target, int damage, boolean meleePhysicalHit) {
         if (attacker == null || target == null || attacker == target || damage <= 0
                 || target.isDead() || target.getCurrentHp() <= 0) return damage;
-        final L1DollInstance doll = attacker.getCombatProcDoll();
+        final CMagicDoll doll = attacker.getCombatProcDoll();
         final long proc = roll(attacker, target, doll, meleePhysicalHit, false, false);
         publishWeaponMagicEffect(attacker, target, doll, (int) (proc >>> 32));
         return Math.clamp((long) damage + (int) proc, 0, Integer.MAX_VALUE);
     }
 
-    public static long rollOnBaseHit(L1PcInstance attacker, L1Character target, L1DollInstance doll,
+    public static long rollOnBaseHit(User attacker, CCreature target, CMagicDoll doll,
             boolean meleePhysicalHit) {
         return roll(attacker, target, doll, meleePhysicalHit, false, false);
     }
 
-    public static long rollOnWeaponMagic(L1PcInstance attacker, L1Character target, L1DollInstance doll) {
+    public static long rollOnWeaponMagic(User attacker, CCreature target, CMagicDoll doll) {
         return roll(attacker, target, doll, false, true, false);
     }
 
-    public static long rollOnDirectSpell(L1PcInstance attacker, L1Character target, L1DollInstance doll) {
+    public static long rollOnDirectSpell(User attacker, CCreature target, CMagicDoll doll) {
         return roll(attacker, target, doll, false, false, true);
     }
 
-    public static void consumeDirectSpellErase(L1Character target, L1DollInstance doll, long proc) {
+    public static void consumeDirectSpellErase(CCreature target, CMagicDoll doll, long proc) {
         if (doll == null || (int) proc <= 0) return;
         final CombatProc kind = doll.getDollTemplate().getCombatProc();
         if (kind == CombatProc.DEATH || kind == CombatProc.BLACK) target.consumeWeaponProcErase();
     }
 
-    private static long roll(L1PcInstance attacker, L1Character target, L1DollInstance doll,
+    private static long roll(User attacker, CCreature target, CMagicDoll doll,
             boolean meleePhysicalHit, boolean weaponMagicHit, boolean deferErase) {
         final MagicDollCombatConfig.Settings rates = MagicDollCombatConfig.get();
         if (rates.enabled() == 0 || doll == null || !doll.isActive() || !doll.hasCurrentOwner(attacker)) return 0L;
@@ -110,7 +110,7 @@ public final class MagicDollCombatProcs {
         return ((long) fx << 32) | Integer.toUnsignedLong(bonus);
     }
 
-    public static void publishWeaponMagicEffect(L1PcInstance attacker, L1Character target, L1DollInstance doll, int fx) {
+    public static void publishWeaponMagicEffect(User attacker, CCreature target, CMagicDoll doll, int fx) {
         if (fx <= 0 || doll == null || !doll.isActive() || !doll.hasCurrentOwner(attacker)) return;
         try {
             SC_UseAttackSkill.sendDollAndBroadcast(attacker.getNetConnection(), doll, attacker,

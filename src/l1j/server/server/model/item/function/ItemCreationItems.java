@@ -4,31 +4,31 @@ import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
 /** Legacy immediate grants, with world-object ownership cleaned on failed/merged inserts. */
 final class ItemCreationItems {
     private ItemCreationItems() {}
 
-    public static boolean createNewItem(L1PcInstance pc, int itemId, int count) {
+    public static boolean createNewItem(User pc, int itemId, int count) {
         return create(pc, itemId, count, 0, false);
     }
 
-    static boolean createGMItem(L1PcInstance pc, int itemId, int count) {
+    static boolean createGMItem(User pc, int itemId, int count) {
         return create(pc, itemId, count, 0, true);
     }
 
-    static boolean createNewItem2(L1PcInstance pc, int itemId, int count, int enchantLevel) {
+    static boolean createNewItem2(User pc, int itemId, int count, int enchantLevel) {
         return create(pc, itemId, count, enchantLevel, true);
     }
 
-    private static boolean create(L1PcInstance pc, int itemId, int count,
+    private static boolean create(User pc, int itemId, int count,
             int enchantLevel, boolean explicitProperties) {
         // No object is created for invalid quantities; none can be inserted.
         if (pc == null || count <= 0 || !AccessoryEnchantCap.canCreate(itemId, enchantLevel)) return false;
-        final L1ItemInstance item = CObjectDB.LoadItem().createItem(itemId);
+        final CItem item = CObjectDB.LoadItem().createItem(itemId);
         if (item == null) return false;
         try {
             item.setCount(count);

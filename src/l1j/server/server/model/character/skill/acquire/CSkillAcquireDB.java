@@ -12,9 +12,9 @@ import java.util.TreeMap;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.templates.CSkillData;
 
 /** The L1 spell trainer and book rules indexed for the current definition snapshot. */
 public final class CSkillAcquireDB {
@@ -51,11 +51,11 @@ public final class CSkillAcquireDB {
     private static final int[] EXCHANGE_PRICE = {10, 400, 900};
 
     private final CSkillDB definitions;
-    private final Map<Book, Map<String, List<L1Skills>>> books = new EnumMap<>(Book.class);
+    private final Map<Book, Map<String, List<CSkillData>>> books = new EnumMap<>(Book.class);
     private final Map<Book, TIntObjectHashMap<IndexedBook>> booksByItemId = new EnumMap<>(Book.class);
     private final int npcDefinedMask;
 
-    private record IndexedBook(String name, List<L1Skills> skills) {}
+    private record IndexedBook(String name, List<CSkillData> skills) {}
 
     public CSkillAcquireDB(CSkillDB definitions, Connection con) throws SQLException { this(definitions); }
 
@@ -67,10 +67,10 @@ public final class CSkillAcquireDB {
         npcDefinedMask = mask;
         Book[] families = Book.values();
         for (Book book : families) {
-            Map<String, List<L1Skills>> names = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            Map<String, List<CSkillData>> names = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
             for (int skillId = book.first; skillId <= book.last; skillId++) {
-                if (L1SkillId.isRetiredPlayerActiveSkill(skillId)) continue;
-                L1Skills definition = definitions.getTemplate(skillId);
+                if (CSkillId.isRetiredPlayerActiveSkill(skillId)) continue;
+                CSkillData definition = definitions.getTemplate(skillId);
                 if (definition == null) continue;
                 String key = book.prefix + definition.getName() + ")";
                 names.computeIfAbsent(key, ignored -> new ArrayList<>(1)).add(definition);
@@ -85,25 +85,25 @@ public final class CSkillAcquireDB {
                 int itemId = rows.getInt("item_id");
                 String name = rows.getString("name");
                 for (Book book : families) {
-                    List<L1Skills> matches = findBook(book, name);
+                    List<CSkillData> matches = findBook(book, name);
                     if (!matches.isEmpty()) booksByItemId.get(book).put(itemId, new IndexedBook(name, matches));
                 }
             }
         }
     }
 
-    public List<L1Skills> findBook(Book book, L1Item item) {
+    public List<CSkillData> findBook(Book book, CItemConstInfo item) {
         IndexedBook indexed = booksByItemId.get(book).get(item.getItemId());
         // Item definitions can reload independently. Preserve the current item's legacy name rule.
         return indexed != null && indexed.name.equalsIgnoreCase(item.getName())
                 ? indexed.skills : findBook(book, item.getName());
     }
 
-    public List<L1Skills> findBook(Book book, String itemName) {
+    public List<CSkillData> findBook(Book book, String itemName) {
         return itemName == null ? List.of() : books.get(book).getOrDefault(itemName, List.of());
     }
 
-    public L1Skills findWarriorBook(int itemId) {
+    public CSkillData findWarriorBook(int itemId) {
         int skillId = switch (itemId) {
             case 210121 -> 225;
             case 210122 -> 226;

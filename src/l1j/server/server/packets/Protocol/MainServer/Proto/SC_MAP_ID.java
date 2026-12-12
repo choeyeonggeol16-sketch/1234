@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.world.instance.raid.RaidSpace;
 
@@ -76,7 +76,7 @@ public final class SC_MAP_ID extends ProtoPacket {
         w.int32(1, _mapId).int32(2, 0).bool(3, _underwater).int32(4, 0).int32(5, 0).int32(6, 0);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _mapId, boolean _underwater) {
+    public static boolean sendFields(User recipient, int _mapId, boolean _underwater) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _mapId, _underwater);
     }
 
@@ -111,12 +111,12 @@ public final class SC_MAP_ID extends ProtoPacket {
         return sendCtor(protoRecipient, mapId, underwater);
     }
 
-    public static boolean sendCreate(L1PcInstance protoRecipient, int mapId, boolean underwater) {
+    public static boolean sendCreate(User protoRecipient, int mapId, boolean underwater) {
         return sendCreate(protoRecipient == null ? null : protoRecipient.getNetConnection(), mapId, underwater);
     }
     public static boolean sendConstructed(CUserSocket protoRecipient, int mapId, boolean underwater) { return sendCtor(protoRecipient, mapId, underwater); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int mapId, boolean underwater) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), mapId, underwater); }
+            User protoRecipient, int mapId, boolean underwater) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), mapId, underwater); }
 
 }

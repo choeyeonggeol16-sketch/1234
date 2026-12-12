@@ -3,13 +3,13 @@ package l1j.server.server.model.network.core.cs.packet;
 import l1j.server.server.model.item.function.TeleportItemPayment;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1CastleLocation;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.quest.CQuestSystem;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_Karma;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -17,14 +17,14 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_BARLOG;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_YAHEE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_BARLOG;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_YAHEE;
 
 /** Quest dialogue, exchanges and event commands. */
 final class NpcQuestHtmlCommands {
     private NpcQuestHtmlCommands() {}
 
-    static void handle(CUserSocket client, L1PcInstance pc, CWorldObject obj, int objid,
+    static void handle(CUserSocket client, User pc, CWorldObject obj, int objid,
             String s, String s2, String htmlid, int templateId) throws Exception {
         int[] materials = null;
         int[] counts = null;
@@ -36,7 +36,7 @@ final class NpcQuestHtmlCommands {
 
         if (templateId >= 71038
                 && templateId <= 71044) {
-            L1NpcInstance npc = (L1NpcInstance) obj;
+            CNPC npc = (CNPC) obj;
             htmlid = NpcQuestTransactions.orcQuestToken(pc, npc, npc.getNpcTemplate().get_npcId(), s, htmlid);
         } else if (templateId == 71078) {
             if (s.equalsIgnoreCase("teleportURL")) {
@@ -65,7 +65,7 @@ final class NpcQuestHtmlCommands {
                 } else {
                     htmlid = "meet110";
                 }
-            } else if (NpcQuestTransactions.exchangeCrystalForKarma(pc, (L1NpcInstance) obj, s, true)) {
+            } else if (NpcQuestTransactions.exchangeCrystalForKarma(pc, (CNPC) obj, s, true)) {
                 return;
             } else if (s.equalsIgnoreCase("d")) {
                 if (pc.getInventory().HaveItemByClassId(40066)) {
@@ -205,7 +205,7 @@ final class NpcQuestHtmlCommands {
                 htmlid = "";
             }
         } else if (templateId == 80056) {
-            L1NpcInstance npc = (L1NpcInstance) obj;
+            CNPC npc = (CNPC) obj;
             if (pc.GetKarma() <= -10000000) {
                 NpcQuestTransactions.getBloodCrystalByKarma(pc, npc, s);
             }
@@ -225,7 +225,7 @@ final class NpcQuestHtmlCommands {
                 } else {
                     htmlid = "meet010";
                 }
-            } else if (NpcQuestTransactions.exchangeCrystalForKarma(pc, (L1NpcInstance) obj, s, false)) {
+            } else if (NpcQuestTransactions.exchangeCrystalForKarma(pc, (CNPC) obj, s, false)) {
                 return;
             } else if (s.equalsIgnoreCase("d")) {
                 if (pc.getInventory().HaveItemByClassId(40066) // 잠시 송편으로 대체하자! 송편이있을경우
@@ -263,7 +263,7 @@ final class NpcQuestHtmlCommands {
             }
         }
 
-        else if (((L1NpcInstance) obj).getNpcTemplate().get_npcId() == 80073) {
+        else if (((CNPC) obj).getNpcTemplate().get_npcId() == 80073) {
             if (s.equalsIgnoreCase("a")) {
                 if (pc.hasSkillEffect(STATUS_CURSE_BARLOG)) {
                     SC_ServerMessage.send(pc, 79);
@@ -363,7 +363,7 @@ final class NpcQuestHtmlCommands {
 //					}
 //				}
         } else if (templateId == 7000021) {
-            L1NpcInstance npc = (L1NpcInstance) obj;
+            CNPC npc = (CNPC) obj;
             if (pc.isInvisble()) {
                 SC_NpcChatPacket.sendNpc(pc, npc, "투명 상태에서 받을 수 없어요.", 0);
                 return;
@@ -455,7 +455,7 @@ final class NpcQuestHtmlCommands {
             }
         } else if (templateId == 500062) { // 조우 티칼
             if (s.equalsIgnoreCase("A")) {
-                htmlid = NpcExchangeCommands.tikalExchange(pc, objid, ((L1NpcInstance) obj).getNpcTemplate().get_name());
+                htmlid = NpcExchangeCommands.tikalExchange(pc, objid, ((CNPC) obj).getNpcTemplate().get_name());
             } else if (s.equalsIgnoreCase("B")) {
                 pc.TeleportToLocation(34090, 33168, 4, 5, 169, true, false);
             }
@@ -468,12 +468,12 @@ final class NpcQuestHtmlCommands {
 //					}
         } else if (templateId == 500064) {// 티칼
             if (s.equalsIgnoreCase("1")) {
-                NpcQuestTransactions.grantMissingNpcItem(pc, (L1NpcInstance) obj, 500211, null, null, true);
+                NpcQuestTransactions.grantMissingNpcItem(pc, (CNPC) obj, 500211, null, null, true);
                 return;
             }
             // 라폰스시작
         } else if (templateId == 80074) {
-            L1NpcInstance npc = (L1NpcInstance) obj;
+            CNPC npc = (CNPC) obj;
             if (pc.GetKarma() >= 10000000) {
                 NpcQuestTransactions.getSoulCrystalByKarma(pc, npc, s);
             }
@@ -487,7 +487,7 @@ final class NpcQuestHtmlCommands {
                 || templateId == 80060
                 || templateId == 80061
                 || templateId == 80062) {
-            htmlid = NpcTravelCommands.talkToDimensionDoor(pc, (L1NpcInstance) obj, s);
+            htmlid = NpcTravelCommands.talkToDimensionDoor(pc, (CNPC) obj, s);
         } else if (templateId == 81124) {
             if (s.equalsIgnoreCase("1")) {
                 NpcLocalCommands.poly(client, 4002);
@@ -509,8 +509,8 @@ final class NpcQuestHtmlCommands {
         } else if (s.equalsIgnoreCase("pandora6") || s.equalsIgnoreCase("cold6") || s.equalsIgnoreCase("balsim3")
                 || s.equalsIgnoreCase("mellin3") || s.equalsIgnoreCase("glen3")) {
             htmlid = s;
-            int npcid = ((L1NpcInstance) obj).getNpcTemplate().get_npcId();
-            int taxRatesCastle = L1CastleLocation.getCastleTaxRateByNpcId(npcid);
+            int npcid = ((CNPC) obj).getNpcTemplate().get_npcId();
+            int taxRatesCastle = CCastleLocation.getCastleTaxRateByNpcId(npcid);
             htmldata = new String[] { String.valueOf(taxRatesCastle) };
         } else if (NpcResidenceCommands.handle(pc, obj, objid, s)) {
             return;

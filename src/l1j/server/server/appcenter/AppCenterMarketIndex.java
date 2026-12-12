@@ -16,7 +16,7 @@ import l1j.server.server.appcenter.CPrivateStoreMarket.Shop;
 import l1j.server.server.appcenter.AppCenterService.Market;
 import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.shop.PlayerPrivateStore;
 import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 
@@ -39,7 +39,7 @@ final class AppCenterMarketIndex {
 
     void refresh(CWorld world, List<Market> npcOffers) {
         if (!seeded) {
-            for (L1PcInstance player : world.getOnlinePlayersOnMap(MAP_ID)) {
+            for (User player : world.getOnlinePlayersOnMap(MAP_ID)) {
                 if (player.isPrivateShop()) mark(player.getId());
             }
             seeded = true;
@@ -62,7 +62,7 @@ final class AppCenterMarketIndex {
     }
 
     private static Shop capture(CWorld world, int id) {
-        if (world.findObject(id) instanceof L1PcInstance player && player.getMapId() == MAP_ID) {
+        if (world.findObject(id) instanceof User player && player.getMapId() == MAP_ID) {
             final var state = player.privateStoreState();
             final String name = player.getName();
             if (state.open() && !state.displayOnly() && name != null && world.getPlayer(name) == player) {

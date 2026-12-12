@@ -1,10 +1,10 @@
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
@@ -15,10 +15,10 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 final class HalphasSkillConsumable {
     private HalphasSkillConsumable() {}
 
-    static void use(L1PcInstance pc) {
+    static void use(User pc) {
             if (pc.getType() == 5 && pc.getLevel() >= 1) {
-                if (pc.hasSkillEffect(L1SkillId.할파스대기시간)) {
-                    int n = pc.getSkillEffectTimeSec(L1SkillId.할파스대기시간);
+                if (pc.hasSkillEffect(CSkillId.할파스대기시간)) {
+                    int n = pc.getSkillEffectTimeSec(CSkillId.할파스대기시간);
                     SC_SystemMessage.send(pc, "\\fY할파스 대기시간 : " + n + "초 후에 사용가능합니다.");
                     return;
                 }
@@ -38,16 +38,16 @@ final class HalphasSkillConsumable {
                     return;
                 }
                 DurableSkillReagentTransaction.useDurableSkillReagent(pc, 210035, 1, ()->{
-                    if (pc.hasSkillEffect(L1SkillId.할파스)) {
-                        pc.removeSkillEffect(L1SkillId.할파스);
+                    if (pc.hasSkillEffect(CSkillId.할파스)) {
+                        pc.removeSkillEffect(CSkillId.할파스);
                     }
-                    pc.setSkillEffect(L1SkillId.할파스, 128 * 1000);
-                    pc.setSkillEffect(L1SkillId.할파스대기시간, 20 * 1000);
+                    pc.setSkillEffect(CSkillId.할파스, 128 * 1000);
+                    pc.setSkillEffect(CSkillId.할파스대기시간, 20 * 1000);
                     pc.setCurrentMp(pc.getCurrentMp() - 18);
                     SC_SkillSound.send(pc, pc.getId(), 14455);
                     SC_SkillSound.broadcast(pc, pc.getId(), 14455);
-                    SC_InventoryIcon.icoNew(pc, L1SkillId.할파스, 5384, 128, true);
-                    L1SkillUse.cast(pc, L1SkillId.보조버프, pc.getId(), pc.getX(), pc.getY(), null, 0, L1SkillUse.TYPE_SPELLSC);
+                    SC_InventoryIcon.icoNew(pc, CSkillId.할파스, 5384, 128, true);
+                    CSkillUse.cast(pc, CSkillId.보조버프, pc.getId(), pc.getX(), pc.getY(), null, 0, CSkillUse.TYPE_SPELLSC);
                     SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
                     pc.sendPackets("할파스: 일정 확률로 물리데미지를 피하며 반격합니다.");
                 });

@@ -7,7 +7,7 @@ import java.util.Set;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.CommonUtil;
 import l1j.server.server.utils.IntRange;
 
@@ -71,7 +71,7 @@ public class DogFightTicketIdManager {
      * 역대 누적과 무관하게 "현재 유통 중인 티켓 수"에만 비례.
      */
     private void create_live_templates() {
-        final L1Item base = CObjectDB.LoadItem().getTemplate(DogFightSettings.TICKET_ITEM_ID);
+        final CItemConstInfo base = CObjectDB.LoadItem().getTemplate(DogFightSettings.TICKET_ITEM_ID);
         if (base == null) {
             _log.warning("[DogFight] 티켓 베이스 템플릿 없음. id=" + DogFightSettings.TICKET_ITEM_ID);
             return;
@@ -83,9 +83,9 @@ public class DogFightTicketIdManager {
         }
     }
     
-    public synchronized L1Item ensure_template(int item_id){
+    public synchronized CItemConstInfo ensure_template(int item_id){
         // 1. 이미 템플릿이 있으면 그대로 반환
-        L1Item existing = CObjectDB.LoadItem().getTemplate(item_id);
+        CItemConstInfo existing = CObjectDB.LoadItem().getTemplate(item_id);
         if(existing != null){
             return existing;
         }
@@ -120,7 +120,7 @@ public class DogFightTicketIdManager {
         }
 
         // 베이스 템플릿 확인
-        L1Item base = CObjectDB.LoadItem().getTemplate(DogFightSettings.TICKET_ITEM_ID);
+        CItemConstInfo base = CObjectDB.LoadItem().getTemplate(DogFightSettings.TICKET_ITEM_ID);
         if (base == null) {
             _log.warning("[DogFight] 베이스 템플릿 없음 — 즉석 복구 불가. id=" + item_id);
             return null;
@@ -164,7 +164,7 @@ public class DogFightTicketIdManager {
      * → 전체 히스토리 재생성이 아니라 두 횟수의 합만큼만 생성.
      */
     public void update_item_template() {
-        final L1Item base = CObjectDB.LoadItem().getTemplate(DogFightSettings.TICKET_ITEM_ID);
+        final CItemConstInfo base = CObjectDB.LoadItem().getTemplate(DogFightSettings.TICKET_ITEM_ID);
         if (base == null) {
             _log.warning("[DogFight] 티켓 베이스 템플릿 없음. id=" + DogFightSettings.TICKET_ITEM_ID);
             return;

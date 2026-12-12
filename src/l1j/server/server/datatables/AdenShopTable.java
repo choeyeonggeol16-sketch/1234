@@ -23,14 +23,14 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import l1j.server.server.model.item.CDefinitionScript;
-import l1j.server.server.templates.L1AdenShopItem;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CAdenShopItem;
+import l1j.server.server.templates.CItemConstInfo;
 
 public class AdenShopTable {
 
 	private static volatile AdenShopTable _instance;
 
-	private final HashMap<Integer, L1AdenShopItem> _allShops = new HashMap<Integer, L1AdenShopItem>();
+	private final HashMap<Integer, CAdenShopItem> _allShops = new HashMap<Integer, CAdenShopItem>();
 
 	public static int data_length = 0;
 
@@ -62,10 +62,10 @@ public class AdenShopTable {
 				int pack = rs.getInt("pack");
 				if (type < 2 || type > 5)
 					type = 5;
-				_allShops.put(itemid, new L1AdenShopItem(id, itemid, price, pack,
+				_allShops.put(itemid, new CAdenShopItem(id, itemid, price, pack,
 						html, status, type));
 
-				L1Item item = CObjectDB.GetItem(itemid);
+				CItemConstInfo item = CObjectDB.GetItem(itemid);
 				String itemname = item.getName();
 				if (pack > 1)
 					itemname = itemname + "(" + pack + ")";
@@ -89,7 +89,7 @@ public class AdenShopTable {
 		}
 	}
 
-	public L1AdenShopItem get(int itemid) {
+	public CAdenShopItem get(int itemid) {
 		return _allShops.get(itemid);
 	}
 
@@ -97,8 +97,8 @@ public class AdenShopTable {
 		return _allShops.size();
 	}
 
-	public Collection<L1AdenShopItem> toArray() {
-		ArrayList<L1AdenShopItem> list = new ArrayList<L1AdenShopItem>(_allShops.values());
+	public Collection<CAdenShopItem> toArray() {
+		ArrayList<CAdenShopItem> list = new ArrayList<CAdenShopItem>(_allShops.values());
 		Collections.sort(list);
 		return list;
 	}

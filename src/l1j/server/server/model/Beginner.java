@@ -11,10 +11,10 @@ import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.model.inventory.CInventory;
 
 public class Beginner {
@@ -82,7 +82,7 @@ public class Beginner {
 	/**
 	 * 접속 중인 캐릭터에게 초보자 아이템 지급 (인벤토리 즉시 지급)
 	 */
-	public int GiveItemToActivePc(L1PcInstance pc) {
+	public int GiveItemToActivePc(User pc) {
 		if (pc == null) return 0;
 
         final String jobCode = getJobActivationCode(pc);
@@ -92,12 +92,12 @@ public class Beginner {
 
 	if (count <= 0) continue;
 
-	L1Item temp = CObjectDB.GetItem(itemId);
+	CItemConstInfo temp = CObjectDB.GetItem(itemId);
 	if (temp == null) continue;
 
 	if (temp.isStackable()) {
 		// 겹쳐지는 아이템 (물약, 아데나 등) 처리
-		L1ItemInstance item = CObjectDB.CreateItem(itemId);
+		CItem item = CObjectDB.CreateItem(itemId);
 		if (item != null) {
 			try {
 				item.setCount(count);
@@ -118,7 +118,7 @@ public class Beginner {
 	} else {
 		// 안 겹쳐지는 장비 아이템 처리
 		for (int i = 0; i < count; i++) {
-			L1ItemInstance item = CObjectDB.CreateItem(itemId);
+			CItem item = CObjectDB.CreateItem(itemId);
 			if (item != null) {
 				try {
 					item.setEnchantLevel(enchant);
@@ -144,7 +144,7 @@ public class Beginner {
 	/**
 	 * 캐릭터 북마크(기억 장소) 자동 등록
 	 */
-	public void writeBookmark(L1PcInstance pc) {
+	public void writeBookmark(User pc) {
         if (pc == null || bookmarks.isEmpty()) return;
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
             writeBookmark(con, pc);
@@ -154,7 +154,7 @@ public class Beginner {
     }
 
     /** Same connection as character creation; a failure rolls back the entire character. */
-    public void writeBookmark(Connection c, L1PcInstance pc) throws SQLException {
+    public void writeBookmark(Connection c, User pc) throws SQLException {
         if (pc == null || bookmarks.isEmpty()) return;
         String insertSql = "INSERT INTO character_teleport SET id=?,char_id=?,name=?,locx=?,locy=?,mapid=?,speed_id=?,num_id=?";
         try (PreparedStatement p = c.prepareStatement(insertSql)) {
@@ -173,7 +173,7 @@ public class Beginner {
 	/**
 	 * DB 캐릭터 인벤토리(character_items)에 직접 초보자 아이템 적재 (오프라인 지급용 등)
 	 */
-	public int GiveItem(L1PcInstance pc) {
+	public int GiveItem(User pc) {
         if (pc == null) return 0;
         final String jobCode = getJobActivationCode(pc);
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
@@ -185,14 +185,14 @@ public class Beginner {
     }
 
     /** Same connection as character creation; a failure rolls back the entire character. */
-    public int GiveItem(Connection con, L1PcInstance pc) throws SQLException {
+    public int GiveItem(Connection con, User pc) throws SQLException {
         if (pc == null) return 0;
         giveItemRows(con, pc, getJobActivationCode(pc));
         return 0;
     }
 
     /** Caller owns the connection and transaction. */
-    private void giveItemRows(Connection con, L1PcInstance pc, String jobCode) throws SQLException {
+    private void giveItemRows(Connection con, User pc, String jobCode) throws SQLException {
 		String insertSql = "INSERT INTO character_items SET id=?, item_id=?, char_id=?, item_name=?, count=?, is_equipped=?, enchantlvl=?, is_id=?, durability=?, charge_count=?, remaining_time=?, last_used=?, bless=?, attr_enchantlvl=?, special_enchant = 0";
         try (PreparedStatement pstm2 = con.prepareStatement(insertSql)) {
             for (Starter row : starters) {
@@ -232,7 +232,7 @@ public class Beginner {
 	/**
 	 * 캐릭터 클래스별 활성화 코드 추출 헬퍼 메서드
 	 */
-	private String getJobActivationCode(L1PcInstance pc) {
+	private String getJobActivationCode(User pc) {
 		if (pc.isCrown()) return "P";
 		if (pc.isKnight()) return "K";
 		if (pc.isElf()) return "E";

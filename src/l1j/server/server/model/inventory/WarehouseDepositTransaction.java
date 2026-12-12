@@ -1,7 +1,7 @@
 package l1j.server.server.model.inventory;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.warehouse.Warehouse;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -23,7 +23,7 @@ final class WarehouseDepositTransaction {
                     || dest instanceof l1j.server.server.model.inventory.warehouse.ClanWarehouse
                     || dest instanceof l1j.server.server.model.inventory.warehouse.ElfWarehouse)
                 || ownerInventory.rejectPendingItemTransfer()) return false;
-        final l1j.server.server.model.Instance.L1PcInstance pc =
+        final l1j.server.server.model.Instance.User pc =
                 ((CUserInventory) ownerInventory).getOwner();
         final CUserSocket session = pc.getNetConnection();
         final int stamp = pc.getSessionStamp();
@@ -32,17 +32,17 @@ final class WarehouseDepositTransaction {
         boolean submitted = false;
         try {
             final int size = ids.length;
-            final L1ItemInstance[] sources = new L1ItemInstance[size];
+            final CItem[] sources = new CItem[size];
             final int[] sourceCounts = new int[size];
             final int[] group = new int[size];
             final long[] groupTotals = new long[size];
-            final L1ItemInstance[] destinations = new L1ItemInstance[size];
+            final CItem[] destinations = new CItem[size];
             final int[] destinationCounts = new int[size];
-            final L1ItemInstance[] carry = new L1ItemInstance[size];
+            final CItem[] carry = new CItem[size];
             synchronized (dest) {
                 int newSlots = 0;
                 for (int i = 0; i < size; i++) {
-                    final L1ItemInstance item = ownerInventory.GetByServerID(ids[i]);
+                    final CItem item = ownerInventory.GetByServerID(ids[i]);
                     final int count = counts[i];
                     if (item == null || item.getId() != ids[i] || !item.IsTransferableAmount(count))
                         return false;
@@ -52,7 +52,7 @@ final class WarehouseDepositTransaction {
                     int g = i;
                     if (item.isStackable()) {
                         for (int j = 0; j < i; j++) {
-                            if (L1ItemInstance.CanMergeStack(sources[j], item)) {
+                            if (CItem.CanMergeStack(sources[j], item)) {
                                 g = group[j];
                                 break;
                             }
@@ -76,7 +76,7 @@ final class WarehouseDepositTransaction {
                 try (CacheD.WarehouseMove move = reserved) {
                     move.onFailure(() -> pc.quarantineItemTransferSession(session, stamp));
                     for (int i = 0; i < size; i++) {
-                        final L1ItemInstance item = sources[i];
+                        final CItem item = sources[i];
                         final int count = counts[i];
                         move.expectOriginal(item);
                         if (count == sourceCounts[i]) {
@@ -120,7 +120,7 @@ final class WarehouseDepositTransaction {
                                     }
                                     CacheD.applyCommittedWarehouseMove(move, () -> {
                                         for (int i = 0; i < size; i++) {
-                                            L1ItemInstance result = RequestLocked(ownerInventory, sources[i], counts[i], dest, null);
+                                            CItem result = RequestLocked(ownerInventory, sources[i], counts[i], dest, null);
                                             if (result == null)
                                                 throw new IllegalStateException("Warehouse batch memory replay failed item=" + ids[i]);
                                             if (move.replayCarry(ids[i]) == result)
@@ -156,11 +156,11 @@ final class WarehouseDepositTransaction {
         }
     }
 
-    private static L1ItemInstance Prepare(CInventory ownerInventory, L1ItemInstance item, int count, Warehouse dest,
+    private static CItem Prepare(CInventory ownerInventory, CItem item, int count, Warehouse dest,
             Runnable onCommitted) {
         if (!(ownerInventory instanceof CUserInventory)) return null;
         final CUserInventory pcInventory = (CUserInventory) ownerInventory;
-        final l1j.server.server.model.Instance.L1PcInstance pc = pcInventory.getOwner();
+        final l1j.server.server.model.Instance.User pc = pcInventory.getOwner();
         final CUserSocket session = pc.getNetConnection();
         final int sessionStamp = pc.getSessionStamp();
         final int token = pc.tryReserveItemTransfer(session, sessionStamp);
@@ -168,7 +168,7 @@ final class WarehouseDepositTransaction {
         boolean submitted = false;
         try {
         final int sourceCount = item.getCount();
-        final L1ItemInstance destStack = item.isStackable() ? dest.findCompatibleStack(item) : null;
+        final CItem destStack = item.isStackable() ? dest.findCompatibleStack(item) : null;
         final int destCount = destStack == null ? 0 : destStack.getCount();
         if (destStack != null && !destStack.IsAddableAmount(count)) return null;
 
@@ -179,7 +179,7 @@ final class WarehouseDepositTransaction {
             move.onFailure(() -> pc.quarantineItemTransferSession(session, sessionStamp));
             move.expectOriginal(item);
             if (destStack != null) move.expectOriginal(destStack);
-            final L1ItemInstance carry;
+            final CItem carry;
             if (sourceCount == count) {
                 carry = item;
                 move.prepareCharacterDelete(item);
@@ -208,7 +208,7 @@ final class WarehouseDepositTransaction {
                                             || destStack.getCount() != destCount)))
                                 throw new IllegalStateException("Warehouse deposit preimage changed after DB COMMIT");
                             CacheD.applyCommittedWarehouseMove(move, () -> {
-                                L1ItemInstance applied = RequestLocked(ownerInventory, item, count, dest, null);
+                                CItem applied = RequestLocked(ownerInventory, item, count, dest, null);
                                 if (applied == null)
                                     throw new IllegalStateException("Warehouse deposit replay failed");
                                 if (move.replayCarry() == applied)
@@ -234,7 +234,7 @@ final class WarehouseDepositTransaction {
     }
 
     // Both monitors are already held in inventory -> warehouse order.
-    static L1ItemInstance RequestLocked(CInventory ownerInventory, L1ItemInstance item, int count,
+    static CItem RequestLocked(CInventory ownerInventory, CItem item, int count,
             Warehouse inventory, Runnable onCommitted) {
         assert Thread.holdsLock(ownerInventory) && Thread.holdsLock(inventory);
         if (ownerInventory.rejectPendingItemTransfer())
@@ -244,7 +244,7 @@ final class WarehouseDepositTransaction {
 		}
 
 		// caller가 들고 온 stale object를 믿지 않는다.
-		final L1ItemInstance owned = ownerInventory.GetByServerID(item.getId());
+		final CItem owned = ownerInventory.GetByServerID(item.getId());
 		if (owned != item) {
 			return null;
 		}
@@ -272,11 +272,11 @@ final class WarehouseDepositTransaction {
         if (session != null) move.onFailure(() ->
                 CIOThreadCallback.getInstance().completeSession(session, session::kick));
         move.expectOriginal(item);
-        L1ItemInstance destStack = item.isStackable() ? inventory.findCompatibleStack(item) : null;
+        CItem destStack = item.isStackable() ? inventory.findCompatibleStack(item) : null;
         if (destStack != null) move.expectOriginal(destStack);
         final int originalCount = item.getCount();
         final int destinationCount = destStack == null ? 0 : destStack.getCount();
-        L1ItemInstance carryItem = null;
+        CItem carryItem = null;
         try {
 		if (count == item.getCount()) {
 			ownerInventory.Pop(item);
@@ -293,7 +293,7 @@ final class WarehouseDepositTransaction {
 			item.setCount(item.getCount() - count);
 			ownerInventory.updateItem(item);
 		}
-        L1ItemInstance stored = null;
+        CItem stored = null;
         RuntimeException transferFailure = null;
         try {
             stored = inventory.storeTradeItem(carryItem);

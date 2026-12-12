@@ -12,12 +12,12 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1BoardInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.item.L1ItemId;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.Instance.CBoard;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.CItemId;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_Board;
 import l1j.server.server.model.network.core.sc.packet.SC_BoardRead;
@@ -108,7 +108,7 @@ public final class CCommunity {
         boolean IsView(long identity, long expected) { return boardIdentity == identity && version == expected; }
     }
 
-    private record Request(L1PcInstance pc, CUserSocket socket, int stamp, L1BoardInstance npc,
+    private record Request(User pc, CUserSocket socket, int stamp, CBoard npc,
                            long identity, Board board, BoardSession view, boolean remote) {
         boolean CurrentSession() {
             return socket.ownsReadyGameSession() && socket.getActiveChar() == pc
@@ -126,13 +126,13 @@ public final class CCommunity {
 
     private CCommunity() { }
 
-    public static void RequestBBSOpen(L1PcInstance pc, L1BoardInstance npc) {
+    public static void RequestBBSOpen(User pc, CBoard npc) {
         Open(Resolve(pc, npc, false, false));
     }
 
     /** Used by the existing server-side item and NPC menu actions. */
-    public static void RequestBBSOpenRemote(L1PcInstance pc, L1NpcInstance npc) {
-        if (!(npc instanceof L1BoardInstance board)) return;
+    public static void RequestBBSOpenRemote(User pc, CNPC npc) {
+        if (!(npc instanceof CBoard board)) return;
         final int template = board.getNpcId();
         if (template != 4200015 && template != 4200022 && template != 4200013) return;
         Open(Resolve(pc, board, true, false));
@@ -224,7 +224,7 @@ public final class CCommunity {
     public static void RequestBBSWrite(CUserSocket socket, int objectId, String subject, String content) {
         final Request request = Resolve(socket, objectId);
         if (request == null) return;
-        final L1PcInstance pc = request.pc;
+        final User pc = request.pc;
         if (request.board == Board.DISABLED) return;
         if (!request.board.IsArticleBoard()) {
             SC_SystemMessage.send(pc, "현재 사용할 수 없는 게시판입니다.");
@@ -257,8 +257,8 @@ public final class CCommunity {
             return;
         }
         final long version = request.view.version;
-        try (var tx = L1InventoryTransaction.beginOrderedResource(pc, request.board.lane)) {
-            if (paid && !tx.debit(L1ItemId.ADENA, POST_FEE)) {
+        try (var tx = CInventoryTransaction.beginOrderedResource(pc, request.board.lane)) {
+            if (paid && !tx.debit(CItemId.ADENA, POST_FEE)) {
                 SC_SystemMessage.send(pc, "아데나가 부족합니다.");
                 return;
             }
@@ -364,17 +364,17 @@ public final class CCommunity {
         });
     }
 
-    private static void Failure(L1PcInstance pc) {
+    private static void Failure(User pc) {
         SC_SystemMessage.send(pc, "게시판 처리를 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     }
 
     private static Request Resolve(CUserSocket socket, int objectId) {
         if (socket == null || !socket.ownsReadyGameSession()) return null;
-        return CWorld.getInstance().findObject(objectId) instanceof L1BoardInstance npc
+        return CWorld.getInstance().findObject(objectId) instanceof CBoard npc
                 ? Resolve(socket.getActiveChar(), npc, false, true) : null;
     }
 
-    private static Request Resolve(L1PcInstance pc, L1BoardInstance npc, boolean grant, boolean useGrant) {
+    private static Request Resolve(User pc, CBoard npc, boolean grant, boolean useGrant) {
         if (pc == null || npc == null) return null;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.ownsReadyGameSession() || socket.getActiveChar() != pc) return null;
@@ -387,10 +387,10 @@ public final class CCommunity {
                 : null;
     }
 
-    private static boolean IsPublished(L1BoardInstance npc, long identity) {
+    private static boolean IsPublished(CBoard npc, long identity) {
         final CWorld world = CWorld.getInstance();
         return identity != 0 && world.findObjectBySmartId(identity) == npc && !npc.isDestroyed()
-                && L1WorldMap.getInstance().findMap(npc.getMapId()) == npc.getMap()
+                && CWorldMap.getInstance().findMap(npc.getMapId()) == npc.getMap()
                 && world.getVisibleObjects(npc.getMapId()).get(npc.getId()) == npc;
     }
 }

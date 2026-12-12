@@ -1,11 +1,11 @@
 package l1j.server.server.model.item.function;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_BARLOG;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_YAHEE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_BARLOG;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_YAHEE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
 import static l1j.server.server.model.item.function.TravelUseTables.*;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
@@ -13,7 +13,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 final class CharacterPackageUseItems {
     private CharacterPackageUseItems() {}
-    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId) {
+    static void use(CUserSocket client, User pc, CItem itemInstance, int itemId) {
         int[] loc = null;
         switch (itemId) {
 		case 3000126: // 회복의문장 +3 주머니
@@ -26,12 +26,12 @@ final class CharacterPackageUseItems {
 				SC_SystemMessage.send(pc, "소지품이 너무 무거워서 사용 할 수 없습니다.");
 				return;
 			}
-			EnchantedBagTransactions.UseDurableEnchantedBag(pc, l1iteminstance,
+			EnchantedBagTransactions.UseDurableEnchantedBag(pc, itemInstance,
 					itemId == 3000126 ? 900021 : 900020, 3);
 			break;
 
 		case 89136: // 특수 슬롯 확장권 (20 -> 40)
-			InventorySlotExpansionItems.UseSpecialSizeExpansion(pc, l1iteminstance);
+			InventorySlotExpansionItems.UseSpecialSizeExpansion(pc, itemInstance);
 			break;
 
 		case 875640417:

@@ -1,7 +1,7 @@
 package l1j.server.server.model.npc.ai;
 
 import org.jctools.queues.MpmcArrayQueue;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 
 /** Compact NPC input event. One lease is the payload AND the inbox link. */
 public final class CNPCEvent {
@@ -9,14 +9,14 @@ public final class CNPCEvent {
     private static final MpmcArrayQueue<CNPCEvent> POOL = new MpmcArrayQueue<>(4096);
     public static final CNPCEvent CLOSED = new CNPCEvent();
 
-    public L1Character cha;
+    public CCreature cha;
     public int value;
     public int epoch;
     public CNPCEvent next;
 
     private CNPCEvent() {}
 
-    static CNPCEvent Create(L1Character cha, int value, int epoch) {
+    static CNPCEvent Create(CCreature cha, int value, int epoch) {
         CNPCEvent event = POOL.poll();
         if (event == null) event = new CNPCEvent();
         event.cha = cha;

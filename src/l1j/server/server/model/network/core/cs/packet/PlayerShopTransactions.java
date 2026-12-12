@@ -10,13 +10,13 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.NoTradable;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CTrade;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -30,9 +30,9 @@ public final class PlayerShopTransactions {
 
     private PlayerShopTransactions() {}
 
-    public static boolean canReach(L1PcInstance customer, L1PcInstance shop) {
+    public static boolean canReach(User customer, User shop) {
         return customer != null && shop != null && customer != shop && customer.getId() != shop.getId()
-                && User.CanUsePrivateStore(customer) && shop.isPrivateShop()
+                && CUserPacketHandler.CanUsePrivateStore(customer) && shop.isPrivateShop()
                 && !shop.isDead() && !shop.isGhost() && !shop.get_teleport() && !shop.isLogoutStarted()
                 && shop.GetTrade() == null && !CTrade.HasPendingTradeBlocker(shop)
                 && customer.getMapId() == shop.getMapId()
@@ -41,7 +41,7 @@ public final class PlayerShopTransactions {
                 && Math.abs((long) customer.getY() - shop.getY()) <= 12;
     }
 
-    static void execute(L1PcInstance customer, L1PcInstance shop, boolean purchase,
+    static void execute(User customer, User shop, boolean purchase,
             int size, long first, byte[] rest) {
         if (size <= 0 || size > 255 || !canReach(customer, shop) || !canTrade(customer)) return;
         final String customerAccount = customer.getAccountName();
@@ -60,10 +60,10 @@ public final class PlayerShopTransactions {
         }
         final ArrayList<DynamicShopItem> listings = purchase ? shop.getPurchasings() : shop.getSellings();
         if (listings == null) return;
-        final L1PcInstance seller = purchase ? customer : shop;
-        final L1PcInstance buyer = purchase ? shop : customer;
+        final User seller = purchase ? customer : shop;
+        final User buyer = purchase ? shop : customer;
 
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(customer, shop)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(customer, shop)) {
             synchronized (listings) {
                 if (!canReach(customer, shop) || !currentView(client, customer, shop, purchase, view)
                         || listings != (purchase ? shop.getPurchasings() : shop.getSellings())) return;
@@ -98,7 +98,7 @@ public final class PlayerShopTransactions {
                     if (purchase && itemId != view.customerItemId(row)) return;
                     Transfer transfer = items.get(itemId);
                     if (transfer == null) {
-                        L1ItemInstance item = seller.getInventory().GetByServerID(itemId);
+                        CItem item = seller.getInventory().GetByServerID(itemId);
                         if (!canTransfer(seller, item, debit.expected, count, now)) return;
                         transfer = new Transfer(item);
                         items.put(itemId, transfer);
@@ -115,7 +115,7 @@ public final class PlayerShopTransactions {
                     total += (long) debit.expected.price * count;
                     if (total <= 0 || total > CInventory.MAX_AMOUNT) return;
                 }
-                final L1ItemInstance adena = buyer.getInventory().GetFirstItemByClassID(L1ItemId.ADENA);
+                final CItem adena = buyer.getInventory().GetFirstItemByClassID(CItemId.ADENA);
                 if (adena == null || adena.getCount() < total) {
                     sendInsufficientAdena(customer, buyer);
                     return;
@@ -157,8 +157,8 @@ public final class PlayerShopTransactions {
         }
     }
 
-    private static void executeSingle(L1InventoryTransaction tx, CUserSocket client, L1PcInstance customer,
-            L1PcInstance shop, L1PcInstance seller, L1PcInstance buyer, boolean purchase,
+    private static void executeSingle(CInventoryTransaction tx, CUserSocket client, User customer,
+            User shop, User seller, User buyer, boolean purchase,
             ArrayList<DynamicShopItem> listings, PlayerShopView view, long first) {
         final int row = purchase ? CS_Result.param3(first, null, 0) : CS_Result.param1(first, null, 0);
         final int count = purchase ? CS_Result.param2CH(first, null, 0) : (int) CS_Result.param2D(first, null, 0);
@@ -169,11 +169,11 @@ public final class PlayerShopTransactions {
                 || listing.price <= 0 || count > listing.count) return;
         final int itemId = purchase ? CS_Result.param1(first, null, 0) : listingId;
         if (purchase && itemId != view.customerItemId(row)) return;
-        final L1ItemInstance item = seller.getInventory().GetByServerID(itemId);
+        final CItem item = seller.getInventory().GetByServerID(itemId);
         if (!canTransfer(seller, item, listing, count, System.currentTimeMillis())) return;
         final long total = (long) listing.price * count;
         if (total > CInventory.MAX_AMOUNT) return;
-        final L1ItemInstance adena = buyer.getInventory().GetFirstItemByClassID(L1ItemId.ADENA);
+        final CItem adena = buyer.getInventory().GetFirstItemByClassID(CItemId.ADENA);
         if (adena == null || adena.getCount() < total) {
             sendInsufficientAdena(customer, buyer);
             return;
@@ -196,13 +196,13 @@ public final class PlayerShopTransactions {
         });
     }
 
-    private static boolean currentView(CUserSocket client, L1PcInstance customer, L1PcInstance shop,
+    private static boolean currentView(CUserSocket client, User customer, User shop,
             boolean purchase, PlayerShopView view) {
         return view != null && client.getPlayerShopView() == view
                 && view.currentFor(client, customer) && view.matches(shop, purchase);
     }
 
-    private static void requireList(L1PcInstance shop, boolean purchase, ArrayList<DynamicShopItem> listings) {
+    private static void requireList(User shop, boolean purchase, ArrayList<DynamicShopItem> listings) {
         if (listings != (purchase ? shop.getPurchasings() : shop.getSellings()))
             throw new IllegalStateException("Player shop changed after commit");
     }
@@ -216,7 +216,7 @@ public final class PlayerShopTransactions {
             throw new IllegalStateException("Player shop listing changed after commit");
     }
 
-    private static void notifySale(L1PcInstance customer, L1PcInstance shop, L1ItemInstance item, int count) {
+    private static void notifySale(User customer, User shop, CItem item, int count) {
         try {
             SC_ServerMessage.send(shop, 877, customer.getName(), item.getItem().getName() + " (" + count + ")");
             CLogD.getInstance().addPrivateShop(true, customer, shop, item, count);
@@ -225,7 +225,7 @@ public final class PlayerShopTransactions {
         }
     }
 
-    private static boolean canTrade(L1PcInstance customer) {
+    private static boolean canTrade(User customer) {
         if (Config.STANDBY_SERVER) {
             customer.sendPackets("오픈대기 상태에선 해당 행동이 불가능 합니다.");
             return false;
@@ -237,7 +237,7 @@ public final class PlayerShopTransactions {
         return true;
     }
 
-    private static DynamicShopItem findListing(L1PcInstance shop, ArrayList<DynamicShopItem> listings, int id) {
+    private static DynamicShopItem findListing(User shop, ArrayList<DynamicShopItem> listings, int id) {
         for (int i = 0; i < listings.size(); i++) {
             DynamicShopItem listing = listings.get(i);
             if (listing != null && listing.objId == id) {
@@ -248,7 +248,7 @@ public final class PlayerShopTransactions {
         return null;
     }
 
-    public static boolean canTransfer(L1PcInstance seller, L1ItemInstance item, DynamicShopItem listing,
+    public static boolean canTransfer(User seller, CItem item, DynamicShopItem listing,
             int count, long now) {
         final var expiry = item == null ? null : item.GetEndTimeValue();
         return seller != null && listing != null && item != null && count > 0 && count <= item.getCount()
@@ -258,11 +258,11 @@ public final class PlayerShopTransactions {
                 && item.getItemdelay3() < now && matchesListing(item, listing)
                 && (item.isStackable() || count == 1)
                 && CPetDB.is_companion_oblivion(item.getId())
-                && item.getItemId() != L1ItemId.ADENA
-                && !User.IsCompanionItem(seller, item.getId()) && !User.IsDollItem(seller, item.getId());
+                && item.getItemId() != CItemId.ADENA
+                && !CUserPacketHandler.IsCompanionItem(seller, item.getId()) && !CUserPacketHandler.IsDollItem(seller, item.getId());
     }
 
-    private static boolean matchesListing(L1ItemInstance item, DynamicShopItem listing) {
+    private static boolean matchesListing(CItem item, DynamicShopItem listing) {
         return item.getItemId() == listing.itemId
                 && item.getEnchantLevel() == listing.enchant && item.getAttrEnchantLevel() == listing.attr
                 && (item.isIdentified() ? item.getBless() : -1) == listing.iden
@@ -270,16 +270,16 @@ public final class PlayerShopTransactions {
     }
 
     // Shared by display and settlement, including each later order served by one stack.
-    private static boolean MatchesPrivateStoreBuyRecord(L1ItemInstance item, DynamicShopItem record) {
+    private static boolean MatchesPrivateStoreBuyRecord(CItem item, DynamicShopItem record) {
         return item.getChargeCount() == record.chargeCount && item.get_durability() == record.durability;
     }
 
-    private static void sendInsufficientAdena(L1PcInstance customer, L1PcInstance buyer) {
+    private static void sendInsufficientAdena(User customer, User buyer) {
         SC_ServerMessage.send(buyer, 189);
         if (customer != buyer) SC_SystemMessage.send(customer, "이 개인상점의 아데나가 부족해 판매할 수 없습니다.");
     }
 
-    private static void sendFailure(L1PcInstance customer) {
+    private static void sendFailure(User customer) {
         SC_SystemMessage.send(customer, "상점 처리를 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.");
     }
 
@@ -295,10 +295,10 @@ public final class PlayerShopTransactions {
     }
 
     private static final class Transfer {
-        final L1ItemInstance item;
+        final CItem item;
         int count;
 
-        Transfer(L1ItemInstance item) {
+        Transfer(CItem item) {
             this.item = item;
         }
     }

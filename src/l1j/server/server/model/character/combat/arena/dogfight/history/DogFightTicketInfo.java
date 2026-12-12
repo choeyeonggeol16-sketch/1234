@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.combat.arena.dogfight.history;
 
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 public class DogFightTicketInfo {
     public static DogFightTicketInfo newInstance(){
@@ -13,7 +13,7 @@ public class DogFightTicketInfo {
     private volatile int m_ticket_count;
     private volatile double m_dividend;
     private volatile long m_price; 
-    private L1Item m_template;
+    private CItemConstInfo m_template;
     private double m_win_rate;
     private DogFightTicketInfo(){}
 
@@ -33,7 +33,7 @@ public class DogFightTicketInfo {
         m_price = price;
         return this;
     }
-    public DogFightTicketInfo set_template(L1Item template){
+    public DogFightTicketInfo set_template(CItemConstInfo template){
         m_template = template;
         return this;
     }
@@ -56,7 +56,7 @@ public class DogFightTicketInfo {
     public long get_price(){
         return m_price;
     }
-    public L1Item get_template(){
+    public CItemConstInfo get_template(){
         return m_template;
     }
     public double get_win_rate(){

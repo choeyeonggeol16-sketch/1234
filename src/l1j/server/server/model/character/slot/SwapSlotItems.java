@@ -8,8 +8,8 @@ import java.util.RandomAccess;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.inventory.CUserEquipment;
 import l1j.server.server.model.character.transform.CTransform;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.EquipRules;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -24,10 +24,10 @@ public final class SwapSlotItems {
 
     private static final int MAX_BUFFER = 32;
     private static final int COUNT_MASK = 63;
-    private static final L1ItemInstance[] EMPTY_ITEMS = {};
+    private static final CItem[] EMPTY_ITEMS = {};
     private static final int[] EMPTY_IDS = {};
 
-    private final L1PcInstance owner;
+    private final User owner;
 
     private final IntIdList slot0 = new IntIdList(0);
     private final IntIdList slot1 = new IntIdList(0);
@@ -41,15 +41,15 @@ public final class SwapSlotItems {
     // untouched, while EMPTY_IDS means an edit to a previously empty preset.
     private int[] original0, original1;
 
-    private L1ItemInstance[] unequipBuffer = EMPTY_ITEMS;
-    private L1ItemInstance[] equipBuffer = EMPTY_ITEMS;
-    private L1ItemInstance[] plannedBuffer = EMPTY_ITEMS;
-    private L1ItemInstance[] originalBuffer = EMPTY_ITEMS;
+    private CItem[] unequipBuffer = EMPTY_ITEMS;
+    private CItem[] equipBuffer = EMPTY_ITEMS;
+    private CItem[] plannedBuffer = EMPTY_ITEMS;
+    private CItem[] originalBuffer = EMPTY_ITEMS;
 
     /** applySlot 중첩 실행 방지  */
     private boolean swapping = false;
 
-    public SwapSlotItems(L1PcInstance owner) {
+    public SwapSlotItems(User owner) {
         this.owner = owner;
     }
 
@@ -177,7 +177,7 @@ public final class SwapSlotItems {
 
     private void applySlot(int slotNum, IntIdList desired, CUserInventory inventory) {
         final int spriteId = owner.getCurrentSpriteId();
-        final L1ItemInstance originalPrimary = owner.getWeapon();
+        final CItem originalPrimary = owner.getWeapon();
         int unequipCount = 0, equipCount = 0, plannedCount = 0, originalCount = 0;
         boolean mutated = false, completed = false;
         swapping = true;
@@ -190,7 +190,7 @@ public final class SwapSlotItems {
             equipCount = (counts >>> 6) & COUNT_MASK;
             unequipCount = counts & COUNT_MASK;
             for (int i = 0; i < unequipCount; i++) {
-                final L1ItemInstance item = unequipBuffer[i];
+                final CItem item = unequipBuffer[i];
                 if (item.getItem().getType2() == 1 && item.getItem().getBless() == 2) {
                     SC_ServerMessage.send(owner, 150);
                     return;
@@ -210,7 +210,7 @@ public final class SwapSlotItems {
                 if (unequipBuffer[i].isEquipped()) return;
             }
             for (int i = 0; i < equipCount; i++) {
-                final L1ItemInstance item = equipBuffer[i];
+                final CItem item = equipBuffer[i];
                 if (inventory.GetRegisteredItemByServerID(item.getId()) != item || !canEquipNow(inventory, item)) return;
                 owner.EquipItem(item);
                 if (!item.isEquipped()) return;
@@ -228,7 +228,7 @@ public final class SwapSlotItems {
             } finally {
                 try {
                     for (int i = 0; i < equipCount; i++) {
-                        final L1ItemInstance item = equipBuffer[i];
+                        final CItem item = equipBuffer[i];
                         if (item != null && !item.isEquipped()) owner.stopEquipmentTimer(item);
                     }
                 } finally {
@@ -243,10 +243,10 @@ public final class SwapSlotItems {
      * with the equipped index rejects the request before any mutation. */
     private int collectEquipped(CUserInventory inventory) {
         final CUserEquipment slots = owner.getEquipment();
-        final List<L1ItemInstance> armors = slots.getArmors();
+        final List<CItem> armors = slots.getArmors();
         int count = 0;
         for (int i = -2, n = armors.size(); i < n; i++) {
-            final L1ItemInstance item = i == -2 ? slots.getWeapon()
+            final CItem item = i == -2 ? slots.getWeapon()
                     : i == -1 ? slots.getSecondWeapon() : armors.get(i);
             if (item == null && i < 0) continue;
             if (item == null || item.getItem() == null || !item.isEquipped()
@@ -267,7 +267,7 @@ public final class SwapSlotItems {
             return -1;
         int planned = 0, equip = 0, unequip = 0;
         for (int i = 0, n = desired.size(); i < n; i++) {
-            final L1ItemInstance item = inventory.GetRegisteredItemByServerID(desired.get(i));
+            final CItem item = inventory.GetRegisteredItemByServerID(desired.get(i));
             if (item == null || item.getItem() == null || !canEquipWithPoly(item, spriteId)) continue;
             if (planned == MAX_BUFFER) return -1;
             if (planned == plannedBuffer.length) plannedBuffer = grow(plannedBuffer);
@@ -278,13 +278,13 @@ public final class SwapSlotItems {
         }
         if (!inventory.SortSelectedByInventoryOrder(plannedBuffer, planned)) return -1;
         for (int i = 0; i < planned; i++) {
-            final L1ItemInstance item = plannedBuffer[i];
+            final CItem item = plannedBuffer[i];
             if (item.isEquipped()) continue;
             if (equip == equipBuffer.length) equipBuffer = grow(equipBuffer);
             equipBuffer[equip++] = item;
         }
         for (int i = 0; i < original; i++) {
-            final L1ItemInstance item = originalBuffer[i];
+            final CItem item = originalBuffer[i];
             if (containsIdentity(plannedBuffer, planned, item)) continue;
             if (unequip == unequipBuffer.length) unequipBuffer = grow(unequipBuffer);
             unequipBuffer[unequip++] = item;
@@ -292,7 +292,7 @@ public final class SwapSlotItems {
         return (original << 18) | (planned << 12) | (equip << 6) | unequip;
     }
 
-    private static boolean containsIdentity(L1ItemInstance[] items, int count, L1ItemInstance item) {
+    private static boolean containsIdentity(CItem[] items, int count, CItem item) {
         for (int i = 0; i < count; i++) {
             if (items[i] == item) return true;
         }
@@ -307,11 +307,11 @@ public final class SwapSlotItems {
     }
 
     private void restoreEquipment(CUserInventory inventory, int originalCount,
-            int equipCount, L1ItemInstance originalPrimary) {
+            int equipCount, CItem originalPrimary) {
         // Runtime rejection after preflight: restore the original worn image
         // using normal inventory persistence, without a separate DB transaction.
         for (int i = 0; i < equipCount; i++) {
-            final L1ItemInstance item = equipBuffer[i];
+            final CItem item = equipBuffer[i];
             if (item == null || !item.isEquipped()) continue;
             try {
                 owner.UnequipItem(item);
@@ -331,7 +331,7 @@ public final class SwapSlotItems {
             }
         }
         for (int i = 0; i < originalCount; i++) {
-            final L1ItemInstance item = originalBuffer[i];
+            final CItem item = originalBuffer[i];
             if (item == null || item.isEquipped() || inventory.GetRegisteredItemByServerID(item.getId()) != item) continue;
             try {
                 owner.EquipItem(item);
@@ -346,20 +346,20 @@ public final class SwapSlotItems {
         }
     }
 
-    private static L1ItemInstance[] grow(L1ItemInstance[] buffer) {
+    private static CItem[] grow(CItem[] buffer) {
         return Arrays.copyOf(buffer, Math.min(MAX_BUFFER, Math.max(4, buffer.length * 2)));
     }
 
-    private boolean canEquipNow(CUserInventory inventory, L1ItemInstance item) {
+    private boolean canEquipNow(CUserInventory inventory, CItem item) {
         if (item.getItem().getType2() == 2) return EquipRules.canEquipArmor(owner, inventory, item).ok;
         if (item.getItem().getType2() != 1) return true;
         if (!EquipRules.canEquipWeaponBasic(owner, inventory, item).ok) return false;
-        final L1ItemInstance primary = owner.getWeapon();
+        final CItem primary = owner.getWeapon();
         return primary == null || EquipRules.canEquipAsSecondWeaponSlayer(owner, inventory, primary, item).ok;
     }
 
     /** 변신 상태에서 장착 가능 여부 (무기/방어구 모두 체크) */
-    private static boolean canEquipWithPoly(L1ItemInstance item, int spriteId) {
+    private static boolean canEquipWithPoly(CItem item, int spriteId) {
         return CTransform.CanUseItem(spriteId, item.getItem());
     }
 

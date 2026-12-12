@@ -14,7 +14,7 @@ public class NPCTalkDataTable {
 	private static final Logger _log = Logger.getLogger(NPCTalkDataTable.class.getName());
 	private static volatile NPCTalkDataTable _instance;
 
-	private final TIntObjectMap<L1NpcTalkData> _datatable = new TIntObjectHashMap<L1NpcTalkData>(512);
+	private final TIntObjectMap<CNpcTalkData> _datatable = new TIntObjectHashMap<CNpcTalkData>(512);
 
 	public static NPCTalkDataTable getInstance() {
 		if (_instance == null) {
@@ -35,15 +35,15 @@ public class NPCTalkDataTable {
 		try (var rs = CDefinitionScript.open("npcaction")) {
 
 			while (rs.next()) {
-				L1NpcTalkData l1npctalkdata = new L1NpcTalkData();
+				CNpcTalkData npcTalkData = new CNpcTalkData();
 				int npcId = rs.getInt(1);
-				l1npctalkdata.setNpcID(npcId);
-				l1npctalkdata.setNormalAction(rs.getString(2));
-				l1npctalkdata.setCaoticAction(rs.getString(3));
-				l1npctalkdata.setTeleportURL(rs.getString(4));
-				l1npctalkdata.setTeleportURLA(rs.getString(5));
+				npcTalkData.setNpcID(npcId);
+				npcTalkData.setNormalAction(rs.getString(2));
+				npcTalkData.setCaoticAction(rs.getString(3));
+				npcTalkData.setTeleportURL(rs.getString(4));
+				npcTalkData.setTeleportURLA(rs.getString(5));
 				
-				_datatable.put(npcId, l1npctalkdata);
+				_datatable.put(npcId, npcTalkData);
 			}
 			_log.config("NPC 액션 리스트 " + _datatable.size() + "건 로드 완료");
 
@@ -52,7 +52,7 @@ public class NPCTalkDataTable {
 		}
 	}
 
-	public L1NpcTalkData getTemplate(int i) {
+	public CNpcTalkData getTemplate(int i) {
 		return _datatable.get(i);
 	}
 }

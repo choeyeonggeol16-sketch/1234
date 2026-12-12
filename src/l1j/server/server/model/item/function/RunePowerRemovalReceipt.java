@@ -2,11 +2,11 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import static l1j.server.server.model.item.function.WeaponTransformationTables.*;
 
@@ -14,8 +14,8 @@ import static l1j.server.server.model.item.function.WeaponTransformationTables.*
 final class RunePowerRemovalReceipt {
     private RunePowerRemovalReceipt() {}
 
-    static void useRunePowerRemover(L1PcInstance pc, L1ItemInstance remover,
-            L1ItemInstance rune) {
+    static void useRunePowerRemover(User pc, CItem remover,
+            CItem rune) {
         if (pc == null || remover == null || rune == null || remover == rune
                 || remover.getItemId() != 60035
                 || pc.getInventory().GetByServerID(remover.getId()) != remover
@@ -37,7 +37,7 @@ final class RunePowerRemovalReceipt {
             SC_SystemMessage.send(pc, "엘릭서 룬에 사용할 수 있습니다.");
             return;
         }
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, remover.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, remover.getId())) {
             if (!tx.debit(remover, 1) || !tx.debit(rune, 1)) return;
             if (tx.grant(rewardId, 1) == null) {
                 SC_SystemMessage.send(pc, "마력을 잃은 룬을 소지할 수 없습니다.");

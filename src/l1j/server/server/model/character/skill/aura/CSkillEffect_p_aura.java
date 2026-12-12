@@ -3,9 +3,9 @@ package l1j.server.server.model.character.skill.aura;
 import java.util.List;
 
 import l1j.server.server.model.CParty;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillInfo;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.thread.CIOThreadCallback.WheelTask;
@@ -16,14 +16,14 @@ public final class CSkillEffect_p_aura implements WheelTask {
     private static final long PULSE_MS = 2000;
     private static final long OWNER_RETRY_MS = 50;
 
-    private final L1PcInstance caster;
+    private final User caster;
     private final CUserSocket session;
     private final int sessionStamp;
     private final CParty party;
     private final Object membership;
     private volatile boolean armed;
 
-    private CSkillEffect_p_aura(L1PcInstance caster, CUserSocket session, CParty party, Object membership) {
+    private CSkillEffect_p_aura(User caster, CUserSocket session, CParty party, Object membership) {
         this.caster = caster;
         this.session = session;
         this.sessionStamp = caster.getSessionStamp();
@@ -32,7 +32,7 @@ public final class CSkillEffect_p_aura implements WheelTask {
     }
 
     /** Existing user heartbeat discovers eligibility and reconciles effects on this player only. */
-    public static void AuraSkillBySkill(L1PcInstance pc) {
+    public static void AuraSkillBySkill(User pc) {
         final CParty party = pc.getParty();
         CSkillEffect_p_aura active = pc.getActiveAura();
         final CSkillEffect_p_aura received = pc.getReceivedAura();
@@ -55,16 +55,16 @@ public final class CSkillEffect_p_aura implements WheelTask {
         }
 
         final CSkillEffect_p_aura current = pc.getReceivedAura();
-        if (current != null && (!pc.hasSkillEffect(L1SkillId.BRAVE_AVATAR_1ST) || !current.canAffect(pc))) {
+        if (current != null && (!pc.hasSkillEffect(CSkillId.BRAVE_AVATAR_1ST) || !current.canAffect(pc))) {
             CSkillInfo.ActivateAuraSkill(pc, findSource(pc, pc.getParty()));
         }
     }
 
-    private static boolean canCast(L1PcInstance pc) {
-        return !pc.isDead() && pc.isCrown() && pc.HaveSkill(L1SkillId.BRAVE_AVATAR);
+    private static boolean canCast(User pc) {
+        return !pc.isDead() && pc.isCrown() && pc.HaveSkill(CSkillId.BRAVE_AVATAR);
     }
 
-    private static boolean isReady(L1PcInstance pc, CUserSocket session) {
+    private static boolean isReady(User pc, CUserSocket session) {
         return session != null && session.getActiveChar() == pc && session.ownsReadyGameSession();
     }
 
@@ -72,7 +72,7 @@ public final class CSkillEffect_p_aura implements WheelTask {
         return CIOThreadCallback.currentShardIndex() == session.affinityShard();
     }
 
-    private static void postToOwner(L1PcInstance pc, CUserSocket session, WheelTask task) {
+    private static void postToOwner(User pc, CUserSocket session, WheelTask task) {
         final var cio = CIOThreadCallback.getInstance();
         // A controller FIFO may drain on the producer. Enter through the target's
         // existing wheel first for cross-shard delivery.
@@ -85,18 +85,18 @@ public final class CSkillEffect_p_aura implements WheelTask {
                 && party.GetAuraMembership(caster) == membership;
     }
 
-    private boolean isInRange(L1PcInstance target) {
+    private boolean isInRange(User target) {
         final var map = caster.getMap();
         return target.getParty() == party && !target.isDead() && map != null && target.getMap() == map
                 && Math.abs(target.getX() - caster.getX()) <= RANGE
                 && Math.abs(target.getY() - caster.getY()) <= RANGE;
     }
 
-    private boolean canAffect(L1PcInstance target) {
+    private boolean canAffect(User target) {
         return isInRange(target) && isReady(target, target.getNetConnection()) && isCurrentCaster();
     }
 
-    private static void PumpStart(L1PcInstance pc, CUserSocket socket, CParty party, Object membership) {
+    private static void PumpStart(User pc, CUserSocket socket, CParty party, Object membership) {
         final CSkillEffect_p_aura aura = new CSkillEffect_p_aura(pc, socket, party, membership);
         pc.setActiveAuraFromOwner(aura);
         aura.arm(1);
@@ -104,9 +104,9 @@ public final class CSkillEffect_p_aura implements WheelTask {
 
     /** One roster pass per active caster. Already affected players need no owner message. */
     private void Pump() {
-        final List<L1PcInstance> members = party.getList();
+        final List<User> members = party.getList();
         for (int i = 0, count = members.size(); i < count; i++) {
-            final L1PcInstance target = members.get(i);
+            final User target = members.get(i);
             if (!isInRange(target)) continue;
             final CSkillEffect_p_aura current = target.getReceivedAura();
             if (current == this || (current != null && current.canAffect(target))) continue;
@@ -119,16 +119,16 @@ public final class CSkillEffect_p_aura implements WheelTask {
         }
     }
 
-    private void publishTo(L1PcInstance target) {
+    private void publishTo(User target) {
         final CSkillEffect_p_aura current = target.getReceivedAura();
         if ((current == null || !current.canAffect(target)) && canAffect(target))
             CSkillInfo.ActivateAuraSkill(target, this);
     }
 
     /** The roster remains the source of truth when the previous caster leaves range or the party. */
-    private static CSkillEffect_p_aura findSource(L1PcInstance target, CParty party) {
+    private static CSkillEffect_p_aura findSource(User target, CParty party) {
         if (party == null || target.isDead() || party.GetAuraMembership(target) == null) return null;
-        final List<L1PcInstance> members = party.getList();
+        final List<User> members = party.getList();
         for (int i = 0, count = members.size(); i < count; i++) {
             final CSkillEffect_p_aura source = members.get(i).getActiveAura();
             if (source != null && source.canAffect(target)) return source;
@@ -140,7 +140,7 @@ public final class CSkillEffect_p_aura implements WheelTask {
         if (caster.getActiveAura() == this) caster.setActiveAuraFromOwner(null);
     }
 
-    public static void OnPartyLeft(L1PcInstance target) {
+    public static void OnPartyLeft(User target) {
         if (target.getActiveAura() == null && target.getReceivedAura() == null) return;
         final CUserSocket socket = target.getNetConnection();
         if (isReady(target, socket)) postToOwner(target, socket,
@@ -161,7 +161,7 @@ public final class CSkillEffect_p_aura implements WheelTask {
             arm(OWNER_RETRY_MS);
     }
 
-    @Override public void runOnController(L1PcInstance target) {
+    @Override public void runOnController(User target) {
         if (target != caster || isCancelled()) return;
         if (!isOnOwner(session)) {
             arm(OWNER_RETRY_MS);
@@ -178,7 +178,7 @@ public final class CSkillEffect_p_aura implements WheelTask {
         }
     }
 
-    private record Apply(CSkillEffect_p_aura source, L1PcInstance target, CUserSocket session,
+    private record Apply(CSkillEffect_p_aura source, User target, CUserSocket session,
             int stamp, Object membership) implements WheelTask {
         @Override public boolean isCancelled() {
             return source.isCancelled() || target.getSessionStamp() != stamp || target.getNetConnection() != session;
@@ -188,19 +188,19 @@ public final class CSkillEffect_p_aura implements WheelTask {
             if (!isCancelled()) postToOwner(target, session, this);
         }
 
-        @Override public void runOnController(L1PcInstance pc) {
+        @Override public void runOnController(User pc) {
             if (pc != target || isCancelled() || source.party.GetAuraMembership(target) != membership) return;
             if (isOnOwner(session)) source.publishTo(target);
             else postToOwner(target, session, this);
         }
     }
 
-    private record Recheck(L1PcInstance target, CUserSocket session, int stamp) implements WheelTask {
+    private record Recheck(User target, CUserSocket session, int stamp) implements WheelTask {
         @Override public boolean isCancelled() {
             return target.getSessionStamp() != stamp || target.getNetConnection() != session;
         }
         @Override public void run() { if (!isCancelled()) postToOwner(target, session, this); }
-        @Override public void runOnController(L1PcInstance pc) {
+        @Override public void runOnController(User pc) {
             if (pc == target && !isCancelled()) AuraSkillBySkill(target);
         }
     }

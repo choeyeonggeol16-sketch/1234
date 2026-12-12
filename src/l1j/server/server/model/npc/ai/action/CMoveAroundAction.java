@@ -3,9 +3,9 @@ package l1j.server.server.model.npc.ai.action;
 import java.util.Random;
 
 
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.ai.core.PathFinder;
 import l1j.server.server.model.ai.core.PathNodeWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
@@ -55,37 +55,37 @@ public final class CMoveAroundAction {
     }
 
     public static void set(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         if (creature == null
-                || CCreatureController.currentAction(creature)
-                        == CCreatureController.ACTION_MOVE_AROUND_NATIVE) {
+                || CNpcController.currentAction(creature)
+                        == CNpcController.ACTION_MOVE_AROUND_NATIVE) {
             // Re-selecting an already owned random walk must not erase its
             // destination, remaining steps or 6-second rest deadline.
             return;
         }
 
-        CCreatureController.set(
+        CNpcController.set(
                 creature,
-                CCreatureController.ACTION_MOVE_AROUND_NATIVE);
+                CNpcController.ACTION_MOVE_AROUND_NATIVE);
 
         onStart(creature);
     }
 
     public static void onStart(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         if (creature == null) {
             return;
         }
 
         SetMoving.clear(creature);
-        CMoveToTargetWaitAction.clear(creature);
+        CNpcMoveToTargetWaitAction.clear(creature);
         clearDestination(creature);
 
-        if (creature instanceof L1MonsterInstance) {
-            final L1MonsterInstance monster =
-                    (L1MonsterInstance) creature;
+        if (creature instanceof CMonster) {
+            final CMonster monster =
+                    (CMonster) creature;
 
             /*
              * First entry is immediate.
@@ -98,23 +98,23 @@ public final class CMoveAroundAction {
     }
 
     public static byte onTick(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
-        if (!(creature instanceof L1MonsterInstance)) {
-            return CCreatureController.RESULT_DONE;
+        if (!(creature instanceof CMonster)) {
+            return CNpcController.RESULT_DONE;
         }
 
-        final L1MonsterInstance monster =
-                (L1MonsterInstance) creature;
+        final CMonster monster =
+                (CMonster) creature;
 
         final long now =
                 System.currentTimeMillis();
 
         // No extra timer: pickup-capable monsters discover ground items on
         // the existing wander action cadence, even after a segment/rest.
-        if (CGetItemAction.prepareMonsterItem(monster, now)) {
+        if (CNpcGetItemAction.prepareMonsterItem(monster, now)) {
             clearRuntime(monster);
-            return CCreatureController.RESULT_DONE;
+            return CNpcController.RESULT_DONE;
         }
 
         // The normal desire arbiter already switches to an ATTACKED/SEE
@@ -127,7 +127,7 @@ public final class CMoveAroundAction {
                         now)) {
 
             clearRuntime(monster);
-            return CCreatureController.RESULT_DONE;
+            return CNpcController.RESULT_DONE;
         }
 
         /*
@@ -138,8 +138,8 @@ public final class CMoveAroundAction {
         if (CDesirePQ.hasBlockedAttack(monster)) {
             final int generation = monster.npcActionGeneration();
             final byte recovery = tryResumeBlockedAttack(monster);
-            if (!ownsWander(monster, generation)) return CCreatureController.RESULT_RUNNING;
-            if (recovery != CCreatureController.RESULT_BLOCKED) return recovery;
+            if (!ownsWander(monster, generation)) return CNpcController.RESULT_RUNNING;
+            if (recovery != CNpcController.RESULT_BLOCKED) return recovery;
         }
 
         if (hasDestination(monster)) {
@@ -167,11 +167,11 @@ public final class CMoveAroundAction {
                 sleep = BLOCKED_RETRY_MS;
             }
 
-            CCreatureController.sleep(
+            CNpcController.sleep(
                     monster,
                     sleep);
 
-            return CCreatureController.RESULT_RUNNING;
+            return CNpcController.RESULT_RUNNING;
         }
 
         monster._desireMoveAroundDecisionAtMs = 0L;
@@ -194,7 +194,7 @@ public final class CMoveAroundAction {
      * the same action tick instead of entering the 6-second rest.
      */
     private static byte startRandomMove(
-            final L1MonsterInstance monster,
+            final CMonster monster,
             final long now) {
 
 
@@ -220,10 +220,10 @@ public final class CMoveAroundAction {
                             monster._desireMoveAroundTargetX,
                             monster._desireMoveAroundTargetY);
 
-            if (!ownsWander(monster, generation)) return CCreatureController.RESULT_RUNNING;
+            if (!ownsWander(monster, generation)) return CNpcController.RESULT_RUNNING;
             if (monster.getMap() != terrain) {
                 clearRuntime(monster);
-                return CCreatureController.RESULT_RUNNING;
+                return CNpcController.RESULT_RUNNING;
             }
             if (move == SetMoving.RUNNING
                     || monster.getX() != beforeX || monster.getY() != beforeY) {
@@ -259,11 +259,11 @@ public final class CMoveAroundAction {
                 BLOCKED_RETRY_MS,
                 WAIT_RETRY);
 
-        return CCreatureController.RESULT_RUNNING;
+        return CNpcController.RESULT_RUNNING;
     }
 
     private static boolean chooseRandomDestination(
-            final L1MonsterInstance monster,
+            final CMonster monster,
             final Random rnd) {
 
         final int distance =
@@ -374,7 +374,7 @@ public final class CMoveAroundAction {
     }
 
     private static byte moveToStoredDestination(
-            final L1MonsterInstance monster,
+            final CMonster monster,
             final long now) {
 
         final int tx =
@@ -403,10 +403,10 @@ public final class CMoveAroundAction {
                         tx,
                         ty);
 
-        if (!ownsWander(monster, generation)) return CCreatureController.RESULT_RUNNING;
+        if (!ownsWander(monster, generation)) return CNpcController.RESULT_RUNNING;
         if (monster.getMap() != terrain) {
             clearRuntime(monster);
-            return CCreatureController.RESULT_RUNNING;
+            return CNpcController.RESULT_RUNNING;
         }
         if (move == SetMoving.RUNNING
                 || monster.getX() != beforeX || monster.getY() != beforeY) {
@@ -444,7 +444,7 @@ public final class CMoveAroundAction {
      * clockwise/counterclockwise wander direction.
      */
     private static byte afterRunningStep(
-            final L1MonsterInstance monster,
+            final CMonster monster,
             final int beforeX,
             final int beforeY,
             final long now) {
@@ -460,7 +460,7 @@ public final class CMoveAroundAction {
             SetMoving.clear(monster);
             scheduleDecision(monster, now,
                     Math.max(BLOCKED_RETRY_MS, monster.getSleepTime()), WAIT_RETRY);
-            return CCreatureController.RESULT_RUNNING;
+            return CNpcController.RESULT_RUNNING;
         }
 
         // A teleport during the step invalidates the previous wander goal.
@@ -470,7 +470,7 @@ public final class CMoveAroundAction {
             SetMoving.clear(monster);
             monster._desireMoveAroundDecisionAtMs = 0L;
             monster._desireMoveAroundWaitKind = WAIT_NONE;
-            return CCreatureController.RESULT_RUNNING;
+            return CNpcController.RESULT_RUNNING;
         }
 
         final int remaining = monster._randomMoveDistance - 1;
@@ -485,17 +485,17 @@ public final class CMoveAroundAction {
         // destination or change the 6s rest to a 300ms retry here.
         // SetMoving handles a genuinely blocked next step; only that failure
         // returns to startRandomMove() for a new vector.
-        return CCreatureController.RESULT_RUNNING;
+        return CNpcController.RESULT_RUNNING;
     }
 
-    private static boolean ownsWander(final L1MonsterInstance monster, final int generation) {
+    private static boolean ownsWander(final CMonster monster, final int generation) {
         return monster.npcActionGeneration() == generation
-                && CCreatureController.currentAction(monster) == CCreatureController.ACTION_MOVE_AROUND_NATIVE
+                && CNpcController.currentAction(monster) == CNpcController.ACTION_MOVE_AROUND_NATIVE
                 && !monster.isDead() && !monster.isDestroyed() && monster.getCurrentHp() > 0;
     }
 
     private static byte restAfterMove(
-            final L1MonsterInstance monster,
+            final CMonster monster,
             final long now) {
 
         SetMoving.clear(monster);
@@ -506,11 +506,11 @@ public final class CMoveAroundAction {
                 REST_DELAY_MS,
                 WAIT_REST);
 
-        return CCreatureController.RESULT_RUNNING;
+        return CNpcController.RESULT_RUNNING;
     }
 
     private static void scheduleDecision(
-            final L1MonsterInstance monster,
+            final CMonster monster,
             final long now,
             final long delay,
             final byte waitKind) {
@@ -526,20 +526,20 @@ public final class CMoveAroundAction {
                         ? Math.min(delay, BLOCKED_RETRY_MS)
                         : delay;
 
-        CCreatureController.sleep(
+        CNpcController.sleep(
                 monster,
                 firstSleep);
     }
 
     private static boolean hasDestination(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         return creature._desireMoveAroundTargetX != 0
                 || creature._desireMoveAroundTargetY != 0;
     }
 
     private static void clearDestination(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
         creature._desireMoveAroundTargetX = 0;
         creature._desireMoveAroundTargetY = 0;
@@ -548,7 +548,7 @@ public final class CMoveAroundAction {
     }
 
     private static void clearRuntime(
-            final L1MonsterInstance monster) {
+            final CMonster monster) {
 
         clearDestination(monster);
         SetMoving.clear(monster);
@@ -561,17 +561,17 @@ public final class CMoveAroundAction {
      * first tile where the chase got blocked. The L1 8-tile melee geometry is
      * the 2D adapter for native current-position move/action selection.
      */
-    private static byte tryResumeBlockedAttack(final L1MonsterInstance monster) {
-        final L1Character target = CDesirePQ.blockedAttackTarget(monster);
+    private static byte tryResumeBlockedAttack(final CMonster monster) {
+        final CCreature target = CDesirePQ.blockedAttackTarget(monster);
         if (!validDirectionTarget(monster, target)) {
             CDesirePQ.removeAttack(monster, monster._desireBlockedAttackTargetId);
-            return CCreatureController.RESULT_BLOCKED;
+            return CNpcController.RESULT_BLOCKED;
         }
 
         final int ranged = Math.max(1, monster.getAttackRange());
         if (monster.isAttackPosition(target, ranged)) {
             CDesirePQ.releaseBlockedAttack(monster);
-            return CCreatureController.RESULT_DONE;
+            return CNpcController.RESULT_DONE;
         }
 
         // Preserve the ordinary ranged-LOS recovery policy. The melee
@@ -580,13 +580,13 @@ public final class CMoveAroundAction {
                     == CDesirePQ.BLOCKED_ATTACK_LANE
                 && isBlockedAttackLaneOpen(monster)) {
             CDesirePQ.releaseBlockedAttack(monster);
-            return CCreatureController.RESULT_DONE;
+            return CNpcController.RESULT_DONE;
         }
 
         final int generation = monster.npcActionGeneration();
         final int sx = monster.getX(), sy = monster.getY(), oldHeading = monster.getHeading();
         if (!CMoveToTargetRelativeAction.GetMeleeAttackPosition(monster, target))
-            return CCreatureController.RESULT_BLOCKED;
+            return CNpcController.RESULT_BLOCKED;
 
         final int packed = monster._desireResumeAttackPos;
         final int targetPos = monster._desireResumeAttackTargetPos;
@@ -600,8 +600,8 @@ public final class CMoveAroundAction {
         // Never overwrite its heading, gate, reservation or timer.
         if (monster.npcActionGeneration() != generation || monster.isDead()
                 || monster.isDestroyed()
-                || CCreatureController.currentAction(monster) != CCreatureController.ACTION_MOVE_AROUND_NATIVE)
-            return CCreatureController.RESULT_RUNNING;
+                || CNpcController.currentAction(monster) != CNpcController.ACTION_MOVE_AROUND_NATIVE)
+            return CNpcController.RESULT_RUNNING;
 
         final boolean ownsClaim = packed != 0
                 && monster._desireResumeAttackPos == packed
@@ -619,11 +619,11 @@ public final class CMoveAroundAction {
             // A real first step consumed this walk interval. THINK must
             // wait for the existing action deadline, not immediately take
             // a second step via rethinkNow()/onEnd().
-            CCreatureController.think(monster);
-            return CCreatureController.RESULT_RUNNING;
+            CNpcController.think(monster);
+            return CNpcController.RESULT_RUNNING;
         }
 
-        if (ownsClaim) CMoveToTargetAction.clearReservedAttackSlot(monster);
+        if (ownsClaim) CNpcMoveToTargetAction.clearReservedAttackSlot(monster);
         if (moved) {
             // A failed hand-off may have consumed a real movement interval.
             // Never reuse the pre-step wander segment or move again this tick.
@@ -632,13 +632,13 @@ public final class CMoveAroundAction {
             } else {
                 SetMoving.clear(monster);
             }
-            return CCreatureController.RESULT_RUNNING;
+            return CNpcController.RESULT_RUNNING;
         }
         // Failed reserve/commit can change heading before moving. Retain the
         // current wander segment/rest and its original facing on failure.
         if (monster.getTarget() == target && monster.getMap() == terrain)
             monster.setHeading(oldHeading);
-        return CCreatureController.RESULT_BLOCKED;
+        return CNpcController.RESULT_BLOCKED;
     }
 
     private static int chebyshev(
@@ -654,9 +654,9 @@ public final class CMoveAroundAction {
 
     /** Test a fresh route from the current position, not a historical choke. */
     private static boolean isBlockedAttackLaneOpen(
-            final L1MonsterInstance monster) {
+            final CMonster monster) {
 
-        final L1Character target =
+        final CCreature target =
                 CDesirePQ.blockedAttackTarget(monster);
 
         if (!validDirectionTarget(
@@ -727,8 +727,8 @@ public final class CMoveAroundAction {
     }
 
     private static boolean validDirectionTarget(
-            final L1MonsterInstance monster,
-            final L1Character target) {
+            final CMonster monster,
+            final CCreature target) {
 
         return monster != null
                 && target != null
@@ -759,10 +759,10 @@ public final class CMoveAroundAction {
     }
 
     public static void onInterrupted(
-            final L1NpcInstance creature) {
+            final CNPC creature) {
 
-        if (creature instanceof L1MonsterInstance) {
-            clearRuntime((L1MonsterInstance) creature);
+        if (creature instanceof CMonster) {
+            clearRuntime((CMonster) creature);
         } else if (creature != null) {
             clearDestination(creature);
             SetMoving.clear(creature);
@@ -770,32 +770,32 @@ public final class CMoveAroundAction {
     }
 
     public static void onEnd(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final byte result) {
 
         if (creature == null
-                || CCreatureController.currentAction(creature)
-                        != CCreatureController.ACTION_MOVE_AROUND_NATIVE) {
+                || CNpcController.currentAction(creature)
+                        != CNpcController.ACTION_MOVE_AROUND_NATIVE) {
             // An old MOVE_AROUND completion cannot clear successor Action
             // movement state after an attack/skill takeover.
             return;
         }
 
-        if (creature instanceof L1MonsterInstance) {
+        if (creature instanceof CMonster) {
             clearRuntime(
-                    (L1MonsterInstance) creature);
+                    (CMonster) creature);
         } else {
             clearDestination(creature);
             SetMoving.clear(creature);
         }
 
         if (result
-                == CCreatureController.RESULT_DONE) {
+                == CNpcController.RESULT_DONE) {
 
             // The completed wander no longer owns a walk/rest deadline.
             // Invalidate its queued timer and wake desire selection now; merely
             // setting THINK makes the CIO owner re-arm the old sleep value.
-            CCreatureController.rethinkNow(creature);
+            CNpcController.rethinkNow(creature);
         }
     }
 }

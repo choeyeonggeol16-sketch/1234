@@ -2,11 +2,11 @@ package l1j.server.server.model.item.function;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
@@ -19,8 +19,8 @@ final class LegacyGiftBoxes {
     private LegacyGiftBoxes() {}
 
     static ItemActionResult open(ItemActionContext use, int boxId) {
-        final L1PcInstance pc = use.player();
-        final L1ItemInstance source = use.item();
+        final User pc = use.player();
+        final CItem source = use.item();
         if (pc == null || source == null || (boxId != 41303 && boxId != 41304)
                 || source.getItemId() != boxId
                 || pc.getInventory().GetByServerID(source.getId()) != source)
@@ -64,7 +64,7 @@ final class LegacyGiftBoxes {
             else if (roll <= 131) { bonusId = 30127;  bonusNotice = "52레벨 퀘스트 아이템 상자를 얻었습니다."; }
         }
 
-        try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc,
+        try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(source, 1)) return ItemActionResult.STOP;
             // Do not expose any reward or success message before the receipt is committed.

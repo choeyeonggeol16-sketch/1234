@@ -12,13 +12,13 @@ import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.datatables.FurnitureSpawnTable;
 import l1j.server.server.model.character.post.PostUtil;
 import l1j.server.server.model.Instance.CItemList;
-import l1j.server.server.model.Instance.L1FurnitureInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CFurniture;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.warehouse.Warehouse;
 import l1j.server.server.model.item.ItemTime;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.item.search.inventory.InventoryFindItemFilter;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -26,9 +26,9 @@ import l1j.server.server.model.world.instance.inn.InnHelper;
 import l1j.server.server.packets.Protocol.MainServer.Proto.CS_ALCHEMY_MAKE_REQ;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftInputItemSlotInfo;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.shared.L1Type;
+import l1j.server.server.shared.CObjectType;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 public class CInventory extends CWorldObject {
 	private static final long serialVersionUID = 1L;
@@ -111,19 +111,19 @@ public class CInventory extends CWorldObject {
         return _items.CountEquipped(type2, type, grade);
     }
 
-    public boolean HasItemInstance(L1ItemInstance item) {
+    public boolean HasItemInstance(CItem item) {
         return _items.Have(item);
     }
 
-    public L1ItemInstance[] GetEquippedItems() {
+    public CItem[] GetEquippedItems() {
         return _items.GetEquippedItems();
     }
 
-    public List<L1ItemInstance> getItemSnapshot() {
+    public List<CItem> getItemSnapshot() {
         return _items.snapshot();
     }
 
-    public L1ItemInstance[] GetItemsByType(int type) {
+    public CItem[] GetItemsByType(int type) {
         return _items.GetItemsByType(type);
     }
 
@@ -131,11 +131,11 @@ public class CInventory extends CWorldObject {
         return _items.getLightRadius(radius);
     }
 
-    public L1ItemInstance[] GetItemsByKinds(int... kinds) {
+    public CItem[] GetItemsByKinds(int... kinds) {
         return _items.GetItemsByKinds(kinds);
     }
 
-    public L1ItemInstance[] GetCursedTemplateItems() {
+    public CItem[] GetCursedTemplateItems() {
         return _items.GetCursedTemplateItems();
     }
 
@@ -143,13 +143,13 @@ public class CInventory extends CWorldObject {
 		return _items.size();
 	}
 
-	public List<L1ItemInstance> getItems() {
+	public List<CItem> getItems() {
 		return _items;
 	}
 	
-	public List<L1ItemInstance> getItems(InventoryFindItemFilter filter){
-		ArrayList<L1ItemInstance> itemList = new ArrayList<L1ItemInstance>(_items.size());
-		for (L1ItemInstance item : _items) {
+	public List<CItem> getItems(InventoryFindItemFilter filter){
+		ArrayList<CItem> itemList = new ArrayList<CItem>(_items.size());
+		for (CItem item : _items) {
 			if (item == null)
 				continue;
 			
@@ -172,7 +172,7 @@ public class CInventory extends CWorldObject {
 		if(count < 0 || count > MAX_AMOUNT)
 			return AMOUNT_OVER;
 		
-		if(!HaveItemByClassId(L1ItemId.ADENA) && getSize() >= 180)
+		if(!HaveItemByClassId(CItemId.ADENA) && getSize() >= 180)
 			return SIZE_OVER;
 		
 		return OK;
@@ -180,16 +180,16 @@ public class CInventory extends CWorldObject {
 	
 	
 	
-	public int CheckAddable(L1ItemInstance item, int count) {
+	public int CheckAddable(CItem item, int count) {
         return checkNpcAddable(this, item, count);
     }
 
     /** Same admission as an empty NPC inventory, without constructing one to inspect ground loot. */
-    public static int CheckAddableToEmptyNpcInventory(L1ItemInstance item, int count) {
+    public static int CheckAddableToEmptyNpcInventory(CItem item, int count) {
         return checkNpcAddable(null, item, count);
     }
 
-    private static int checkNpcAddable(CInventory inventory, L1ItemInstance item, int count) {
+    private static int checkNpcAddable(CInventory inventory, CItem item, int count) {
 		if (item == null) {
 			return -1;
 		}
@@ -214,7 +214,7 @@ public class CInventory extends CWorldObject {
 			return WEIGHT_OVER;
 		}
 
-		L1ItemInstance itemExist = inventory == null ? null : inventory.findMergeItem(item);
+		CItem itemExist = inventory == null ? null : inventory.findMergeItem(item);
 		if (itemExist != null && !itemExist.IsAddableAmount(count)) {
 			return AMOUNT_OVER;
 		}
@@ -222,7 +222,7 @@ public class CInventory extends CWorldObject {
 		return OK;
 	}
 
-	public int CheckAddableToWarehouse(L1ItemInstance item, int count, int type) {
+	public int CheckAddableToWarehouse(CItem item, int count, int type) {
 		if (item == null) {
 			return -1;
 		}
@@ -243,24 +243,24 @@ public class CInventory extends CWorldObject {
 		return OK;
 	}
 
-	public synchronized L1ItemInstance CreateOrAddItem(int id, int count, int enchant) {
+	public synchronized CItem CreateOrAddItem(int id, int count, int enchant) {
 		return CreateOrAddItem(id, count, true, true, enchant);
 	}
 
-	public L1ItemInstance CreateOrAddItem(int id, int count) {
+	public CItem CreateOrAddItem(int id, int count) {
 		return CreateOrAddItem(id, count, true);
 	}
 	
-	public synchronized L1ItemInstance CreateOrAddItem(int id, int count, boolean isIden) {
+	public synchronized CItem CreateOrAddItem(int id, int count, boolean isIden) {
 		return CreateOrAddItem(id, count, false, isIden, 0);
 	}
 
 	/** Preserve legacy constructor, identification and enchant ordering for each overload. */
-	private L1ItemInstance CreateOrAddItem(int id, int count, boolean withEnchant, boolean identified, int enchant) {
+	private CItem CreateOrAddItem(int id, int count, boolean withEnchant, boolean identified, int enchant) {
 		RequireItemMutationAllowed();
 		if (count <= 0 || count > MAX_AMOUNT
 				|| withEnchant && !AccessoryEnchantCap.canCreate(id, enchant)) return null;
-		final L1Item template = CObjectDB.GetItem(id);
+		final CItemConstInfo template = CObjectDB.GetItem(id);
 		if (template == null) return null;
         final boolean userInventory = this instanceof CUserInventory;
         final int existingCount = userInventory ? GetItemAmount(id) : 0;
@@ -268,10 +268,10 @@ public class CInventory extends CWorldObject {
 		if (template.isStackable()) {
             final int classId = template.getItemId();
             if (existingCount > 0 && enchant == 0 && !Warehouse.chargeMergeItem(classId)
-                    && !L1ItemInstance.HasOrdinaryNewItemExpiry(classId) && !CacheD.isItemTransferReplaying()) {
+                    && !CItem.HasOrdinaryNewItemExpiry(classId) && !CacheD.isItemTransferReplaying()) {
                 return CreateOrAddOrdinaryStack(template, count);
             }
-			final L1ItemInstance item = new L1ItemInstance(template, count);
+			final CItem item = new CItem(template, count);
 			if (withEnchant) item.setEnchantLevel(enchant);
 			else item.setIdentified(identified);
 			return AddItemToInventory(item, false, false, 0, true);
@@ -280,9 +280,9 @@ public class CInventory extends CWorldObject {
         // Charge-based objects can merge into an existing row; do not apply
         // a per-instance slot limit to those legacy refill items.
         if (count > limit || (!Warehouse.chargeMergeItem(id) && (long) getSize() + count > limit)) return null;
-		L1ItemInstance result = null;
+		CItem result = null;
 		for (int i = 0; i < count; i++) {
-			final L1ItemInstance item = new L1ItemInstance(template, 1);
+			final CItem item = new CItem(template, 1);
 			if (withEnchant) {
 				item.setId(IdFactory.getInstance().nextId());
 				item.setEnchantLevel(enchant);
@@ -296,29 +296,29 @@ public class CInventory extends CWorldObject {
 		return result;
 	}
 
-    private L1ItemInstance CreateOrAddOrdinaryStack(L1Item template, int count) {
+    private CItem CreateOrAddOrdinaryStack(CItemConstInfo template, int count) {
         // Match the second admission check in AddItemToInventory while holding the inventory monitor.
         RequireItemMutationAllowed();
         if ((long) GetItemAmount(template.getItemId()) + count > MAX_AMOUNT) return null;
-        final int chargeCount = L1ItemInstance.GetInitialChargeCount(template);
-        final int remainingTime = L1ItemInstance.GetInitialRemainingTime(template);
-        final L1ItemInstance target = _items.GetMergeableNewStack(template, chargeCount, remainingTime);
+        final int chargeCount = CItem.GetInitialChargeCount(template);
+        final int remainingTime = CItem.GetInitialRemainingTime(template);
+        final CItem target = _items.GetMergeableNewStack(template, chargeCount, remainingTime);
         if (target != null) {
             changeStackCount(target, count);
             return target;
         }
-        final L1ItemInstance created = new L1ItemInstance(template, count);
+        final CItem created = new CItem(template, count);
         positionItem(created);
         InitializeIncomingItem(created, chargeCount, false, false, 0);
         return RegisterLocalNewItem(created);
     }
 
 	/** The newly allocated object belongs to this creation path until insertion succeeds. */
-	private L1ItemInstance registerCreatedItem(L1ItemInstance item) {
+	private CItem registerCreatedItem(CItem item) {
 		final CWorld world = CWorld.getInstance();
 		try {
 			world.storeObject(item);
-			final L1ItemInstance stored = CreateOrAddItem(item);
+			final CItem stored = CreateOrAddItem(item);
 			if (stored != item && !_items.Have(item)) world.removeObject(item);
 			return stored;
 		} catch (RuntimeException failure) {
@@ -331,7 +331,7 @@ public class CInventory extends CWorldObject {
 	}
 
 	/** Only the four existing registration paths use this rollback contract. */
-	private void insertLinkedItem(L1ItemInstance item) {
+	private void insertLinkedItem(CItem item) {
 		_items.Push(item);
 		try {
 			insertItem(item);
@@ -342,7 +342,7 @@ public class CInventory extends CWorldObject {
 	}
 	
     /** Revert item and count cache together if persistence admission fails. */
-    private void changeStackCount(L1ItemInstance item, int change) {
+    private void changeStackCount(CItem item, int change) {
         final int before = item.getCount();
         final long after = (long) before + change;
         if (after <= 0 || !item.IsAddableAmount(change)) throw new IllegalArgumentException("Invalid item count");
@@ -361,9 +361,9 @@ public class CInventory extends CWorldObject {
         }
     }
 
-    protected void updateStoredCharge(L1ItemInstance item) { updateItem(item); }
+    protected void updateStoredCharge(CItem item) { updateItem(item); }
 
-    private void addStackCharge(L1ItemInstance item, int amount) {
+    private void addStackCharge(CItem item, int amount) {
         final int before = item.getChargeCount();
         final long after = (long) before + amount;
         if (after < 0 || after > Integer.MAX_VALUE) throw new IllegalArgumentException("Invalid item charge");
@@ -375,23 +375,23 @@ public class CInventory extends CWorldObject {
         }
     }
 
-	public synchronized L1ItemInstance AddTreasureItemToInventory(L1ItemInstance item) {
+	public synchronized CItem AddTreasureItemToInventory(CItem item) {
 		return AddItemToInventory(item, true, false, 0);
 	}
 
-	public synchronized L1ItemInstance CreateOrAddItem(L1ItemInstance item) {
+	public synchronized CItem CreateOrAddItem(CItem item) {
 		return AddItemToInventory(item, false, false, 0);
 	}
 
-	public synchronized L1ItemInstance CreateOrAddItem(L1ItemInstance item, int bless) {
+	public synchronized CItem CreateOrAddItem(CItem item, int bless) {
 		return AddItemToInventory(item, false, true, bless);
 	}
 
-	private L1ItemInstance AddItemToInventory(L1ItemInstance item, boolean treasure, boolean explicitBless, int bless) {
+	private CItem AddItemToInventory(CItem item, boolean treasure, boolean explicitBless, int bless) {
         return AddItemToInventory(item, treasure, explicitBless, bless, false);
     }
 
-    private L1ItemInstance AddItemToInventory(L1ItemInstance item, boolean treasure, boolean explicitBless, int bless, boolean localNew) {
+    private CItem AddItemToInventory(CItem item, boolean treasure, boolean explicitBless, int bless, boolean localNew) {
         if (!ValidateIncomingItem(item)) return null;
 		int itemId = item.getItem().getItemId();
         if (this instanceof CUserInventory && !Warehouse.chargeMergeItem(itemId)
@@ -404,7 +404,7 @@ public class CInventory extends CWorldObject {
 		positionItem(item);
 		final int chargeCount = item.GetInitialChargeCount(itemId);
 		if (!treasure && Warehouse.chargeMergeItem(itemId)) {
-			L1ItemInstance findItem = findMergeItem(item);
+			CItem findItem = findMergeItem(item);
 			if (findItem != null) {
 				addStackCharge(findItem, chargeCount - GameRandom.nextInt(5));
                 return findItem;
@@ -413,7 +413,7 @@ public class CInventory extends CWorldObject {
 
         InitializeIncomingItem(item, chargeCount, treasure, explicitBless, bless);
         if (item.isStackable()) {
-            final L1ItemInstance target = findMergeItem(item);
+            final CItem target = findMergeItem(item);
             if (target != null) {
                 if (localNew && !target.IsAddableAmount(item.getCount())) return null;
                 changeStackCount(target, item.getCount());
@@ -426,10 +426,10 @@ public class CInventory extends CWorldObject {
 		return item;
 	}
 
-    private static void InitializeIncomingItem(L1ItemInstance item, int chargeCount,
+    private static void InitializeIncomingItem(CItem item, int chargeCount,
             boolean treasure, boolean explicitBless, int bless) {
         item.setChargeCount(chargeCount);
-        L1ItemInstance.InitializeNewItemLifetimeAndFuel(item, !treasure);
+        CItem.InitializeNewItemLifetimeAndFuel(item, !treasure);
         if (!treasure) {
             item.setBless(explicitBless ? bless : item.getItem().getBless());
             item.setIdentified(true);
@@ -440,7 +440,7 @@ public class CInventory extends CWorldObject {
         }
     }
 
-    private L1ItemInstance RegisterLocalNewItem(L1ItemInstance item) {
+    private CItem RegisterLocalNewItem(CItem item) {
         item.setId(IdFactory.getInstance().nextId());
         final CWorld world = CWorld.getInstance();
         try {
@@ -469,14 +469,14 @@ public class CInventory extends CWorldObject {
             throw new IllegalStateException("Item mutation refused while CacheD transfer pending");
     }
 
-	protected void persistTransferCount(L1ItemInstance item) {
+	protected void persistTransferCount(CItem item) {
 	}
 
-	protected void persistTransferCharge(L1ItemInstance item) {
+	protected void persistTransferCharge(CItem item) {
 	}
 
     /** Shared admission only; each caller retains its own merge and initialization rules. */
-    private boolean ValidateIncomingItem(L1ItemInstance item) {
+    private boolean ValidateIncomingItem(CItem item) {
         RequireItemMutationAllowed();
         if (item == null || item.getCount() <= 0 || item.getCount() > MAX_AMOUNT
                 || (!item.isStackable() && item.getCount() != 1)) return false;
@@ -485,41 +485,41 @@ public class CInventory extends CWorldObject {
     }
 
     /** Merge the common public drop before allocating an item or a persistent ID. */
-    final L1ItemInstance addNewGroundItem(L1Item template, int count, int enchant, boolean preserveProperties) {
-        assert Thread.holdsLock(this) && this instanceof L1GroundInventory;
+    final CItem addNewGroundItem(CItemConstInfo template, int count, int enchant, boolean preserveProperties) {
+        assert Thread.holdsLock(this) && this instanceof CGroundInventory;
         final int id = template.getItemId();
         if (template.isStackable() && enchant == 0 && !Warehouse.chargeMergeItem(id)
-                && (preserveProperties || !L1ItemInstance.HasOrdinaryNewItemExpiry(id))
+                && (preserveProperties || !CItem.HasOrdinaryNewItemExpiry(id))
                 && !CacheD.isItemTransferReplaying()) {
             // Only shortcut the first candidate. The normal path handles multiple
             // property sets, expired rights, reservations and settlement fences.
-            final L1ItemInstance first = _items.GetNextItemByClassID(id, null);
+            final CItem first = _items.GetNextItemByClassID(id, null);
             if (first != null && first.canMergePublicDrop(template,
-                    preserveProperties ? 0 : L1ItemInstance.GetInitialChargeCount(template),
-                    preserveProperties ? 0 : L1ItemInstance.GetInitialRemainingTime(template))) {
+                    preserveProperties ? 0 : CItem.GetInitialChargeCount(template),
+                    preserveProperties ? 0 : CItem.GetInitialRemainingTime(template))) {
                 if (!first.IsAddableAmount(count)) return null;
                 changeStackCount(first, count);
                 if (preserveProperties) first.setGiveItem(false);
                 return first;
             }
         }
-        final L1ItemInstance item = new L1ItemInstance(template, count);
+        final CItem item = new CItem(template, count);
         item.setBless(template.getBless());
         item.setIdentified(true);
         item.setEnchantLevel(enchant);
         return preserveProperties ? storeTradeItem(item, true) : AddItemToInventory(item, false, false, 0, true);
     }
 
-    public synchronized L1ItemInstance storeTradeItem(L1ItemInstance item) {
+    public synchronized CItem storeTradeItem(CItem item) {
         return storeTradeItem(item, false);
     }
 
-    private L1ItemInstance storeTradeItem(L1ItemInstance item, boolean localNew) {
+    private CItem storeTradeItem(CItem item, boolean localNew) {
         if (!ValidateIncomingItem(item)) return null;
         if (this instanceof CUserInventory && !Warehouse.chargeMergeItem(item.getItemId())
                 && (long) GetItemAmount(item.getItemId()) + item.getCount() > MAX_AMOUNT) return null;
 		if (item.isStackable()) {
-			L1ItemInstance findItem = findMergeItem(item);
+			CItem findItem = findMergeItem(item);
 			if (findItem != null) {
                 if (!findItem.IsAddableAmount(item.getCount())) return null;
                 changeStackCount(findItem, item.getCount());
@@ -528,7 +528,7 @@ public class CInventory extends CWorldObject {
 			}
 		}
 		if (Warehouse.chargeMergeItem(item.getItem().getItemId())) {
-            final L1ItemInstance findItem = findMergeItem(item);
+            final CItem findItem = findMergeItem(item);
 			if (findItem != null) {
                 final int chargeCount = item.getChargeCount();
                 if (chargeCount < 0 || findItem.getChargeCount() < 0
@@ -544,8 +544,8 @@ public class CInventory extends CWorldObject {
 		return item;
 	}
 
-	private void positionItem(L1ItemInstance item) {
-		if (this instanceof L1GroundInventory)
+	private void positionItem(CItem item) {
+		if (this instanceof CGroundInventory)
 			item.setItemLocation(getX(), getY(), getMap());
 		else
 			item.setLocation(getX(), getY(), getMapId());
@@ -557,7 +557,7 @@ public class CInventory extends CWorldObject {
 
     public synchronized boolean DeleteItemByDescID(int descid, int count) {
         if (count <= 0) return false;
-        final L1ItemInstance[] items = GetItemListByDescID(descid);
+        final CItem[] items = GetItemListByDescID(descid);
         return DeleteSelectedItems(items, count, false, 0);
     }
 
@@ -568,10 +568,10 @@ public class CInventory extends CWorldObject {
     /** Shared class-ID deletion; keep the legacy first-stack and desc-ID rules. */
     private boolean DeleteItemsByClassID(int itemid, int count, boolean matchDescId, int descid) {
         if (count <= 0) return false;
-        final L1Item template = CObjectDB.GetItem(itemid);
+        final CItemConstInfo template = CObjectDB.GetItem(itemid);
         if (template == null) return false;
         if (template.isStackable()) {
-            final L1ItemInstance item = GetFirstItemByClassID(itemid);
+            final CItem item = GetFirstItemByClassID(itemid);
             if (item == null || item.getCount() < count) return false;
             if (matchDescId) {
                 return item.getItem().getItemDescId() == descid
@@ -579,68 +579,68 @@ public class CInventory extends CWorldObject {
             }
             return DeleteItemAmount(item, count) == count;
         }
-        final L1ItemInstance[] items = matchDescId
+        final CItem[] items = matchDescId
                 ? GetItemListByClassID(itemid, descid) : GetItemListByClassID(itemid);
         return DeleteSelectedItems(items, count, matchDescId, descid);
     }
 
 	public synchronized boolean DeleteItemInInventory(int itemid) {
-        final L1ItemInstance item = GetFirstItemByClassID(itemid);
+        final CItem item = GetFirstItemByClassID(itemid);
         if (item == null || item.getCount() <= 0) return false;
         final int count = item.getCount();
         return DeleteItemAmount(item, count) == count;
 	}
 
-    private static final java.util.Comparator<L1ItemInstance> ITEM_ENCHANT_ORDER =
+    private static final java.util.Comparator<CItem> ITEM_ENCHANT_ORDER =
             (left, right) -> Integer.compare(left.getEnchantLevel(), right.getEnchantLevel());
 
     /** Select before debiting. Retain stable membership order on equal enchant.
      * The caller holds the inventory monitor. No per-request comparator object.
      * This is a sequential removal path, not a multi-row CacheD receipt.
      */
-    private boolean DeleteSelectedItems(L1ItemInstance[] items, int count,
+    private boolean DeleteSelectedItems(CItem[] items, int count,
             boolean matchDescId, int descId) {
         if (count <= 0 || items.length < count) return false;
         if (items.length > count) Arrays.sort(items, ITEM_ENCHANT_ORDER);
         for (int i = 0; i < count; i++) {
-            final L1ItemInstance item = items[i];
+            final CItem item = items[i];
             if (DeleteItemAmountInternal(item, 1, matchDescId, descId) != 1) return false;
         }
         return true;
     }
 
 	public synchronized int DeleteItemAmount(int objectId) {
-		L1ItemInstance item = GetByServerID(objectId);
+		CItem item = GetByServerID(objectId);
 		if (item == null) return 0;
 		return DeleteItemAmount(item, item.getCount());
 	}
 
 	public synchronized int DeleteItemAmount(int objectId, int count) {
-		L1ItemInstance item = GetByServerID(objectId);
+		CItem item = GetByServerID(objectId);
 		return DeleteItemAmount(item, count);
 	}
 
-	public synchronized int DeleteItemAmount(L1ItemInstance item) {
+	public synchronized int DeleteItemAmount(CItem item) {
 		if (item == null) return 0;
 		return DeleteItemAmount(item, item.getCount());
 	}
 
-	public synchronized int DeleteItemAmount(L1ItemInstance item, int count) {
+	public synchronized int DeleteItemAmount(CItem item, int count) {
 		return DeleteItemAmountInternal(item, count, false, 0);
 	}
 	
-	public synchronized int DeleteItemAmount(L1ItemInstance item, int count, int descid) {
+	public synchronized int DeleteItemAmount(CItem item, int count, int descid) {
 		return DeleteItemAmountInternal(item, count, true, descid);
 	}
 
 	/** Single removal path; retain caller-held inventory monitor and persistence order. */
-	private int DeleteItemAmountInternal(L1ItemInstance item, int count, boolean matchDescId, int descId) {
+	private int DeleteItemAmountInternal(CItem item, int count, boolean matchDescId, int descId) {
         if (rejectPendingItemTransfer())
             throw new IllegalStateException("Item mutation refused while CacheD transfer pending");
 		if (item == null || GetByServerID(item.getId()) != item) {
 			return 0;
 		}
-		if (this instanceof L1GroundInventory && (item.isGroundPickupPending() || item.isGroundDropUnsettled())) return 0;
+		if (this instanceof CGroundInventory && (item.isGroundPickupPending() || item.isGroundDropUnsettled())) return 0;
 		if (matchDescId && item.getItem().getItemDescId() != descId) return 0;
         final int available = item.getCount();
         if (available <= 0 || count <= 0) return 0;
@@ -653,13 +653,13 @@ public class CInventory extends CWorldObject {
                 if (!(this instanceof CUserInventory))
                     PostUtil.DeleteLinkedPost(item.getId());
 			} else if (itemId >= 41383 && itemId <= 41400) {
-				for (L1FurnitureInstance furniture : CWorld.getInstance().findFurnitureByItem(item.getId())) {
+				for (CFurniture furniture : CWorld.getInstance().findFurnitureByItem(item.getId())) {
 					FurnitureSpawnTable.getInstance().deleteFurniture(furniture);
 				}
 			}
 			Pop(item);
 			CWorld.getInstance().removeObject(item);
-			if (this instanceof L1GroundInventory)
+			if (this instanceof CGroundInventory)
 				l1j.server.server.model.item.pride.PrideLoadManager.retireDestroyedDrop(item);
 		} else {
 			changeStackCount(item, -count);
@@ -668,7 +668,7 @@ public class CInventory extends CWorldObject {
 	}
 
 	/** Detach an inventory row. The transfer or destruction caller owns world identity. */
-	public synchronized void Pop(L1ItemInstance item) {
+	public synchronized void Pop(CItem item) {
 		_items.Pop(item);
 	}
 
@@ -677,7 +677,7 @@ public class CInventory extends CWorldObject {
      * WarehouseMove scope as the item transfer. No independent CacheD job.
      * Only pre-validated currency stacks are accepted here.
      */
-    public synchronized boolean debitWarehouseFee(L1ItemInstance fee, int amount) {
+    public synchronized boolean debitWarehouseFee(CItem fee, int amount) {
         if (rejectPendingItemTransfer())
             throw new IllegalStateException("Item mutation refused while CacheD transfer pending");
         if (fee == null || amount <= 0 || GetByServerID(fee.getId()) != fee
@@ -695,9 +695,9 @@ public class CInventory extends CWorldObject {
     }
 
     /** Only for restoring a fee when WarehouseMove SQL was NOT submitted. */
-    public synchronized void restoreWarehouseFee(L1ItemInstance fee, int original) {
+    public synchronized void restoreWarehouseFee(CItem fee, int original) {
         if (fee == null || original <= 0) throw new IllegalArgumentException("Invalid fee rollback");
-        final L1ItemInstance owned = GetByServerID(fee.getId());
+        final CItem owned = GetByServerID(fee.getId());
         if (owned == fee) {
             final int now = fee.getCount();
             if (now > original) throw new IllegalStateException("Fee changed during rollback");
@@ -752,28 +752,28 @@ public class CInventory extends CWorldObject {
                 deadlines, onCommitted);
     }
 
-	public L1ItemInstance tradeItem(int objectId, int count, Warehouse inventory) {
+	public CItem tradeItem(int objectId, int count, Warehouse inventory) {
         return tradeItem(objectId, count, inventory, null);
 	}
 
-    public L1ItemInstance tradeItem(int objectId, int count, Warehouse inventory,
+    public CItem tradeItem(int objectId, int count, Warehouse inventory,
             Runnable onCommitted) {
         synchronized (this) {
-            final L1ItemInstance item = GetByServerID(objectId);
+            final CItem item = GetByServerID(objectId);
             return tradeWarehouseItemLocked(item, count, inventory, onCommitted);
         }
     }
 
-	public L1ItemInstance tradeItem(int objectId, int count, CInventory inventory) {
-		L1ItemInstance item = GetByServerID(objectId);
+	public CItem tradeItem(int objectId, int count, CInventory inventory) {
+		CItem item = GetByServerID(objectId);
 		return tradeItem(item, count, inventory);
 	}
 
-	public L1ItemInstance tradeItem(L1ItemInstance item, int count, Warehouse inventory) {
+	public CItem tradeItem(CItem item, int count, Warehouse inventory) {
         return tradeItem(item, count, inventory, null);
     }
 
-    public L1ItemInstance tradeItem(L1ItemInstance item, int count,
+    public CItem tradeItem(CItem item, int count,
             Warehouse inventory, Runnable onCommitted) {
         synchronized (this) {
             return tradeWarehouseItemLocked(item, count, inventory, onCommitted);
@@ -781,7 +781,7 @@ public class CInventory extends CWorldObject {
     }
 
     /** The caller already holds this inventory monitor; warehouse is second. */
-    private L1ItemInstance tradeWarehouseItemLocked(L1ItemInstance item, int count,
+    private CItem tradeWarehouseItemLocked(CItem item, int count,
             Warehouse inventory, Runnable onCommitted) {
         assert Thread.holdsLock(this);
         if (inventory == null || item == null) {
@@ -806,7 +806,7 @@ public class CInventory extends CWorldObject {
      */
     private static final Object ITEM_TRANSFER_TIE_LOCK = new Object();
 
-    public L1ItemInstance tradeItem(L1ItemInstance item, int count, CInventory inventory) {
+    public CItem tradeItem(CItem item, int count, CInventory inventory) {
         if (item == null || inventory == null || inventory == this) return null;
         try {
             return tradeItemOrdered(item, count, inventory);
@@ -840,12 +840,12 @@ public class CInventory extends CWorldObject {
         }
     }
 
-    private L1ItemInstance tradeItemOrdered(L1ItemInstance item, int count, CInventory inventory) {
+    private CItem tradeItemOrdered(CItem item, int count, CInventory inventory) {
 
         final CInventory first;
-        if (this instanceof L1GroundInventory && !(inventory instanceof L1GroundInventory)) {
+        if (this instanceof CGroundInventory && !(inventory instanceof CGroundInventory)) {
             first = this;
-        } else if (inventory instanceof L1GroundInventory && !(this instanceof L1GroundInventory)) {
+        } else if (inventory instanceof CGroundInventory && !(this instanceof CGroundInventory)) {
             first = inventory;
         } else {
             final int sourceOrder = System.identityHashCode(this);
@@ -871,7 +871,7 @@ public class CInventory extends CWorldObject {
     }
 
     /** Both owner monitors must be held before any ownership/count mutation. */
-    private L1ItemInstance tradeItemLocked(L1ItemInstance item, int count, CInventory inventory) {
+    private CItem tradeItemLocked(CItem item, int count, CInventory inventory) {
         try {
             if (CacheD.isWarehouseApplying()) return transferWithPermits(item, count, inventory);
             final CUserInventory from = this instanceof CUserInventory pc ? pc : null;
@@ -888,12 +888,12 @@ public class CInventory extends CWorldObject {
         } finally {
             // A failed drop can leave the freshly published destination tile
             // empty even if transferWithPermits was never entered.
-            if (inventory instanceof L1GroundInventory ground)
+            if (inventory instanceof CGroundInventory ground)
                 ground.retireEmptyTileAfterTransfer();
         }
     }
 
-    private L1ItemInstance transferWithPermits(L1ItemInstance item, int count, CInventory inventory) {
+    private CItem transferWithPermits(CItem item, int count, CInventory inventory) {
         if (rejectPendingItemTransfer())
             throw new IllegalStateException("Item mutation refused while CacheD transfer pending");
 		if (item == null || inventory == null || inventory == this) {
@@ -905,13 +905,13 @@ public class CInventory extends CWorldObject {
         if (inventory.rejectPendingItemTransfer()) return null;
 
 		// source inventory가 현재 이 exact object를 소유하는지 다시 확인한다.
-		final L1ItemInstance owned = GetByServerID(item.getId());
+		final CItem owned = GetByServerID(item.getId());
 		if (owned != item) {
 			return null;
 		}
 
         if (!item.IsTransferableAmount(count)) return null;
-        if (this instanceof L1GroundInventory && (item.isGroundPickupPending() || item.isGroundDropUnsettled())) return null;
+        if (this instanceof CGroundInventory && (item.isGroundPickupPending() || item.isGroundDropUnsettled())) return null;
         // Ordinary Pop on a character issues an entity-destruction command
         // for pet collars and physical letters. A transfer is not destruction.
         // Leave these rows to the dedicated transaction paths.
@@ -921,10 +921,10 @@ public class CInventory extends CWorldObject {
                     || (template >= 49016 && template <= 49025)) return null;
         }
         // A pickup may retire the tile between lookup and lock acquisition.
-        if (this instanceof L1GroundInventory
+        if (this instanceof CGroundInventory
                 && CWorld.getInstance().findGroundInventory(getX(), getY(), getMapId()) != this)
             return null;
-        if (inventory instanceof L1GroundInventory
+        if (inventory instanceof CGroundInventory
                 && CWorld.getInstance().findGroundInventory(inventory.getX(), inventory.getY(),
                         inventory.getMapId()) != inventory) return null;
         if (inventory instanceof CUserInventory) {
@@ -939,22 +939,22 @@ public class CInventory extends CWorldObject {
                 ? pcInventory.CheckAddableTransfer(item, count) : inventory.CheckAddable(item, count);
 		if (admission != OK) return null;
 
-        if (this instanceof CUserInventory pc && inventory instanceof L1GroundInventory ground
+        if (this instanceof CUserInventory pc && inventory instanceof CGroundInventory ground
                 && !CacheD.isWarehouseApplying())
             return dropWithStagedGround(pc, ground, item, count);
 
         final int oldX = item.getX(), oldY = item.getY();
         final var oldMap = item.getMap();
-		L1ItemInstance carryItem;
+		CItem carryItem;
 		if (count == item.getCount()) {
-            if (this instanceof L1GroundInventory ground) {
+            if (this instanceof CGroundInventory ground) {
                 if (!ground.popForTransfer(item)) return null;
             } else Pop(item);
 			carryItem = item;
 		} else {
             // Use the existing transfer snapshot so split items retain all
             // persistent attributes, including expiry, package and key data.
-            carryItem = allocateTransferCarry(item, count, inventory instanceof L1GroundInventory);
+            carryItem = allocateTransferCarry(item, count, inventory instanceof CGroundInventory);
             final CWorld world = CWorld.getInstance();
             try {
                 world.storeObject(carryItem);
@@ -966,7 +966,7 @@ public class CInventory extends CWorldObject {
             }
 		}
 
-        L1ItemInstance stored = null;
+        CItem stored = null;
         RuntimeException transferFailure = null;
         try {
             stored = inventory.storeTradeItem(carryItem);
@@ -974,17 +974,17 @@ public class CInventory extends CWorldObject {
             transferFailure = e;
         }
 		if (stored != null) {
-		    if (!(inventory instanceof L1GroundInventory) && carryItem.GetContributeData() != null) {
+		    if (!(inventory instanceof CGroundInventory) && carryItem.GetContributeData() != null) {
                 carryItem.SetContributeData(null);
             }
             if (inventory instanceof CUserInventory) {
                 stored.setItemOwner(null);
             }
-            if (inventory instanceof L1GroundInventory) {
+            if (inventory instanceof CGroundInventory) {
                 if (this instanceof CUserInventory) stored.markGroundDropSource(item.getId());
                 stored._cha = null;
             }
-            if (carryItem == item && this instanceof L1GroundInventory ground)
+            if (carryItem == item && this instanceof CGroundInventory ground)
                 ground.finishGroundTransfer(item);
             // Merged carry has no inventory owner; retire its world ID.
             if (stored != carryItem) CWorld.getInstance().removeObject(carryItem);
@@ -996,7 +996,7 @@ public class CInventory extends CWorldObject {
         try {
             if (carryItem == item) {
                 item.setItemLocation(oldX, oldY, oldMap);
-                if (this instanceof L1GroundInventory ground)
+                if (this instanceof CGroundInventory ground)
                     ground.restoreAfterFailedTransfer(item);
                 else insertLinkedItem(item);
             } else {
@@ -1019,8 +1019,8 @@ public class CInventory extends CWorldObject {
 	}
 
     /** Preserve loot rights only for a split destined for a ground tile. */
-    private static L1ItemInstance allocateTransferCarry(L1ItemInstance item, int count, boolean toGround) {
-        final L1ItemInstance carry = Warehouse.allocateDetachedTransfer(item, count);
+    private static CItem allocateTransferCarry(CItem item, int count, boolean toGround) {
+        final CItem carry = Warehouse.allocateDetachedTransfer(item, count);
         if (toGround && item.GetContributeData() != null)
             carry.SetContributeData(item.GetContributeData());
         return carry;
@@ -1032,17 +1032,17 @@ public class CInventory extends CWorldObject {
      * cleanup, not a compensating CacheD write. Both owner monitors and the
      * existing character permit remain held throughout.
      */
-    private L1ItemInstance dropWithStagedGround(CUserInventory pc, L1GroundInventory ground,
-            L1ItemInstance item, int count) {
+    private CItem dropWithStagedGround(CUserInventory pc, CGroundInventory ground,
+            CItem item, int count) {
         assert Thread.holdsLock(this) && Thread.holdsLock(ground);
         final CInventory dest = ground;
         final CWorld world = CWorld.getInstance();
         final boolean full = count == item.getCount();
         final int oldX = item.getX(), oldY = item.getY();
         final var oldMap = item.getMap();
-        final L1ItemInstance carry = full ? item : allocateTransferCarry(item, count, true);
+        final CItem carry = full ? item : allocateTransferCarry(item, count, true);
         final boolean stack = item.isStackable();
-        final L1ItemInstance merge = stack || Warehouse.chargeMergeItem(item.getItemId())
+        final CItem merge = stack || Warehouse.chargeMergeItem(item.getItemId())
                 ? dest.findMergeItem(carry) : null;
         // A merge requires no new world registration. Delay mutation of the
         // destination until the source admission succeeds.
@@ -1129,16 +1129,16 @@ public class CInventory extends CWorldObject {
         }
     }
 
-	public L1ItemInstance receiveDamage(int objectId) {
-		L1ItemInstance item = GetByServerID(objectId);
+	public CItem receiveDamage(int objectId) {
+		CItem item = GetByServerID(objectId);
 		return receiveDamage(item);
 	}
 
-	public L1ItemInstance receiveDamage(L1ItemInstance item) {
+	public CItem receiveDamage(CItem item) {
 		return receiveDamage(item, 1);
 	}
 
-	public L1ItemInstance receiveDamage(L1ItemInstance item, int count) {
+	public CItem receiveDamage(CItem item, int count) {
 		if (item == null) {
 			return null;
 		}
@@ -1172,7 +1172,7 @@ public class CInventory extends CWorldObject {
 		return item;
 	}
 
-	public L1ItemInstance recoveryDamage(L1ItemInstance item) {
+	public CItem recoveryDamage(CItem item) {
 		if (item == null) {
 			return null;
 		}
@@ -1194,19 +1194,19 @@ public class CInventory extends CWorldObject {
 		return item;
 	}
 
-	protected void updateDurability(L1ItemInstance item, int previousDurability) {
+	protected void updateDurability(CItem item, int previousDurability) {
 		updateItem(item, CUserInventory.COL_DURABILITY);
 	}
 
-	public L1ItemInstance GetFirstEquippedItemByClassID(int classId) {
+	public CItem GetFirstEquippedItemByClassID(int classId) {
 		return _items.GetFirstEquippedItemByClassID(classId);
 	}
 
-	public L1ItemInstance GetFirstItemByDescID(int descId) {
+	public CItem GetFirstItemByDescID(int descId) {
         return _items.GetFirstItemByDescID(descId);
     }
-	protected final L1ItemInstance findMergeItem(L1ItemInstance incoming) {
-        final boolean ground = this instanceof L1GroundInventory;
+	protected final CItem findMergeItem(CItem incoming) {
+        final boolean ground = this instanceof CGroundInventory;
         if (!ground) {
             if (incoming.isStackable()) return findCompatibleStack(incoming);
             return GetFirstItemByClassID(incoming.getItemId());
@@ -1215,65 +1215,65 @@ public class CInventory extends CWorldObject {
         if (Thread.holdsLock(this)) {
             // The tile monitor holds membership steady. Check the CacheD fence
             // after each indexed lookup has released the CItemList monitor.
-            for (L1ItemInstance candidate = _items.GetNextItemByClassID(classId, null);
+            for (CItem candidate = _items.GetNextItemByClassID(classId, null);
                     candidate != null; candidate = _items.GetNextItemByClassID(classId, candidate)) {
                 if (canMergeOnGround(candidate, incoming)) return candidate;
             }
         } else {
             // Read-only admission checks without a tile lock need a stable snapshot.
-            for (L1ItemInstance candidate : GetItemListByClassID(classId)) {
+            for (CItem candidate : GetItemListByClassID(classId)) {
                 if (canMergeOnGround(candidate, incoming)) return candidate;
             }
         }
         return null;
     }
 
-    private static boolean canMergeOnGround(L1ItemInstance candidate, L1ItemInstance incoming) {
+    private static boolean canMergeOnGround(CItem candidate, CItem incoming) {
         return candidate != incoming && !candidate.isGroundPickupPending()
                 && candidate.getItemId() == incoming.getItemId()
                 && candidate.SameGroundLootRights(incoming)
                 && !candidate.isGroundDropUnsettled()
                 && (!incoming.isStackable() || CacheD.isWarehouseApplying()
-                        || L1ItemInstance.CanMergeStack(candidate, incoming));
+                        || CItem.CanMergeStack(candidate, incoming));
     }
 
-    public final L1ItemInstance findCompatibleStack(L1ItemInstance incoming) {
+    public final CItem findCompatibleStack(CItem incoming) {
         return _items.GetMergeableStack(incoming, false);
     }
 
-    public L1ItemInstance GetFirstItemByClassID(int id) {
+    public CItem GetFirstItemByClassID(int id) {
 		return _items.GetFirstItemByClassID(id);
 	}
 
-    public L1ItemInstance GetFirstItemByClassIDs(int firstClassId, int secondClassId) {
+    public CItem GetFirstItemByClassIDs(int firstClassId, int secondClassId) {
         return _items.GetFirstItemByClassIDs(firstClassId, secondClassId);
     }
 
-    public L1ItemInstance GetFirstUnequippedItemByClassID(int classId) {
+    public CItem GetFirstUnequippedItemByClassID(int classId) {
         return _items.GetFirstUnequippedItemByClassID(classId);
     }
 
-    public L1ItemInstance[] GetUnequippedItemListByClassIDs(int[] ids) {
+    public CItem[] GetUnequippedItemListByClassIDs(int[] ids) {
         return _items.GetUnequippedItemListByClassIDs(ids);
     }
 
-    public L1ItemInstance[] GetItemListByClassID(int id) {
+    public CItem[] GetItemListByClassID(int id) {
         return _items.GetItemListByClassID(id);
     }
 
-    public L1ItemInstance[] GetItemListByDescID(int descid) {
+    public CItem[] GetItemListByDescID(int descid) {
         return _items.GetItemListByDescID(descid);
     }
 
-    public L1ItemInstance[] GetItemListByClassID(int id, int descid) {
+    public CItem[] GetItemListByClassID(int id, int descid) {
         return _items.GetItemListByClassID(id, descid);
     }
 
-    public L1ItemInstance[] GetUnequippedItemListByClassID(int id) {
+    public CItem[] GetUnequippedItemListByClassID(int id) {
         return _items.GetUnequippedItemListByClassID(id);
     }
 
-	public L1ItemInstance GetByServerID(int objectId) {
+	public CItem GetByServerID(int objectId) {
 		return _items.GetByServerID(objectId);
 	}
 
@@ -1291,10 +1291,10 @@ public class CInventory extends CWorldObject {
 		if (count == 0) {
 			return true;
 		}
-		L1Item l1item = CObjectDB.GetItem(id);
-		if (l1item == null) return false;
-		if (l1item.isStackable()) {
-			L1ItemInstance item = GetFirstItemByClassID(id);
+		CItemConstInfo itemTemplate = CObjectDB.GetItem(id);
+		if (itemTemplate == null) return false;
+		if (itemTemplate.isStackable()) {
+			CItem item = GetFirstItemByClassID(id);
 			if (item != null && item.getCount() >= count) {
 				return true;
 			}
@@ -1349,10 +1349,10 @@ public class CInventory extends CWorldObject {
 	}
 
 	public int GetUnequippedItemAmount(int id) {
-		final L1Item template = CObjectDB.GetItem(id);
+		final CItemConstInfo template = CObjectDB.GetItem(id);
 		if (template == null) return 0;
 		if (template.isStackable()) {
-			final L1ItemInstance item = GetFirstItemByClassID(id);
+			final CItem item = GetFirstItemByClassID(id);
 			return item == null ? 0 : item.getCount();
 		}
 		return _items.CountUnequippedInstancesByClassID(id);
@@ -1363,9 +1363,9 @@ public class CInventory extends CWorldObject {
 	}
 
 	public void clearItems() {
-		L1ItemInstance item = null;
+		CItem item = null;
 		for (Object itemObject : _items) {
-			item = (L1ItemInstance) itemObject;
+			item = (CItem) itemObject;
 			if (item == null) continue;
 			if (item.getItemId() == InnHelper.INN_KEYID && this instanceof CUserInventory)
 				CWorld.getInstance().unloadInnKey(item);
@@ -1378,13 +1378,13 @@ public class CInventory extends CWorldObject {
 	public void loadItems() {
 	}
 
-	public void insertItem(L1ItemInstance item) {
+	public void insertItem(CItem item) {
 	}
 
-	public void updateItem(L1ItemInstance item) {
+	public void updateItem(CItem item) {
 	}
 
-	public void updateItem(L1ItemInstance item, int colmn) {
+	public void updateItem(CItem item, int colmn) {
 	}
 	
     /** Remove matching inventory items, then unregister their world identities.
@@ -1398,8 +1398,8 @@ public class CInventory extends CWorldObject {
         if (ids != null) deleteAllSelected(_items.GetItemListByClassIDs(ids));
     }
 
-    private void deleteAllSelected(L1ItemInstance[] selected) {
-        for (L1ItemInstance item : selected) {
+    private void deleteAllSelected(CItem[] selected) {
+        for (CItem item : selected) {
             if (!_items.Have(item)) continue;
             Pop(item);
             if (!_items.Have(item)) CWorld.getInstance().removeObject(item);
@@ -1408,16 +1408,16 @@ public class CInventory extends CWorldObject {
 
 	private static int _instanceType = -1;
 	@Override
-	public int getL1Type(){
-		return _instanceType == -1 ? _instanceType = super.getL1Type() | L1Type.L1TYPE_INVENTORY : _instanceType;		
+	public int getObjectTypeMask(){
+		return _instanceType == -1 ? _instanceType = super.getObjectTypeMask() | CObjectType.INVENTORY : _instanceType;
 	}
 
 	public int CheckAddable(int itemId, int count){
-		L1Item item = CObjectDB.GetItem(itemId);		
+		CItemConstInfo item = CObjectDB.GetItem(itemId);
 		return CheckAddable(item, count);
 	}
 	
-	public int CheckAddable(L1Item item, int count) {
+	public int CheckAddable(CItemConstInfo item, int count) {
 		if (item == null) {
 			return -1;
 		}
@@ -1434,7 +1434,7 @@ public class CInventory extends CWorldObject {
 		if (weight < 0 || weight > Integer.MAX_VALUE || addedWeight < 0)
 			return WEIGHT_OVER;
 
-		L1ItemInstance itemExist = GetFirstItemByClassID(item.getItemId());
+		CItem itemExist = GetFirstItemByClassID(item.getItemId());
 		if (itemExist != null && !itemExist.IsAddableAmount(count))
 			return AMOUNT_OVER;
 		
@@ -1449,7 +1449,7 @@ public class CInventory extends CWorldObject {
         int slotIndex = 0;
         for (CraftInputItemSlotInfo slot : slotInfo)
             descriptions[slotIndex++] = slot.get_item_name_id();
-        for (L1ItemInstance item : _items.GetItemsByDescriptionIDs(descriptions)) {
+        for (CItem item : _items.GetItemsByDescriptionIDs(descriptions)) {
 			if(fillCount >= sSize)
 				break;
 
@@ -1479,7 +1479,7 @@ public class CInventory extends CWorldObject {
         int slotIndex = 0;
         for (CS_ALCHEMY_MAKE_REQ.Input input : inputs)
             objectIds[slotIndex++] = input.get_item_id();
-        for (L1ItemInstance item : _items.GetItemsByObjectIDs(objectIds)) {
+        for (CItem item : _items.GetItemsByObjectIDs(objectIds)) {
 			if(fillCount >= size)
 				break;
 			

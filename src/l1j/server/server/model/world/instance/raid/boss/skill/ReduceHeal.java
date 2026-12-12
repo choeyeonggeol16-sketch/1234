@@ -1,7 +1,7 @@
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.instance.raid.loader.RaidLoadManager;
 
 public class ReduceHeal extends TargetedRaidBossSkill{
@@ -12,7 +12,7 @@ public class ReduceHeal extends TargetedRaidBossSkill{
     }
 
     @Override
-    public void processAction(L1NpcInstance own, L1PcInstance pc){
+    public void processAction(CNPC own, User pc){
         // [TEST] S_OnlyEffect 임시 주석 처리 - 3.8 미지원 effectId 크래시 원인 확인용
         /*if(_effectId > 0){
             S_OnlyEffect oe = new S_OnlyEffect(pc.getId(), _effectId);

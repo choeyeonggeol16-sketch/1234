@@ -10,11 +10,11 @@ import l1j.server.server.utils.CommonUtil;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 import static l1j.server.server.model.item.function.EnchantBoxRollTables.*;
@@ -23,7 +23,7 @@ import static l1j.server.server.model.item.function.ClassGiftBundleTable.*;
 final class MoneyBoxTransactions {
     private MoneyBoxTransactions() {}
 
-    static void useRandomMoneyBox(L1PcInstance pc, L1ItemInstance box) {
+    static void useRandomMoneyBox(User pc, CItem box) {
         if (pc == null || box == null) return;
         final int id = box.getItemId();
         final int rewardId = id == 3000194 ? 40308 : 41302;
@@ -55,7 +55,7 @@ final class MoneyBoxTransactions {
         // Preserve the original <=0.3 check against the integer 0..99 roll.
         final boolean attendanceBonus = id == 3000194 && CommonUtil.random(100) <= 0.3d;
         if (count <= 0) return;
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, box.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, box.getId())) {
             if (!tx.debit(box, 1)) return;
             if (tx.grant(rewardId, count) == null) {
                 SC_SystemMessage.send(pc, "보상을 소지할 수 없습니다.");
@@ -72,7 +72,7 @@ final class MoneyBoxTransactions {
         }
     }
 
-    static void useBurnedCharm(L1PcInstance pc, L1ItemInstance charm) {
+    static void useBurnedCharm(User pc, CItem charm) {
         if (pc == null || charm == null || pc.getInventory().GetByServerID(charm.getId()) != charm) return;
         final int id = charm.getItemId();
         final int min;
@@ -88,7 +88,7 @@ final class MoneyBoxTransactions {
             SC_SystemMessage.send(pc, "불멸의 가호 보상 설정을 확인해 주세요.");
             return;
         }
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, charm.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, charm.getId())) {
             if (!tx.debit(charm, 1)) return;
             final int reward = CommonUtil.random(min, max);
             if (tx.grant(40308, reward) == null) {

@@ -11,17 +11,17 @@ import java.util.logging.Logger;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.Config;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 
 /** Published definitions are immutable. Reload only notifies affected NPC template buckets. */
 public final class NpcChatTable {
     private static final Logger LOG = Logger.getLogger(NpcChatTable.class.getName());
     private static volatile NpcChatTable instance;
 
-    private final TIntObjectHashMap<L1NpcChat> appearance = new TIntObjectHashMap<>(64);
-    private final TIntObjectHashMap<L1NpcChat> death = new TIntObjectHashMap<>(64);
-    private final TIntObjectHashMap<L1NpcChat> hide = new TIntObjectHashMap<>(16);
-    private final TIntObjectHashMap<L1NpcChat> daily = new TIntObjectHashMap<>(16);
+    private final TIntObjectHashMap<CNpcChat> appearance = new TIntObjectHashMap<>(64);
+    private final TIntObjectHashMap<CNpcChat> death = new TIntObjectHashMap<>(64);
+    private final TIntObjectHashMap<CNpcChat> hide = new TIntObjectHashMap<>(16);
+    private final TIntObjectHashMap<CNpcChat> daily = new TIntObjectHashMap<>(16);
     private final ZoneId zone = TimeZone.getTimeZone(Config.TIME_ZONE == null ? "GMT" : Config.TIME_ZONE).toZoneId();
 
     private NpcChatTable() {}
@@ -78,7 +78,7 @@ public final class NpcChatTable {
     }
 
     private static void refreshTemplate(int npcId) {
-        for (L1NpcInstance npc : CWorld.getInstance().getNpcsByTemplateId(npcId))
+        for (CNPC npc : CWorld.getInstance().getNpcsByTemplateId(npcId))
             npc.requestTimedChatRefresh();
     }
 
@@ -90,39 +90,39 @@ public final class NpcChatTable {
                 final int timing = rows.getInt("chat_timing");
                 final var definitions = result.definitions(timing);
                 if (definitions == null) continue;
-                final var definition = new L1NpcChat(npcId, timing, rows.getInt("start_delay_time"),
+                final var definition = new CNpcChat(npcId, timing, rows.getInt("start_delay_time"),
                         rows.getString("chat_id1"), rows.getString("chat_id2"), rows.getString("chat_id3"),
                         rows.getString("chat_id4"), rows.getString("chat_id5"), rows.getInt("chat_interval"),
                         rows.getBoolean("is_shout"), rows.getBoolean("is_world_chat"), rows.getBoolean("is_repeat"),
                         rows.getInt("repeat_interval"), rows.getInt("game_time"));
-                if (timing == L1NpcInstance.CHAT_TIMING_GAME_TIME
+                if (timing == CNPC.CHAT_TIMING_GAME_TIME
                         && (!NpcChatSchedule.isValidTime(definition.gameTime()) || !definition.hasTextFrom(0))) {
                     LOG.warning("Ignoring invalid daily NPC dialogue for template " + npcId);
                     continue;
                 }
-                final L1NpcChat old = previous == null ? null : previous.find(npcId, timing);
+                final CNpcChat old = previous == null ? null : previous.find(npcId, timing);
                 definitions.put(npcId, definition.equals(old) ? old : definition);
             }
         }
         return result;
     }
 
-    private TIntObjectHashMap<L1NpcChat> definitions(int timing) {
+    private TIntObjectHashMap<CNpcChat> definitions(int timing) {
         return switch (timing) {
-            case L1NpcInstance.CHAT_TIMING_APPEARANCE -> appearance;
-            case L1NpcInstance.CHAT_TIMING_DEAD -> death;
-            case L1NpcInstance.CHAT_TIMING_HIDE -> hide;
-            case L1NpcInstance.CHAT_TIMING_GAME_TIME -> daily;
+            case CNPC.CHAT_TIMING_APPEARANCE -> appearance;
+            case CNPC.CHAT_TIMING_DEAD -> death;
+            case CNPC.CHAT_TIMING_HIDE -> hide;
+            case CNPC.CHAT_TIMING_GAME_TIME -> daily;
             default -> null;
         };
     }
 
-    public L1NpcChat find(int npcId, int timing) {
+    public CNpcChat find(int npcId, int timing) {
         final var definitions = definitions(timing);
         return definitions == null ? null : definitions.get(npcId);
     }
 
-    public L1NpcChat getTemplateGameTime(int npcId) { return daily.get(npcId); }
+    public CNpcChat getTemplateGameTime(int npcId) { return daily.get(npcId); }
 
     public ZoneId zone() { return zone; }
 }

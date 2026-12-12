@@ -13,21 +13,21 @@ import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
+import l1j.server.server.templates.CNPCClassConst;
 
 public final class CDoorDB {
     private static final Logger LOG = Logger.getLogger(CDoorDB.class.getName());
     private static final CDoorDB INSTANCE = new CDoorDB();
 
-    private record Definition(int id, int sprite, int x, int y, L1Map map, int direction,
+    private record Definition(int id, int sprite, int x, int y, CMap map, int direction,
                               int left, int right, int hp, int keeper) {
         static Definition Read(CDefinitionScript.Rows row) throws SQLException {
             int mapId = row.getInt("mapid");
             Definition definition = new Definition(row.getInt("id"), row.getInt("gfxid"),
-                    row.getInt("locx"), row.getInt("locy"), L1WorldMap.getInstance().findMap(mapId),
+                    row.getInt("locx"), row.getInt("locy"), CWorldMap.getInstance().findMap(mapId),
                     row.getInt("direction"), row.getInt("left_edge_location"),
                     row.getInt("right_edge_location"), row.getInt("hp"), row.getInt("keeper"));
             if (!definition.IsValid()) {
@@ -45,7 +45,7 @@ public final class CDoorDB {
                     : map.isInMap(x, left) && map.isInMap(x, right);
         }
 
-        CDoor Create(L1Npc template) {
+        CDoor Create(CNPCClassConst template) {
             CDoor door = new CDoor(template);
             door.setId(IdFactory.getInstance().nextId());
             door.setDoorId(id);
@@ -74,7 +74,7 @@ public final class CDoorDB {
         void Add(Entry entry) {
             CDoor door = entry.door;
             doors.put(entry.definition.id, entry);
-            int castle = L1CastleLocation.getCastleIdByArea(door);
+            int castle = CCastleLocation.getCastleIdByArea(door);
             if (castle != 0) AddToIndex(castles, castle, door);
             if (door.getKeeperId() != 0) AddToIndex(keepers, door.getKeeperId(), door);
             AddToIndex(sprites, entry.definition.sprite, door);
@@ -136,7 +136,7 @@ public final class CDoorDB {
         final List<CDoor> installed = new ArrayList<>();
         try {
             List<Definition> definitions = ReadDefinitions();
-            L1Npc template = definitions.isEmpty() ? null : CObjectDB.GetNPC(81158);
+            CNPCClassConst template = definitions.isEmpty() ? null : CObjectDB.GetNPC(81158);
             if (!definitions.isEmpty() && template == null) throw new SQLException("Missing door NPC template 81158");
             for (Definition definition : definitions) {
                 Entry old = previous.doors.get(definition.id);

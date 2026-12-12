@@ -3,14 +3,14 @@ package l1j.server.server.model.shop;
 import java.util.Arrays;
 import java.util.List;
 
-import l1j.server.server.templates.L1ShopItem;
+import l1j.server.server.templates.CShopItem;
 
 /** Catalog row positions stay stable while the DB worker settles reserved quantities. */
 final class ShopStock {
-    private final List<L1ShopItem> offers;
+    private final List<CShopItem> offers;
     private final int[] reserved;
 
-    ShopStock(List<L1ShopItem> offers) {
+    ShopStock(List<CShopItem> offers) {
         this.offers = offers;
         reserved = new int[offers.size()];
     }
@@ -57,7 +57,7 @@ final class ShopStock {
                     if (amount == 0) continue;
                     int row = rows[i];
                     if (committed) {
-                        L1ShopItem offer = offers.get(row);
+                        CShopItem offer = offers.get(row);
                         offer.setCount(offer.getCount() - amount);
                     }
                     reserved[row] -= amount;

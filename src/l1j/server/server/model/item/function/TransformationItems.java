@@ -4,22 +4,22 @@ package l1j.server.server.model.item.function;
 
 
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import static l1j.server.server.model.character.skill.L1SkillId.SHAPE_CHANGE;
+import static l1j.server.server.model.character.skill.CSkillId.SHAPE_CHANGE;
 
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.CItemId;
 
 import l1j.server.server.model.rank.loader.RankUserLoader;
 
 
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 
 
 
@@ -58,20 +58,20 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 public final class TransformationItems {
     private TransformationItems() {}
-	public static boolean usePolyScroll(L1PcInstance pc, int item_id, String s) {
+	public static boolean usePolyScroll(User pc, int item_id, String s) {
 		return PolymorphScrollEffects.usePolyScroll(pc, item_id, s);
 	}
 
-	public static void usePolyPotion(L1PcInstance pc, int itemId) {
+	public static void usePolyPotion(User pc, int itemId) {
 		PolymorphPotionEffects.usePolyPotion(pc, itemId);
 	}
 
-	public static void useLevelPolyScroll(L1PcInstance pc, int itemId) {
+	public static void useLevelPolyScroll(User pc, int itemId) {
 		LevelPolymorphScrollEffects.useLevelPolyScroll(pc, itemId);
 	}
 
 
-	public static void polyAction(L1PcInstance attacker, L1Character cha, int itemId, String s) {
+	public static void polyAction(User attacker, CCreature cha, int itemId, String s) {
 		TargetPolymorphEffects.polyAction(attacker, cha, itemId, s);
 	}
 

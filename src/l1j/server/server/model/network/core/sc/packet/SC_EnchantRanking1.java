@@ -10,7 +10,7 @@ import java.util.TimeZone;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -29,7 +29,7 @@ public final class SC_EnchantRanking1 {
 	private final int[] _value = new int[10];
 
 	// 레거시 호출부 호환용 생성자
-	private Data(L1PcInstance pc, int number) {
+	private Data(User pc, int number) {
 		_number = number;
 		_date = time();
 		
@@ -112,7 +112,7 @@ public final class SC_EnchantRanking1 {
 	/**
 	 * 수표 랭킹 게시판 패킷 생성 정적 팩토리
 	 */
-	private static Data loadData(L1PcInstance pc, int number) {
+	private static Data loadData(User pc, int number) {
 		return new Data(pc, number);
 	}
 

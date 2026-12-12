@@ -3,10 +3,10 @@ package l1j.server.server.packets.Protocol.MainServer.Proto;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.classinfo.EClassesType;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.rank.buff.RankBuff;
 import l1j.server.server.model.rank.loader.RankLoadManager;
@@ -45,15 +45,15 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         setRange(_rank2RankLevel, 181, 200,  1);
 
         RANK_BUFF_SKILLS = new int[10];
-        RANK_BUFF_SKILLS[1] = L1SkillId.RANK_BUFF_1;
-        RANK_BUFF_SKILLS[2] = L1SkillId.RANK_BUFF_2;
-        RANK_BUFF_SKILLS[3] = L1SkillId.RANK_BUFF_3;
-        RANK_BUFF_SKILLS[4] = L1SkillId.RANK_BUFF_4;
-        RANK_BUFF_SKILLS[5] = L1SkillId.RANK_BUFF_5;
-        RANK_BUFF_SKILLS[6] = L1SkillId.RANK_BUFF_6;
-        RANK_BUFF_SKILLS[7] = L1SkillId.RANK_BUFF_7;
-        RANK_BUFF_SKILLS[8] = L1SkillId.RANK_BUFF_8;
-        RANK_BUFF_SKILLS[9] = L1SkillId.RANK_BUFF_9;
+        RANK_BUFF_SKILLS[1] = CSkillId.RANK_BUFF_1;
+        RANK_BUFF_SKILLS[2] = CSkillId.RANK_BUFF_2;
+        RANK_BUFF_SKILLS[3] = CSkillId.RANK_BUFF_3;
+        RANK_BUFF_SKILLS[4] = CSkillId.RANK_BUFF_4;
+        RANK_BUFF_SKILLS[5] = CSkillId.RANK_BUFF_5;
+        RANK_BUFF_SKILLS[6] = CSkillId.RANK_BUFF_6;
+        RANK_BUFF_SKILLS[7] = CSkillId.RANK_BUFF_7;
+        RANK_BUFF_SKILLS[8] = CSkillId.RANK_BUFF_8;
+        RANK_BUFF_SKILLS[9] = CSkillId.RANK_BUFF_9;
         
     }
 
@@ -63,25 +63,25 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
     }
 
     /** 캐릭이 현재 보유중인 랭킹버프 스킬 레벨 (없으면 0) */
-    private static int heldRankBuffLevel(L1PcInstance pc){
+    private static int heldRankBuffLevel(User pc){
         for(int lv = 1; lv <= 9; lv++){
             if(pc.hasSkillEffect(RANK_BUFF_SKILLS[lv]))
                 return lv;
         }
-        if(pc.hasSkillEffect(L1SkillId.RANK_BUFF_10_STR)
-                || pc.hasSkillEffect(L1SkillId.RANK_BUFF_10_DEX)
-                || pc.hasSkillEffect(L1SkillId.RANK_BUFF_10_INT))
+        if(pc.hasSkillEffect(CSkillId.RANK_BUFF_10_STR)
+                || pc.hasSkillEffect(CSkillId.RANK_BUFF_10_DEX)
+                || pc.hasSkillEffect(CSkillId.RANK_BUFF_10_INT))
             return 10;
-        if(pc.hasSkillEffect(L1SkillId.RANK_BUFF_11_STR)
-                || pc.hasSkillEffect(L1SkillId.RANK_BUFF_11_DEX)
-                || pc.hasSkillEffect(L1SkillId.RANK_BUFF_11_INT))
+        if(pc.hasSkillEffect(CSkillId.RANK_BUFF_11_STR)
+                || pc.hasSkillEffect(CSkillId.RANK_BUFF_11_DEX)
+                || pc.hasSkillEffect(CSkillId.RANK_BUFF_11_INT))
             return 11;
         return 0;
     }
 
     // ── 데이터 ──
     private int _objectId;
-    private volatile L1PcInstance _characterInstance;
+    private volatile User _characterInstance;
     private volatile int _exp;
     private volatile int _level = Integer.MAX_VALUE; // existing blank rows fill unused client slots
     private int _rankExp;
@@ -99,7 +99,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
 
     // ────────────── 팩토리 ──────────────
 
-    public static SC_TOP_RANKER_NOTI newInstance(L1PcInstance pc){
+    public static SC_TOP_RANKER_NOTI newInstance(User pc){
         SC_TOP_RANKER_NOTI noti = newInstance();
         noti.set_objectId(pc.getId());
         noti.set_exp(pc.getExp());
@@ -137,7 +137,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         rnk.set_previous_rank(RankLoadManager.MRK_SYS_TOTAL_RANGE + 1);
         rnk.set_rank(RankLoadManager.MRK_SYS_TOTAL_RANGE + 1);
         noti.set_total_ranker(rnk);
-        L1PcInstance online = CWorld.getInstance().getPlayer(rnk.get_name());
+        User online = CWorld.getInstance().getPlayer(rnk.get_name());
         if (online != null && online.getId() == noti.get_objectId() && !online.isLogoutStarted())
             noti.set_characterInstance(online);
         noti.set_almost_lower_class(false);
@@ -185,7 +185,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
      *              다음 syncBuff에서 자동 부여된다.
      */
     public void syncBuff(){
-        L1PcInstance pc = _characterInstance;
+        User pc = _characterInstance;
         if(pc == null)
             return;
 
@@ -225,7 +225,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
     // ────────────── 랭킹 갱신 로직 ──────────────
 
     public boolean isInRank(){
-        final L1PcInstance pc = _characterInstance;
+        final User pc = _characterInstance;
         return (pc == null ? _level : pc.getLevel()) >= RankLoadManager.MRK_SYS_MINLEVEL;
     }
 
@@ -296,8 +296,8 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
     public int get_objectId(){ return _objectId; }
     public void set_objectId(int val){ _objectId = val; }
 
-    public L1PcInstance get_characterInstance(){ return _characterInstance; }
-    public synchronized void set_characterInstance(L1PcInstance pc) {
+    public User get_characterInstance(){ return _characterInstance; }
+    public synchronized void set_characterInstance(User pc) {
         if (pc == null) {
             OnLogout(_characterInstance);
             return;
@@ -310,7 +310,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         _characterInstance = pc;
     }
 
-    public synchronized void OnLogout(L1PcInstance pc) {
+    public synchronized void OnLogout(User pc) {
         // A delayed logout for an earlier session cannot detach its replacement.
         if (pc == null || _characterInstance != pc) return;
         _exp = pc.getExp();
@@ -319,7 +319,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
     }
 
     public int get_exp(){
-        final L1PcInstance pc = _characterInstance;
+        final User pc = _characterInstance;
         return pc == null ? _exp : pc.getExp();
     }
     public void set_exp(int exp){ _exp = exp; }
@@ -385,7 +385,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
 
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(
-            ProtoWriter w, int _objectId, L1PcInstance _characterInstance, int _exp, int _class, Ranker _total_ranker,
+            ProtoWriter w, int _objectId, User _characterInstance, int _exp, int _class, Ranker _total_ranker,
             Ranker _class_ranker, boolean _almost_upper_total, boolean _almost_lower_total, boolean _almost_upper_class,
             boolean _almost_lower_class, boolean _hasTotalRanker, boolean _hasClassRanker, boolean _hasUpperTotal,
             boolean _hasLowerTotal, boolean _hasUpperClass, boolean _hasLowerClass) {
@@ -406,7 +406,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
     }
 
     public static boolean sendFields(
-            L1PcInstance recipient, int _objectId, L1PcInstance _characterInstance, int _exp, int _class,
+            User recipient, int _objectId, User _characterInstance, int _exp, int _class,
             Ranker _total_ranker, Ranker _class_ranker, boolean _almost_upper_total, boolean _almost_lower_total,
             boolean _almost_upper_class, boolean _almost_lower_class, boolean _hasTotalRanker, boolean _hasClassRanker,
             boolean _hasUpperTotal, boolean _hasLowerTotal, boolean _hasUpperClass, boolean _hasLowerClass) {
@@ -418,7 +418,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
     }
 
     public static boolean sendFields(
-            CUserSocket recipient, int _objectId, L1PcInstance _characterInstance, int _exp, int _class, Ranker _total_ranker,
+            CUserSocket recipient, int _objectId, User _characterInstance, int _exp, int _class, Ranker _total_ranker,
             Ranker _class_ranker, boolean _almost_upper_total, boolean _almost_lower_total, boolean _almost_upper_class,
             boolean _almost_lower_class, boolean _hasTotalRanker, boolean _hasClassRanker, boolean _hasUpperTotal,
             boolean _hasLowerTotal, boolean _hasUpperClass, boolean _hasLowerClass) {
@@ -436,7 +436,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
     }
 
     public static byte[] encodeFields(
-            int _objectId, L1PcInstance _characterInstance, int _exp, int _class, Ranker _total_ranker,
+            int _objectId, User _characterInstance, int _exp, int _class, Ranker _total_ranker,
             Ranker _class_ranker, boolean _almost_upper_total, boolean _almost_lower_total, boolean _almost_upper_class,
             boolean _almost_lower_class, boolean _hasTotalRanker, boolean _hasClassRanker, boolean _hasUpperTotal,
             boolean _hasLowerTotal, boolean _hasUpperClass, boolean _hasLowerClass) {
@@ -450,7 +450,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
 
     private static boolean sendCtor(CUserSocket protoRecipient) {
         int proto69_objectId = 0;
-        L1PcInstance proto69_characterInstance = null;
+        User proto69_characterInstance = null;
         int proto69_exp = 0;
         int proto69_class = 0;
         Ranker proto69_total_ranker = null;
@@ -473,9 +473,9 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
                 proto69_hasUpperTotal, proto69_hasLowerTotal, proto69_hasUpperClass, proto69_hasLowerClass);
     }
 
-    public static boolean sendNewInstance(CUserSocket protoRecipient, L1PcInstance pc) {
+    public static boolean sendNewInstance(CUserSocket protoRecipient, User pc) {
         int notiWire_objectId = 0;
-                L1PcInstance notiWire_characterInstance = null;
+                User notiWire_characterInstance = null;
                 int notiWire_exp = 0;
                 int notiWire_class = 0;
                 Ranker notiWire_total_ranker = null;
@@ -516,13 +516,13 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
                         notiWire_hasUpperClass, notiWire_hasLowerClass);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient, L1PcInstance pc) {
+    public static boolean sendNewInstance(User protoRecipient, User pc) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), pc);
     }
 
     public static boolean sendNewInstance(CUserSocket protoRecipient, ResultSet rs) throws SQLException {
         int notiWire_objectId = 0;
-                L1PcInstance notiWire_characterInstance = null;
+                User notiWire_characterInstance = null;
                 int notiWire_exp = 0;
                 int notiWire_class = 0;
                 Ranker notiWire_total_ranker = null;
@@ -564,13 +564,13 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
                         notiWire_hasUpperClass, notiWire_hasLowerClass);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient, ResultSet rs) throws SQLException {
+    public static boolean sendNewInstance(User protoRecipient, ResultSet rs) throws SQLException {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection(), rs);
     }
 
     public static boolean sendNewDummyInstance(CUserSocket protoRecipient) {
         int notiWire_objectId = 0;
-                L1PcInstance notiWire_characterInstance = null;
+                User notiWire_characterInstance = null;
                 int notiWire_exp = 0;
                 int notiWire_class = 0;
                 Ranker notiWire_total_ranker = null;
@@ -612,7 +612,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
                         notiWire_hasUpperClass, notiWire_hasLowerClass);
     }
 
-    public static boolean sendNewDummyInstance(L1PcInstance protoRecipient) {
+    public static boolean sendNewDummyInstance(User protoRecipient) {
         return sendNewDummyInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
 
@@ -620,11 +620,11 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         return sendCtor(protoRecipient);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient) {
+    public static boolean sendNewInstance(User protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 }

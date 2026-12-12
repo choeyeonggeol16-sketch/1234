@@ -1,19 +1,19 @@
 package l1j.server.server.model.item.assembly;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.collection.CollectionObject;
 import l1j.server.server.model.item.collection.loader.CollectionLoadManager;
 import l1j.server.server.model.item.collection.loader.CollectionSystemLoader;
 import l1j.server.server.model.item.pride.PrideInfo;
 import l1j.server.server.model.item.pride.PrideLoadManager;
 import l1j.server.server.model.world.instance.inn.InnHelper;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 final class CItemName {
     private CItemName() {}
 
-    static String view(L1ItemInstance item, int count) {
+    static String view(CItem item, int count) {
         if (PrideLoadManager.USE_PRIDE_SYSTEM && item.getItemId() == PrideLoadManager.PRIDE_ITEM_ID) {
             PrideInfo pInfo = PrideLoadManager.getInstance().get_pride(item.getId());
             if (pInfo != null)
@@ -26,7 +26,7 @@ final class CItemName {
             name.append("\\f3");
         }
         appendNumberedName(item, name, count);
-        final L1Item template = item.getItem();
+        final CItemConstInfo template = item.getItem();
         final int itemType2 = template.getType2();
         final int itemType = template.getType();
         final int itemId = template.getItemId();
@@ -55,7 +55,7 @@ final class CItemName {
         }
 
         if (itemType2 == 0 && itemType == 0) {
-            final L1PcInstance owner = item._cha;
+            final User owner = item._cha;
             if (owner != null && owner.getInventory().getArrowItemId() == item.getItemId()) {
                 name.append(" ($117)");
             }
@@ -64,19 +64,19 @@ final class CItemName {
         return name.toString();
     }
 
-    static String numbered(L1ItemInstance item, int count) {
+    static String numbered(CItem item, int count) {
         StringBuilder name = new StringBuilder(48);
         appendNumberedName(item, name, count);
         return name.toString();
     }
 
-    private static void appendNumberedName(L1ItemInstance item, StringBuilder name, int count) {
-        final L1Item template = item.getItem();
+    private static void appendNumberedName(CItem item, StringBuilder name, int count) {
+        final CItemConstInfo template = item.getItem();
         final int itemType2 = template.getType2();
         final int itemId = template.getItemId();
         final boolean identified = item.isIdentified();
         if (identified && (itemType2 == 1 || itemType2 == 2)) {
-            name.append(L1ItemInstance.get_attribute_enchant_description(item.getAttrEnchantLevel()));
+            name.append(CItem.get_attribute_enchant_description(item.getAttrEnchantLevel()));
             final int enchant = item.getEnchantLevel();
             if (enchant >= 0) name.append('+');
             name.append(enchant).append(' ');
@@ -110,34 +110,34 @@ final class CItemName {
                     break;
                 }
                 switch (item.getSpecialEnchant(i)) {
-                case L1ItemInstance.CHAOS_SPIRIT:
+                case CItem.CHAOS_SPIRIT:
                     name.append("[혼돈] ");
                     break;
-                case L1ItemInstance.CORRUPT_SPIRIT:
+                case CItem.CORRUPT_SPIRIT:
                     name.append("[타락] ");
                     break;
-                case L1ItemInstance.BALLACAS_SPIRIT:
+                case CItem.BALLACAS_SPIRIT:
                     name.append("[발라카스] ");
                     break;
-                case L1ItemInstance.ANTARAS_SPIRIT:
+                case CItem.ANTARAS_SPIRIT:
                     name.append("[안타라스] ");
                     break;
-                case L1ItemInstance.LINDBIOR_SPIRIT:
+                case CItem.LINDBIOR_SPIRIT:
                     name.append("[린드비오르] ");
                     break;
-                case L1ItemInstance.PAPURION_SPIRIT:
+                case CItem.PAPURION_SPIRIT:
                     name.append("[파푸리온] ");
                     break;
-                case L1ItemInstance.DEATHKNIGHT_SPIRIT:
+                case CItem.DEATHKNIGHT_SPIRIT:
                     name.append("[데스나이트] ");
                     break;
-                case L1ItemInstance.BAPPOMAT_SPIRIT:
+                case CItem.BAPPOMAT_SPIRIT:
                     name.append("[바포메트] ");
                     break;
-                case L1ItemInstance.BALLOG_SPIRIT:
+                case CItem.BALLOG_SPIRIT:
                     name.append("[발록] ");
                     break;
-                case L1ItemInstance.ARES_SPIRIT:
+                case CItem.ARES_SPIRIT:
                     name.append("[아레스] ");
                     break;
                 }

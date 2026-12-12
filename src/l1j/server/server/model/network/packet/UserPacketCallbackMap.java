@@ -8,11 +8,11 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Dungeon;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.shop.PlayerPrivateStore;
@@ -504,7 +504,7 @@ public final class UserPacketCallbackMap {
         String message = null;
 
         switch (skillId) {
-        case L1SkillId.TRUE_TARGET:
+        case CSkillId.TRUE_TARGET:
             if (buffer.remaining() < 10) {
                 return true;
             }
@@ -514,8 +514,8 @@ public final class UserPacketCallbackMap {
             message = readCStringMs949(buffer, 11, buffer.remaining() - 10);
             break;
 
-        case L1SkillId.TELEPORT:
-        case L1SkillId.MASS_TELEPORT:
+        case CSkillId.TELEPORT:
+        case CSkillId.MASS_TELEPORT:
             if (buffer.remaining() < 8) {
                 return true;
             }
@@ -524,8 +524,8 @@ public final class UserPacketCallbackMap {
             targetY = buffer.readShort(7) & 0xFFFF;
             break;
 
-        case L1SkillId.FIRE_WALL:
-        case L1SkillId.LIFE_STREAM:
+        case CSkillId.FIRE_WALL:
+        case CSkillId.LIFE_STREAM:
             if (buffer.remaining() < 6) {
                 return true;
             }
@@ -533,7 +533,7 @@ public final class UserPacketCallbackMap {
             targetY = buffer.readShort(5) & 0xFFFF;
             break;
 
-        case L1SkillId.SUMMON_MONSTER:
+        case CSkillId.SUMMON_MONSTER:
             if (buffer.remaining() < 3) {
                 return true;
             }
@@ -1486,8 +1486,8 @@ public final class UserPacketCallbackMap {
             cursor = action2End + 1;
         } else if (action.equalsIgnoreCase("ent")) {
             final CWorldObject obj = CWorld.getInstance().findObject(objid);
-            if (obj instanceof L1NpcInstance) {
-                final L1NpcInstance npc = (L1NpcInstance) obj;
+            if (obj instanceof CNPC) {
+                final CNPC npc = (CNPC) obj;
                 if (npc.getNpcTemplate().get_npcId() == 80088) {
                     if (cursor >= limit) {
                         return true;
@@ -4204,7 +4204,7 @@ public final class UserPacketCallbackMap {
     // A disconnected/old CUserSocket may still retain its previous activeChar
     // while the new login owns that PC. Never enqueue old-session input into
     // the existing 32-slot controller or mutate world state with that actor.
-    private static boolean ownsCurrentSession(CUserSocket client, L1PcInstance pc) {
+    private static boolean ownsCurrentSession(CUserSocket client, User pc) {
         return client != null && client.isConnected()
                 && pc != null && pc.getNetConnection() == client;
     }
@@ -4214,7 +4214,7 @@ public final class UserPacketCallbackMap {
 	// ------------------------------------------------------------------
 
 	private static void move(CUserSocket client, int x, int y, int h) {
-		final L1PcInstance pc = client.getActiveChar();
+		final User pc = client.getActiveChar();
 
 		if (!ownsCurrentSession(client, pc) || pc.isDead()) {
 			return;
@@ -4228,7 +4228,7 @@ public final class UserPacketCallbackMap {
 
 	private static void attack(CUserSocket client, int targetId, int x, int y) {
 
-		final L1PcInstance pc = client.getActiveChar();
+		final User pc = client.getActiveChar();
 
 		if (!ownsCurrentSession(client, pc)) {
 			return;
@@ -4247,7 +4247,7 @@ public final class UserPacketCallbackMap {
 
 	private static void autoAttack(CUserSocket client, int targetId) {
 
-		final L1PcInstance pc = client.getActiveChar();
+		final User pc = client.getActiveChar();
 
 		if (!ownsCurrentSession(client, pc)) {
 			return;
@@ -4265,7 +4265,7 @@ public final class UserPacketCallbackMap {
 
 	private static void useSkill(CUserSocket client, int skillId, int targetId, int targetX, int targetY, String message) {
 
-		final L1PcInstance pc = client.getActiveChar();
+		final User pc = client.getActiveChar();
 
 		if (!ownsCurrentSession(client, pc)) {
 			return;
@@ -4290,7 +4290,7 @@ public final class UserPacketCallbackMap {
 			return;
 		}
 
-		final L1PcInstance pc = client.getActiveChar();
+		final User pc = client.getActiveChar();
 		if (!ownsCurrentSession(client, pc) || pc.isDead() || pc.isGhost()
                 || pc.isInvisble() || pc.isInvisDelay()) {
 			return;
@@ -4307,7 +4307,7 @@ public final class UserPacketCallbackMap {
 
 	private static void changeHeading(CUserSocket client, int heading) {
 
-		final L1PcInstance pc = client.getActiveChar();
+		final User pc = client.getActiveChar();
 		if (!ownsCurrentSession(client, pc)) {
 			return;
 		}
@@ -4320,7 +4320,7 @@ public final class UserPacketCallbackMap {
 	}
 
 	private static void enterPortal(CUserSocket client, int locx, int locy) {
-		final L1PcInstance pc = client.getActiveChar();
+		final User pc = client.getActiveChar();
 		if (!ownsCurrentSession(client, pc)) {
 			return;
 		}
@@ -4337,7 +4337,7 @@ public final class UserPacketCallbackMap {
 	}
 
 	private static void alive(CUserSocket client) {
-	    final L1PcInstance pc = client.getActiveChar();
+	    final User pc = client.getActiveChar();
 
 	    if (pc == null) {
 	        return;

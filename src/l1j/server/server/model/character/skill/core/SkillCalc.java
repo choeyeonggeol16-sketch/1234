@@ -1,15 +1,15 @@
 package l1j.server.server.model.character.skill.core;
 
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1SkillFunc;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.CSkillFunc;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillEffect_i_heal;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 
 public enum SkillCalc {
     INSTANCE;
@@ -17,13 +17,13 @@ public enum SkillCalc {
     // =========================================================
     // ATTACK / HEAL damage
     // =========================================================
-    public int calcDamage(final L1SkillUse su, final L1Character target) {
+    public int calcDamage(final CSkillUse su, final CCreature target) {
         if (su == null || target == null) return 0;
 
-        final L1Skills skill = su.exSkill();
+        final CSkillData skill = su.exSkill();
         if (skill == null) return 0;
 
-        final L1Character user = su.hdUser();
+        final CCreature user = su.hdUser();
         if (user == null) return 0;
 
         final int skillId = su.hdSkillId();
@@ -32,13 +32,13 @@ public enum SkillCalc {
         // =====================================================
         // ATTACK
         // =====================================================
-        if (skillType == L1Skills.TYPE_ATTACK && user.getId() != target.getId()) {
+        if (skillType == CSkillData.TYPE_ATTACK && user.getId() != target.getId()) {
             final int damage = switch (skillId) {
                 // Counter Detection calculates affected player damage after Erase Magic is cleared.
-                case L1SkillId.COUNTER_DETECTION -> 0;
-                case L1SkillId.HOWL -> user instanceof L1PcInstance
-                        ? skill.getDamageValue() : L1SkillFunc.calcMagicAttackDamage(su, target, skillId);
-                default -> L1SkillFunc.calcMagicAttackDamage(su, target, skillId);
+                case CSkillId.COUNTER_DETECTION -> 0;
+                case CSkillId.HOWL -> user instanceof User
+                        ? skill.getDamageValue() : CSkillFunc.calcMagicAttackDamage(su, target, skillId);
+                default -> CSkillFunc.calcMagicAttackDamage(su, target, skillId);
             };
 
             if (SkillUseHelper.shouldRemoveEraseOnAttack(skillId)) {
@@ -47,7 +47,7 @@ public enum SkillCalc {
             return damage;
         }
 
-        if (skillType == L1Skills.TYPE_HEAL) {
+        if (skillType == CSkillData.TYPE_HEAL) {
             return CSkillEffect_i_heal.damageDelta(su.skillSnapshot(), user, target, skillId, su.getLeverage());
         }
 
@@ -58,52 +58,52 @@ public enum SkillCalc {
     // =========================================================
     // CURSE / PROBABILITY
     // =========================================================
-    public boolean calcProbability(final L1SkillUse su, final L1Character target) {
+    public boolean calcProbability(final CSkillUse su, final CCreature target) {
         if (su == null || target == null) return false;
 
-        final L1Skills skill = su.exSkill();
+        final CSkillData skill = su.exSkill();
         if (skill == null) return false;
 
         final int skillType = skill.getType();
-        if (skillType != L1Skills.TYPE_CURSE && skillType != L1Skills.TYPE_PROBABILITY) {
+        if (skillType != CSkillData.TYPE_CURSE && skillType != CSkillData.TYPE_PROBABILITY) {
             return false;
         }
 
         final int skillId = su.hdSkillId();
-        final L1Character user = su.hdUser();
-        final boolean success = L1SkillFunc.calcProbabilityMagic(su, target, skillId);
+        final CCreature user = su.hdUser();
+        final boolean success = CSkillFunc.calcProbabilityMagic(su, target, skillId);
 
         // =====================================================
         // PinkName
         // =====================================================
-        if (target instanceof L1PcInstance && user instanceof L1PcInstance) {
-            L1PcInstance.OnVioletAction((L1PcInstance) target, user);
+        if (target instanceof User && user instanceof User) {
+            User.OnVioletAction((User) target, user);
         }
 
         // =====================================================
         // ERASE 제거
         // =====================================================
-        if (skillId != L1SkillId.ERASE_MAGIC && skillId != L1SkillId.EARTH_BIND) {
+        if (skillId != CSkillId.ERASE_MAGIC && skillId != CSkillId.EARTH_BIND) {
             SkillUseHelper.removeEraseMagicIfPresent(target);
         }
 
         // =====================================================
         // 수면 / 팬텀 제거
         // =====================================================
-        if (skillId != L1SkillId.FOG_OF_SLEEPING) {
-            target.removeSkillEffect(L1SkillId.FOG_OF_SLEEPING);
+        if (skillId != CSkillId.FOG_OF_SLEEPING) {
+            target.removeSkillEffect(CSkillId.FOG_OF_SLEEPING);
         }
 
-        if (skillId != L1SkillId.PHANTASM) {
-            target.removeSkillEffect(L1SkillId.PHANTASM);
+        if (skillId != CSkillId.PHANTASM) {
+            target.removeSkillEffect(CSkillId.PHANTASM);
         }
 
         // =====================================================
         // 실패
         // =====================================================
         if (!success) {
-            if (skillId == L1SkillId.FOG_OF_SLEEPING && target instanceof L1PcInstance) {
-                SC_ServerMessage.send(((L1PcInstance) target), 297);
+            if (skillId == CSkillId.FOG_OF_SLEEPING && target instanceof User) {
+                SC_ServerMessage.send(((User) target), 297);
             }
             return false;
         }
@@ -114,10 +114,10 @@ public enum SkillCalc {
     // =========================================================
     // Undead
     // =========================================================
-    public int resolveUndeadType(final L1Character target) {
-        if (target instanceof L1MonsterInstance) {
+    public int resolveUndeadType(final CCreature target) {
+        if (target instanceof CMonster) {
             try {
-                return ((L1MonsterInstance) target).getNpcTemplate().get_undead();
+                return ((CMonster) target).getNpcTemplate().get_undead();
             } catch (Throwable ignore) {}
         }
         return 0;

@@ -3,7 +3,7 @@ package l1j.server.server.utils;
 import java.util.List;
 
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
 public class FaceToFace {
@@ -11,17 +11,17 @@ public class FaceToFace {
     private FaceToFace() {
     }
 
-    public static L1PcInstance faceToFace(L1PcInstance pc) {
+    public static User faceToFace(User pc) {
         int pcX = pc.getX();
         int pcY = pc.getY();
         int pcHeading = pc.getHeading();
-        List<L1PcInstance> players = CWorld.getInstance().getClusterGrid().queryNearbyPlayers(pc, 1);
+        List<User> players = CWorld.getInstance().getClusterGrid().queryNearbyPlayers(pc, 1);
 
         if (players.size() == 0) {
             SC_ServerMessage.send(pc, 93); // \f1 거기에는 아무도 없습니다.
             return null;
         }
-        for (L1PcInstance target : players) {
+        for (User target : players) {
             int targetX = target.getX();
             int targetY = target.getY();
             int targetHeading = target.getHeading();

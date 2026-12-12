@@ -9,7 +9,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 
 public class KeyTable {
 
@@ -18,7 +18,7 @@ public class KeyTable {
 	private KeyTable() {
 	}
 
-	public static void StoreKey(L1ItemInstance item) {
+	public static void StoreKey(CItem item) {
 		String sql = "INSERT INTO item_key_boss SET item_obj_id=?, key_id=?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {
@@ -45,7 +45,7 @@ public class KeyTable {
         }
     }
 
-	public static void DeleteKey(L1ItemInstance item) {
+	public static void DeleteKey(CItem item) {
 		String sql = "DELETE FROM item_key_boss WHERE item_obj_id=?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {
@@ -90,7 +90,7 @@ public class KeyTable {
 
     /** Resolve all loaded boss keys on the inventory connection. A legacy object can
      * have multiple mappings; its first key in composite primary-key order wins. */
-    public static void loadInventoryKeys(Connection con, int ownerId, Map<Integer, L1ItemInstance> keys) throws SQLException {
+    public static void loadInventoryKeys(Connection con, int ownerId, Map<Integer, CItem> keys) throws SQLException {
         String sql = "SELECT k.item_obj_id, MIN(k.key_id) FROM character_items i "
                 + "JOIN item_key_boss k ON k.item_obj_id=i.id "
                 + "WHERE i.char_id=? AND i.item_id=80500 GROUP BY k.item_obj_id";
@@ -98,14 +98,14 @@ public class KeyTable {
             ps.setInt(1, ownerId);
             try (ResultSet rows = ps.executeQuery()) {
                 while (rows.next()) {
-                    L1ItemInstance key = keys.get(rows.getInt(1));
+                    CItem key = keys.get(rows.getInt(1));
                     if (key != null) key.setKeyId(rows.getInt(2));
                 }
             }
         }
     }
 
-	public static boolean checkey(L1ItemInstance item) {
+	public static boolean checkey(CItem item) {
 		String sql = "SELECT key_id FROM item_key_boss WHERE item_obj_id=?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {

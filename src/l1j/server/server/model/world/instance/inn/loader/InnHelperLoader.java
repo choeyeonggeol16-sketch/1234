@@ -5,8 +5,8 @@ import l1j.server.server.model.item.CDefinitionScript;
 import java.io.IOException;
 import java.util.HashMap;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.instance.inn.InnHelper;
 import l1j.server.server.model.world.instance.inn.InnMapInfo;
 
@@ -36,7 +36,7 @@ public class InnHelperLoader {
 		return _helpers.get(helperId);
 	}
 	
-	public boolean onResult(L1NpcInstance npc, L1PcInstance pc, String action, int amount){
+	public boolean onResult(CNPC npc, User pc, String action, int amount){
 		InnHelper helper = get(npc.getNpcId());
 		if(helper != null){
 			try {
@@ -49,7 +49,7 @@ public class InnHelperLoader {
 		return false;
 	}
 	
-	public boolean onTalk(L1NpcInstance npc, L1PcInstance pc){
+	public boolean onTalk(CNPC npc, User pc){
 		InnHelper helper = get(npc.getNpcId());
 		if(helper != null){
 			helper.onTalk(npc, pc);
@@ -58,7 +58,7 @@ public class InnHelperLoader {
 		return false;
 	}
 	
-	public boolean onAction(L1NpcInstance npc, L1PcInstance pc, String action){
+	public boolean onAction(CNPC npc, User pc, String action){
 		InnHelper helper = get(npc.getNpcId());
 		if(helper != null){
 			try {

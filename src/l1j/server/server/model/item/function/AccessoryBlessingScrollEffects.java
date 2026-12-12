@@ -9,8 +9,8 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import java.util.logging.Logger;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 
 
 
@@ -18,7 +18,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 
 
@@ -60,17 +60,17 @@ final class AccessoryBlessingScrollEffects {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private AccessoryBlessingScrollEffects() {}
 
-    static void 악세인챈(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+    static void 악세인챈(User pc, CItem scroll, CItem target,
             CEnchantOptionDB options) {
         applyAccessoryBlessing(pc, scroll, target, options, false);
     }
 
-    static void 악세인챈100(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+    static void 악세인챈100(User pc, CItem scroll, CItem target,
             CEnchantOptionDB options) {
         applyAccessoryBlessing(pc, scroll, target, options, true);
     }
 
-    private static void applyAccessoryBlessing(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
+    private static void applyAccessoryBlessing(User pc, CItem scroll, CItem target,
             CEnchantOptionDB options, boolean guaranteed) {
         if (!isOwnedScrollTarget(pc, scroll, target)) return;
         if (target.getBless() >= 128) {
@@ -93,8 +93,8 @@ final class AccessoryBlessingScrollEffects {
         final boolean success = guaranteed || rollWon;
         final int nextLevel = guaranteed && rollWon ? 8 : 7;
         final String name = target.getLogName();
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                User.CheckAndSetPendingUseETCItem(pc,
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                         l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(scroll, 1)) return;
             if (success) tx.change(target, image -> {

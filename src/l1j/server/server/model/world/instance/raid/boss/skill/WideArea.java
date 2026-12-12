@@ -4,8 +4,8 @@ import java.util.ArrayList;
 
 import l1j.server.server.model.world.instance.CInstanceEvents;
 import l1j.server.server.model.world.instance.raid.RaidSpace;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 
 public class WideArea extends RaidBossSkill{
@@ -16,7 +16,7 @@ public class WideArea extends RaidBossSkill{
     }
 
     @Override
-    public void action(L1NpcInstance own, ArrayList<L1PcInstance> pcs) {
+    public void action(CNPC own, ArrayList<User> pcs) {
         if(own == null || pcs == null || pcs.size() <= 0 || own.isParalyzed())
             return;
 
@@ -39,7 +39,7 @@ public class WideArea extends RaidBossSkill{
     }
 
     @Override
-    public void actionNoDelay(L1NpcInstance own, ArrayList<L1PcInstance> pcs) {
+    public void actionNoDelay(CNPC own, ArrayList<User> pcs) {
         if(own == null || pcs == null || pcs.size() <= 0)
             return;
 
@@ -60,11 +60,11 @@ public class WideArea extends RaidBossSkill{
 
     /** 원형으로 조여오는 이펙트 **/
     public class tightenEffectThread implements Runnable{
-        private L1NpcInstance 			_own;
-        private ArrayList<L1PcInstance> _pcs;
+        private CNPC 			_own;
+        private ArrayList<User> _pcs;
         private int						_range;
         private int						_effect;
-        public tightenEffectThread(L1NpcInstance own, ArrayList<L1PcInstance> pcs, int range, int effect){
+        public tightenEffectThread(CNPC own, ArrayList<User> pcs, int range, int effect){
             _own 	= own;
             _pcs	= pcs;
             _range	= range;
@@ -86,7 +86,7 @@ public class WideArea extends RaidBossSkill{
                     rx		= (int)(cx+Math.cos(i) * radX);
                     ry		= (int)(cy+Math.sin(i) * radY);
                     //eff		= new S_EffectLocation(rx, ry, _effect);
-                    for(L1PcInstance pc : _pcs){
+                    for(User pc : _pcs){
                         if(pc == null || pc.getMapId() != _own.getMapId())
                             continue;
                         // [TEST] eff 전송 주석 - S_EffectLocation 미생성으로 NPE 방지

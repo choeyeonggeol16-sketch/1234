@@ -1,8 +1,8 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.item.enchant.CEnchantOptionDB.Kind;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -17,12 +17,12 @@ final class WeaponEnchantScrollResolution {
 
     static ItemActionResult apply(ItemActionContext use, CEnchantOptionDB options) {
         int scrollId = use.itemId();
-        L1ItemInstance target = use.targetItem();
+        CItem target = use.targetItem();
         int weaponId = target.getItem().getItemId();
         int safe = target.getItem().get_safeenchant();
         int level = target.getEnchantLevel();
 
-        if (scrollId == L1ItemId.C_SCROLL_OF_ENCHANT_WEAPON || scrollId == L1ItemId.ENCHANT_WEAPONA) {
+        if (scrollId == CItemId.C_SCROLL_OF_ENCHANT_WEAPON || scrollId == CItemId.ENCHANT_WEAPONA) {
             int roll = GameRandom.nextInt(100) + 1;
             if ((safe == 0 && roll <= options.setting("weaponCurseDestroyChance"))
                     || level < options.setting("weaponCurseMinimumLevel")) {
@@ -52,9 +52,9 @@ final class WeaponEnchantScrollResolution {
 
     private static ItemActionResult useAncientScroll(ItemActionContext use, CEnchantOptionDB options,
                                                     int safe, int level) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance scroll = use.item();
-        L1ItemInstance target = use.targetItem();
+        User pc = use.player();
+        CItem scroll = use.item();
+        CItem target = use.targetItem();
         if (level >= options.setting(safe == 0 ? "rareweaponLevel" : "weaponLevel")) {
             SC_SystemMessage.send(pc, "더 이상 인챈이 불가능합니다.");
             return ItemActionResult.STOP;
@@ -90,7 +90,7 @@ final class WeaponEnchantScrollResolution {
         };
         if (!eligible) return ItemActionResult.COMPLETE;
 
-        L1PcInstance pc = use.player();
+        User pc = use.player();
         if (level > options.setting("heroWeaponScrollMaximumLevel")) {
             SC_SystemMessage.send(pc, "더 이상 주 인챈트가 불가능 합니다.");
             return ItemActionResult.STOP;
@@ -107,9 +107,9 @@ final class WeaponEnchantScrollResolution {
 
     private static ItemActionResult useArtisanScroll(ItemActionContext use, CEnchantOptionDB options,
                                                      int weaponId, int safe, int level) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance scroll = use.item();
-        L1ItemInstance target = use.targetItem();
+        User pc = use.player();
+        CItem scroll = use.item();
+        CItem target = use.targetItem();
         if (isExcludedMaterial(target)) {
             SC_ServerMessage.send(pc, 1294);
             return ItemActionResult.COMPLETE;
@@ -135,9 +135,9 @@ final class WeaponEnchantScrollResolution {
     }
 
     private static ItemActionResult useExecutionScroll(ItemActionContext use, CEnchantOptionDB options, int level) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance scroll = use.item();
-        L1ItemInstance target = use.targetItem();
+        User pc = use.player();
+        CItem scroll = use.item();
+        CItem target = use.targetItem();
         if (isExcludedMaterial(target)) {
             SC_ServerMessage.send(pc, 1294);
             return ItemActionResult.COMPLETE;
@@ -156,16 +156,16 @@ final class WeaponEnchantScrollResolution {
         return ItemActionResult.STOP;
     }
 
-    private static boolean isExcludedMaterial(L1ItemInstance target) {
+    private static boolean isExcludedMaterial(CItem target) {
         int material = target.getItem().getMaterial();
         return material == 9 || material == 18;
     }
 
     private static ItemActionResult useStandardScroll(ItemActionContext use, CEnchantOptionDB options,
                                                       int weaponId, int safe, int level) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance scroll = use.item();
-        L1ItemInstance target = use.targetItem();
+        User pc = use.player();
+        CItem scroll = use.item();
+        CItem target = use.targetItem();
         if ((!pc._EnchantWeaponSuccess || level < safe) && !options.hasBonus(Kind.WEAPON, weaponId, level)) {
             int outcome = options.roll(Kind.WEAPON, use.itemId(), weaponId, safe, level);
             if (outcome == CEnchantOptionDB.MISSING_LEVEL) {
@@ -193,15 +193,15 @@ final class WeaponEnchantScrollResolution {
         return ItemActionResult.STOP;
     }
 
-    private static ItemActionResult missingLevel(L1PcInstance pc) {
+    private static ItemActionResult missingLevel(User pc) {
         SC_SystemMessage.send(pc, "이 강화 단계의 확률이 설정되지 않았습니다.");
         return ItemActionResult.STOP;
     }
 
     private static void applyScripted(ItemActionContext use, int outcome) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance scroll = use.item();
-        L1ItemInstance target = use.targetItem();
+        User pc = use.player();
+        CItem scroll = use.item();
+        CItem target = use.targetItem();
         if (outcome == CEnchantOptionDB.DESTROY || outcome == CEnchantOptionDB.RESET) {
             ItemReceiptOperations.useAtomicEnchantFailure(pc, scroll, target,
                     outcome == CEnchantOptionDB.RESET, null);
@@ -212,14 +212,14 @@ final class WeaponEnchantScrollResolution {
         }
     }
 
-    private static void resultNotice(L1PcInstance pc, String message) {
+    private static void resultNotice(User pc, String message) {
         try { SC_SystemMessage.send(pc, message); }
         catch (RuntimeException e) {
             CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Weapon enchant result notification failed", e);
         }
     }
 
-    private static void resultNotice(L1PcInstance pc, int messageId) {
+    private static void resultNotice(User pc, int messageId) {
         try { SC_ServerMessage.send(pc, messageId); }
         catch (RuntimeException e) {
             CreatureItemActions.ITEM_USE2_LOG.log(java.util.logging.Level.WARNING, "Weapon enchant result notification failed", e);

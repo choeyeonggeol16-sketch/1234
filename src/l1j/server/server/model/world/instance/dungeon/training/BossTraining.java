@@ -10,8 +10,8 @@ import l1j.server.server.model.network.thread.CServerTimer;
 
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 
 public final class BossTraining implements Runnable {
     private static final Logger LOG = Logger.getLogger(BossTraining.class.getName());
@@ -20,7 +20,7 @@ public final class BossTraining implements Runnable {
 	volatile boolean cancelled;
 	volatile boolean closing;
 	boolean expiredPending;
-	L1NpcInstance keeper;
+	CNPC keeper;
 	CServerTimer expiry;
 	private volatile int[] activeKeys;
 
@@ -73,9 +73,9 @@ public final class BossTraining implements Runnable {
         for (CWorldObject obj : world.snapshotZoneOccupants(zone.map())) {
             if (obj.getMap() != zone.map() || CInstantZoneManager.isPlayerCompanion(obj)) continue;
             try {
-                if (obj instanceof L1NpcInstance npc) {
+                if (obj instanceof CNPC npc) {
                     npc.deleteMe();
-                } else if (obj instanceof L1PcInstance pc) {
+                } else if (obj instanceof User pc) {
                     CIOThreadCallback.getInstance().completeSession(pc.getNetConnection(), () -> {
                         if (zone.ownsMap() && pc.getMap() == zone.map() && !pc.get_teleport())
                             pc.TeleportToLocation(34065, 32313, 4, 0, 169, true, false);
@@ -83,7 +83,7 @@ public final class BossTraining implements Runnable {
                 }
             } catch (RuntimeException failure) {
                 LOG.log(Level.WARNING, "Training room cleanup failed for object " + obj.getId(), failure);
-                if (obj instanceof L1NpcInstance npc && npc.isDestroyed() && world.findObject(npc.getId()) == npc)
+                if (obj instanceof CNPC npc && npc.isDestroyed() && world.findObject(npc.getId()) == npc)
                     world.leaveAndRemoveObject(npc);
             }
         }

@@ -1,20 +1,20 @@
 
 package l1j.server.server.model.inventory;
 
-import l1j.server.server.storage.cached.CItem;
+import l1j.server.server.storage.cached.CCachedItem;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.shared.GameRandom;
 import java.util.List;
 
 import l1j.server.server.datatables.NoDropItem;
-import l1j.server.server.model.Instance.L1DollInstance;
+import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CItemList;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.companion.instance.CPetDB;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_Ability;
 import l1j.server.server.model.network.core.sc.packet.SC_DeleteInventoryItem;
 import l1j.server.server.model.network.core.sc.packet.SC_ItemColor;
@@ -28,7 +28,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_Weight;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_ADD_INVENTORY_NOTI;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.BookmarkSlot;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 public class CUserInventory extends CInventory {
     // A durable receipt has already committed when these inventory notices are sent.
@@ -46,7 +46,7 @@ public class CUserInventory extends CInventory {
 
 	public static final int MAX_SIZE = 180;
 
-	private final L1PcInstance _owner;
+	private final User _owner;
 
     // Reserve the existing transfer gate for a short, synchronous equipment
     // change. Only this thread may nest changes (slot swap -> setEquipped).
@@ -102,14 +102,14 @@ public class CUserInventory extends CInventory {
 	private int _stingId;
 
 
-	public CUserInventory(L1PcInstance owner) {
+	public CUserInventory(User owner) {
 		_owner = owner;
 		_items.enablePersistenceTracking();
 		_arrowId = 0;
 		_stingId = 0;
 	}
 
-	public L1PcInstance getOwner() {
+	public User getOwner() {
 		return _owner;
 	}
 
@@ -143,7 +143,7 @@ public class CUserInventory extends CInventory {
      * Do not call insertItem/deleteItem here: they contain independent SQL and
      * initialization side effects which are not part of the prepared image.
      */
-    void applyEconomyImage(L1ItemInstance original, L1ItemInstance image) {
+    void applyEconomyImage(CItem original, CItem image) {
         if (!l1j.server.server.storage.CacheD.isWarehouseApplying())
             throw new IllegalStateException("Economy replay scope required");
         if (m_weightUpdateOwner == null) m_weightUpdateOwner = Thread.currentThread();
@@ -168,9 +168,9 @@ public class CUserInventory extends CInventory {
                     try { SC_Ability.send(_owner, 7, false); }
                     catch (RuntimeException failure) { receiptNoticeFailed("ability-off-7", failure); }
                     _owner.setPolyRingMaster(false);
-                    if (_owner.hasSkillEffect(L1SkillId.POLY_RING_MASTER)) {
+                    if (_owner.hasSkillEffect(CSkillId.POLY_RING_MASTER)) {
                         // End callback owns both modifier retirement and visual reversal.
-                        _owner.removeSkillEffect(L1SkillId.POLY_RING_MASTER);
+                        _owner.removeSkillEffect(CSkillId.POLY_RING_MASTER);
                     }
                 }
                 return;
@@ -272,7 +272,7 @@ public class CUserInventory extends CInventory {
         }
     }
 
-    private void retireCommittedEquipment(L1ItemInstance item) {
+    private void retireCommittedEquipment(CItem item) {
         if (!item.isEquipped()) return;
         // The committed receipt already owns the equipped flag/delete. Retire
         // the original item's options before changing its enchant or unlinking it.
@@ -281,7 +281,7 @@ public class CUserInventory extends CInventory {
             throw new IllegalStateException("Committed equipment retirement failed: " + item.getId());
     }
 
-    private void notifyEconomyBookmark(L1ItemInstance image) {
+    private void notifyEconomyBookmark(CItem image) {
         final var session = _owner.getNetConnection();
         final int stamp = _owner.getSessionStamp(), objectId = image.getId(), templateId = image.getItemId();
         if (session == null || !session.isConnected()) return;
@@ -343,7 +343,7 @@ public class CUserInventory extends CInventory {
 	}
 
 	@Override
-	public int CheckAddable(L1Item item, int count) {
+	public int CheckAddable(CItemConstInfo item, int count) {
 		int code = super.CheckAddable(item, count);
 		if (code == OK) {
 			final long addedWeight = (long) item.getWeight() * count / 1000L;
@@ -356,25 +356,25 @@ public class CUserInventory extends CInventory {
 	}
 
 	@Override
-	public int CheckAddable(L1ItemInstance item, int count) {
+	public int CheckAddable(CItem item, int count) {
 		return CheckAddable(item, count, true);
 	}
 
-	public int CheckAddable(L1ItemInstance item, int count, boolean message) {
+	public int CheckAddable(CItem item, int count, boolean message) {
         return CheckAddable(item, count, message, false);
     }
 
     /** Transfer admission uses the same compatible stack as the committed replay. */
-    public int CheckAddableTransfer(L1ItemInstance item, int count) {
+    public int CheckAddableTransfer(CItem item, int count) {
         return CheckAddableTransfer(item, count, true);
     }
 
     /** Candidate selection must not send a rejection to every potential recipient. */
-    public int CheckAddableTransfer(L1ItemInstance item, int count, boolean message) {
+    public int CheckAddableTransfer(CItem item, int count, boolean message) {
         return CheckAddable(item, count, message, true);
     }
 
-    private int CheckAddable(L1ItemInstance item, int count, boolean message, boolean transfer) {
+    private int CheckAddable(CItem item, int count, boolean message, boolean transfer) {
 		if (item == null) {
 			return -1;
 		}
@@ -383,7 +383,7 @@ public class CUserInventory extends CInventory {
 			return AMOUNT_OVER;
 		}
 
-        final L1ItemInstance itemExist = transfer && item.isStackable()
+        final CItem itemExist = transfer && item.isStackable()
                 ? findMergeItem(item) : GetFirstItemByClassID(item.getItemId());
 		if (getSize() > MAX_SIZE || (getSize() == MAX_SIZE && (!item.isStackable()
                 || (transfer ? itemExist == null : !HaveItemByClassId(item.getItem().getItemId()))))) {
@@ -422,12 +422,12 @@ public class CUserInventory extends CInventory {
         }
     }
 
-    public synchronized void loadItems(List<L1ItemInstance> loadedItems) {
+    public synchronized void loadItems(List<CItem> loadedItems) {
         loadItems(loadedItems, null);
     }
 
     /** Collect only persisted equipment while installing the login snapshot. */
-    public synchronized void loadItems(List<L1ItemInstance> loadedItems, List<L1ItemInstance> loadedEquipment) {
+    public synchronized void loadItems(List<CItem> loadedItems, List<CItem> loadedEquipment) {
         if (loadedItems == null) throw new IllegalArgumentException("loadedItems");
         final boolean freshInventory = _items.isEmpty();
         try {
@@ -435,7 +435,7 @@ public class CUserInventory extends CInventory {
             // deleted duplicate ADENA rows while loading, from inside a CacheD
             // job. That called the synchronous CacheD item-command API on its
             // own worker (and could destroy a row before checking overflow).
-            for (L1ItemInstance item : loadedItems) {
+            for (CItem item : loadedItems) {
                 if (item == null) continue;
                 final int itemId = item.getItemId();
                 final int count = item.getCount();
@@ -449,7 +449,7 @@ public class CUserInventory extends CInventory {
                 }
                 if (GetByServerID(item.getId()) != null)
                     throw new IllegalStateException("Duplicate stored item identity: " + item.getId());
-                final L1PcInstance previousOwner = item._cha;
+                final User previousOwner = item._cha;
                 final CWorld world = CWorld.getInstance();
                 _items.Push(item);
                 item._cha = _owner;
@@ -494,10 +494,10 @@ public class CUserInventory extends CInventory {
     }
 
 	@Override
-	public synchronized void insertItem(L1ItemInstance item) {
+	public synchronized void insertItem(CItem item) {
         if (rejectPendingItemTransfer())
             throw new IllegalStateException("Item mutation refused while CacheD transfer pending");
-		final L1PcInstance previousOwner = item._cha;
+		final User previousOwner = item._cha;
         final int previousBless = item.getBless();
 		final int itemId = item.getItemId();
 		final int amount = item.getCount();
@@ -512,7 +512,7 @@ public class CUserInventory extends CInventory {
 			item.set_item_level(item.get_item_level());
 		}
 		try {
-			CItem.Store(_owner.getId(), item);
+			CCachedItem.Store(_owner.getId(), item);
 		} catch (Exception e) {
 			item._cha = previousOwner;
             item.setBless(previousBless);
@@ -590,17 +590,17 @@ public class CUserInventory extends CInventory {
 	public static final int COL_DURABILITY = 1;
 
 	@Override
-	protected void persistTransferCount(L1ItemInstance item) {
+	protected void persistTransferCount(CItem item) {
 		saveItem(item, COL_COUNT);
 	}
 
 	@Override
-	protected void persistTransferCharge(L1ItemInstance item) {
+	protected void persistTransferCharge(CItem item) {
 		saveItem(item, COL_CHARGE_COUNT);
 	}
 
 	@Override
-	public void updateItem(L1ItemInstance item) {
+	public void updateItem(CItem item) {
         // Persist admission precedes packets; rejection leaves client unchanged.
         saveItem(item, COL_COUNT);
         try { updateItem(item, COL_COUNT); }
@@ -611,7 +611,7 @@ public class CUserInventory extends CInventory {
 	}
 
     @Override
-    protected void updateStoredCharge(L1ItemInstance item) {
+    protected void updateStoredCharge(CItem item) {
         saveItem(item, COL_CHARGE_COUNT);
         try { updateItem(item, COL_COUNT | COL_CHARGE_COUNT); }
         catch (RuntimeException notice) {
@@ -635,7 +635,7 @@ public class CUserInventory extends CInventory {
      * A refused mutation returns null before touching either item or armor AC.
      */
     @Override
-    public L1ItemInstance receiveDamage(L1ItemInstance item, int count) {
+    public CItem receiveDamage(CItem item, int count) {
         if (item == null || !tryBeginEquipmentChange()) return null;
         try {
             if (GetByServerID(item.getId()) != item || item.getCount() <= 0) return null;
@@ -646,7 +646,7 @@ public class CUserInventory extends CInventory {
     }
 
     @Override
-    public L1ItemInstance recoveryDamage(L1ItemInstance item) {
+    public CItem recoveryDamage(CItem item) {
         if (item == null || !tryBeginEquipmentChange()) return null;
         try {
             if (GetByServerID(item.getId()) != item || item.getCount() <= 0) return null;
@@ -657,7 +657,7 @@ public class CUserInventory extends CInventory {
     }
 
 	@Override
-	public void updateDurability(L1ItemInstance item, int previousDurability) {
+	public void updateDurability(CItem item, int previousDurability) {
 		final boolean defenseChanged = _owner.getEquipment().applyArmorDurabilityChange(item, previousDurability);
 		super.updateDurability(item, previousDurability);
 		if (defenseChanged) {
@@ -667,7 +667,7 @@ public class CUserInventory extends CInventory {
 	}
 
 	@Override
-	public void updateItem(L1ItemInstance item, int column) {
+	public void updateItem(CItem item, int column) {
         if (rejectPendingItemTransfer())
             throw new IllegalStateException("Item mutation refused while CacheD transfer pending");
 		if (column <= 0) return;
@@ -719,7 +719,7 @@ public class CUserInventory extends CInventory {
      * protocol-specific frames immediately at the established owner boundary.
      * No delayed item reference, collection, or second execution lane.
      */
-    private void SetInventoryChanged(L1ItemInstance item, boolean status, boolean name,
+    private void SetInventoryChanged(CItem item, boolean status, boolean name,
             boolean color, boolean enchant, boolean weight) {
         if (status) {
             try { SC_ItemStatus.send(_owner, item); }
@@ -751,7 +751,7 @@ public class CUserInventory extends CInventory {
 	 * @param column
 	 *            - 갱신하는 스테이터스의 종류
 	 */
-	public void saveItem(L1ItemInstance item, int column) {
+	public void saveItem(CItem item, int column) {
 		if (item == null || column == 0) return;
 
 		// Inventory column flags and CacheD SQL column flags have different
@@ -798,13 +798,13 @@ public class CUserInventory extends CInventory {
 
     public boolean SendSaveItemInfo(long sessionEpoch) {
         if (CItemList.AUDIT_PERSISTENCE) return auditAndSaveDirtyItems(sessionEpoch);
-        final L1ItemInstance[] candidates = _items.dirtyPersistenceCandidates();
+        final CItem[] candidates = _items.dirtyPersistenceCandidates();
         final int ownerId = _owner.getId();
         boolean ready = true;
         RuntimeException firstFailure = null;
         int staged = 0;
         for (int read = 0; read < candidates.length; read++) {
-            final L1ItemInstance item = candidates[read];
+            final CItem item = candidates[read];
             RuntimeException preparationFailure = null;
             try {
                 // Only overwrite entries already consumed by this traversal.
@@ -833,7 +833,7 @@ public class CUserInventory extends CInventory {
     private boolean auditAndSaveDirtyItems(long sessionEpoch) {
         boolean ready = true;
         RuntimeException firstFailure = null;
-        for (L1ItemInstance item : getItemSnapshot()) {
+        for (CItem item : getItemSnapshot()) {
             try {
                 if (prepareAutosaveItem(item) && !CacheD.getInstance().saveItemIfReady(
                         item, _owner.getId(), sessionEpoch, ALL_ITEM_SAVE_COLUMNS))
@@ -847,7 +847,7 @@ public class CUserInventory extends CInventory {
     }
 
     /** The autosave membership snapshot may contain an item which has since moved. */
-    private boolean prepareAutosaveItem(L1ItemInstance item) {
+    private boolean prepareAutosaveItem(CItem item) {
         if (item == null) return false;
         final long revision = _items.persistenceRevision();
         final int columns = item.getRecordingColumns();
@@ -860,7 +860,7 @@ public class CUserInventory extends CInventory {
     }
 
 	@Override
-	public synchronized void Pop(L1ItemInstance item) {
+	public synchronized void Pop(CItem item) {
         if (rejectPendingItemTransfer())
             throw new IllegalStateException("Item mutation refused while CacheD transfer pending");
         if (item == null || !_items.Have(item)) return;
@@ -878,22 +878,22 @@ public class CUserInventory extends CInventory {
         }
     }
 
-    private void deleteOwnedItem(L1ItemInstance item) {
+    private void deleteOwnedItem(CItem item) {
         persistOwnedItemDelete(item);
         finishOwnedItemDeletion(item);
     }
 
     /** The ordinary drop path stages ground membership before admitting this command. */
-    void persistOwnedItemDelete(L1ItemInstance item) {
+    void persistOwnedItemDelete(CItem item) {
         assert Thread.holdsLock(this);
         try {
-            CItem.Delete(item);
+            CCachedItem.Delete(item);
         } catch (Exception e) {
             throw new IllegalStateException("CacheD inventory delete failed: item=" + item.getId(), e);
         }
     }
 
-    void finishOwnedItemDeletion(L1ItemInstance item) {
+    void finishOwnedItemDeletion(CItem item) {
         assert Thread.holdsLock(this);
         if (item.isEquipped()) {
             _owner.getEquipment().retireDeletedEquipment(item);
@@ -915,9 +915,9 @@ public class CUserInventory extends CInventory {
 
         if (itemId == 900075) {
             _owner.setPolyRingMaster(false);
-            if (_owner.hasSkillEffect(L1SkillId.POLY_RING_MASTER)) {
+            if (_owner.hasSkillEffect(CSkillId.POLY_RING_MASTER)) {
                 // The skill end callback owns modifier and visual retirement.
-                try { _owner.removeSkillEffect(L1SkillId.POLY_RING_MASTER); }
+                try { _owner.removeSkillEffect(CSkillId.POLY_RING_MASTER); }
                 catch (RuntimeException failure) { receiptNoticeFailed("poly-ring retirement", failure); }
             }
         }
@@ -940,11 +940,11 @@ public class CUserInventory extends CInventory {
 
 
     /** Compare applied slots with the equipped-instance index under the item gate. */
-    public L1ItemInstance GetRegisteredItemByServerID(int objectId) {
+    public CItem GetRegisteredItemByServerID(int objectId) {
         return _items.GetRegisteredItemByServerID(objectId);
     }
 
-    public boolean SortSelectedByInventoryOrder(L1ItemInstance[] selected, int count) {
+    public boolean SortSelectedByInventoryOrder(CItem[] selected, int count) {
         return _items.SortSelectedByInventoryOrder(selected, count);
     }
 
@@ -967,7 +967,7 @@ public class CUserInventory extends CInventory {
     public int getNameEquipped(int type2, int type, String name) {
         int count = 0;
         final String normalized = name.replace("축복받은 ", "");
-        for (L1ItemInstance item : GetEquippedItems()) {
+        for (CItem item : GetEquippedItems()) {
             if (item.getItem().getType2() == type2 && item.getItem().getType() == type
                     && item.getName().replace("축복받은 ", "").equals(normalized)) count++;
         }
@@ -979,11 +979,11 @@ public class CUserInventory extends CInventory {
         return _items.CountEquipped(type2, type, null);
     }
 
-    public L1ItemInstance getItemEquipped(int type2, int type) {
+    public CItem getItemEquipped(int type2, int type) {
         return _items.GetFirstEquippedByType(type2, type);
     }
 
-    public L1ItemInstance[] getRingEquipped() {
+    public CItem[] getRingEquipped() {
         return _items.GetEquippedByType(2, 9, 4);
     }
 
@@ -992,26 +992,26 @@ public class CUserInventory extends CInventory {
 		_owner.TakeOffItems(polyid);
 	}
 
-	public L1ItemInstance getArrow() {
+	public CItem getArrow() {
 		return AutoEquipArrowOrBolt(0);
 	}
 
 	/** 로봇시스템 **/
 
-	public L1ItemInstance getSting() {
+	public CItem getSting() {
 		return AutoEquipArrowOrBolt(15);
 	}
 
-    private L1ItemInstance AutoEquipArrowOrBolt(int type) {
+    private CItem AutoEquipArrowOrBolt(int type) {
         final boolean arrow = type == 0;
         final int priorityId = arrow ? _arrowId : _stingId;
         if (priorityId > 0) {
-            final L1ItemInstance selected = _items.GetFirstSelectedAmmunition(priorityId, arrow);
+            final CItem selected = _items.GetFirstSelectedAmmunition(priorityId, arrow);
             if (selected != null) return selected;
             if (arrow) _arrowId = 0;
             else _stingId = 0;
         }
-        final L1ItemInstance bullet = _items.GetFirstItemByType(type);
+        final CItem bullet = _items.GetFirstItemByType(type);
         if (bullet == null) return null;
         final int classId = bullet.getItem().getItemId();
         if (arrow) _arrowId = classId;
@@ -1038,14 +1038,14 @@ public class CUserInventory extends CInventory {
 	}
 
 	// 해당아이템은 드랍불가
-	public L1ItemInstance CaoPenalty() {
+	public CItem CaoPenalty() {
 
 		int rnd = GameRandom.nextInt(_items.size());
-		L1ItemInstance penaltyItem = _items.get(rnd);
+		CItem penaltyItem = _items.get(rnd);
 		
         if (penaltyItem == null || penaltyItem.getItem() == null) return null;
 		
-		if (penaltyItem.getItem().getItemId() == L1ItemId.ADENA || NoDropItem.getInstance().isNoDropItem(penaltyItem.getItem().getItemId()) ||
+		if (penaltyItem.getItem().getItemId() == CItemId.ADENA || NoDropItem.getInstance().isNoDropItem(penaltyItem.getItem().getItemId()) ||
 				penaltyItem.getItem().getItemId() == 412315 || penaltyItem.getItem().getItemId() == 301066|| penaltyItem.getItem().getItemId() == 70706
 				|| penaltyItem.getItem().getItemId() == 3000248
 						|| penaltyItem.getItem().getItemId() == 70708|| penaltyItem.getItem().getItemId() == 80500 || !penaltyItem.getItem().isTradable()) {
@@ -1057,8 +1057,8 @@ public class CUserInventory extends CInventory {
         final var companion = _owner.get_companion();
         if (companion != null && companion.get_control_object_id() == penaltyItem.getId()) return null;
         for (Object dollObject : _owner.getDollList().values()) {
-            if (dollObject instanceof L1DollInstance) {
-                if (penaltyItem.getId() == ((L1DollInstance) dollObject).getItemObjId()) return null;
+            if (dollObject instanceof CMagicDoll) {
+                if (penaltyItem.getId() == ((CMagicDoll) dollObject).getItemObjId()) return null;
             }
         }
 
@@ -1070,7 +1070,7 @@ public class CUserInventory extends CInventory {
         return _items.GetLastEnchantByClassID(id);
     }
 
-    public L1ItemInstance get_etc_itemid(int itemId) {
+    public CItem get_etc_itemid(int itemId) {
         return _items.GetFirstEtcByClassID(itemId);
     }
 
@@ -1091,19 +1091,19 @@ public class CUserInventory extends CInventory {
         return _items.HasAnyEquippedByClassID(ids);
     }
 
-	public synchronized boolean DeleteItemInInventory(L1ItemInstance item, int count) {
+	public synchronized boolean DeleteItemInInventory(CItem item, int count) {
         if (item == null || count <= 0 || GetByServerID(item.getId()) != item
                 || item.getCount() < count) return false;
         return DeleteItemAmount(item, count) == count;
 	}
 
-	public synchronized boolean DeleteItemInInventory(L1ItemInstance[] items, int[] counts) {
+	public synchronized boolean DeleteItemInInventory(CItem[] items, int[] counts) {
         if (items == null || counts == null || items.length != counts.length) return false;
         final int size = items.length;
         // Validate a whole request under the same inventory lock as item mutation.
         // Duplicate object IDs are one combined debit, not separate stale reads.
         for (int i = 0; i < size; i++) {
-            final L1ItemInstance item = items[i];
+            final CItem item = items[i];
             if (item == null || counts[i] <= 0 || GetByServerID(item.getId()) != item) return false;
             boolean first = true;
             for (int j = 0; j < i; j++) {
@@ -1124,7 +1124,7 @@ public class CUserInventory extends CInventory {
             if (required > item.getCount()) return false;
         }
         for (int i = size - 1; i >= 0; i--) {
-            final L1ItemInstance item = items[i];
+            final CItem item = items[i];
             boolean handled = false;
             for (int j = i + 1; j < size; j++)
                 if (items[j].getId() == item.getId()) { handled = true; break; }

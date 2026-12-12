@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -12,9 +12,9 @@ public final class SC_OwnCharStatus {
 
     private SC_OwnCharStatus() {}
 
-    public static boolean send(L1PcInstance pc) {
+    public static boolean send(User pc) {
         if (pc == null) return false;
-        if (pc.ParamChanged(L1PcInstance.PCB_USER)) return true;
+        if (pc.ParamChanged(User.PCB_USER)) return true;
         final CUserSocket connection = pc.getNetConnection();
         if (connection == null || !connection.isConnected() || !connection.isClientConnected()) return false;
 

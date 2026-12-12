@@ -23,10 +23,10 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 
 import l1j.server.server.model.character.post.PostUtil;
 import l1j.server.server.model.Instance.CItemList;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.cached.CAccount;
-import l1j.server.server.storage.cached.CItem;
+import l1j.server.server.storage.cached.CCachedItem;
 import l1j.server.server.storage.cached.CPendingState;
 import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.storage.cached.CUser;
@@ -34,8 +34,7 @@ import l1j.server.server.storage.cached.CWareHouse;
 import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.model.world.town.CResidenceSettlement;
 import l1j.server.server.model.world.town.CTownMembership;
-import l1j.server.server.storage.cached.CItem;
-import l1j.server.server.storage.cached.CItem.ItemSnapshot;
+import l1j.server.server.storage.cached.CCachedItem.ItemSnapshot;
 
 public final class CacheD {
 
@@ -155,7 +154,7 @@ public final class CacheD {
             this.secondOwner = secondOwner;
         }
 
-        private void write(int ownerId, L1ItemInstance item) {
+        private void write(int ownerId, CItem item) {
             if (staging) return;
             if (closed || submitted || item == null || item.getId() <= 0
                     || (ownerId != firstOwner && ownerId != secondOwner)) {
@@ -175,7 +174,7 @@ public final class CacheD {
         }
 
         /** Add the future SQL row without mutating the current game inventory. */
-        public void projectItem(int ownerId, L1ItemInstance item, int finalCount, int finalCharge) {
+        public void projectItem(int ownerId, CItem item, int finalCount, int finalCharge) {
             if (closed || submitted || staging || item == null || item.getId() <= 0
                     || (ownerId != firstOwner && ownerId != secondOwner))
                 throw new IllegalStateException("Invalid projected trade write");
@@ -185,7 +184,7 @@ public final class CacheD {
         }
 
         /** Captures a split-stack remainder that was held in escrow without an SQL update. */
-        public void trackRemainder(int ownerId, L1ItemInstance item) {
+        public void trackRemainder(int ownerId, CItem item) {
             if (closed || staging) throw new IllegalStateException("Not a settlement scope");
             write(ownerId, item);
         }
@@ -313,8 +312,8 @@ public final class CacheD {
         private boolean closed;
         private volatile Runnable failureAction;
         private Runnable committedAction;
-        private L1ItemInstance preparedCarry;
-        private Int2ObjectOpenHashMap<L1ItemInstance> preparedBatchCarries;
+        private CItem preparedCarry;
+        private Int2ObjectOpenHashMap<CItem> preparedBatchCarries;
 
         /** Owner-thread callback to disconnect a session after any DB failure.
          * Must only enqueue on the existing CIO owner; never touch game state on a DB worker.
@@ -475,13 +474,13 @@ public final class CacheD {
             return false;
         }
         /** Economy batch owns all reserved character/resource lanes. */
-        public void prepareOwnedWrite(int ownerId, L1ItemInstance item, int previousOwner) {
+        public void prepareOwnedWrite(int ownerId, CItem item, int previousOwner) {
             if (!economy || !isEconomyOwner(ownerId))
                 throw new IllegalArgumentException("Unreserved economy owner");
             final ItemSnapshot image = ItemSnapshot.capture(item, ownerId);
             stageCharacterMutation(image.id, con -> {
-                if (previousOwner == 0) CItem.insertTradeSnapshot(con, image);
-                else CItem.updateEconomySnapshot(con, image, previousOwner);
+                if (previousOwner == 0) CCachedItem.insertTradeSnapshot(con, image);
+                else CCachedItem.updateEconomySnapshot(con, image, previousOwner);
             });
             finalOwners.put(image.id, ownerId);
         }
@@ -489,12 +488,12 @@ public final class CacheD {
         public void prepareOwnedDelete(int ownerId, int itemId) {
             if (!economy || !isEconomyOwner(ownerId))
                 throw new IllegalArgumentException("Unreserved economy owner");
-            stageCharacterMutation(itemId, con -> CItem.deleteTradeSnapshot(con, itemId, ownerId));
+            stageCharacterMutation(itemId, con -> CCachedItem.deleteTradeSnapshot(con, itemId, ownerId));
             finalOwners.put(itemId, 0);
         }
 
         /** Call before modifying either the source or an existing destination stack. */
-        public void expectOriginal(L1ItemInstance item) {
+        public void expectOriginal(CItem item) {
             if (WAREHOUSE_APPLY_CONTEXT.get() == this) return;
             if (closed || submitted || item == null || item.getId() <= 0 || item.getCount() <= 0)
                 throw new IllegalStateException("Invalid warehouse original item");
@@ -504,24 +503,24 @@ public final class CacheD {
             originalCounts.put(id, count);
         }
 
-        public void prepareCharacterWrite(L1ItemInstance item, boolean insert) {
+        public void prepareCharacterWrite(CItem item, boolean insert) {
             writeItem(characterId, item, insert);
         }
 
-        public void prepareCharacterDelete(L1ItemInstance item) {
+        public void prepareCharacterDelete(CItem item) {
             deleteItem(item);
         }
 
-        public void prepareCarry(L1ItemInstance item) {
+        public void prepareCarry(CItem item) {
             if (closed || submitted) throw new IllegalStateException("Warehouse move closed");
             preparedCarry = item;
         }
 
-        public L1ItemInstance replayCarry() {
+        public CItem replayCarry() {
             return WAREHOUSE_APPLY_CONTEXT.get() == this ? preparedCarry : null;
         }
 
-        public void prepareCarry(int sourceId, L1ItemInstance carry) {
+        public void prepareCarry(int sourceId, CItem carry) {
             if (closed || submitted || WAREHOUSE_APPLY_CONTEXT.get() == this
                     || sourceId <= 0 || carry == null || carry.getId() <= 0)
                 throw new IllegalStateException("Invalid batch warehouse carry");
@@ -531,7 +530,7 @@ public final class CacheD {
                 throw new IllegalStateException("Repeated batch warehouse source " + sourceId);
         }
 
-        public L1ItemInstance replayCarry(int sourceId) {
+        public CItem replayCarry(int sourceId) {
             if (WAREHOUSE_APPLY_CONTEXT.get() != this) return null;
             return preparedBatchCarries == null ? preparedCarry : preparedBatchCarries.get(sourceId);
         }
@@ -547,7 +546,7 @@ public final class CacheD {
             operations.add(Objects.requireNonNull(step));
         }
 
-        private void writeItem(int ownerId, L1ItemInstance item, boolean insert) {
+        private void writeItem(int ownerId, CItem item, boolean insert) {
             if (WAREHOUSE_APPLY_CONTEXT.get() == this) return;
             if (ownerId != characterId || item == null || item.getId() <= 0
                     || item.getItemId() <= 0 || item.getCount() <= 0) {
@@ -561,7 +560,7 @@ public final class CacheD {
             finalOwners.put(snapshot.id, ownerId);
         }
 
-        private void deleteItem(L1ItemInstance item) {
+        private void deleteItem(CItem item) {
             if (WAREHOUSE_APPLY_CONTEXT.get() == this) return;
             if (item == null || item.getId() <= 0 || item.getItemId() <= 0)
                 throw new IllegalStateException("Invalid warehouse transfer item deletion");
@@ -820,7 +819,7 @@ public final class CacheD {
     // Active reference design account -> character cache links. Entries reference the
     // SAME CAccount/CUser states used for pending writes, never game objects.
     // Not part of pending SQL counts or worker shutdown conditions.
-    private final Int2ObjectOpenHashMap<CItem> items = new Int2ObjectOpenHashMap<>();
+    private final Int2ObjectOpenHashMap<CCachedItem> items = new Int2ObjectOpenHashMap<>();
     private final CWareHouse warehouse = new CWareHouse();
     // Compatibility alias for the existing diagnostic/owner-boundary harness.
     private final Int2IntOpenHashMap itemOwners = warehouse.itemOwners;
@@ -1871,7 +1870,7 @@ public final class CacheD {
     }
 
     public long registerLoadedCharacterSession(String accountName, String name, int characterId,
-                                               List<L1ItemInstance> loadedItems) {
+                                               List<CItem> loadedItems) {
         Objects.requireNonNull(accountName, "accountName");
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(loadedItems, "loadedItems");
@@ -1884,7 +1883,7 @@ public final class CacheD {
             rejectBlockedOwner(characterId);
             if (pendingOwnerReplay(characterId) || !users.matchesIdentity(characterId, name, accountName))
                 throw new RejectedExecutionException("Character identity changed during login: " + name);
-            for (L1ItemInstance item : loadedItems) {
+            for (CItem item : loadedItems) {
                 final int itemId = item.getId();
                 final int owner = warehouse.itemOwners.get(itemId);
                 if (itemId <= 0 || (owner != 0 && owner != characterId) || isItemPersistencePendingLocked(itemId))
@@ -1929,7 +1928,7 @@ public final class CacheD {
             // Publish the owned rows with the new epoch. The previous logout may
             // have cleared its index while the login snapshot was in transit.
             warehouse.releasingOwnerIds.remove(characterId);
-            for (L1ItemInstance item : loadedItems) warehouse.trackItemOwner(item.getId(), characterId);
+            for (CItem item : loadedItems) warehouse.trackItemOwner(item.getId(), characterId);
             return user.sessionEpoch;
         }
     }
@@ -2031,7 +2030,7 @@ public final class CacheD {
         unlinkCharacter(characterId);
     }
 
-    private void completeItemWrite(CItem state) {
+    private void completeItemWrite(CCachedItem state) {
         IntOpenHashSet owners = state.pendingOwners;
         warehouse.completePendingItem(state);
         if (warehouse.releasingOwnerIds.isEmpty()) return;
@@ -2072,7 +2071,7 @@ public final class CacheD {
     // Caller holds lock. A detached old inventory must not save over rows
     // restored for a newer login of the same character. Unbound new/ground
     // items have no character epoch and are handled by the owner index.
-    private void checkItemSession(L1ItemInstance item) {
+    private void checkItemSession(CItem item) {
         if (item == null || item._cha == null) return;
         final int characterId = item._cha.getId();
         final long epoch = item._cha.getCacheDSessionEpoch();
@@ -2091,7 +2090,7 @@ public final class CacheD {
     }
 
     /** Publish only after hydration succeeds. Bound lock residency for oversized inventories. */
-    public void registerLoadedItemOwners(int characterId, ArrayList<L1ItemInstance> loaded) {
+    public void registerLoadedItemOwners(int characterId, ArrayList<CItem> loaded) {
         if (characterId <= 0) return;
         for (int start = 0; start < loaded.size();) {
             int end = start + Math.min(64, loaded.size() - start);
@@ -2110,22 +2109,22 @@ public final class CacheD {
     private boolean registerLoadedItemOwnerLocked(int characterId, int itemId) {
         // Loading rows must not cancel an earlier logout release before world entry.
         warehouse.trackItemOwner(itemId, characterId);
-        CItem state = items.get(itemId);
+        CCachedItem state = items.get(itemId);
         if (state == null || state.ownerId == characterId) return false;
         warehouse.trackPendingItem(state, characterId);
         ready.reindexResources(state);
         return true;
     }
 
-    public void saveItem(L1ItemInstance item, long mask) {
+    public void saveItem(CItem item, long mask) {
         saveItem(item, mask, false);
     }
 
-    public void saveEquipmentState(L1ItemInstance item) {
+    public void saveEquipmentState(CItem item) {
         saveItem(item, 8L, true);
     }
 
-    private void saveItem(L1ItemInstance item, long mask, boolean equipmentChange) {
+    private void saveItem(CItem item, long mask, boolean equipmentChange) {
         if (WAREHOUSE_APPLY_CONTEXT.get() != null) return;
         WarehouseMove move = WAREHOUSE_MOVE_CONTEXT.get();
         if (move != null) {
@@ -2169,7 +2168,7 @@ public final class CacheD {
 
     /** Periodic inventory save. Skips rows that left this inventory and
      * defers eligible rows while their owner's durable state is fenced. */
-    public boolean saveItemIfReady(L1ItemInstance item, int expectedOwner, long epoch, long mask) {
+    public boolean saveItemIfReady(CItem item, int expectedOwner, long epoch, long mask) {
         if (item == null || item.getId() <= 0 || expectedOwner <= 0 || mask == 0L) return true;
         synchronized (lock) {
             return saveItemIfReadyLocked(item, expectedOwner, epoch, mask);
@@ -2177,7 +2176,7 @@ public final class CacheD {
     }
 
     /** Admit one bounded autosave slice. Every row keeps the ordinary owner and queue checks. */
-    public boolean saveItemsIfReady(CItemList membership, L1ItemInstance[] candidates,
+    public boolean saveItemsIfReady(CItemList membership, CItem[] candidates,
             int start, int end, int expectedOwner, long epoch, long mask) {
         Objects.checkFromToIndex(start, end, candidates.length);
         if (end - start > 64) throw new IllegalArgumentException("Autosave slice exceeds 64 items");
@@ -2187,7 +2186,7 @@ public final class CacheD {
         RuntimeException firstFailure = null;
         synchronized (lock) {
             for (int i = start; i < end; i++) {
-                final L1ItemInstance item = candidates[i];
+                final CItem item = candidates[i];
                 try {
                     // Inventory mutation may have continued after autosave preparation.
                     // This volatile identity read does not acquire an inventory monitor.
@@ -2203,7 +2202,7 @@ public final class CacheD {
         return ready;
     }
 
-    private boolean saveItemIfReadyLocked(L1ItemInstance item, int expectedOwner, long epoch, long mask) {
+    private boolean saveItemIfReadyLocked(CItem item, int expectedOwner, long epoch, long mask) {
         final int itemId = item.getId();
         if (warehouse.itemOwners.get(itemId) != expectedOwner || deletingItemIds.contains(itemId)
                 || deletingIds.contains(expectedOwner) || deletedIds.contains(expectedOwner)) return true;
@@ -2215,13 +2214,13 @@ public final class CacheD {
         return captureItemSave(item, expectedOwner, mask);
     }
 
-    private boolean captureItemSave(L1ItemInstance item, int ownerId, long mask) {
-        CItem state = items.get(item.getId());
+    private boolean captureItemSave(CItem item, int ownerId, long mask) {
+        CCachedItem state = items.get(item.getId());
         if (state != null && state.mergeQueued(item, ownerId, mask)) return true;
         if (state == null && items.size() >= MAX_ITEMS) return false;
         ItemSnapshot snapshot = ItemSnapshot.capture(item, ownerId);
         if (state == null) {
-            state = new CItem(snapshot.id);
+            state = new CCachedItem(snapshot.id);
             items.put(state.id, state);
             warehouse.addPendingId(ownerId, state.id);
             state.ownerId = ownerId;
@@ -2238,7 +2237,7 @@ public final class CacheD {
     // Submitting a persistence command never waits for a DB worker. A successful
     // return means accepted by CacheD, NOT committed to MySQL. Flush barriers
     // must be used by logout/reload/close paths when durability is required.
-    public void storeItem(int ownerId, L1ItemInstance item) throws Exception {
+    public void storeItem(int ownerId, CItem item) throws Exception {
         if (WAREHOUSE_APPLY_CONTEXT.get() != null) return;
         if (item == null) throw new IllegalArgumentException("item is null");
         WarehouseMove move = WAREHOUSE_MOVE_CONTEXT.get();
@@ -2248,7 +2247,7 @@ public final class CacheD {
         submitItemCommand(item, ownerId, false);
     }
 
-    public void deleteItem(L1ItemInstance item) throws Exception {
+    public void deleteItem(CItem item) throws Exception {
         if (WAREHOUSE_APPLY_CONTEXT.get() != null) return;
         WarehouseMove move = WAREHOUSE_MOVE_CONTEXT.get();
         if (move != null) { move.deleteItem(item); return; }
@@ -2257,7 +2256,7 @@ public final class CacheD {
         if (item != null) submitItemCommand(item, -1, true);
     }
 
-    private void submitItemCommand(L1ItemInstance item, int ownerId, boolean delete) {
+    private void submitItemCommand(CItem item, int ownerId, boolean delete) {
         final int id = item.getId();
         if (id <= 0) throw new IllegalArgumentException("Invalid item ID: " + id);
         if (!delete && ownerId <= 0) throw new IllegalArgumentException("Invalid item owner: " + ownerId);
@@ -2348,7 +2347,7 @@ public final class CacheD {
         IntOpenHashSet pending = warehouse.pendingItemIds.get(ownerId);
         if (pending == null) return;
         for (IntIterator it = pending.iterator(); it.hasNext();) {
-            CItem item = items.get(it.nextInt());
+            CCachedItem item = items.get(it.nextInt());
             if (item == null || item.urgent) continue;
             item.urgent = true;
             // The scheduler indexes delayed candidates separately. Update its
@@ -2503,7 +2502,7 @@ public final class CacheD {
             CharacterSnapshot snapshot = ((CUser) state).latest;
             return snapshot == null ? 0 : snapshot.objectId;
         }
-        if (state instanceof CItem) return ((CItem) state).ownerId;
+        if (state instanceof CCachedItem) return ((CCachedItem) state).ownerId;
         if (state instanceof ItemCommand) return ((ItemCommand) state).ownerId;
         if (state instanceof CAccount) return accountOrderKey(((CAccount) state).login);
         if (state instanceof DbJob) return ((DbJob) state).ownerId;
@@ -2511,7 +2510,7 @@ public final class CacheD {
     }
 
     private static int secondOwner(CPendingState state) {
-        if (state instanceof CItem item) {
+        if (state instanceof CCachedItem item) {
             // Reload can discover a new logical owner without replacing the
             // queued UPDATE image. Keep both lanes until that image is written.
             final ItemSnapshot snapshot = item.latest;
@@ -2526,7 +2525,7 @@ public final class CacheD {
     }
 
     private static int itemId(CPendingState state) {
-        if (state instanceof CItem) return ((CItem) state).id;
+        if (state instanceof CCachedItem) return ((CCachedItem) state).id;
         if (state instanceof ItemCommand) return ((ItemCommand) state).snapshot.id;
         return 0;
     }
@@ -2598,8 +2597,8 @@ public final class CacheD {
                             characterSnapshot = ((CUser) selected).latest;
                             itemSnapshot = null;
                             itemMask = 0L;
-                        } else if (selected instanceof CItem) {
-                            CItem state = (CItem) selected;
+                        } else if (selected instanceof CCachedItem) {
+                            CCachedItem state = (CCachedItem) selected;
                             accountSnapshot = null;
                             characterSnapshot = null;
                             itemSnapshot = state.latest;
@@ -2656,17 +2655,17 @@ public final class CacheD {
                                             "characters"),
                                     con -> PostUtil.deleteOwnedItemLetter(
                                             con, itemSnapshot.id, command.ownerId),
-                                    con -> CItem.deleteLetterItemSnapshot(
+                                    con -> CCachedItem.deleteLetterItemSnapshot(
                                             con, itemSnapshot.id, command.ownerId, command.auxiliaryTemplateId)
                                 });
                     } else if (command.delete) {
-                        CItem.deleteSnapshot(itemSnapshot);
+                        CCachedItem.deleteSnapshot(itemSnapshot);
                     } else {
-                        CItem.storeSnapshot(itemSnapshot);
+                        CCachedItem.storeSnapshot(itemSnapshot);
                         itemSnapshot.finish(((1L << 18) - 1L) & ~8L);
                     }
                 } else {
-                    CItem.Save(itemSnapshot, itemMask);
+                    CCachedItem.Save(itemSnapshot, itemMask);
                 }
             } catch (SQLException e) {
                 failure = e;
@@ -2754,8 +2753,8 @@ public final class CacheD {
                     afterReleased = state.afterOwnerReleased;
                     state.afterOwnerReleased = null;
                     logouts = takeReadyLogouts(state);
-                } else if (selected instanceof CItem) {
-                    CItem state = (CItem) selected;
+                } else if (selected instanceof CCachedItem) {
+                    CCachedItem state = (CCachedItem) selected;
                     if (items.get(state.id) == state) {
                         if (failure == null) {
                             state.savedVersion = targetVersion;
@@ -2931,7 +2930,7 @@ public final class CacheD {
         long deadline = System.nanoTime()
                 + TimeUnit.MILLISECONDS.toNanos(Math.max(0L, timeoutMillis));
         synchronized (lock) {
-            for (CItem state : items.values()) { state.urgent = true; ready.refresh(state); }
+            for (CCachedItem state : items.values()) { state.urgent = true; ready.refresh(state); }
             signalReadyChange();
             while (!items.isEmpty() || pendingItemCommands != 0) {
                 long remaining = deadline - System.nanoTime();
@@ -2984,7 +2983,7 @@ public final class CacheD {
     private boolean flushUntil(long deadline) {
         for (CAccount state : accounts.values()) { state.urgent = true; ready.refresh(state); }
         for (CUser state : users.characters.values()) { state.urgent = true; ready.refresh(state); }
-        for (CItem state : items.values()) { state.urgent = true; ready.refresh(state); }
+        for (CCachedItem state : items.values()) { state.urgent = true; ready.refresh(state); }
         signalReadyChange();
         while (!accounts.isEmpty() || !users.characters.isEmpty() || !items.isEmpty()
                 || pendingItemCommands != 0 || pendingDbJobs != 0) {

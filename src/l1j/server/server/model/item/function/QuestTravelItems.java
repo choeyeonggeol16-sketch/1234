@@ -1,11 +1,11 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
@@ -25,7 +25,7 @@ final class QuestTravelItems {
     private QuestTravelItems() {}
 
     static ItemActionResult handleKnightQuest(ItemActionContext use) {
-        L1PcInstance pc = use.player();
+        User pc = use.player();
         if (pc.isKnight()
                 && (pc.getX() >= 32806 &&
                         pc.getX() <= 32814)
@@ -40,7 +40,7 @@ final class QuestTravelItems {
     }
 
     static ItemActionResult handleQuestTeleport(ItemActionContext use) {
-        L1PcInstance pc = use.player();
+        User pc = use.player();
         if (pc.getX() == 32778 && pc.getY() == 32738 && pc.getMapId() == 21) {
 
             pc.TeleportToLocation(32781, 32728, 21, 5, 169, true, false);
@@ -54,7 +54,7 @@ final class QuestTravelItems {
     }
 
     static ItemActionResult handleLukeinRecord(ItemActionContext use) {
-        L1PcInstance pc = use.player();
+        User pc = use.player();
         if (pc.getQuest().get_step(CQuestSystem.QUEST_LUKEIN1) == 1) {
             SC_NPCTalkReturn.send(pc, pc.getId(), "firsttmap");
         } else if (pc.getQuest().get_step(CQuestSystem.QUEST_LUKEIN1) == 2) {

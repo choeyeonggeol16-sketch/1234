@@ -4,10 +4,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.TreeMap;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.ItemStat;
 import l1j.server.server.model.inventory.EquipmentOptionScript.Section;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 /** Compiles the equipment definitions once and resolves each item by a primitive-key lookup. */
 final class EquipmentOptionTable {
@@ -21,7 +21,7 @@ final class EquipmentOptionTable {
     private enum AccessoryKind {
         NON_ACCESSORY, NECKLACE, RING, BELT, EARRING, GRADE_3, OTHER_ACCESSORY;
 
-        static AccessoryKind forItem(L1Item item) {
+        static AccessoryKind forItem(CItemConstInfo item) {
             final int type = item.getType();
             if (type < 8 || type > 12) return NON_ACCESSORY;
             if (EquipmentTraits.usesStandardAccessoryProgression(item)) {
@@ -64,7 +64,7 @@ final class EquipmentOptionTable {
             return amount;
         }
 
-        void apply(L1PcInstance pc, int enchant, int sign, int[] changes) {
+        void apply(User pc, int enchant, int sign, int[] changes) {
             final int[] ops = forEnchant(enchant);
             if (ops == null) return;
             for (int i = 0; i < ops.length; i += OP_WIDTH) {
@@ -94,23 +94,23 @@ final class EquipmentOptionTable {
         this.defaults = defaults;
     }
 
-    void apply(L1PcInstance pc, L1Item item, int enchant, int sign, int[] changes) {
+    void apply(User pc, CItemConstInfo item, int enchant, int sign, int[] changes) {
         apply(pc, item.getItemId(), 0, enchant, sign, changes);
     }
 
-    void applyAccessory(L1PcInstance pc, L1Item item, int enchant, int sign, int[] changes) {
+    void applyAccessory(User pc, CItemConstInfo item, int enchant, int sign, int[] changes) {
         apply(pc, item.getItemId(), accessoryVariant(item), enchant, sign, changes);
     }
 
-    private static int accessoryVariant(L1Item item) {
+    private static int accessoryVariant(CItemConstInfo item) {
         return AccessoryKind.forItem(item).ordinal() * 2 + (item.getBless() == 0 ? 0 : 1);
     }
 
-    int baseArmorClass(L1Item item) {
+    int baseArmorClass(CItemConstInfo item) {
         return baseArmorClass(item.getItemId(), 0);
     }
 
-    int baseAccessoryArmorClass(L1Item item) {
+    int baseAccessoryArmorClass(CItemConstInfo item) {
         return baseArmorClass(item.getItemId(), accessoryVariant(item));
     }
 
@@ -139,7 +139,7 @@ final class EquipmentOptionTable {
         return armorClass;
     }
 
-    private void apply(L1PcInstance pc, int itemId, int variant, int enchant, int sign, int[] changes) {
+    private void apply(User pc, int itemId, int variant, int enchant, int sign, int[] changes) {
         final Profile profile = findProfile(itemId, variant);
         if (profile != null) profile.apply(pc, enchant, sign, changes);
     }

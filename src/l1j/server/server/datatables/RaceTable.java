@@ -5,12 +5,12 @@ import java.sql.ResultSet;
 import java.util.HashMap;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.templates.L1Racer;
+import l1j.server.server.templates.CRacer;
 import l1j.server.server.utils.SQLUtil;
 
 public class RaceTable{
 	private static RaceTable _instance;
-	private HashMap<Integer, L1Racer> _namelist;
+	private HashMap<Integer, CRacer> _namelist;
 
 	public static RaceTable getInstance(){
 		if (_instance == null){
@@ -20,7 +20,7 @@ public class RaceTable{
 	}
 
 	public RaceTable(){
-		_namelist = new HashMap<Integer, L1Racer>();
+		_namelist = new HashMap<Integer, CRacer>();
 		bnl(); 
 	}
 	
@@ -45,9 +45,9 @@ public class RaceTable{
 	}
 
 	private void BadnameTable(ResultSet Data) throws Exception{
-		L1Racer name = null;;
+		CRacer name = null;;
 		while (Data.next()){
-			name = new L1Racer();
+			name = new CRacer();
 			name.setNum(Data.getInt(1));
             name.setWinCount(Data.getInt(2));
             name.setLoseCount(Data.getInt(3));			
@@ -58,9 +58,9 @@ public class RaceTable{
 //                eros.tarea.append("\n[::::::] util_racer: "+_namelist.size()+"개의 정보가 로드되었습니다.");
 	}
 
-	public L1Racer getTemplate(int name)
+	public CRacer getTemplate(int name)
 	{
-		return (L1Racer) _namelist.get(new Integer(name));
+		return (CRacer) _namelist.get(new Integer(name));
 	}
 
 }

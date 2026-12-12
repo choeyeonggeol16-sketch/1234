@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -70,7 +70,7 @@ public final class SC_MoveChar {
 	 * 현재 cha 좌표에서 heading 방향으로 한 칸 이동한
 	 * 목적지 좌표를 계산해서 전송한다.
 	 */
-	public static boolean send(CUserSocket client, L1Character cha) {
+	public static boolean send(CUserSocket client, CCreature cha) {
 		if (cha == null) {
 			return false;
 		}
@@ -92,13 +92,13 @@ public final class SC_MoveChar {
     }
 
 
-    public static void broadcast(L1Character cha, int x, int y, int heading) {
+    public static void broadcast(CCreature cha, int x, int y, int heading) {
         if (cha == null) return;
         // Snapshot the moving object's ID and destination before AOI enumeration.
         CSharedBroadcast.sendMove(
                 cha, cha.getId(), x, y, heading);
     }
-    public static void broadcast(L1Character cha) {
+    public static void broadcast(CCreature cha) {
         if (cha == null) return;
         int heading = cha.getHeading();
         broadcast(cha, cha.getX() + HEADING_TABLE_X[heading], cha.getY() + HEADING_TABLE_Y[heading], heading);

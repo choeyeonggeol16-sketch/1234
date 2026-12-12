@@ -11,32 +11,32 @@ import l1j.server.server.Opcodes;
 import l1j.server.server.model.shop.ShopTable;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1TaxCalculator;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CTaxCalculator;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.shop.CBuySell;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.templates.L1ShopItem;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.templates.CShopItem;
 
 public final class SC_ClassShop {
     private static final Charset MS949 = Charset.forName("MS949");
     private static final Logger LOG = Logger.getLogger(SC_ClassShop.class.getName());
     private SC_ClassShop() {}
 
-    public static boolean send(L1PcInstance pc, int objId) {
+    public static boolean send(User pc, int objId) {
         if (pc == null) return false;
         final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final CWorldObject npcObj = CWorld.getInstance().findObject(objId);
-        if (!(npcObj instanceof L1NpcInstance)) return false;
-        int npcId = ((L1NpcInstance) npcObj).getNpcTemplate().get_npcId();
+        if (!(npcObj instanceof CNPC)) return false;
+        int npcId = ((CNPC) npcObj).getNpcTemplate().get_npcId();
         final int offset = getClassOffset(pc);
         if (offset > 0) {
             if (npcId == 7320121 || npcId == 7320085) npcId = 73201210 + offset;
@@ -48,25 +48,25 @@ public final class SC_ClassShop {
             LOG.log(Level.WARNING, "SC_ClassShop 존재하지 않는 상점 ID - npcId: " + npcId);
             return false;
         }
-        final List<L1ShopItem> list = shop.getSellingItems();
+        final List<CShopItem> list = shop.getSellingItems();
         final int limit = list == null ? 0 : list.size();
-        final L1ShopItem[] offers = new L1ShopItem[limit];
+        final CShopItem[] offers = new CShopItem[limit];
         final int[] values = new int[limit << 2];
         final String[] names = new String[limit];
         final byte[][] statuses = new byte[limit][];
-        final L1ItemInstance dummy = limit > 0 ? new L1ItemInstance() : null;
+        final CItem dummy = limit > 0 ? new CItem() : null;
         int count = 0;
         long size = 11L;
-        final L1TaxCalculator taxes = new L1TaxCalculator(shop == null ? 0 : shop.getNpcId());
+        final CTaxCalculator taxes = new CTaxCalculator(shop == null ? 0 : shop.getNpcId());
         for (int i = 0; i < limit; i++) {
-            final L1ShopItem shopItem = list.get(i);
+            final CShopItem shopItem = list.get(i);
             if (!shop.canOffer(shopItem, pc)) continue;
             final int price = shop.checkoutPrice(shopItem, taxes);
             if (price < 0) continue;
-            final L1Item item = shopItem.getItem();
+            final CItemConstInfo item = shopItem.getItem();
             final String name = shopItem.getPackCount() > 1
                     ? item.getName() + " (" + shopItem.getPackCount() + ")" : item.getName();
-            final L1Item template = CObjectDB.GetItem(item.getItemId());
+            final CItemConstInfo template = CObjectDB.GetItem(item.getItemId());
             byte[] status = null;
             if (template != null) {
                 dummy.setItem(template);
@@ -85,7 +85,7 @@ public final class SC_ClassShop {
             names[count] = name;
             statuses[count++] = status;
         }
-        final NpcShopView view = NpcShopView.purchase(connection, pc, (L1NpcInstance) npcObj, npcId, shop, offers);
+        final NpcShopView view = NpcShopView.purchase(connection, pc, (CNPC) npcObj, npcId, shop, offers);
         final CIOFrame frame = connection.beginDirectFrame((int) size);
         if (frame == null) return false;
         boolean committed = false;
@@ -114,7 +114,7 @@ public final class SC_ClassShop {
         }
     }
 
-    private static int getClassOffset(L1PcInstance pc) {
+    private static int getClassOffset(User pc) {
         if (pc.isCrown()) return 1;
         if (pc.isWizard()) return 2;
         if (pc.isElf()) return 3;

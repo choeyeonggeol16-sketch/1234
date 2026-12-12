@@ -3,7 +3,7 @@ package l1j.server.server.model.character.combat.arena.stadium;
 import java.util.StringTokenizer;
 import java.util.concurrent.ConcurrentHashMap;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public class StadiumManager {
 	private static final int[] m_index_map_mapped = new int[]{
@@ -53,7 +53,7 @@ public class StadiumManager {
 		return m_stadiums.get(map_id);
 	}
 	
-	public void open_stadium(L1PcInstance gm, String param){
+	public void open_stadium(User gm, String param){
 		if(param == null || param.equals("")){
 			gm.sendPackets(".경기장 [경기장 번호]");
 			int size = m_index_name_mapped.length;
@@ -79,7 +79,7 @@ public class StadiumManager {
 	}
 	
 	
-	public void quit_stadium(L1PcInstance gm, String param){
+	public void quit_stadium(User gm, String param){
 		StringTokenizer token = new StringTokenizer(param);
 		int number = Integer.parseInt(token.nextToken());
 		if(number <= 0 || number >= m_index_map_mapped.length){

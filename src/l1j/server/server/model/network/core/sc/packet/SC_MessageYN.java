@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -10,22 +10,22 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 public final class SC_MessageYN {
     private SC_MessageYN() {}
 
-    public static boolean send(L1PcInstance pc, int type) {
+    public static boolean send(User pc, int type) {
         return send(pc, 0, type, "", null, false);
     }
-    public static boolean send(L1PcInstance pc, int type, String msg) {
+    public static boolean send(User pc, int type, String msg) {
         return send(pc, 0, type, msg, null, false);
     }
-    public static boolean send(L1PcInstance pc, int type, String msg1, String msg2) {
+    public static boolean send(User pc, int type, String msg1, String msg2) {
         return send(pc, 0, type, msg1, msg2, true);
     }
-    public static boolean send(L1PcInstance pc, int idx, int type, String msg) {
+    public static boolean send(User pc, int idx, int type, String msg) {
         return send(pc, idx, type, msg, null, false);
     }
     private static int maxBytes(String s) {
         return s == null ? 1 : (s.length() * 2) + 1;
     }
-    private static boolean send(L1PcInstance pc, int idx, int type, String msg1, String msg2, boolean two) {
+    private static boolean send(User pc, int idx, int type, String msg1, String msg2, boolean two) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;

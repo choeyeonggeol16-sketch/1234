@@ -5,16 +5,16 @@ import java.util.Calendar;
 import java.util.logging.Logger;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.datatables.NpcSpawnTable;
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1BuffUtil;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CBuffUtil;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -28,7 +28,7 @@ public final class CreatureItemActions {
 
     static final Logger ITEM_USE2_LOG=Logger.getLogger(SpecialConsumableRouter.class.getName());
 
-    public static void UseItem(CUserSocket client, L1PcInstance pc, L1ItemInstance item,
+    public static void UseItem(CUserSocket client, User pc, CItem item,
             int itemObjid, int targetId, int x, int y, String name, int skillId) {
         ItemActionService.use(client,pc,item,itemObjid,targetId,x,y,name,skillId);
     }
@@ -36,20 +36,20 @@ public final class CreatureItemActions {
 
 
 
-public static boolean createNewItem(L1PcInstance pc, int item_id, int count) {
+public static boolean createNewItem(User pc, int item_id, int count) {
         return ItemCreationItems.createNewItem(pc, item_id, count);
     }
 
-static boolean createGMItem(L1PcInstance pc, int item_id, int count) {
+static boolean createGMItem(User pc, int item_id, int count) {
         return ItemCreationItems.createGMItem(pc, item_id, count);
     }
 
-static boolean createNewItem2(L1PcInstance pc, int item_id, int count, int EnchantLevel) {
+static boolean createNewItem2(User pc, int item_id, int count, int EnchantLevel) {
         return ItemCreationItems.createNewItem2(pc, item_id, count, EnchantLevel);
     }
 
-    public static void cancelAbsoluteBarrier(L1PcInstance pc) {
-        L1BuffUtil.cancelBarrier(pc);
+    public static void cancelAbsoluteBarrier(User pc) {
+        CBuffUtil.cancelBarrier(pc);
     }
 
 

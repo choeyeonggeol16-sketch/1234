@@ -2,12 +2,12 @@ package l1j.server.server.model.world.instance.shared;
 
 import java.util.List;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SupportInstance;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSupport;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -15,7 +15,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ChangeAttr;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
-import l1j.server.server.shared.L1Type;
+import l1j.server.server.shared.CObjectType;
 import l1j.server.server.model.world.instance.CInstanceWork;
 import l1j.server.server.utils.BytesOutputStream;
 
@@ -75,7 +75,7 @@ public class CLiftGate extends CWorldObject{
         }
     }
 
-    private void sendAttrs(L1PcInstance pc) {
+    private void sendAttrs(User pc) {
         final boolean close = isClose();
         for (int i = 0; i < _attrCoordinates.length; i += 2) {
             SC_ChangeAttr.send(pc, _attrCoordinates[i], _attrCoordinates[i + 1], _isWidth, close);
@@ -99,7 +99,7 @@ public class CLiftGate extends CWorldObject{
 	}
 
 	@Override
-	public void onPerceive(L1PcInstance perceivedFrom) {
+	public void onPerceive(User perceivedFrom) {
 		if(this == null || perceivedFrom == null)
 			return;
 
@@ -113,7 +113,7 @@ public class CLiftGate extends CWorldObject{
 	}
 
 	@Override
-	public void onPerceive(L1SupportInstance perceivedFrom) {
+	public void onPerceive(CSupport perceivedFrom) {
 	}
 
 	public void up(){
@@ -144,13 +144,13 @@ public class CLiftGate extends CWorldObject{
 
 
 	private boolean hasCurrentTerrain() {
-		final L1Map terrain = getMap();
-		return L1WorldMap.getInstance().findMap(terrain.getId()) == terrain;
+		final CMap terrain = getMap();
+		return CWorldMap.getInstance().findMap(terrain.getId()) == terrain;
 	}
 
 	private void onPass(boolean passable) {
 		// Delayed work must update the gate's own map generation.
-		final L1Map terrain = getMap();
+		final CMap terrain = getMap();
 		final int x = getX(), y = getY();
 		final int diff = (_weight - 1) / 2;
 		for (int i = 0; i < _weight; ++i) {
@@ -173,7 +173,7 @@ public class CLiftGate extends CWorldObject{
 	}
 	public void notifyDispose() {
         if (!hasCurrentTerrain()) return;
-        final List<L1PcInstance> viewers=CWorld.getInstance().getVisiblePlayer(this);
+        final List<User> viewers=CWorld.getInstance().getVisiblePlayer(this);
         if(viewers.isEmpty())return;
         final int objectId=getId(),action=_act;
         final var attrFrames=createSharedAttrs(isClose());
@@ -183,7 +183,7 @@ public class CLiftGate extends CWorldObject{
                          SC_DoActionGFX.nativeWriter(objectId,action),Integer.MIN_VALUE,Integer.MAX_VALUE);
                  var removeFrame=new CAsyncSendConstBuffer(
                          SC_RemoveObject.nativeWriter(objectId),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-                for(L1PcInstance pc:viewers) {
+                for(User pc:viewers) {
                     if(pc==null)continue;
                     pc.removeKnownObject(this);
                     final var client=pc.getNetConnection();
@@ -204,7 +204,7 @@ public class CLiftGate extends CWorldObject{
 
 	public void notifyChanged() {
         if (!hasCurrentTerrain()) return;
-        final List<L1PcInstance> viewers=CWorld.getInstance().getVisiblePlayer(this);
+        final List<User> viewers=CWorld.getInstance().getVisiblePlayer(this);
         if(viewers.isEmpty())return;
         final int objectId=getId(),action=_act;
         final var attrFrames=createSharedAttrs(isClose());
@@ -212,7 +212,7 @@ public class CLiftGate extends CWorldObject{
         try {
             try (var actionFrame=new CAsyncSendConstBuffer(
                          SC_DoActionGFX.nativeWriter(objectId,action),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-                for(L1PcInstance pc:viewers) {
+                for(User pc:viewers) {
                     if(pc==null)continue;
                     final var client=pc.getNetConnection();
                     // Preserve original order: action first, then tile attributes.
@@ -278,8 +278,8 @@ public class CLiftGate extends CWorldObject{
 
 	private static int _instanceType = -1;
 	@Override
-	public int getL1Type(){
-		return _instanceType == -1 ? _instanceType = super.getL1Type() | L1Type.L1TYPE_LIFT : _instanceType;
+	public int getObjectTypeMask(){
+		return _instanceType == -1 ? _instanceType = super.getObjectTypeMask() | CObjectType.LIFT : _instanceType;
 	}
 
 

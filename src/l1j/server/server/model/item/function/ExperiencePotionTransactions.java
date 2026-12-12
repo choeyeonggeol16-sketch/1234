@@ -10,11 +10,11 @@ import l1j.server.server.utils.CommonUtil;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 import static l1j.server.server.model.item.function.EnchantBoxRollTables.*;
@@ -23,7 +23,7 @@ import static l1j.server.server.model.item.function.ClassGiftBundleTable.*;
 final class ExperiencePotionTransactions {
     private ExperiencePotionTransactions() {}
 
-    static void useLevelExpPotion(L1PcInstance pc, L1ItemInstance item) {
+    static void useLevelExpPotion(User pc, CItem item) {
         if (pc == null || item == null || item.getItemId() != 111556
                 || pc.getInventory().GetByServerID(item.getId()) != item)
             return;
@@ -45,7 +45,7 @@ final class ExperiencePotionTransactions {
         commitExpPotion(pc, item, level, beforeExp, afterExp, true);
     }
 
-    static void useFixedExpPotion(L1PcInstance pc, L1ItemInstance item, int expReward) {
+    static void useFixedExpPotion(User pc, CItem item, int expReward) {
         if (pc == null || item == null || expReward <= 0
                 || (item.getItemId() != 700000 && item.getItemId() != 4100074
                     && item.getItemId() != 4100075)
@@ -67,7 +67,7 @@ final class ExperiencePotionTransactions {
     }
 
     /** Shared receipt; caller selects and validates the EXP rule. */
-    private static void commitExpPotion(L1PcInstance pc, L1ItemInstance item, int level,
+    private static void commitExpPotion(User pc, CItem item, int level,
             int beforeExp, int afterExp, boolean levelPotion) {
         if (afterExp <= beforeExp) return;
         final int difference = afterExp - beforeExp;
@@ -75,7 +75,7 @@ final class ExperiencePotionTransactions {
             // Same pre-receipt character snapshot ordering as the existing
             // experience-recovery path. No JDBC runs on the game owner.
             CacheD.getInstance().saveCharacter(new CharacterSnapshot(pc));
-            try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, item.getId())) {
+            try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, item.getId())) {
                 if (!tx.debit(item, 1)) return;
                 tx.requireTables("characters");
                 tx.sql(con -> {

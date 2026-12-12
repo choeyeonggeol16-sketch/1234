@@ -23,8 +23,8 @@ import l1j.server.server.datatables.RaceTable;
 import l1j.server.server.model.shop.ShopTable;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.door.CDoorDB;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.Instance.MessengerInstance;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_AttackPacket;
@@ -34,10 +34,10 @@ import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.shop.CBuySell;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Npc;
-import l1j.server.server.templates.L1RaceTicket;
-import l1j.server.server.templates.L1Racer;
-import l1j.server.server.templates.L1ShopItem;
+import l1j.server.server.templates.CNPCClassConst;
+import l1j.server.server.templates.CRaceTicket;
+import l1j.server.server.templates.CRacer;
+import l1j.server.server.templates.CShopItem;
 
 public final class CBugRace extends CEvent {
     private static final Logger LOG = Logger.getLogger(CBugRace.class.getName());
@@ -148,7 +148,7 @@ public final class CBugRace extends CEvent {
 	public int _raceWatingTime;
 	public int _currentBroadcastRacer;
 
-	L1NpcInstance[] _npc = new L1NpcInstance[3];
+	CNPC[] _npc = new CNPC[3];
 	MessengerInstance _box_npc;
 
 	public int[] _ticketCount = new int[LANES];
@@ -157,8 +157,8 @@ public final class CBugRace extends CEvent {
 	int _ranking;
 	boolean _complete;
 
-	List<L1ShopItem> _purchasingList = new CopyOnWriteArrayList<L1ShopItem>();
-	private final L1NpcInstance[] _littleBugBear = new L1NpcInstance[LANES];
+	List<CShopItem> _purchasingList = new CopyOnWriteArrayList<CShopItem>();
+	private final CNPC[] _littleBugBear = new CNPC[LANES];
 
 	int Lucky = 0;
 
@@ -362,13 +362,13 @@ public final class CBugRace extends CEvent {
 	private void initNpc() {
 		/*
 		 * 기존에는 map 4의 모든 visible object를 훑었다.
-		 * CWorld에 이미 npcId -> L1NpcInstance 인덱스가 있으므로 바로 조회한다.
+		 * CWorld에 이미 npcId -> CNPC 인덱스가 있으므로 바로 조회한다.
 		 */
 		_npc[0] = CWorld.getInstance().findNpc(70041);
 		_npc[1] = CWorld.getInstance().findNpc(70035);
 		_npc[2] = CWorld.getInstance().findNpc(70042);
 
-		final L1NpcInstance boxNpc =
+		final CNPC boxNpc =
 				CWorld.getInstance().findNpc(50000063);
 
 		if (boxNpc instanceof MessengerInstance) {
@@ -447,11 +447,11 @@ public final class CBugRace extends CEvent {
         for (int lane = 0; lane < LANES; lane++) {
             final CMonRaceData definition = runnerOrder.get(lane);
             final var track = CMonRaceDB.track(lane);
-            final L1Npc template = new L1Npc();
+            final CNPCClassConst template = new CNPCClassConst();
             template.set_family(0);
             template.set_agrofamily(0);
             template.set_picupitem(false);
-            final L1NpcInstance racer = new L1NpcInstance(template);
+            final CNPC racer = new CNPC(template);
             _littleBugBear[lane] = racer;
             racer.setCurrentSprite(definition.sprite());
             if (racer.getCurrentSprite() == null)
@@ -467,7 +467,7 @@ public final class CBugRace extends CEvent {
             world.storeAndEnterWorld(racer);
             if (world.findObject(racer.getId()) != racer)
                 throw new IllegalStateException("Could not publish race lane " + lane);
-            for (L1PcInstance member : world.getVisiblePlayerFast(racer)) {
+            for (User member : world.getVisiblePlayerFast(racer)) {
                 if (member != null && member.canSeeObject(racer)) {
                     notifyRace(() -> member.inSight(racer));
                 }
@@ -478,7 +478,7 @@ public final class CBugRace extends CEvent {
     private void clearRacers() {
         RuntimeException failure = null;
         for (int lane = 0; lane < LANES; lane++) {
-            final L1NpcInstance racer = _littleBugBear[lane];
+            final CNPC racer = _littleBugBear[lane];
             if (racer == null) continue;
             try {
                 racer.deleteMe();
@@ -696,16 +696,16 @@ public final class CBugRace extends CEvent {
 
     private void recordRacerResult(int lane, boolean winner) {
         final int racerId = _littleBugBear[lane].get_num();
-        final L1Racer racer = RaceTable.getInstance().getTemplate(racerId);
+        final CRacer racer = RaceTable.getInstance().getTemplate(racerId);
         if (racer == null) return;
         if (winner) racer.setWinCount(racer.getWinCount() + 1);
         else racer.setLoseCount(racer.getLoseCount() + 1);
         persistence.saveRacer(racerId, racer.getWinCount(), racer.getLoseCount(), false);
     }
 
-    public synchronized void SaveAllRacer(L1Racer racer, int num) {
+    public synchronized void SaveAllRacer(CRacer racer, int num) {
         if (racer == null) return;
-        final L1Racer loaded = RaceTable.getInstance().getTemplate(num);
+        final CRacer loaded = RaceTable.getInstance().getTemplate(num);
         if (loaded == null) return;
         loaded.setWinCount(Math.max(loaded.getWinCount(), racer.getWinCount()));
         loaded.setLoseCount(Math.max(loaded.getLoseCount(), racer.getLoseCount()));
@@ -717,13 +717,13 @@ public final class CBugRace extends CEvent {
     }
 
 	private void SetWinRaceTicketPrice(int id, double rate) {
-		L1ShopItem newItem = new L1ShopItem(id, (int) (500 * rate), 1);// 승리표 판매 리스트 레이스표 매입
+		CShopItem newItem = new CShopItem(id, (int) (500 * rate), 1);// 승리표 판매 리스트 레이스표 매입
 		_purchasingList.add(newItem);
         notifyRace(this::initShopNpc);
 	}
 
 	private void SetLoseRaceTicketPrice(int id, double rate) {
-		L1ShopItem newItem = new L1ShopItem(id, 0, 1);// 승리표 판매 리스트 // 레이스표 매입
+		CShopItem newItem = new CShopItem(id, 0, 1);// 승리표 판매 리스트 // 레이스표 매입
 		_purchasingList.add(newItem);
         notifyRace(this::initShopNpc);
 	}
@@ -769,8 +769,8 @@ public final class CBugRace extends CEvent {
 		return tInfo;
 	}
 
-	private L1ShopItem create_ticket_shop_item(BugTicketInfo tInfo){
-		return new L1ShopItem(tInfo.itemId, 500 * tInfo.packCount, tInfo.packCount);
+	private CShopItem create_ticket_shop_item(BugTicketInfo tInfo){
+		return new CShopItem(tInfo.itemId, 500 * tInfo.packCount, tInfo.packCount);
 	}
 
 	private synchronized void cleanupTemporaryTicketTemplates() {
@@ -804,7 +804,7 @@ public final class CBugRace extends CEvent {
 
     private void LoadNpcShopList() {
         final int[] issued = new int[LANES];
-        final List<L1ShopItem> offers = new ArrayList<>(20);
+        final List<CShopItem> offers = new ArrayList<>(20);
         try {
             for (int i = 0; i < LANES; i++) {
                 final BugTicketInfo ticket = create_ticket(i, 1, -1, "");
@@ -828,14 +828,14 @@ public final class CBugRace extends CEvent {
         }
     }
 
-    private void publishShops(List<L1ShopItem> offers) {
+    private void publishShops(List<CShopItem> offers) {
         for (int npcId : SHOP_NPCS) {
             ShopTable.getInstance().addShop(npcId, new CBuySell(npcId, offers, _purchasingList));
         }
     }
 
 	private void SaveRace(int i, String j) {
-		L1RaceTicket etcItem = new L1RaceTicket();
+		CRaceTicket etcItem = new CRaceTicket();
 		etcItem.setType2(0);
 		etcItem.setItemId(i);
 		etcItem.setName(j);
@@ -868,7 +868,7 @@ public final class CBugRace extends CEvent {
         if (round != _round || _executeStatus != EXECUTE_STATUS_PROGRESS || (finishMask & bit) != 0) return;
         finishMask |= bit;
         final boolean winner = ++_ranking == 1;
-        final L1NpcInstance racer = _littleBugBear[lane];
+        final CNPC racer = _littleBugBear[lane];
         if (winner) {
             final String winnerName = racer.getName();
             if (needsBuyback(lane)) SetWinRaceTicketPrice(_ticket[lane], _ration[lane]);
@@ -955,14 +955,14 @@ public final class CBugRace extends CEvent {
         }
 
         private void move() {
-            final L1NpcInstance racer = _littleBugBear[_bugId];
+            final CNPC racer = _littleBugBear[_bugId];
             final int x = racer.getX(), y = racer.getY();
             racer.setDirectionMove(CMonRaceDB.heading(_status));
             if (racer.getX() != x || racer.getY() != y) --_remainRacingCount;
             scheduleNext(_time[_bugId]);
         }
 
-        private boolean autoTumble(L1NpcInstance racer) {
+        private boolean autoTumble(CNPC racer) {
             if (_status == CMonRaceDB.FINAL_SECTION && racer.getX() >= CMonRaceDB.NO_TUMBLE_X) return false;
             final var current = CMonRaceDB.settings();
             final int threshold = _status == 0 ? 1 : 2;
@@ -977,7 +977,7 @@ public final class CBugRace extends CEvent {
                 timer = null;
                 due = DONE;
                 try {
-                    final L1NpcInstance racer = _littleBugBear[_bugId];
+                    final CNPC racer = _littleBugBear[_bugId];
                     if (_status < CMonRaceDB.FINAL_SECTION && _remainRacingCount == 0) {
                         ++_status;
                         if (_status < CMonRaceDB.FINAL_SECTION)

@@ -1,7 +1,7 @@
 package l1j.server.server.shared.geometry;
 
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_BOX_ATTR_CHANGE_NOTI_PACKET;
 
 public class GameRectangle extends GamePoint{
@@ -48,7 +48,7 @@ public class GameRectangle extends GamePoint{
 	public GamePoint toRandPoint(int limit_try){
 		int current_try = 0, cx = 0, cy = 0;
 		
-		L1Map m = L1WorldMap.getInstance().getMap(mapId);
+		CMap m = CWorldMap.getInstance().getMap(mapId);
 		do{
 			cx = to_random_x();
 			cy = to_random_y();

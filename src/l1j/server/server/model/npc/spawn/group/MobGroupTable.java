@@ -30,7 +30,7 @@ public class MobGroupTable {
 
 	private static volatile MobGroupTable _instance;
 
-	private final TIntObjectMap<L1MobGroup> _mobGroupIndex = new TIntObjectHashMap<>();
+	private final TIntObjectMap<CMobGroup> _mobGroupIndex = new TIntObjectHashMap<>();
 
 	public static MobGroupTable getInstance() {
 		if (_instance == null) {
@@ -58,7 +58,7 @@ public class MobGroupTable {
 				_mobGroupIndex.clear();
 				while (rs.next()) {
 					int mobGroupId = rs.getInt("id");
-					L1MobGroup mobGroup = new L1MobGroup();
+					CMobGroup mobGroup = new CMobGroup();
 					mobGroup.setId(mobGroupId);
 					mobGroup.setRemoveGroupIfLeaderDie(rs.getBoolean("remove_group_if_leader_die"));
 					mobGroup.setLeaderId(rs.getInt("leader_id"));
@@ -88,7 +88,7 @@ public class MobGroupTable {
 		}
 	}
 
-	public L1MobGroup getTemplate(int mobGroupId) {
+	public CMobGroup getTemplate(int mobGroupId) {
 		synchronized (_mobGroupIndex) {
 			return _mobGroupIndex.get(mobGroupId);
 		}

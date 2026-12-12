@@ -4,7 +4,7 @@ import l1j.server.Config;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.CSetting;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.teleport.CCharacterTeleport;
@@ -21,7 +21,7 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.world.instance.raid.RaidSpace;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_ID;
 import l1j.server.server.shared.EPcStatus;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 public final class CS_Restart {
 
     private static final int[] REMOVE_IDS = {
@@ -49,7 +49,7 @@ public final class CS_Restart {
             return;
         }
 
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
         if (pc == null) {
             return;
         }
@@ -79,7 +79,7 @@ public final class CS_Restart {
         }
     }
 
-    public static boolean processRestart(L1PcInstance pc) {
+    public static boolean processRestart(User pc) {
         if (pc == null) return false;
         final var world = CWorld.getInstance();
         final var oldViewers = world.borrowVisiblePlayerFast(pc, Config.PC_RECOGNIZE_RANGE);
@@ -159,7 +159,7 @@ public final class CS_Restart {
         }
     }
 
-    private static void reloadNBuff(L1PcInstance pc) {
+    private static void reloadNBuff(User pc) {
         if (pc == null || pc.getNetConnection() == null) {
             return;
         }
@@ -169,7 +169,7 @@ public final class CS_Restart {
                 continue;
             }
 
-            final L1Skills skillTemplate =
+            final CSkillData skillTemplate =
                     CSkillDB.getInstance().getTemplate(skillId);
 
             if (skillTemplate == null) {

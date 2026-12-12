@@ -3,7 +3,7 @@ package l1j.server.server.model.item.Card;
 import l1j.server.Config;
 import l1j.server.server.Account;
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.Card.CCardFusion.Face;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_DisplayEffect;
@@ -36,7 +36,7 @@ public final class CCardAlchemy {
     private static final int[] MYTH_FAILURE = {211, 202, 203, 204, 205, 206, 207, 208, 209, 201, 211};
     static final Face UNIQUE = new Face(2856, 875640295, "[유일]지배자 기르타스");
 
-    public static boolean synthesize(L1PcInstance pc, CCardFusion grade) {
+    public static boolean synthesize(User pc, CCardFusion grade) {
         if (pc == null || pc.getAccount() == null) return false;
         Account acc = pc.getAccount();
         int a = acc.getInfo_card_a();
@@ -94,7 +94,7 @@ public final class CCardAlchemy {
         return CTransformCardDB.allowsFusion(id, HERO.tier) && acc.getTransformCard(id) > 1;
     }
 
-    private static Face draw(L1PcInstance pc, CCardFusion grade, boolean success) {
+    private static Face draw(User pc, CCardFusion grade, boolean success) {
         return switch (grade) {
             case HERO -> {
                 int index = GameRandom.nextInt(36);
@@ -113,7 +113,7 @@ public final class CCardAlchemy {
         };
     }
 
-    private static void committed(L1PcInstance pc, CCardFusion grade, Face result,
+    private static void committed(User pc, CCardFusion grade, Face result,
                                   int chance, int roll, boolean success) {
         // A send failure must not restore the consumed bonus.
         switch (grade) {
@@ -160,12 +160,12 @@ public final class CCardAlchemy {
         SC_ChatPacket.sendDirect(pc, pc, message, 1);
     }
 
-    private static void effects(L1PcInstance pc, int first, int second) {
+    private static void effects(User pc, int first, int second) {
         SC_DisplayEffect.send(pc, first);
         SC_DisplayEffect.send(pc, second);
     }
 
-    private static void failureSound(L1PcInstance pc) {
+    private static void failureSound(User pc) {
         SC_SkillSound.send(pc, pc.getId(), 7976);
         SC_SkillSound.broadcast(pc, pc.getId(), 7976);
     }

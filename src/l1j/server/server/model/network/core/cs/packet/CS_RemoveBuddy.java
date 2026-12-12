@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.datatables.CFriendsDb;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -9,7 +9,7 @@ public final class CS_RemoveBuddy {
     private CS_RemoveBuddy() {}
     public static void handle(CUserSocket client, String charName) {
         if (client == null || charName == null || charName.isEmpty()) return;
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
         if (pc == null || pc.isLogoutStarted()) return;
         final long epoch = pc.getCacheDSessionEpoch();
         CFriendsDb.getInstance().BreakFriendship(pc, charName, result -> {

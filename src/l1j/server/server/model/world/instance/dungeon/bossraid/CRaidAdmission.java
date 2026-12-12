@@ -8,9 +8,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.CParty;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -25,14 +25,14 @@ public final class CRaidAdmission {
 
     private CRaidAdmission() {}
 
-    public static L1ItemInstance findTicket(L1PcInstance leader) {
-        final L1ItemInstance ticket = leader.getInventory().GetFirstItemByClassID(TICKET_ID);
+    public static CItem findTicket(User leader) {
+        final CItem ticket = leader.getInventory().GetFirstItemByClassID(TICKET_ID);
         if (ticket == null) SC_SystemMessage.send(leader, "보스 레이드 입장권(1)이 부족합니다.");
         return ticket;
     }
 
-    public static void launch(CInstantZone<?> zone, L1PcInstance leader,
-            L1ItemInstance ticket, Runnable enter, Runnable cleanup) {
+    public static void launch(CInstantZone<?> zone, User leader,
+            CItem ticket, Runnable enter, Runnable cleanup) {
         final CompletableFuture<Boolean> paid = new CompletableFuture<>();
         boolean submitted = false;
         try {
@@ -50,7 +50,7 @@ public final class CRaidAdmission {
                 return;
             }
 
-            try (L1InventoryTransaction tx = L1InventoryTransaction.begin(leader, ticket.getId())) {
+            try (CInventoryTransaction tx = CInventoryTransaction.begin(leader, ticket.getId())) {
                 if (!tx.debit(ticket, 1)) {
                     SC_SystemMessage.send(leader, "보스 레이드 입장권(1)이 부족합니다.");
                     return;
@@ -71,12 +71,12 @@ public final class CRaidAdmission {
         }
     }
 
-    public static Runnable travel(CParty party, L1PcInstance leader, CInstantZone<?> zone, int x, int y,
+    public static Runnable travel(CParty party, User leader, CInstantZone<?> zone, int x, int y,
             boolean clanOnly, Runnable play) {
         final int clanId = leader.getClanid();
         final int clanMemberId = leader.getClanMemberId();
         final List<Participant> admitted = new ArrayList<>();
-        for (L1PcInstance member : party.getList()) {
+        for (User member : party.getList()) {
             final CUserSocket session = member.getNetConnection();
             if (session != null) admitted.add(new Participant(member, session, member.getSessionStamp()));
         }
@@ -110,7 +110,7 @@ public final class CRaidAdmission {
         };
     }
 
-    private record Participant(L1PcInstance pc, CUserSocket session, int stamp) {
+    private record Participant(User pc, CUserSocket session, int stamp) {
         boolean isCurrent(CParty party) {
             return pc.getParty() == party && party.isMember(pc)
                     && pc.isItemTransferSession(session, stamp) && session.ownsReadyGameSession();

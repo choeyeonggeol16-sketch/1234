@@ -10,11 +10,11 @@ import javax.swing.JLayeredPane;
 import javax.swing.JTextField;
 
 import l1j.server.server.BuilderCmdHandler;
-import l1j.server.server.model.Instance.L1ManagerInstance;
+import l1j.server.server.model.Instance.CManager;
 
 @SuppressWarnings("serial")
 public class ManagerCommands extends javax.swing.JFrame {
-	private static L1ManagerInstance _mngr;
+	private static CManager _mngr;
 	
 	private JLayeredPane 	_layer;
 	private JTextField 		_tfCommand;
@@ -23,7 +23,7 @@ public class ManagerCommands extends javax.swing.JFrame {
 	
 	public ManagerCommands(int x, int y){
 		if(_mngr == null)
-			_mngr = L1ManagerInstance.getInstance();
+			_mngr = CManager.getInstance();
 		initComponents();
 		setLocation(x, y);
 		setSize(200, 80);

@@ -2,8 +2,8 @@ package l1j.server.server.model.npc.ai;
 
 import java.util.Arrays;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 
@@ -11,8 +11,8 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 public final class CItemDigest {
     public static final int TIMER_DIGEST = 0x44494753;
     private static final long RETRY_MS = 500L;
-    private final L1NpcInstance npc;
-    private L1ItemInstance[] items;
+    private final CNPC npc;
+    private CItem[] items;
     private long[] deadlines;
     private int[] counts;
     private int[] floors;
@@ -20,7 +20,7 @@ public final class CItemDigest {
     private int generation;
     private long armedDeadline;
 
-    public CItemDigest(final L1NpcInstance npc) {
+    public CItemDigest(final CNPC npc) {
         this.npc = npc;
     }
 
@@ -30,7 +30,7 @@ public final class CItemDigest {
     }
 
     /** Legacy callers keep one renewed deadline per item object. */
-    public synchronized void Add(final L1ItemInstance item, final int digestSeconds) {
+    public synchronized void Add(final CItem item, final int digestSeconds) {
         if (item == null || digestSeconds <= 0 || !live()) return;
         for (int i = size - 1; i >= 0; --i) {
             if (items[i] == item) remove(i);
@@ -39,7 +39,7 @@ public final class CItemDigest {
     }
 
     /** Record only the committed pickup quantity, not the merged stack. */
-    public synchronized void Add(final L1ItemInstance item, final int acquiredCount,
+    public synchronized void Add(final CItem item, final int acquiredCount,
             final int digestSeconds) {
         if (item == null || acquiredCount <= 0 || digestSeconds <= 0 || !live()) return;
         final CInventory inventory = npc.getInventoryIfPresent();
@@ -75,7 +75,7 @@ public final class CItemDigest {
 
     private void ensureCapacity() {
         if (items == null) {
-            items = new L1ItemInstance[4];
+            items = new CItem[4];
             deadlines = new long[4];
             counts = new int[4];
             floors = new int[4];
@@ -141,7 +141,7 @@ public final class CItemDigest {
                     ++i;
                     continue;
                 }
-                final L1ItemInstance item = items[i];
+                final CItem item = items[i];
                 try {
                     synchronized (inventory) {
                         if (live() && npc.getInventoryIfPresent() == inventory

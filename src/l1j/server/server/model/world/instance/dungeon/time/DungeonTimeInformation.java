@@ -3,7 +3,7 @@ package l1j.server.server.model.world.instance.dungeon.time;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.instance.dungeon.time.progress.AccountTimeProgress;
 import l1j.server.server.model.world.instance.dungeon.time.progress.CharacterTimeProgress;
 import l1j.server.server.model.world.instance.dungeon.time.progress.DungeonTimeProgress;
@@ -81,7 +81,7 @@ public class DungeonTimeInformation{
 		return _amount_seconds;
 	}
 	
-	public DungeonTimeProgress<?> to_progress(L1PcInstance pc){
+	public DungeonTimeProgress<?> to_progress(User pc){
 		DungeonTimeProgress<?> progress = null;
 		if(get_is_account_share()){
 			progress = AccountTimeProgress

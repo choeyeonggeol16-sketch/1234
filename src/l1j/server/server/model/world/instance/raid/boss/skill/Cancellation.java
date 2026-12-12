@@ -1,19 +1,19 @@
 package l1j.server.server.model.world.instance.raid.boss.skill;
 
-import static l1j.server.server.model.character.skill.L1SkillId.COOKING_BEGIN;
-import static l1j.server.server.model.character.skill.L1SkillId.COOKING_END;
-import static l1j.server.server.model.character.skill.L1SkillId.SKILLS_BEGIN;
-import static l1j.server.server.model.character.skill.L1SkillId.SKILLS_END;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_BEGIN;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CANCLEEND;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_UNDERWATER_BREATH;
+import static l1j.server.server.model.character.skill.CSkillId.COOKING_BEGIN;
+import static l1j.server.server.model.character.skill.CSkillId.COOKING_END;
+import static l1j.server.server.model.character.skill.CSkillId.SKILLS_BEGIN;
+import static l1j.server.server.model.character.skill.CSkillId.SKILLS_END;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_BEGIN;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CANCLEEND;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_UNDERWATER_BREATH;
 
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_Invis;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
@@ -27,16 +27,16 @@ public class Cancellation extends TargetedRaidBossSkill{
     }
 
     @Override
-    protected void processAction(L1NpcInstance own, L1PcInstance pc){
+    protected void processAction(CNPC own, User pc){
         for (int skillNum = SKILLS_BEGIN; skillNum <= SKILLS_END; skillNum++) {
-            if (L1SkillUse.isNotCancelable(skillNum) && !pc.isDead()) {
+            if (CSkillUse.isNotCancelable(skillNum) && !pc.isDead()) {
                 continue;
             }
             pc.removeSkillEffect(skillNum);
         }
 
         for (int skillNum = STATUS_BEGIN; skillNum <= STATUS_CANCLEEND; skillNum++) {
-            if (L1SkillUse.isNotCancelable(skillNum) && !pc.isDead()) {
+            if (CSkillUse.isNotCancelable(skillNum) && !pc.isDead()) {
                 continue;
             }
             pc.removeSkillEffect(skillNum);
@@ -46,7 +46,7 @@ public class Cancellation extends TargetedRaidBossSkill{
         pc.cureParalaysis();
 
         for (int skillNum = COOKING_BEGIN; skillNum <= COOKING_END; skillNum++) {
-            if (L1SkillUse.isNotCancelable(skillNum) && !pc.isDead()) {
+            if (CSkillUse.isNotCancelable(skillNum) && !pc.isDead()) {
                 continue;
             }
             pc.removeSkillEffect(skillNum);
@@ -63,8 +63,8 @@ public class Cancellation extends TargetedRaidBossSkill{
             SC_SkillHaste.broadcast(pc, pc.getId(), 0, 0);
         }
         if (pc.isInvisble()) {
-        	if (pc.hasSkillEffect(L1SkillId.INVISIBILITY)) {
-        		pc.killSkillEffectTimer(L1SkillId.INVISIBILITY);
+            if (pc.hasSkillEffect(CSkillId.INVISIBILITY)) {
+                pc.killSkillEffectTimer(CSkillId.INVISIBILITY);
 
         		SC_Invis.send(pc, pc.getId(), 0);
                 SC_Invis.broadcast(pc, pc.getId(), 0);
@@ -78,8 +78,8 @@ public class Cancellation extends TargetedRaidBossSkill{
         		SC_RemoveObject.broadcast(pc);
         	}
 
-        	if (pc.hasSkillEffect(L1SkillId.BLIND_HIDING)) {
-        		pc.killSkillEffectTimer(L1SkillId.BLIND_HIDING);
+            if (pc.hasSkillEffect(CSkillId.BLIND_HIDING)) {
+                pc.killSkillEffectTimer(CSkillId.BLIND_HIDING);
 
         		SC_Invis.send(pc, pc.getId(), 0);
                 SC_Invis.broadcast(pc, pc.getId(), 0);

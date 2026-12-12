@@ -3,8 +3,8 @@ package l1j.server.server.model.item.function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.item.enchant.ItemEnchantAnnouncer;
@@ -20,7 +20,7 @@ final class EnchantmentOutcomeEffects {
 
     private EnchantmentOutcomeEffects() {}
 
-    static void SuccessEnchant(L1PcInstance pc, L1ItemInstance item, CUserSocket client, int delta) {
+    static void SuccessEnchant(User pc, CItem item, CUserSocket client, int delta) {
         final int previous = item.getEnchantLevel();
         final int next = Math.addExact(previous, delta);
         if (delta > 0 && !AccessoryEnchantCap.canCreate(item.getItemId(), next)) {
@@ -43,11 +43,11 @@ final class EnchantmentOutcomeEffects {
     }
 
     /** The committed receipt already applied the level, equipment delta and item packet. */
-    static void SuccessEnchantCommitted(L1PcInstance pc, L1ItemInstance item, CUserSocket client, int delta) {
+    static void SuccessEnchantCommitted(User pc, CItem item, CUserSocket client, int delta) {
         showSuccess(pc, item, item.getEnchantLevel() - delta, delta);
     }
 
-    private static void showSuccess(L1PcInstance pc, L1ItemInstance item, int previous, int delta) {
+    private static void showSuccess(User pc, CItem item, int previous, int delta) {
         final int current = item.getEnchantLevel();
         final int type = item.getItem().getType2();
         if (current > item.getItem().get_safeenchant()) audit(pc, item, true);
@@ -62,12 +62,12 @@ final class EnchantmentOutcomeEffects {
         }
     }
 
-    static boolean resetsOnFailure(L1ItemInstance item) {
+    static boolean resetsOnFailure(CItem item) {
         final int id = item.getItemId();
         return id >= 1115 && id <= 1118;
     }
 
-    static void FailureEnchant(L1PcInstance pc, L1ItemInstance item, CUserSocket client) {
+    static void FailureEnchant(User pc, CItem item, CUserSocket client) {
         final int previous = item.getEnchantLevel();
         final boolean reset = resetsOnFailure(item);
         if (reset) {
@@ -86,7 +86,7 @@ final class EnchantmentOutcomeEffects {
         failureCommitted(pc, item, previous, reset);
     }
 
-    static void failureCommitted(L1PcInstance pc, L1ItemInstance item, int previous, boolean reset) {
+    static void failureCommitted(User pc, CItem item, int previous, boolean reset) {
         if (reset) {
             try { SC_ServerMessage.send(pc, 1310); }
             catch (RuntimeException failure) { noticeFailed("reset", failure); }
@@ -100,7 +100,7 @@ final class EnchantmentOutcomeEffects {
         sendStatus(pc);
     }
 
-    private static String resultName(L1ItemInstance item, int enchant) {
+    private static String resultName(CItem item, int enchant) {
         final String name = item.getName().strip();
         if (!item.isIdentified() || enchant == 0) return name;
         return (enchant > 0 ? "+" : "") + enchant + " " + name;
@@ -117,12 +117,12 @@ final class EnchantmentOutcomeEffects {
         return "이 ";
     }
 
-    private static void sendStatus(L1PcInstance pc) {
+    private static void sendStatus(User pc) {
         try { SC_OwnCharStatus.send(pc); }
         catch (RuntimeException failure) { noticeFailed("character status", failure); }
     }
 
-    private static void audit(L1PcInstance pc, L1ItemInstance item, boolean success) {
+    private static void audit(User pc, CItem item, boolean success) {
         try { CLogD.getInstance().addEnchant(pc, item, success); }
         catch (RuntimeException failure) { LOG.log(Level.WARNING, "Enchant audit log failed", failure); }
     }

@@ -11,19 +11,19 @@ import java.util.Arrays;
 import java.util.List;
 
 import gnu.trove.set.hash.TIntHashSet;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.skill.BraveSpeedEffects;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.MovementSpeedEffects;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.item.EquipmentBlessing;
 import l1j.server.server.model.item.ItemCondition;
 import l1j.server.server.model.item.ItemEffectRegistry;
 import l1j.server.server.model.item.ItemStat;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.item.function.ItemBonusHooks;
 import l1j.server.server.model.item.proc.CItemTriggerSkill;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -47,7 +47,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ItemName;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.eKind;
 public final class CUserEquipment {
     private static final java.util.logging.Logger NOTICE_LOG =
@@ -90,7 +90,7 @@ public final class CUserEquipment {
         presetUiState = PRESET_UI_ACTIVE;
     }
 
-    public static boolean deferPresetUi(L1PcInstance pc, int flag) {
+    public static boolean deferPresetUi(User pc, int flag) {
         if (pc == null) return false;
         final CUserEquipment equipment = pc.getEquipment();
         if (equipment == null || (equipment.presetUiState & PRESET_UI_ACTIVE) == 0) return false;
@@ -105,12 +105,12 @@ public final class CUserEquipment {
      * view-name suffix. Keep full status for any potentially dynamic tooltip,
      * for non-preset callers, and across set-definition reloads.
      */
-    boolean canUsePresetNameOnly(L1ItemInstance item) {
+    boolean canUsePresetNameOnly(CItem item) {
         if ((presetUiState & PRESET_UI_ACTIVE) == 0 || !_owner.getInventory().isEquipmentChangeOwner()
                 || item == null || item.getCount() != 1 || !item.isIdentified()
                 || item.get_main_set_armor() || item.HasEndTime() || item.getChargeCount() != 0
                 || item.getRemainingTime() != 0 || item.isSpecialEnchantable()) return false;
-        final L1Item template = item.getItem();
+        final CItemConstInfo template = item.getItem();
         if (template == null || (template.getType2() != 1 && template.getType2() != 2)
                 || template.getMaxUseTime() != 0 || template.getMaxChargeCount() != 0
                 || template.isHasteItem()) return false;
@@ -156,7 +156,7 @@ public final class CUserEquipment {
         }
     }
 
-	private final L1PcInstance _owner;
+	private final User _owner;
 	// PC 전용 장비 슬롯 추적
 	private static final int RING_WINDOW_SLOTS = 4;
 	private static final int EARRING_WINDOW_SLOTS = 2;
@@ -212,7 +212,7 @@ public final class CUserEquipment {
 	private static final List<CSetItem> EMPTY_ACTIVE_SETS = List.of();
 	private List<CSetItem> activeSets = EMPTY_ACTIVE_SETS;
 	private CSetItem.Definitions setDefinitions;
-	private final ArrayList<L1ItemInstance> _armors = new ArrayList<>();
+	private final ArrayList<CItem> _armors = new ArrayList<>();
 	private static final int ARMOR_BONUS_WIDTH = 2;
 	private enum ClassArmorBonus { MELEE, MAGIC, BOW }
 
@@ -223,13 +223,13 @@ public final class CUserEquipment {
 
 	public int worldjoin_weapon_idx = 0;
 
-	public CUserEquipment(L1PcInstance owner) {
+	public CUserEquipment(User owner) {
 		_owner = owner;
 	}
 
-    public void useItem(L1ItemInstance item) {
+    public void useItem(CItem item) {
         if (item == null) return;
-        final L1Item template = item.getItem();
+        final CItemConstInfo template = item.getItem();
         if (template == null) return;
         final int type = template.getType2();
         if (type != 1 && type != 2) return;
@@ -262,12 +262,12 @@ public final class CUserEquipment {
     }
 
     public boolean canChangeEquipmentByRequest() {
-        if (!_owner.hasSkillEffect(L1SkillId.DESPERADO)) return true;
+        if (!_owner.hasSkillEffect(CSkillId.DESPERADO)) return true;
         SC_SystemMessage.send(_owner, "데스페라도 중에는 장비를 변경할 수 없습니다.");
         return false;
     }
 
-    private boolean checkLevel(L1Item template) {
+    private boolean checkLevel(CItemConstInfo template) {
         final int min = template.getMinLevel();
         final int max = template.getMaxLevel();
         final int rejection = ItemCondition.levelRejection(_owner.getLevel(), min, max);
@@ -283,7 +283,7 @@ public final class CUserEquipment {
         return true;
     }
 
-    private void useArmor(CUserInventory inventory, L1ItemInstance armor) {
+    private void useArmor(CUserInventory inventory, CItem armor) {
         if (armor.isEquipped()) {
             applyEquipment(inventory, armor, false, false, false);
             return;
@@ -297,8 +297,8 @@ public final class CUserEquipment {
         applyEquipment(inventory, armor, true, false, false);
     }
 
-    private void useWeapon(CUserInventory inventory, L1ItemInstance weapon) {
-        final L1ItemInstance current = getWeapon();
+    private void useWeapon(CUserInventory inventory, CItem weapon) {
+        final CItem current = getWeapon();
         final boolean alreadyWorn = isWeapon(weapon);
         if (current == null || !alreadyWorn) {
             final EquipResult result = EquipRules.canEquipWeaponBasic(_owner, inventory, weapon);
@@ -332,7 +332,7 @@ public final class CUserEquipment {
             return;
         }
 
-        final L1ItemInstance secondary = getSecondWeapon();
+        final CItem secondary = getSecondWeapon();
         if (isCursed(secondary)) {
             SC_ServerMessage.send(_owner, 150);
             return;
@@ -347,7 +347,7 @@ public final class CUserEquipment {
         }
     }
 
-    private void equipSelectedWeapon(CUserInventory inventory, L1ItemInstance weapon) {
+    private void equipSelectedWeapon(CUserInventory inventory, CItem weapon) {
         final int equipMessage = EquipmentTraits.forItem(weapon.getItemId()).equipMessage();
         if (equipMessage != 0) {
             try { SC_ServerMessage.send(_owner, equipMessage, weapon.getLogName()); }
@@ -356,11 +356,11 @@ public final class CUserEquipment {
         applyEquipment(inventory, weapon, true, false, false);
     }
 
-    private static boolean isCursed(L1ItemInstance weapon) {
+    private static boolean isCursed(CItem weapon) {
         return weapon != null && weapon.getItem().getBless() == 2;
     }
 
-    public void changeEquipment(L1ItemInstance item,
+    public void changeEquipment(CItem item,
             boolean equipped, boolean loaded, boolean changingWeapon) {
         if (item == null) return;
         final CUserInventory inventory = _owner.getInventory();
@@ -374,16 +374,16 @@ public final class CUserEquipment {
         }
     }
 
-    private void applyEquipment(CUserInventory inventory, L1ItemInstance item,
+    private void applyEquipment(CUserInventory inventory, CItem item,
             boolean equipped, boolean loaded, boolean changingWeapon) {
         applyEquipment(inventory, item, equipped, loaded, changingWeapon, _owner.getType(), !loaded);
     }
 
-    private void applyEquipment(CUserInventory inventory, L1ItemInstance item,
+    private void applyEquipment(CUserInventory inventory, CItem item,
             boolean equipped, boolean loaded, boolean changingWeapon, int equipmentClass,
             boolean persistEquippedFlag) {
         if (inventory.GetByServerID(item.getId()) != item || item.isEquipped() == equipped) return;
-        final L1Item template = item.getItem();
+        final CItemConstInfo template = item.getItem();
         if (template == null) return;
 
         final int itemId = item.getItemId();
@@ -436,7 +436,7 @@ public final class CUserEquipment {
         }
     }
 
-    private void setEquippedFlag(L1ItemInstance item, boolean equipped, boolean persist) {
+    private void setEquippedFlag(CItem item, boolean equipped, boolean persist) {
         item.setEquipped(equipped);
         if (!persist || CacheD.isItemTransferReplaying()) return;
         try {
@@ -450,12 +450,12 @@ public final class CUserEquipment {
     }
 
     /** A queued delete already owns the row; complete only its worn-state teardown. */
-    void retireDeletedEquipment(L1ItemInstance item) {
+    void retireDeletedEquipment(CItem item) {
         applyEquipment(_owner.getInventory(), item, false, false, false, _owner.getType(), false);
     }
 
     private void sendEquipmentChanged(CUserInventory inventory,
-            L1ItemInstance item, boolean loaded, boolean changingWeapon, boolean weapon) {
+            CItem item, boolean loaded, boolean changingWeapon, boolean weapon) {
         if (!loaded) {
             try { inventory.updateItem(item, CUserInventory.COL_EQUIPPED); }
             catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
@@ -482,7 +482,7 @@ public final class CUserEquipment {
     private void clearArrowSelection(CUserInventory inventory) {
         final int arrowId = inventory.getArrowItemId();
         if (arrowId == 0) return;
-        final L1ItemInstance arrow = inventory.GetFirstItemByClassID(arrowId);
+        final CItem arrow = inventory.GetFirstItemByClassID(arrowId);
         inventory.setArrow(0);
         if (arrow != null) {
             try { SC_ItemName.send(_owner, arrow); }
@@ -491,7 +491,7 @@ public final class CUserEquipment {
     }
 
     private void beforeUnequip(CUserInventory inventory,
-            L1Item template, boolean invisibleGear, boolean loaded, boolean weapon) {
+            CItemConstInfo template, boolean invisibleGear, boolean loaded, boolean weapon) {
         if (!loaded && invisibleGear) {
             if (_owner.isInvisble()) {
                 _owner.delInvis();
@@ -499,11 +499,11 @@ public final class CUserEquipment {
             }
             markInvisibilityGearRemoved();
         }
-        if (weapon && template.getType1() == 4 && _owner.hasSkillEffect(L1SkillId.INFERNO)) {
-            _owner.removeSkillEffect(L1SkillId.INFERNO);
+        if (weapon && template.getType1() == 4 && _owner.hasSkillEffect(CSkillId.INFERNO)) {
+            _owner.removeSkillEffect(CSkillId.INFERNO);
         }
-        if (template.isTwohandedWeapon() && _owner.hasSkillEffect(L1SkillId.COUNTER_BARRIER)) {
-            _owner.removeSkillEffect(L1SkillId.COUNTER_BARRIER);
+        if (template.isTwohandedWeapon() && _owner.hasSkillEffect(CSkillId.COUNTER_BARRIER)) {
+            _owner.removeSkillEffect(CSkillId.COUNTER_BARRIER);
             try { SC_PacketBox.send(_owner, SC_PacketBox.UNLIMITED_ICON1, 71, false); }
             catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
         }
@@ -513,15 +513,15 @@ public final class CUserEquipment {
         }
     }
 
-    public void restoreEquippedItems(List<L1ItemInstance> loadedEquipment) {
+    public void restoreEquippedItems(List<CItem> loadedEquipment) {
         final CUserInventory inventory = _owner.getInventory();
         if (!inventory.tryBeginEquipmentChange())
             throw new IllegalStateException("Equipment restore busy: " + _owner.getId());
         try {
             boolean restoreRelocatedGlove = false;
             for (int i = 0, size = loadedEquipment.size(); i < size; i++) {
-                final L1ItemInstance item = loadedEquipment.get(i);
-                if (item.getItemId() == L1ItemId.IVORYTOWER_SACRED_GLOVE && item.isEquipped()) {
+                final CItem item = loadedEquipment.get(i);
+                if (item.getItemId() == CItemId.IVORYTOWER_SACRED_GLOVE && item.isEquipped()) {
                     restoreRelocatedGlove = true;
                     continue;
                 }
@@ -532,8 +532,8 @@ public final class CUserEquipment {
             // glove first so both effects cannot accumulate on the same slot.
             if (restoreRelocatedGlove) {
                 for (int i = 0, size = loadedEquipment.size(); i < size; i++) {
-                    final L1ItemInstance item = loadedEquipment.get(i);
-                    if (item.getItemId() == L1ItemId.IVORYTOWER_SACRED_GLOVE)
+                    final CItem item = loadedEquipment.get(i);
+                    if (item.getItemId() == CItemId.IVORYTOWER_SACRED_GLOVE)
                         restoreEquippedItem(inventory, item, true);
                 }
             }
@@ -542,10 +542,10 @@ public final class CUserEquipment {
         }
     }
 
-    private void restoreEquippedItem(CUserInventory inventory, L1ItemInstance item, boolean relocatedGlove) {
+    private void restoreEquippedItem(CUserInventory inventory, CItem item, boolean relocatedGlove) {
         if (!item.isEquipped() || inventory.GetRegisteredItemByServerID(item.getId()) != item) return;
         item.setEquipped(false);
-        final L1Item template = item.getItem();
+        final CItemConstInfo template = item.getItem();
         if (template == null) {
             NOTICE_LOG.warning("Missing persisted equipment template: " + item.getId());
             return;
@@ -564,7 +564,7 @@ public final class CUserEquipment {
         if (!inventory.tryBeginEquipmentChange())
             throw new IllegalStateException("Class equipment cleanup busy");
         try {
-            for (L1ItemInstance item : inventory.GetEquippedItems())
+            for (CItem item : inventory.GetEquippedItems())
                 applyEquipment(inventory, item, false, false, true, previousClass, false);
         } finally {
             inventory.endEquipmentChange();
@@ -580,8 +580,8 @@ public final class CUserEquipment {
     /** Transform callers hold the existing inventory equipment gate. */
     public int removeIncompatibleForTransform(CTransform form, Object source) {
         if (form == null) return 29;
-        L1ItemInstance primary = getWeapon();
-        L1ItemInstance secondary = getSecondWeapon();
+        CItem primary = getWeapon();
+        CItem secondary = getSecondWeapon();
         boolean removePrimary = disallowsWeapon(form, primary);
         boolean removeSecondary = disallowsWeapon(form, secondary);
         if ((removePrimary && removesTransformSource(primary, source))
@@ -603,11 +603,11 @@ public final class CUserEquipment {
         return removePrimary || removeSecondary ? 0 : 29;
     }
 
-    private static boolean disallowsWeapon(CTransform form, L1ItemInstance weapon) {
+    private static boolean disallowsWeapon(CTransform form, CItem weapon) {
         return weapon != null && !form.CanUseWeapon(weapon.getItem().getType());
     }
 
-    private static boolean removesTransformSource(L1ItemInstance item, Object source) {
+    private static boolean removesTransformSource(CItem item, Object source) {
         return item == source || source instanceof CSetItem set && set.containsItem(item.getItemId());
     }
 
@@ -628,7 +628,7 @@ public final class CUserEquipment {
         invisibleGearRemovedAtMs = System.currentTimeMillis();
     }
 
-	void updateEquipmentWindow(L1ItemInstance item) {
+	void updateEquipmentWindow(CItem item) {
 		final int type = item.getItem().getType2();
 		if (type == 1) {
 			syncWeaponWindow();
@@ -645,7 +645,7 @@ public final class CUserEquipment {
 		}
 	}
 
-    private void publishAccessory(L1ItemInstance item, int firstSlot, int slotCount) {
+    private void publishAccessory(CItem item, int firstSlot, int slotCount) {
         final boolean equipped = item.isEquipped();
         if (accessorySlots == null) {
             if (!equipped) return;
@@ -707,8 +707,8 @@ public final class CUserEquipment {
     }
 
 	private void syncWeaponWindow() {
-		final L1ItemInstance primary = getWeapon();
-		final L1ItemInstance secondary = getSecondWeapon();
+		final CItem primary = getWeapon();
+		final CItem secondary = getSecondWeapon();
 		final int primaryId = primary == null ? 0 : primary.getId();
 		final int secondaryId = secondary == null ? 0 : secondary.getId();
 		final int mainIndex = SC_EquipmentWindow.EQUIPMENT_INDEX_WEAPON;
@@ -753,11 +753,11 @@ public final class CUserEquipment {
         if (!inventory.tryBeginEquipmentChange())
             throw new IllegalStateException("Equipment window restore busy: " + _owner.getId());
         try {
-            final List<L1ItemInstance> armors = getArmors();
-            final L1ItemInstance[] selected = new L1ItemInstance[armors.size() + getWeaponCount()];
+            final List<CItem> armors = getArmors();
+            final CItem[] selected = new CItem[armors.size() + getWeaponCount()];
             int count = 0;
-            final L1ItemInstance primary = getWeapon();
-            final L1ItemInstance secondary = getSecondWeapon();
+            final CItem primary = getWeapon();
+            final CItem secondary = getSecondWeapon();
             if (primary != null) selected[count++] = primary;
             if (secondary != null) selected[count++] = secondary;
             for (int i = 0, n = armors.size(); i < n; i++) selected[count++] = armors.get(i);
@@ -765,7 +765,7 @@ public final class CUserEquipment {
                     || !inventory.SortSelectedByInventoryOrder(selected, count))
                 throw new IllegalStateException("Equipment slot restore mismatch: " + _owner.getId());
             for (int i = 0; i < count; i++) {
-                final L1ItemInstance item = selected[i];
+                final CItem item = selected[i];
                 if (!item.isEquipped() || inventory.GetRegisteredItemByServerID(item.getId()) != item
                         || (i > 0 && selected[i - 1] == item))
                     throw new IllegalStateException("Invalid applied equipment: " + item.getId());
@@ -780,13 +780,13 @@ public final class CUserEquipment {
         }
     }
 
-	private void setWeapon(L1ItemInstance weapon) {
+	private void setWeapon(CItem weapon) {
         EquipmentEnchantOptions.applyWeaponOptions(_owner, weapon.getItem(), weapon.getEnchantLevel(), 1, null);
         addWeaponToSlots(weapon);
         applyWeaponBlessBonus(weapon, 1);
     }
 
-    private void applyWeaponBlessBonus(L1ItemInstance weapon, int sign) {
+    private void applyWeaponBlessBonus(CItem weapon, int sign) {
         final int sp = EquipmentBlessing.weaponSp(weapon);
         if (sp == 0) return;
         ItemStat.SP.apply(_owner, sp * sign);
@@ -794,7 +794,7 @@ public final class CUserEquipment {
         catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
     }
 
-	public boolean canUseSecondWeaponBySlayer(final L1ItemInstance left, final L1ItemInstance right) {
+	public boolean canUseSecondWeaponBySlayer(final CItem left, final CItem right) {
 	    if (_owner == null || left == null || right == null) return false;
 
 	    // 슬레이어 패시브
@@ -809,62 +809,62 @@ public final class CUserEquipment {
 	        && right.getItem().getType() == 6;
 	}
 
-	private void publishWeapons(L1ItemInstance primary, L1ItemInstance secondary) {
+	private void publishWeapons(CItem primary, CItem secondary) {
 		_owner.setWeapon(primary);
 		_owner.setSecondWeapon(secondary);
 		_owner.setCurrentWeapon(secondary != null ? 88 : primary == null ? 0 : CTransformCombatData.weaponAction(_owner, primary));
 	}
 
-	public boolean hasRoomForWeapon(L1ItemInstance weapon) {
-		final L1ItemInstance primary = getWeapon();
+	public boolean hasRoomForWeapon(CItem weapon) {
+		final CItem primary = getWeapon();
 		if (primary == null) return true;
 		return getSecondWeapon() == null && canUseSecondWeaponBySlayer(primary, weapon)
 				&& getAppliedArmor(7) == null && getAppliedArmor(13) == null;
 	}
 
-	private void addWeaponToSlots(L1ItemInstance weapon) {
-		final L1ItemInstance primary = getWeapon();
+	private void addWeaponToSlots(CItem weapon) {
+		final CItem primary = getWeapon();
 		if (primary == null) publishWeapons(weapon, null);
 		else publishWeapons(primary, weapon);
 	}
 
-	private void removeWeaponFromSlots(L1ItemInstance weapon) {
-		final L1ItemInstance primary = getWeapon();
-		final L1ItemInstance secondary = getSecondWeapon();
+	private void removeWeaponFromSlots(CItem weapon) {
+		final CItem primary = getWeapon();
+		final CItem secondary = getSecondWeapon();
 		if (weapon == primary) publishWeapons(secondary, null);
 		else if (weapon == secondary) publishWeapons(primary, null);
 	}
 
 	private int weaponSwapIndex;
 
-	public L1ItemInstance getWeapon() {
+	public CItem getWeapon() {
 		return _owner.getWeapon();
 	}
 
-	public L1ItemInstance getSecondWeapon() {
+	public CItem getSecondWeapon() {
 		return _owner.getSecondWeapon();
 	}
 
-	void restorePrimaryWeapon(L1ItemInstance weapon) {
+	void restorePrimaryWeapon(CItem weapon) {
 		if (getSecondWeapon() == weapon) publishWeapons(weapon, getWeapon());
 	}
 
 	boolean hasAppliedItem(int itemId) {
 		for (int i = 0; i < _armors.size(); i++) {
-			final L1ItemInstance armor = _armors.get(i);
+			final CItem armor = _armors.get(i);
 			if (armor.isEquipped() && armor.getItemId() == itemId) return true;
 		}
 		return isAppliedItem(getWeapon(), itemId) || isAppliedItem(getSecondWeapon(), itemId);
 	}
 
-	private static boolean isAppliedItem(L1ItemInstance item, int itemId) {
+	private static boolean isAppliedItem(CItem item, int itemId) {
 		return item != null && item.isEquipped() && item.getItemId() == itemId;
 	}
 
 	int equippedSetRingCopies(int itemId) {
 		int copies = 0;
 		for (int i = 0; i < _armors.size(); i++) {
-			final L1ItemInstance armor = _armors.get(i);
+			final CItem armor = _armors.get(i);
 			if (armor.isEquipped() && armor.getItemId() == itemId && armor.getItem().getType() == 9) copies++;
 		}
 		return copies;
@@ -874,21 +874,21 @@ public final class CUserEquipment {
 		return getAppliedArmor(type) != null;
 	}
 
-	public L1ItemInstance getAppliedArmor(int type) {
+	public CItem getAppliedArmor(int type) {
 		for (int i = 0; i < _armors.size(); i++) {
-			final L1ItemInstance armor = _armors.get(i);
+			final CItem armor = _armors.get(i);
 			if (armor.isEquipped() && armor.getItem().getType() == type) return armor;
 		}
 		return null;
 	}
 
-	public L1ItemInstance getWeaponSwap() {
-		final L1ItemInstance primary = getWeapon();
-		final L1ItemInstance secondary = getSecondWeapon();
+	public CItem getWeaponSwap() {
+		final CItem primary = getWeapon();
+		final CItem secondary = getSecondWeapon();
 		return secondary == null || (weaponSwapIndex++ & 1) == 0 ? primary : secondary;
 	}
 
-	public boolean isWeapon(L1ItemInstance weapon) {
+	public boolean isWeapon(CItem weapon) {
 		return weapon != null && (getWeapon() == weapon || getSecondWeapon() == weapon);
 	}
 
@@ -905,13 +905,13 @@ public final class CUserEquipment {
 		return false;
 	}
 
-	private static boolean isTimedEquipment(L1ItemInstance item) {
+	private static boolean isTimedEquipment(CItem item) {
 		return item != null && item.isEquipped() && item.getItem().getMaxUseTime() > 0;
 	}
 
 
-    private void setArmor(L1ItemInstance armor) {
-        final L1Item item = armor.getItem();
+    private void setArmor(CItem armor) {
+        final CItemConstInfo item = armor.getItem();
         final int itemId = item.getItemId();
         final EquipmentTraits traits = EquipmentTraits.forItem(itemId);
         final int enchant = armor.getEnchantLevel();
@@ -929,7 +929,7 @@ public final class CUserEquipment {
             try { SC_PacketBox.send(_owner, SC_PacketBox.UNLIMITED_ICON1, 484, true); }
             catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
         }
-        if (traits.has(INVISIBILITY) && !_owner.hasSkillEffect(L1SkillId.DESPERADO)) {
+        if (traits.has(INVISIBILITY) && !_owner.hasSkillEffect(CSkillId.DESPERADO)) {
             _owner.invisibleItem();
         }
         sendArmorAbility(armor, traits.ability(), true);
@@ -941,30 +941,30 @@ public final class CUserEquipment {
         applyArmorSlotOptions(item, traits, enchant, 1, _owner.getType());
     }
 
-	public ArrayList<L1ItemInstance> getArmors() {
+	public ArrayList<CItem> getArmors() {
 		return _armors;
 	}
 
-	private void removeWeapon(L1ItemInstance weapon, int equipmentClass) {
-        final L1Item item = weapon.getItem();
+	private void removeWeapon(CItem weapon, int equipmentClass) {
+        final CItemConstInfo item = weapon.getItem();
         final int type = item.getType();
         EquipmentEnchantOptions.applyWeaponOptions(_owner, item, weapon.getEnchantLevel(), -1, null);
 
-        if (_owner.hasSkillEffect(L1SkillId.이뮨투함블레이드) && suppliesWeaponImmunity(equipmentClass, type)) {
-            _owner.removeSkillEffect(L1SkillId.이뮨투함블레이드);
+        if (_owner.hasSkillEffect(CSkillId.이뮨투함블레이드) && suppliesWeaponImmunity(equipmentClass, type)) {
+            _owner.removeSkillEffect(CSkillId.이뮨투함블레이드);
         }
 
-		if (_owner.hasSkillEffect(L1SkillId.INFERNO)) {
-			_owner.removeSkillEffect(L1SkillId.INFERNO);
+		if (_owner.hasSkillEffect(CSkillId.INFERNO)) {
+			_owner.removeSkillEffect(CSkillId.INFERNO);
 		}
 
-		if (_owner.hasSkillEffect(L1SkillId.COUNTER_BARRIER)) {
-			_owner.removeSkillEffect(L1SkillId.COUNTER_BARRIER);
+		if (_owner.hasSkillEffect(CSkillId.COUNTER_BARRIER)) {
+			_owner.removeSkillEffect(CSkillId.COUNTER_BARRIER);
 		}
 
-		if (_owner.hasSkillEffect(L1SkillId.할파스)) {
-			_owner.removeSkillEffect(L1SkillId.할파스);
-			try { SC_InventoryIcon.icoEnd(_owner, L1SkillId.할파스); }
+		if (_owner.hasSkillEffect(CSkillId.할파스)) {
+			_owner.removeSkillEffect(CSkillId.할파스);
+			try { SC_InventoryIcon.icoEnd(_owner, CSkillId.할파스); }
 			catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
 		}
 
@@ -987,8 +987,8 @@ public final class CUserEquipment {
         };
     }
 
-    private void removeArmor(L1ItemInstance armor, int equipmentClass) {
-        final L1Item item = armor.getItem();
+    private void removeArmor(CItem armor, int equipmentClass) {
+        final CItemConstInfo item = armor.getItem();
         final int itemId = item.getItemId();
         final EquipmentTraits traits = EquipmentTraits.forItem(itemId);
         final int enchant = armor.getEnchantLevel();
@@ -1015,7 +1015,7 @@ public final class CUserEquipment {
         }
     }
 
-    private void applyArmorStats(L1ItemInstance armor, L1Item item, int enchant, int classBonus, int sign) {
+    private void applyArmorStats(CItem armor, CItemConstInfo item, int enchant, int classBonus, int sign) {
         EquipmentOptionTable.ARMOR_DODGE.apply(_owner, item, enchant, sign, null);
         applyClassArmorBonus(_owner, classBonus, sign, null);
         EquipmentEnchantOptions.applyArmorPrimaryOptions(_owner, item, enchant, sign, null);
@@ -1024,16 +1024,16 @@ public final class CUserEquipment {
         applyArmorStatBonus(item, sign);
     }
 
-    private void applyArmorSlotOptions(L1Item item, EquipmentTraits traits, int enchant, int sign, int equipmentClass) {
+    private void applyArmorSlotOptions(CItemConstInfo item, EquipmentTraits traits, int enchant, int sign, int equipmentClass) {
         applyElixirRuneBonus(_owner, equipmentClass, traits, sign, null);
         EquipmentEnchantOptions.applyArmorSlotOptions(_owner, item, enchant, sign, null);
     }
 
-    private void sendArmorAbility(L1ItemInstance changed, int ability, boolean equipped) {
+    private void sendArmorAbility(CItem changed, int ability, boolean equipped) {
         if (ability == 0) return;
         if (!equipped) {
             for (int i = 0; i < _armors.size(); i++) {
-                final L1ItemInstance other = _armors.get(i);
+                final CItem other = _armors.get(i);
                 if (other != changed && other.isEquipped() && EquipmentTraits.forItem(other.getItemId()).ability() == ability) return;
             }
         }
@@ -1042,8 +1042,8 @@ public final class CUserEquipment {
     }
 
 	// Inventory owns the equipped flag and persistence. This stage owns slot and effect changes.
-	void equipItem(L1ItemInstance equipment) {
-		final L1Item item = equipment.getItem();
+	void equipItem(CItem equipment) {
+		final CItemConstInfo item = equipment.getItem();
 		final int type = item.getType2();
 		if (type == 0) return;
         if (setDefinitions == null) setDefinitions = CSetItem.currentDefinitions();
@@ -1066,8 +1066,8 @@ public final class CUserEquipment {
 				catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
 			}
 		}
-		if (traits.has(CHARGED_POLYMORPH) && _owner.hasSkillEffect(L1SkillId.STATUS_BRAVE)) {
-			BraveSpeedEffects.cancelTimer(_owner, L1SkillId.STATUS_BRAVE);
+		if (traits.has(CHARGED_POLYMORPH) && _owner.hasSkillEffect(CSkillId.STATUS_BRAVE)) {
+			BraveSpeedEffects.cancelTimer(_owner, CSkillId.STATUS_BRAVE);
 		}
 		if (type == 1) {
 			setWeapon(equipment);
@@ -1098,18 +1098,18 @@ public final class CUserEquipment {
         if (type == 2 && equipment.isEquipped()) ValidateItemSkills(item.getItemId());
 	}
 
-	void unequipItem(L1ItemInstance equipment) {
+	void unequipItem(CItem equipment) {
         unequipItem(equipment, _owner.getType());
     }
 
-    private void unequipItem(L1ItemInstance equipment, int equipmentClass) {
-		final L1Item item = equipment.getItem();
+    private void unequipItem(CItem equipment, int equipmentClass) {
+		final CItemConstInfo item = equipment.getItem();
 		final int type = item.getType2();
 		if (type == 0) return;
 
 		if ((item.getType() == 13 || item.getType() == 7)
-				&& _owner.hasSkillEffect(L1SkillId.BLOW_ATTACK)) {
-			_owner.removeSkillEffect(L1SkillId.BLOW_ATTACK);
+				&& _owner.hasSkillEffect(CSkillId.BLOW_ATTACK)) {
+			_owner.removeSkillEffect(CSkillId.BLOW_ATTACK);
 		}
 		applyStatBonus(equipment, item, -1, equipmentClass);
 		applyRecoveryStats(item, -1);
@@ -1140,12 +1140,12 @@ public final class CUserEquipment {
         refreshSetDefinitions(CSetItem.currentDefinitions());
 	}
 
-    private void applyRecoveryStats(L1Item template, int sign) {
+    private void applyRecoveryStats(CItemConstInfo template, int sign) {
         if (template.get_addhpr() != 0) _owner.addHpr(sign * template.get_addhpr());
         if (template.get_addmpr() != 0) _owner.addMpr(sign * template.get_addmpr());
     }
 
-	private void applyStatBonus(L1ItemInstance equipment, L1Item item, int sign, int equipmentClass) {
+	private void applyStatBonus(CItem equipment, CItemConstInfo item, int sign, int equipmentClass) {
 		ItemStat.BLESS_CONSUMO.apply(_owner, sign * item.get_addeinhasadper());
 		ItemStat.MAX_HP.apply(_owner, sign * item.get_addhp());
 		ItemStat.MAX_MP.apply(_owner, sign * item.get_addmp());
@@ -1164,7 +1164,7 @@ public final class CUserEquipment {
 				magicResistance != 0 || spellPower != 0, excludeWis);
 	}
 
-	private int rememberClassArmorBonus(L1ItemInstance armor, EquipmentTraits traits) {
+	private int rememberClassArmorBonus(CItem armor, EquipmentTraits traits) {
 		if (!traits.has(CLASS_DEPENDENT_BONUS)) return 0;
 		final int classBonus = selectClassArmorBonus().ordinal() + 1;
 
@@ -1198,7 +1198,7 @@ public final class CUserEquipment {
 		return classBonus;
 	}
 
-	private ClassArmorBonus getClassArmorBonus(L1ItemInstance armor) {
+	private ClassArmorBonus getClassArmorBonus(CItem armor) {
 		if (armor.isEquipped()) {
 			final int[] bonuses = appliedArmorBonuses;
 			final int i = findAppliedArmorBonus(bonuses, appliedArmorBonusSize, armor.getId());
@@ -1216,7 +1216,7 @@ public final class CUserEquipment {
 		return ClassArmorBonus.MELEE;
 	}
 
-    private static void applyClassArmorBonus(L1PcInstance owner, int option, int sign, int[] totals) {
+    private static void applyClassArmorBonus(User owner, int option, int sign, int[] totals) {
         if (option == 0) return;
         EquipmentEnchantOptions.applyStat(owner, totals, ItemStat.AC, -8 * sign);
         switch (CLASS_ARMOR_BONUSES[option - 1]) {
@@ -1237,7 +1237,7 @@ public final class CUserEquipment {
         EquipmentEnchantOptions.applyStat(owner, totals, ItemStat.FEAR_RESIS, 2 * sign);
     }
 
-    static void collectArmorTooltipModifiers(L1ItemInstance armor, L1PcInstance owner, int[] totals) {
+    static void collectArmorTooltipModifiers(CItem armor, User owner, int[] totals) {
         final EquipmentTraits traits = EquipmentTraits.forItem(armor.getItemId());
         if (traits.has(CLASS_DEPENDENT_BONUS)) {
             final ClassArmorBonus bonus = owner == null ? ClassArmorBonus.MELEE
@@ -1247,16 +1247,16 @@ public final class CUserEquipment {
         applyElixirRuneBonus(owner, owner == null ? -1 : owner.getType(), traits, 1, totals);
     }
 
-    static void collectVitalTooltipModifiers(L1Item item, L1PcInstance owner, int[] totals) {
+    static void collectVitalTooltipModifiers(CItemConstInfo item, User owner, int[] totals) {
         if (owner == null) return;
-        totals[ItemStat.MAX_HP.ordinal()] += L1Character.temporaryVitalBonus(owner.GetStatCon(), item.get_addcon());
+        totals[ItemStat.MAX_HP.ordinal()] += CCreature.temporaryVitalBonus(owner.GetStatCon(), item.get_addcon());
         if (item.getType2() != 2 || !EquipmentTraits.forItem(item.getItemId()).has(NO_WIS_ARMOR_MP)) {
-            totals[ItemStat.MAX_MP.ordinal()] += L1Character.temporaryVitalBonus(owner.GetStatWis(), item.get_addwis());
+            totals[ItemStat.MAX_MP.ordinal()] += CCreature.temporaryVitalBonus(owner.GetStatWis(), item.get_addwis());
         }
     }
 
-	private void applyArmorDefense(L1ItemInstance armor, int enchant, int sign) {
-		final L1Item item = armor.getItem();
+	private void applyArmorDefense(CItem armor, int enchant, int sign) {
+		final CItemConstInfo item = armor.getItem();
 		if (item.getType() == 30) return;
 		ItemStat.AC.apply(_owner, sign * armorDefense(armor, enchant));
 		if (!EquipmentTraits.forItem(item.getItemId()).has(FIXED_ARMOR_AC)) {
@@ -1265,17 +1265,17 @@ public final class CUserEquipment {
 		}
 	}
 
-	boolean applyArmorDurabilityChange(L1ItemInstance armor, int previousDurability) {
+	boolean applyArmorDurabilityChange(CItem armor, int previousDurability) {
 		final int durability = armor.get_durability();
-		final L1Item item = armor.getItem();
+		final CItemConstInfo item = armor.getItem();
 		if (previousDurability == durability || !armor.isEquipped() || item.getType2() != 2
 				|| item.getType() == 30 || EquipmentTraits.forItem(item.getItemId()).has(FIXED_ARMOR_AC)) return false;
 		ItemStat.AC.apply(_owner, durability - previousDurability);
 		return true;
 	}
 
-	public static int armorDefense(L1ItemInstance armor, int enchant) {
-		final L1Item item = armor.getItem();
+	public static int armorDefense(CItem armor, int enchant) {
+		final CItemConstInfo item = armor.getItem();
 		final int type = item.getType();
 		if (type == 30) return 0;
         final EquipmentTraits traits = EquipmentTraits.forItem(item.getItemId());
@@ -1291,10 +1291,10 @@ public final class CUserEquipment {
 		return item.get_ac() - enchantAc + armor.get_durability();
 	}
 
-	public boolean applyEquippedEnchantChange(L1ItemInstance equipment, int oldEnchant) {
+	public boolean applyEquippedEnchantChange(CItem equipment, int oldEnchant) {
 		final int enchant = equipment.getEnchantLevel();
 		if (!equipment.isEquipped() || oldEnchant == enchant) return false;
-		final L1Item item = equipment.getItem();
+		final CItemConstInfo item = equipment.getItem();
 		if (item.getType2() == 0) return false;
 		final int itemId = item.getItemId();
 		final int[] changes = EquipmentEnchantOptions.enchantDelta(_owner, item, oldEnchant, enchant);
@@ -1311,7 +1311,7 @@ public final class CUserEquipment {
 		return statChanged || registered;
 	}
 
-    private static void applyElixirRuneBonus(L1PcInstance owner, int classType,
+    private static void applyElixirRuneBonus(User owner, int classType,
             EquipmentTraits traits, int sign, int[] totals) {
         final int tier = traits.runeTier();
         if (tier == 0) return;
@@ -1374,7 +1374,7 @@ public final class CUserEquipment {
 		}
 	}
 
-	private void applyArmorStatBonus(L1Item item, int sign) {
+	private void applyArmorStatBonus(CItemConstInfo item, int sign) {
 		ItemStat.DMG_RED.apply(_owner, sign * item.get_damage_reduction());
 		ItemStat.WEIGHT.apply(_owner, sign * item.getWeightReduction());
 		_owner.AddPHitBonus(true, sign * item.getBowHitRate());
@@ -1392,12 +1392,12 @@ public final class CUserEquipment {
 		ItemStat.MAGIC_HIT.apply(_owner, sign * item.getMagicHitup());
 	}
 
-    private void onEquipmentChanged(L1ItemInstance equipment, L1Item item, boolean equipped, int equipmentClass) {
+    private void onEquipmentChanged(CItem equipment, CItemConstInfo item, boolean equipped, int equipmentClass) {
         applyRegisteredStatBonus(equipment, item, equipped ? 1 : -1, equipmentClass);
         ItemBonusHooks.onEquipChanged(_owner, equipment, equipped);
     }
 
-	private void applyRegisteredStatBonus(L1ItemInstance equipment, L1Item item, int sign, int equipmentClass) {
+	private void applyRegisteredStatBonus(CItem equipment, CItemConstInfo item, int sign, int equipmentClass) {
 		final ItemEffectRegistry.Def definition = ItemEffectRegistry.get(item.getItemId());
 		if (definition != null) definition.apply(_owner, equipmentClass, equipment.getEnchantLevel(), sign);
 	}
@@ -1414,7 +1414,7 @@ public final class CUserEquipment {
         equipmentSpellMask = 0;
     }
 
-	private void showMagicHelmSpells(L1ItemInstance item) {
+	private void showMagicHelmSpells(CItem item) {
 		final long spells = EquipmentTraits.forItem(item.getItemId()).spells();
 		if (spells == 0L) return;
 		equipmentSpellMask |= spells;
@@ -1424,12 +1424,12 @@ public final class CUserEquipment {
 		catch (RuntimeException notice) { equipmentNoticeFailed(notice); }
 	}
 
-	private void retireMagicHelmSpells(L1ItemInstance removed) {
+	private void retireMagicHelmSpells(CItem removed) {
 		long spells = EquipmentTraits.forItem(removed.getItemId()).spells();
 		if (spells == 0L) return;
         long remainingSources = 0L;
 		for (int i = 0; i < _armors.size(); i++) {
-			final L1ItemInstance armor = _armors.get(i);
+			final CItem armor = _armors.get(i);
 			if (armor != removed && armor.isEquipped()) remainingSources |= EquipmentTraits.forItem(armor.getItemId()).spells();
 		}
         equipmentSpellMask = remainingSources;
@@ -1530,13 +1530,13 @@ public final class CUserEquipment {
 
     private void refreshWornSetDisplays(CSetItem.Definitions previous, CSetItem.Definitions next) {
         final var refreshed = new TIntHashSet();
-        for (L1ItemInstance armor : _armors) refreshWornSetDisplay(previous, next, refreshed, armor);
+        for (CItem armor : _armors) refreshWornSetDisplay(previous, next, refreshed, armor);
         refreshWornSetDisplay(previous, next, refreshed, getWeapon());
         refreshWornSetDisplay(previous, next, refreshed, getSecondWeapon());
     }
 
     private void refreshWornSetDisplay(CSetItem.Definitions previous, CSetItem.Definitions next,
-                                      TIntHashSet refreshed, L1ItemInstance worn) {
+                                      TIntHashSet refreshed, CItem worn) {
         if (worn == null) return;
         final int id = worn.getItemId();
         if ((previous.hasTooltip(id) || next.hasTooltip(id)) && refreshed.add(id)) refreshSetItemDisplay(id, true);
@@ -1600,18 +1600,18 @@ public final class CUserEquipment {
 
 
 
-	private boolean refreshSetItemDisplay(L1ItemInstance item, int itemId, boolean markNext, boolean resend) {
+	private boolean refreshSetItemDisplay(CItem item, int itemId, boolean markNext, boolean resend) {
 		if (item == null || item.getItemId() != itemId) return markNext;
 		final boolean show = markNext && item.isEquipped();
 		updateSetItemDisplay(item, show, resend);
 		return markNext && !show;
 	}
 
-	private void updateSetItemDisplay(L1ItemInstance item, boolean show) {
+	private void updateSetItemDisplay(CItem item, boolean show) {
 		updateSetItemDisplay(item, show, false);
 	}
 
-	private void updateSetItemDisplay(L1ItemInstance item, boolean show, boolean resend) {
+	private void updateSetItemDisplay(CItem item, boolean show, boolean resend) {
 		if (!resend && item.get_main_set_armor() == show) return;
 		item.set_main_set_armor(show);
 		try { SC_ItemStatus.send(_owner, item); }
@@ -1644,20 +1644,20 @@ public final class CUserEquipment {
 		return hasWaterBreathingEquipment() ? -1 : skillSeconds;
 	}
 
-	private boolean hasEvaEquipment(L1ItemInstance removed) {
+	private boolean hasEvaEquipment(CItem removed) {
 		for (int i = 0; i < activeSets.size(); i++) {
 			if (activeSets.get(i).grantsEva) return true;
 		}
 		for (int i = 0; i < _armors.size(); i++) {
-			final L1ItemInstance armor = _armors.get(i);
+			final CItem armor = _armors.get(i);
 			if (armor != removed && armor.isEquipped() && EquipmentTraits.forItem(armor.getItemId()).has(WATER_BREATHING)) return true;
 		}
 		return false;
 	}
 
-	private void refreshEvaAfterRemoval(L1ItemInstance removed) {
+	private void refreshEvaAfterRemoval(CItem removed) {
 		if (hasEvaEquipment(removed)) return;
-		final int skill = L1SkillId.STATUS_UNDERWATER_BREATH;
+		final int skill = CSkillId.STATUS_UNDERWATER_BREATH;
 		final int remaining = _owner.hasSkillEffect(skill) ? _owner.getSkillEffectTimeSec(skill) : 0;
 		try { SC_SkillIconBlessOfEva.send(_owner, _owner.getId(), remaining); }
 		catch (RuntimeException notice) { equipmentNoticeFailed(notice); }

@@ -12,8 +12,8 @@ import l1j.server.server.model.monsterbook.UserMonsterBookDB;
 import l1j.server.server.model.monsterbook.MonsterBookManager;
 import l1j.server.server.model.monsterbook.WeeklyMonsterBookRewardDB;
 import l1j.server.server.model.monsterbook.UserMonsterBook;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info.DeckT;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info.SystemT.RewardT;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.eMonsterBookV2DeckState;
@@ -33,7 +33,7 @@ public final class WeeklyMonsterBookRewards {
 
     private WeeklyMonsterBookRewards() {}
 
-    public static void claim(L1PcInstance pc, int deckIndex, eMonsterBookV2RewardGrade grade) {
+    public static void claim(User pc, int deckIndex, eMonsterBookV2RewardGrade grade) {
         if (pc == null) return;
         if (grade == null) {
             reject(pc, deckIndex, null, eResultCode.REWARD_FAIL);
@@ -81,7 +81,7 @@ public final class WeeklyMonsterBookRewards {
         if (failure != null) reject(pc, deckIndex, grade, failure);
     }
 
-    private static eResultCode submit(L1PcInstance pc, UserMonsterBook book, long version,
+    private static eResultCode submit(User pc, UserMonsterBook book, long version,
             int deckIndex, eMonsterBookV2RewardGrade grade, RewardT reward) {
         final int characterId = pc.getId();
         final int fee = reward.get_item_id();
@@ -94,7 +94,7 @@ public final class WeeklyMonsterBookRewards {
             // CacheD suppresses ordinary character saves while a receipt owns
             // this character. Put the current EXP preimage ahead of that receipt.
             final ExperienceCredit experience = captureExperience(pc, rewardExp);
-            try (var tx = L1InventoryTransaction.begin(pc, CacheD.accountOrderKey("monster-book:", characterId))) {
+            try (var tx = CInventoryTransaction.begin(pc, CacheD.accountOrderKey("monster-book:", characterId))) {
                 if (fee > 0 && !tx.debit(fee, 1)) return eResultCode.REWARD_FAIL_NOT_ENOUGH_ITEM;
                 if (reward.has_item_rewards()) {
                     for (var item : reward.get_item_rewards()) {
@@ -124,7 +124,7 @@ public final class WeeklyMonsterBookRewards {
         }
     }
 
-    private static ExperienceCredit captureExperience(L1PcInstance pc, int rewardExp) {
+    private static ExperienceCredit captureExperience(User pc, int rewardExp) {
         if (rewardExp <= 0 || Config.STANDBY_SERVER) return null;
         pc.lockUserState();
         try {
@@ -140,7 +140,7 @@ public final class WeeklyMonsterBookRewards {
         }
     }
 
-    private static void stageExperience(L1InventoryTransaction tx, int characterId, ExperienceCredit credit) {
+    private static void stageExperience(CInventoryTransaction tx, int characterId, ExperienceCredit credit) {
         tx.requireTables("characters");
         tx.sql(con -> {
             try (PreparedStatement update = con.prepareStatement(
@@ -155,7 +155,7 @@ public final class WeeklyMonsterBookRewards {
         });
     }
 
-    private static void applyExperience(L1PcInstance pc, int credit) {
+    private static void applyExperience(User pc, int credit) {
         if (credit == 0) return;
         pc.lockUserState();
         try {
@@ -171,7 +171,7 @@ public final class WeeklyMonsterBookRewards {
         }
     }
 
-    private static void reject(L1PcInstance pc, int deckIndex, eMonsterBookV2RewardGrade grade, eResultCode code) {
+    private static void reject(User pc, int deckIndex, eMonsterBookV2RewardGrade grade, eResultCode code) {
         SC_MONSTER_BOOK_V2_REWARD_ACK.send(pc, deckIndex, grade, code);
     }
 }

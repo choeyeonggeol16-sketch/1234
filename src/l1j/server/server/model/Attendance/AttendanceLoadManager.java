@@ -19,7 +19,7 @@ import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceGroupType;
@@ -244,7 +244,7 @@ public class AttendanceLoadManager implements Command{
 			switch(args.nextInt()){
 			case 1:
                 final Settings replacement = readConfig();
-                final L1PcInstance gm = args.getOwner();
+                final User gm = args.getOwner();
                 if (!CWorldWork.tryExecute(() -> {
                     if (AttendanceScheduler.getInstance().reconfigure(replacement)) {
                         SC_ATTENDANCE_BONUS_INFO_EXTEND.load();
@@ -265,9 +265,9 @@ public class AttendanceLoadManager implements Command{
 		}
 	}
 	
-	private L1PcInstance findPc(CommandArgs args) throws CommandArgsIndexException{
+	private User findPc(CommandArgs args) throws CommandArgsIndexException{
 		String name = args.nextString();
-		L1PcInstance pc = CWorld.getInstance().getPlayer(name);
+		User pc = CWorld.getInstance().getPlayer(name);
 		if(pc == null)
 			args.notify(String.format("%s님을 찾을 수 없습니다.", name));
 		else if(pc.getAttendanceData() == null)
@@ -281,7 +281,7 @@ public class AttendanceLoadManager implements Command{
 		try{
 			switch(args.nextInt()){
 			case 1:{
-				L1PcInstance pc = findPc(args);
+				User pc = findPc(args);
 				if(pc == null)
 					return;
 				
@@ -302,7 +302,7 @@ public class AttendanceLoadManager implements Command{
 			}
 			
 			case 2:{
-				L1PcInstance pc = findPc(args);
+				User pc = findPc(args);
 				if(pc == null)
 					return;
 				
@@ -332,7 +332,7 @@ public class AttendanceLoadManager implements Command{
 				break;
 			}
             case 3: {
-                final L1PcInstance gm = args.getOwner();
+                final User gm = args.getOwner();
                 if (!requestReset(success -> gm.sendPackets(success
                         ? "모든 출석체크 정보를 초기화했습니다." : "출석체크 초기화 처리에 실패했습니다."))) {
                     args.notify("출석체크 초기화를 접수할 수 없습니다.");

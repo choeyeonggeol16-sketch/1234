@@ -13,8 +13,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
@@ -69,7 +69,7 @@ public class BookmarkSlot {
 
 	public BookmarkSlot() {}
 
-	public static void Load(L1PcInstance pc) {
+	public static void Load(User pc) {
         if (pc != null) ApplySnapshot(pc, LoadSnapshot(pc.getId()));
     }
 
@@ -104,7 +104,7 @@ public class BookmarkSlot {
         return bookmarks;
     }
 
-    public static void ApplySnapshot(L1PcInstance pc, ArrayList<BookmarkSlot> bookmarks) {
+    public static void ApplySnapshot(User pc, ArrayList<BookmarkSlot> bookmarks) {
         if (pc != null && bookmarks != null) pc.getUserBookmark().OnLoadList(bookmarks);
     }
 
@@ -133,19 +133,19 @@ public class BookmarkSlot {
 		}
 	}
 
-	public static void DeleteSlot(L1PcInstance pc, String s) {
+	public static void DeleteSlot(User pc, String s) {
         if (pc != null) pc.getUserBookmark().DeleteSlot(pc, s);
     }
 
-    public static void SaveSlot(L1PcInstance pc, String s) {
+    public static void SaveSlot(User pc, String s) {
         if (pc != null) pc.getUserBookmark().SaveSlot(pc, s);
     }
 
     /** Compatibility for old callers: each layout is now committed at request time. */
     @Deprecated
-    public static void WriteSlots(L1PcInstance pc) { }
+    public static void WriteSlots(User pc) { }
 
-    public static void UseBookmarkItem(L1PcInstance pc, L1ItemInstance useItem, int obj_id, boolean isChange) {
+    public static void UseBookmarkItem(User pc, CItem useItem, int obj_id, boolean isChange) {
         if (pc == null || useItem == null || obj_id != useItem.getItemId()
                 || pc.isItemTransferBusy() || pc.getTradeID() != 0 || pc.isTradeResolving()) return;
         // A template orb appends all destinations. Refuse a collision before
@@ -158,8 +158,8 @@ public class BookmarkSlot {
         }
         final int charId = pc.getId(), markLimit = pc.getMark_count();
         final ArrayList<BookmarkSlot> prepared = new ArrayList<>();
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc,
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                l1j.server.server.model.inventory.CInventoryTransaction.begin(pc,
                     CacheD.accountOrderKey("bookmark:" + charId))) {
             if (!tx.debit(useItem, 1)) return;
             tx.sql(con -> prepared.addAll(InsertItemSlots(con, charId, markLimit, obj_id)));
@@ -244,7 +244,7 @@ public class BookmarkSlot {
         return prepared;
     }
 
-	public static ArrayList<BookmarkSlot> LoadItemSlots(L1PcInstance pc, int obj_id) {
+	public static ArrayList<BookmarkSlot> LoadItemSlots(User pc, int obj_id) {
         ArrayList<BookmarkSlot> new_list = new ArrayList<>();
         for (Beginner.OrbDefinition row : Beginner.getInstance().orbDefinitions(obj_id)) {
 		BookmarkSlot bookmark = new BookmarkSlot();
@@ -275,12 +275,12 @@ public class BookmarkSlot {
 		}
 	}
 
-	public static void DeleteItemSlots(L1PcInstance pc) {
+	public static void DeleteItemSlots(User pc) {
         if (pc != null) pc.getUserBookmark().DeleteAllSlots(pc);
     }
 
 
-	public static void SaveItemSlot(L1PcInstance pc, CItemBookmark item) {
+	public static void SaveItemSlot(User pc, CItemBookmark item) {
         if (pc != null && item != null) pc.getUserBookmark().SaveItemSlot(pc, item);
     }
 

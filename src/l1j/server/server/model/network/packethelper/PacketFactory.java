@@ -58,7 +58,7 @@ public class PacketFactory {
 		return pck;
 	}
 
-    public static boolean sendOffTime(l1j.server.server.model.Instance.L1PcInstance pc) {
+    public static boolean sendOffTime(l1j.server.server.model.Instance.User pc) {
         if (pc == null) return false;
         final l1j.server.server.model.network.core.connection.CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
@@ -78,7 +78,7 @@ public class PacketFactory {
         }
     }
 
-    public static boolean sendTime(l1j.server.server.model.Instance.L1PcInstance pc, long seconds) {
+    public static boolean sendTime(l1j.server.server.model.Instance.User pc, long seconds) {
         if (pc == null) return false;
         final l1j.server.server.model.network.core.connection.CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;

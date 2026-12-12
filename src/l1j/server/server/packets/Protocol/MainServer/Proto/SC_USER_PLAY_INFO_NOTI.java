@@ -4,7 +4,7 @@ import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
 import java.util.List;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeInformation;
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeInformationLoader;
@@ -53,7 +53,7 @@ public final class SC_USER_PLAY_INFO_NOTI extends ProtoPacket {
         }
     }
 
-    public static void send(L1PcInstance pc) {
+    public static void send(User pc) {
         ArrayList<MapTimeLimitInfo> list = new ArrayList<>();
         for (DungeonTimeInformation dtInfo : DungeonTimeInformationLoader.getInstance().get_enumerator()) {
             if (dtInfo == null || !dtInfo.get_is_presentation()) {
@@ -82,7 +82,7 @@ public final class SC_USER_PLAY_INFO_NOTI extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, List<MapTimeLimitInfo> _infos) {
+    public static boolean sendFields(User recipient, List<MapTimeLimitInfo> _infos) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _infos);
     }
 
@@ -112,6 +112,6 @@ public final class SC_USER_PLAY_INFO_NOTI extends ProtoPacket {
     }
     public static boolean sendConstructed(CUserSocket protoRecipient, List<MapTimeLimitInfo> infos) { return sendCtor(protoRecipient, infos); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient, List<MapTimeLimitInfo> infos) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), infos); }
+    public static boolean sendConstructed(User protoRecipient, List<MapTimeLimitInfo> infos) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), infos); }
 
 }

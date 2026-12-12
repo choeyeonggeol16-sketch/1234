@@ -6,14 +6,14 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_Fishing;
@@ -55,9 +55,9 @@ public final class CFishingController {
     // membership -> CIO owner timer
     // ---------------------------------------------------------------------
 
-    public void StartFishing(L1PcInstance pc, int fishX, int fishY, int itemObjectId) {
+    public void StartFishing(User pc, int fishX, int fishY, int itemObjectId) {
         if (!CheckFishingCondition(pc) || !fishingMap(pc)) return;
-        final L1ItemInstance rod = pc.getInventory().GetByServerID(itemObjectId);
+        final CItem rod = pc.getInventory().GetByServerID(itemObjectId);
         final RodSpec spec = rod == null ? null : getRod(rod.getItemId());
         final int seconds = spec == null ? 0 : spec.seconds();
         if (spec == null || seconds <= 0 || rod.getCount() <= 0 || !hasCharge(rod)
@@ -79,7 +79,7 @@ public final class CFishingController {
             SC_Fishing.send(pc, pc.getId(), ActionCodes.ACTION_Fishing, fishX, fishY);
             SC_Fishing.broadcast(pc, pc.getId(), ActionCodes.ACTION_Fishing, fishX, fishY);
             SC_FISHING_NOT.sendCreate(pc, seconds);
-            if (spec.showIcon()) SC_InventoryIcon.iconNewUnLimit(pc, L1SkillId.Fishing_etc, 4497, true);
+            if (spec.showIcon()) SC_InventoryIcon.iconNewUnLimit(pc, CSkillId.Fishing_etc, 4497, true);
         } catch (RuntimeException failure) {
             started = false;
             _log.log(Level.WARNING, "Fishing cast failed for " + pc.getId(), failure);
@@ -88,13 +88,13 @@ public final class CFishingController {
         }
     }
 
-    public static boolean CheckFishingCondition(L1PcInstance pc) {
+    public static boolean CheckFishingCondition(User pc) {
         return pc != null && !pc.isFishing() && !pc.isDead() && pc.getCurrentHp() > 0
                 && !pc.get_teleport() && !pc.isLogoutStarted()
                 && !pc.isItemTransferBusy() && !pc.isTradeResolving() && pc.getTradeID() == 0;
     }
 
-    private static boolean fishingMap(L1PcInstance pc) {
+    private static boolean fishingMap(User pc) {
         return pc.getMapId() == 5490 || pc.getMapId() == 4;
     }
 
@@ -107,7 +107,7 @@ public final class CFishingController {
      *
      * @return 다음 실행까지 delay(ms), 종료면 -1
      */
-    public long TimerExpired(final L1PcInstance pc, final long nowMs) {
+    public long TimerExpired(final User pc, final long nowMs) {
         if (pc == null) {
             return -1L;
         }
@@ -121,7 +121,7 @@ public final class CFishingController {
         }
     }
 
-    public static long nextDelayMs(final L1PcInstance pc, final long nowMs) {
+    public static long nextDelayMs(final User pc, final long nowMs) {
         if (pc == null || !pc.isFishing()) {
             return -1L;
         }
@@ -137,7 +137,7 @@ public final class CFishingController {
     // player processing
     // ---------------------------------------------------------------------
 
-    private long AsyncTimerExpired(final L1PcInstance pc, final long nowMs) {
+    private long AsyncTimerExpired(final User pc, final long nowMs) {
         if (!pc.isFishing()) {
             return -1L;
         }
@@ -149,7 +149,7 @@ public final class CFishingController {
             return -1L;
         }
 
-        final L1ItemInstance rod = pc._fishingRod;
+        final CItem rod = pc._fishingRod;
         if (rod == null || pc.getInventory().GetByServerID(rod.getId()) != rod
                 || rod.getCount() <= 0) {
             EndFishing(pc);
@@ -177,14 +177,14 @@ public final class CFishingController {
         return pc.isItemTransferBusy() ? TICK_MS : nextDelayMs(pc, nowMillis());
     }
 
-    private void PrepareRodCycle(final L1PcInstance pc, final L1ItemInstance rod, RodSpec spec) {
+    private void PrepareRodCycle(final User pc, final CItem rod, RodSpec spec) {
         final long generation = pc.getFishingGeneration();
         final long cycleTime = pc.getFishingTime();
         final int nextSeconds = spec.seconds();
         final int mode = spec.mode();
         final int charge = rod.getChargeCount();
         final boolean exchange = spec.requiresCharge() && charge <= 0;
-        final L1ItemInstance bait = spec.baitless() ? null
+        final CItem bait = spec.baitless() ? null
                 : pc.getInventory().GetFirstUnequippedItemByClassID(BAIT_ITEM_ID);
         if (!spec.baitless() && bait == null) {
             EndFishing(pc);
@@ -200,7 +200,7 @@ public final class CFishingController {
             return;
         }
 
-        try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc,
+        try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (bait != null && !tx.debit(bait, 1)) {
                 EndFishing(pc);
@@ -216,7 +216,7 @@ public final class CFishingController {
             } else {
                 if (spec.requiresCharge()) tx.changeChargeCount(rod, charge - 1);
                 if (drop > 0) {
-                    final L1ItemInstance granted = tx.grant(drop >>> 4, 1);
+                    final CItem granted = tx.grant(drop >>> 4, 1);
                     if (granted == null) {
                         EndFishing(pc);
                         return;
@@ -245,7 +245,7 @@ public final class CFishingController {
         }
     }
 
-    private void FinishRodCycle(L1PcInstance pc, L1ItemInstance rod, long generation, long cycleTime,
+    private void FinishRodCycle(User pc, CItem rod, long generation, long cycleTime,
             int nextSeconds, int mode, boolean exchange, int drop, String specialName, CFishingExpReward experience) {
         final boolean active = sameCycle(pc, rod, generation, cycleTime);
         if (exchange) {
@@ -264,13 +264,13 @@ public final class CFishingController {
         if (active && mode == MODE_NORMAL) SC_ServerMessage.send(pc, 1147);
     }
 
-    private static boolean sameCycle(L1PcInstance pc, L1ItemInstance rod, long generation, long cycleTime) {
+    private static boolean sameCycle(User pc, CItem rod, long generation, long cycleTime) {
         return pc.isFishing() && pc.getFishingGeneration() == generation
                 && pc._fishingRod == rod && pc.getFishingTime() == cycleTime;
     }
 
     private static void setNextFishing(
-            final L1PcInstance pc,
+            final User pc,
             final long nowMs,
             final int seconds) {
 
@@ -286,13 +286,13 @@ public final class CFishingController {
     // stop
     // ---------------------------------------------------------------------
 
-    public void EndFishing(L1PcInstance pc) {
+    public void EndFishing(User pc) {
         CancelFishing(pc, 1163, false);
     }
 
-    public void CancelFishing(L1PcInstance pc, int message, boolean forceIcon) {
+    public void CancelFishing(User pc, int message, boolean forceIcon) {
         if (pc == null || (!pc.isFishing() && pc._fishingRod == null)) return;
-        final L1ItemInstance rod = pc._fishingRod;
+        final CItem rod = pc._fishingRod;
         final RodSpec spec = rod == null ? null : getRod(rod.getItemId());
         pc.setFishing(false);
         CIOThreadCallback.getInstance().stopFishing(pc);
@@ -302,7 +302,7 @@ public final class CFishingController {
             SC_CharVisualUpdate.sendPacked(pc, visual);
             SC_CharVisualUpdate.broadcastPacked(pc, visual);
             if (forceIcon || (spec != null && spec.showIcon()))
-                SC_InventoryIcon.icoEnd(pc, L1SkillId.Fishing_etc);
+                SC_InventoryIcon.icoEnd(pc, CSkillId.Fishing_etc);
             if (message != 0) SC_ServerMessage.send(pc, message);
         } catch (RuntimeException failure) {
             _log.log(Level.FINE, "Fishing stop notification failed for " + pc.getId(), failure);
@@ -314,7 +314,7 @@ public final class CFishingController {
 
     private void distribute_message(
             int owner_object_id,String message,int effect_id){
-        final L1Map terrain = L1WorldMap.getInstance().findMap(5490);
+        final CMap terrain = CWorldMap.getInstance().findMap(5490);
         CSharedBroadcast.sendWrittenMapBestEffort(terrain, SC_PacketBox.nativeGreenWriter(message));
         CSharedBroadcast.sendWrittenMapBestEffort(terrain, SC_SkillSound.nativeWriter(owner_object_id, effect_id));
     }
@@ -350,7 +350,7 @@ public final class CFishingController {
         }
     }
 
-    private void notifyFishingReward(L1PcInstance pc, int drop, String specialName) {
+    private void notifyFishingReward(User pc, int drop, String specialName) {
         final int itemid = drop >>> 4;
         final int messageIndex = drop & 15;
         if (messageIndex == DROP_SPECIAL) {

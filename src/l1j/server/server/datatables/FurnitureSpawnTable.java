@@ -10,8 +10,8 @@ import java.util.logging.Logger;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1FurnitureInstance;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.model.Instance.CFurniture;
+import l1j.server.server.templates.CNPCClassConst;
 
 public class FurnitureSpawnTable {
 	private static final Logger _log = Logger.getLogger(FurnitureSpawnTable.class.getName());
@@ -37,10 +37,10 @@ public class FurnitureSpawnTable {
 			
 			while (rs.next()) {
 				int npcId = rs.getInt(2);
-				L1Npc l1npc = CObjectDB.GetNPC(npcId);
-				if (l1npc != null) {
+				CNPCClassConst npcTemplate = CObjectDB.GetNPC(npcId);
+				if (npcTemplate != null) {
 					try {
-						L1FurnitureInstance furniture = (L1FurnitureInstance) CObjectDB.CreateNPC(l1npc);
+						CFurniture furniture = (CFurniture) CObjectDB.CreateNPC(npcTemplate);
 						furniture.setId(IdFactory.getInstance().nextId());
 
 						furniture.setItemObjId(rs.getInt(1));
@@ -62,7 +62,7 @@ public class FurnitureSpawnTable {
 		}
 	}
 
-	public void insertFurniture(L1FurnitureInstance furniture) {
+	public void insertFurniture(CFurniture furniture) {
 		String sql = "INSERT INTO spawnlist_furniture SET item_obj_id=?, npcid=?, locx=?, locy=?, mapid=?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {
@@ -78,7 +78,7 @@ public class FurnitureSpawnTable {
 		}
 	}
 
-	public void deleteFurniture(L1FurnitureInstance furniture) {
+	public void deleteFurniture(CFurniture furniture) {
 		String sql = "DELETE FROM spawnlist_furniture WHERE item_obj_id=?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {

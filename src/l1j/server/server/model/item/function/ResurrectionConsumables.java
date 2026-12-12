@@ -2,13 +2,13 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1TowerInstance;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CTower;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
@@ -25,8 +25,8 @@ final class ResurrectionConsumables {
     private ResurrectionConsumables() {}
 
     static ItemActionResult handleTeleportCompanions(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         int itemId = use.itemId();
         int spellTargetId = use.spellTargetId();
         if(StadiumManager.getInstance().is_on_stadium(pc.getMapId())){
@@ -35,15 +35,15 @@ final class ResurrectionConsumables {
         }
 
         final CWorldObject candidate = CWorld.getInstance().findObject(spellTargetId);
-        if (candidate instanceof L1Character resobject) {
+        if (candidate instanceof CCreature resobject) {
             if (resobject != null) {
-                if (resobject instanceof L1PcInstance) {
-                    L1PcInstance target = (L1PcInstance) resobject;
+                if (resobject instanceof User) {
+                    User target = (User) resobject;
                     if (pc.getId() == target.getId()) {
                         return ItemActionResult.STOP;
                     }
 
-                    int castle_id = L1CastleLocation.getCastleIdByArea(pc);
+                    int castle_id = CCastleLocation.getCastleIdByArea(pc);
                     if (castle_id != 0) {
                         SC_SystemMessage.send(pc, "사용할 수 없는 지역입니다.");
                         return ItemActionResult.STOP;
@@ -80,16 +80,16 @@ final class ResurrectionConsumables {
                             return ItemActionResult.STOP;
                         }
                     }
-                } else if (resobject instanceof L1NpcInstance) {
-                    if (!(resobject instanceof L1TowerInstance)) {
-                        L1NpcInstance npc = (L1NpcInstance) resobject;
+                } else if (resobject instanceof CNPC) {
+                    if (!(resobject instanceof CTower)) {
+                        CNPC npc = (CNPC) resobject;
                         int npcId = npc.getNpcId();
                         if (npcId == 0) {
                             pc.sendPackets("부활 할 수 없습니다.");
                             return ItemActionResult.STOP;
                         }
 
-                        if (npc instanceof L1CompanionInstance) {
+                        if (npc instanceof CCompanion) {
                             if (CWorld.getInstance().hasOtherLivingPlayerAt(npc)) {
                                 SC_ServerMessage.send(pc, 592);
                                 return ItemActionResult.STOP;

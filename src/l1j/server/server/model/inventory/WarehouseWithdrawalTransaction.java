@@ -1,11 +1,11 @@
 package l1j.server.server.model.inventory;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.warehouse.Warehouse;
 import l1j.server.server.model.item.ItemTime;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.storage.CacheD;
 
@@ -21,10 +21,10 @@ final class WarehouseWithdrawalTransaction {
                 || ids.length <= 1 || ids.length > 100 || ids.length != counts.length
                 || source == null || (deadlines != null && (deadlines.length != ids.length
                         || !(source instanceof l1j.server.server.model.inventory.warehouse.SupplementaryService)))
-                || (feeItemId != 0 && feeItemId != L1ItemId.ADENA && feeItemId != 40494)
+                || (feeItemId != 0 && feeItemId != CItemId.ADENA && feeItemId != 40494)
                 || (feeItemId == 0) != (feeEach == 0) || feeEach < 0
                 || ownerInventory.rejectPendingItemTransfer()) return false;
-        final l1j.server.server.model.Instance.L1PcInstance pc =
+        final l1j.server.server.model.Instance.User pc =
                 ((CUserInventory) ownerInventory).getOwner();
         final CUserSocket session = pc.getNetConnection();
         final int stamp = pc.getSessionStamp();
@@ -34,17 +34,17 @@ final class WarehouseWithdrawalTransaction {
         try {
             final int size = ids.length;
             final long totalFee = (long) feeEach * size;
-            final L1ItemInstance[] sources = new L1ItemInstance[size];
+            final CItem[] sources = new CItem[size];
             final int[] sourceCounts = new int[size];
             final int[] group = new int[size];
             final long[] groupTotals = new long[size];
-            final L1ItemInstance[] destinations = new L1ItemInstance[size];
+            final CItem[] destinations = new CItem[size];
             final int[] destCounts = new int[size];
             long[] chargeTotals = null;
             int[] destCharges = null;
-            final L1ItemInstance[] carries = new L1ItemInstance[size];
+            final CItem[] carries = new CItem[size];
             synchronized (source) {
-                final L1ItemInstance fee = feeEach == 0 ? null : ownerInventory.GetFirstItemByClassID(feeItemId);
+                final CItem fee = feeEach == 0 ? null : ownerInventory.GetFirstItemByClassID(feeItemId);
                 if (feeEach != 0 && (fee == null || !fee.isStackable() || fee.getCount() < totalFee))
                     return false;
                 final int feeCount = fee == null ? 0 : fee.getCount();
@@ -52,7 +52,7 @@ final class WarehouseWithdrawalTransaction {
                 long additionalWeight = 0L;
                 int feeGroup = -1;
                 for (int i = 0; i < size; i++) {
-                    final L1ItemInstance item = source.GetByServerID(ids[i]);
+                    final CItem item = source.GetByServerID(ids[i]);
                     final int count = counts[i];
                     if (item == null || item.getId() != ids[i] || !item.IsTransferableAmount(count))
                         return false;
@@ -69,7 +69,7 @@ final class WarehouseWithdrawalTransaction {
                     int g = i;
                     if (stackable || mergeCharge) {
                         for (int j = 0; j < i; j++) {
-                            if (stackable ? L1ItemInstance.CanMergeStack(sources[j], item)
+                            if (stackable ? CItem.CanMergeStack(sources[j], item)
                                     : sources[j].getItemId() == item.getItemId()) {
                                 g = group[j];
                                 break;
@@ -141,7 +141,7 @@ final class WarehouseWithdrawalTransaction {
                     final int[] expectedCharges = destCharges;
                     move.onFailure(() -> pc.quarantineItemTransferSession(session, stamp));
                     for (int i = 0; i < size; i++) {
-                        final L1ItemInstance item = sources[i];
+                        final CItem item = sources[i];
                         final int count = counts[i];
                         move.expectOriginal(item);
                         if (count == sourceCounts[i]) {
@@ -157,7 +157,7 @@ final class WarehouseWithdrawalTransaction {
                     }
                     for (int i = 0; i < size; i++) {
                         if (group[i] != i) continue;
-                        final L1ItemInstance dest = destinations[i];
+                        final CItem dest = destinations[i];
                         int finalCount = (int) (groupTotals[i] + destCounts[i]);
                         if (dest != null && dest == fee) finalCount -= (int) totalFee;
                         final boolean mergeCharge = !sources[i].isStackable()
@@ -170,7 +170,7 @@ final class WarehouseWithdrawalTransaction {
                             else move.prepareCharacterWrite(Warehouse.transferCopy(
                                     dest, dest.getId(), finalCount, finalCharge), false);
                         } else {
-                            L1ItemInstance row = Warehouse.characterTransferCopy(
+                            CItem row = Warehouse.characterTransferCopy(
                                     carries[i], carries[i].getId(), finalCount, finalCharge);
                             if (deadlines != null && deadlines[i] != null) row.SetEndTimeValue(deadlines[i]);
                             move.prepareCharacterWrite(row, true);
@@ -207,7 +207,7 @@ final class WarehouseWithdrawalTransaction {
                                     }
                                     CacheD.applyCommittedWarehouseMove(move, () -> {
                                         for (int i = 0; i < size; i++) {
-                                            final L1ItemInstance result = deadlines != null && deadlines[i] != null
+                                            final CItem result = deadlines != null && deadlines[i] != null
                                                     ? source.tradeSupplementaryItemWithDeadline(sources[i], counts[i],
                                                             ownerInventory, deadlines[i], null)
                                                     : source.tradeItem(sources[i], counts[i],

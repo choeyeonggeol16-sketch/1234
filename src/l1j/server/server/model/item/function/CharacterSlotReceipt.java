@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import java.util.logging.Logger;
 import l1j.server.server.model.network.core.sc.packet.SC_ItemName;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -10,15 +10,15 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.logging.Level;
 import l1j.server.server.Account;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
 import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 /** Item-specific effect extracted without changing its original execution body. */
 final class CharacterSlotReceipt {
@@ -27,7 +27,7 @@ final class CharacterSlotReceipt {
     private CharacterSlotReceipt() {}
 
     static void useCharacterSlotExpansionAtomic(CUserSocket client,
-            L1PcInstance pc, L1ItemInstance input) {
+            User pc, CItem input) {
         if (client == null || client.getAccount() == null || pc == null || input == null
                 || input.getItemId() != 210083
                 || pc.getInventory().GetByServerID(input.getId()) != input) return;
@@ -39,8 +39,8 @@ final class CharacterSlotReceipt {
         if (before < 0) return;
         final int after = before + 1;
         final String accountName = client.getAccount().getName();
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                User.CheckAndSetPendingUseETCItem(pc,
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                         l1j.server.server.storage.CacheD.accountOrderKey(accountName))) {
             if (!tx.debit(input, 1)) return;
             tx.requireTables("accounts");

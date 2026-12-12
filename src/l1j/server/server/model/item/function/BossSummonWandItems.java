@@ -6,9 +6,9 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 import java.util.Random;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.utils.L1SpawnUtil;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.utils.CSpawnUtil;
 
 public final class BossSummonWandItems {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
@@ -23,13 +23,13 @@ public final class BossSummonWandItems {
 
     private BossSummonWandItems() {}
 
-	public static void UseMobEventSpawnWand(L1PcInstance pc, L1ItemInstance item, Random random) {
+	public static void UseMobEventSpawnWand(User pc, CItem item, Random random) {
 		try {
 
 
 			int category = 0;
 			int rnd = random.nextInt(BOSS_SUMMON_TABLE[category].length);
-			L1SpawnUtil.spawn(pc, BOSS_SUMMON_TABLE[category][rnd], 0, 0);
+			CSpawnUtil.spawn(pc, BOSS_SUMMON_TABLE[category][rnd], 0, 0);
 		} catch (Exception e) {
 			e.printStackTrace();
 		}

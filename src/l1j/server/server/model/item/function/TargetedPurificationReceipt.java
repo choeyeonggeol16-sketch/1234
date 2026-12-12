@@ -2,12 +2,12 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import static l1j.server.server.model.item.function.WeaponTransformationTables.*;
 
@@ -15,8 +15,8 @@ import static l1j.server.server.model.item.function.WeaponTransformationTables.*
 final class TargetedPurificationReceipt {
     private TargetedPurificationReceipt() {}
 
-    static void useTargetedPurification(L1PcInstance pc, L1ItemInstance reagent,
-            L1ItemInstance target) {
+    static void useTargetedPurification(User pc, CItem reagent,
+            CItem target) {
         if (pc == null) return;
         if (reagent == null || target == null || reagent == target
                 || pc.getInventory().GetByServerID(reagent.getId()) != reagent
@@ -58,7 +58,7 @@ final class TargetedPurificationReceipt {
             return;
         }
         final String targetName = target.getName();
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, reagent.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, reagent.getId())) {
             if (!tx.debit(reagent, 1)) return;
             if ((success || destroyTargetOnFailure) && !tx.debit(target, 1)) {
                 SC_ServerMessage.send(pc, 79);

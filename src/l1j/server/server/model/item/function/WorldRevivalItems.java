@@ -1,8 +1,8 @@
 package l1j.server.server.model.item.function;
 
 import java.util.Arrays;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 /** Static revival recipes; the durable transaction remains in UseDurableRevive. */
@@ -56,7 +56,7 @@ final class WorldRevivalItems {
 
     private WorldRevivalItems() {}
 
-    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId, L1ItemInstance l1iteminstance1) {
+    static void use(CUserSocket client, User pc, CItem itemInstance, int itemId, CItem otherItemInstance) {
         final int index = Arrays.binarySearch(INPUT_IDS, itemId);
         if (index < 0) return;
         final int message = index * 2;

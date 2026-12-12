@@ -1,10 +1,10 @@
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.model.npc.spawn.group.L1MobGroupInfo;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 
 public final class dMoveFormation {
     private static final int[] DX = {0, 1, 1, 1, 0, -1, -1, -1};
@@ -31,17 +31,17 @@ public final class dMoveFormation {
         return SetMoving.pack(x + DX[dir] * radius, y + DY[dir] * radius);
     }
 
-    private static boolean valid(final L1NpcInstance npc, final long pos) {
+    private static boolean valid(final CNPC npc, final long pos) {
         if (pos == SetMoving.NO_POS) return false;
         final int x = SetMoving.unpackX(pos), y = SetMoving.unpackY(pos);
-        final L1Map map = npc.getMap();
+        final CMap map = npc.getMap();
         return map != null && map.isInMap(x, y) && map.isPassable(x, y)
                 && ((x == npc.getX() && y == npc.getY())
                     || COLLISION.testStep((short) npc.getMapId(), x, y, npc.getId())
                         == WorldCollisionHash.MOVE_CLEAR);
     }
 
-    private static long fallback(final L1NpcInstance npc, final L1NpcInstance leader,
+    private static long fallback(final CNPC npc, final CNPC leader,
             final long primary, final long rejected) {
         final int x = SetMoving.unpackX(primary), y = SetMoving.unpackY(primary);
         long best = SetMoving.NO_POS, distance = Long.MAX_VALUE;
@@ -61,15 +61,15 @@ public final class dMoveFormation {
             }
         }
         if (best != SetMoving.NO_POS) return best;
-        final long nearby = CMoveAction.GetFollowPosition(npc, leader);
+        final long nearby = CNpcMoveAction.GetFollowPosition(npc, leader);
         return nearby != rejected && valid(npc, nearby) ? nearby : SetMoving.NO_POS;
     }
 
-    private static void remember(final L1NpcInstance npc, final L1NpcInstance leader,
+    private static void remember(final CNPC npc, final CNPC leader,
             final long primary, final long goal, final long now) {
         SetMoving.clearProgress(npc);
         dMoveFormation.clearWait(npc);
-        CMoveAction.setGoal(npc, SetMoving.KIND_FORMATION, leader.getId(),
+        CNpcMoveAction.setGoal(npc, SetMoving.KIND_FORMATION, leader.getId(),
                 SetMoving.unpackX(primary), SetMoving.unpackY(primary),
                 SetMoving.unpackX(goal), SetMoving.unpackY(goal));
         if (goal != primary) {
@@ -77,8 +77,8 @@ public final class dMoveFormation {
         }
     }
 
-    private static boolean sameGroup(final L1NpcInstance npc, final L1MobGroupInfo group,
-            final L1NpcInstance leader) {
+    private static boolean sameGroup(final CNPC npc, final CMobGroupInfo group,
+            final CNPC leader) {
         return npc != null && group != null && leader != null && npc != leader
                 && npc.getMobGroupInfo() == group && leader.getMobGroupInfo() == group
                 && group.getLeader() == leader && !npc.isDead() && !npc.isDestroyed()
@@ -87,15 +87,15 @@ public final class dMoveFormation {
     }
 
     /** One owner step, never stops AI merely because a slot/route is blocked. */
-    static boolean follow(final L1NpcInstance npc, final L1MobGroupInfo group,
-            final L1NpcInstance leader) {
+    static boolean follow(final CNPC npc, final CMobGroupInfo group,
+            final CNPC leader) {
         if (!sameGroup(npc, group, leader) || !npc.isMovable() || npc.isRest()) {
             clear(npc);
-            if (npc != null) CCreatureController.sleep(npc, 500L);
+            if (npc != null) CNpcController.sleep(npc, 500L);
             return false;
         }
         if (!CCreatureSkillMod.CanMoveNpc(npc)) {
-            CCreatureController.sleep(npc, 500L);
+            CNpcController.sleep(npc, 500L);
             return false;
         }
         final int index = relativeIndex(npc.getFormationIndex(), leader.getFormationIndex());
@@ -103,12 +103,12 @@ public final class dMoveFormation {
                 leader.getHeading(), index);
         if (primary == SetMoving.NO_POS) {
             clear(npc);
-            CCreatureController.sleep(npc, 500L);
+            CNpcController.sleep(npc, 500L);
             return false;
         }
 
         final long now = System.currentTimeMillis();
-        long goal = CMoveAction.getGoal(npc, SetMoving.KIND_FORMATION,
+        long goal = CNpcMoveAction.getGoal(npc, SetMoving.KIND_FORMATION,
                 leader.getId(), SetMoving.unpackX(primary),
                 SetMoving.unpackY(primary), 0);
         if (!valid(npc, goal) || (goal != primary
@@ -117,7 +117,7 @@ public final class dMoveFormation {
                     : fallback(npc, leader, primary, SetMoving.NO_POS);
             if (goal == SetMoving.NO_POS) {
                 clear(npc);
-                CCreatureController.sleep(npc, 500L);
+                CNpcController.sleep(npc, 500L);
                 return false;
             }
             remember(npc, leader, primary, goal, now);
@@ -126,12 +126,12 @@ public final class dMoveFormation {
         if (!sameGroup(npc, group, leader) || !npc.isMovable() || npc.isRest()
                 || !CCreatureSkillMod.CanMoveNpc(npc)) {
             clear(npc);
-            CCreatureController.sleep(npc, 500L);
+            CNpcController.sleep(npc, 500L);
             return false;
         }
-        final byte result = CMoveAction.stepFollowGoal(npc, goal);
-        if (result == CCreatureController.RESULT_BLOCKED
-                || result == CCreatureController.RESULT_INVALID) {
+        final byte result = CNpcMoveAction.stepFollowGoal(npc, goal);
+        if (result == CNpcController.RESULT_BLOCKED
+                || result == CNpcController.RESULT_INVALID) {
             final long alternate = fallback(npc, leader, primary, goal);
             if (alternate != SetMoving.NO_POS) {
                 remember(npc, leader, primary, alternate, now);
@@ -141,21 +141,21 @@ public final class dMoveFormation {
                 SetMoving.clearActionMoveState(npc);
                 SetMoving.clear(npc);
             }
-            CCreatureController.sleep(npc, Math.max(npc.getSleepTime(), 300L));
+            CNpcController.sleep(npc, Math.max(npc.getSleepTime(), 300L));
         }
         return false;
     }
 
-    static void clearIfActive(final L1NpcInstance npc) {
+    static void clearIfActive(final CNPC npc) {
         if (dMoveFormation.clearFormation(npc)) SetMoving.clear(npc);
     }
 
-    static void clear(final L1NpcInstance npc) {
+    static void clear(final CNPC npc) {
         clearIfActive(npc);
     }
 
     static void beginWait(
-            final L1NpcInstance npc,
+            final CNPC npc,
             final long untilMs,
             final byte reason) {
 
@@ -169,7 +169,7 @@ public final class dMoveFormation {
         npc._actionMoveWaitReason = reason;
     }
 
-    static long waitUntil(final L1NpcInstance npc) {
+    static long waitUntil(final CNPC npc) {
         if (npc == null || npc.getId() == 0) {
             return 0L;
         }
@@ -177,7 +177,7 @@ public final class dMoveFormation {
         return SetMoving.hasActionMoveState(npc) ? npc._actionMoveWaitUntil : 0L;
     }
 
-    static void clearWait(final L1NpcInstance npc) {
+    static void clearWait(final CNPC npc) {
         if (npc == null || npc.getId() == 0) {
             return;
         }
@@ -188,7 +188,7 @@ public final class dMoveFormation {
         }
     }
 
-    static boolean clearFormation(final L1NpcInstance npc) {
+    static boolean clearFormation(final CNPC npc) {
         if (npc == null || npc.getId() == 0) return false;
         if (!SetMoving.hasActionMoveState(npc) || npc._actionMoveKind != SetMoving.KIND_FORMATION) return false;
         SetMoving.clearActionMoveState(npc);

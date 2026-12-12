@@ -10,12 +10,12 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.effect.action.EffectModel;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
 import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
@@ -57,8 +57,8 @@ public class OnEffectThread {
     private static final int[][] HEADINGS = {{7,0,1}, {6,-1,2}, {5,4,3}};
 
     protected final EffectModel model;
-    protected final L1NpcInstance owner;
-    protected ArrayList<L1PcInstance> players;
+    protected final CNPC owner;
+    protected ArrayList<User> players;
     private final AtomicBoolean finished = new AtomicBoolean();
     private final EffectTimer timer;
     private volatile long deadlineNanos;
@@ -69,7 +69,7 @@ public class OnEffectThread {
     private int radius;
     private int offset;
 
-    public OnEffectThread(EffectModel model, L1NpcInstance owner) {
+    public OnEffectThread(EffectModel model, CNPC owner) {
         this.model = model;
         this.owner = owner;
         this.timer = new EffectTimer(owner == null ? 0 : owner.getId(), nextGeneration());
@@ -114,7 +114,7 @@ public class OnEffectThread {
             if (cast != null) cast.publishOwnerTick();
         }
 
-        @Override public void runOnNpc(L1NpcInstance npc) {
+        @Override public void runOnNpc(CNPC npc) {
             final OnEffectThread cast = activeCast();
             if (cast != null) cast.runOnNpc(npc);
         }
@@ -140,7 +140,7 @@ public class OnEffectThread {
         return System.nanoTime() - deadlineNanos >= 0L;
     }
 
-    private void runOnNpc(L1NpcInstance npc) {
+    private void runOnNpc(CNPC npc) {
         if (finished.get() || npc != owner) return;
         if (owner.isDead() || owner.isDestroyed() || isExpired()
                 || ++steps > MAX_STEP_BUDGET) {
@@ -200,7 +200,7 @@ public class OnEffectThread {
 
     protected final void applyPoint(int x, int y, int impact) {
         if (finished.get() || owner.isDead() || owner.isDestroyed()) return;
-        final ArrayList<L1PcInstance> snapshot = players;
+        final ArrayList<User> snapshot = players;
         if (snapshot == null) return;
         playerChecksThisTick += snapshot.size();
         var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
@@ -208,7 +208,7 @@ public class OnEffectThread {
                 Integer.MIN_VALUE, Integer.MAX_VALUE);
         try {
             for (int i = 0, size = snapshot.size(); i < size; i++) {
-                final L1PcInstance pc = snapshot.get(i);
+                final User pc = snapshot.get(i);
                 if (pc == null || pc.getMapId() != owner.getMapId()) continue;
                 // Keep the effect ahead of this player's damage reaction in CIO FIFO.
                 l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared, pc);
@@ -254,7 +254,7 @@ public class OnEffectThread {
     }
 
     /** Clear the cast; the owner wheel only retains its numeric token. */
-    public static void cancelNpc(L1NpcInstance npc) {
+    public static void cancelNpc(CNPC npc) {
         if (npc == null) return;
         final OnEffectThread task = ACTIVE.get(npc.getId());
         if (task != null && task.owner == npc) task.finish();
@@ -268,37 +268,37 @@ public class OnEffectThread {
         return HEADINGS[Integer.compare(x1, x2) + 1][Integer.compare(y1, y2) + 1];
     }
 
-    protected static boolean isCounterMagic(L1PcInstance pc) {
+    protected static boolean isCounterMagic(User pc) {
         if (!pc.claimCounterMagicWard()) return false;
-        final int cast = CSkillDB.getInstance().getTemplate(L1SkillId.COUNTER_MAGIC).getCastGfx();
+        final int cast = CSkillDB.getInstance().getTemplate(CSkillId.COUNTER_MAGIC).getCastGfx();
         SC_OnlyEffect.send(pc, pc.getId(), cast);
         SC_OnlyEffect.broadcast(pc, pc.getId(), cast);
         return true;
     }
 
-    protected static boolean isUnBeatable(L1PcInstance pc) {
-        return pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)
-                || pc.hasSkillEffect(L1SkillId.ICE_LANCE)
-                || pc.hasSkillEffect(L1SkillId.EARTH_BIND);
+    protected static boolean isUnBeatable(User pc) {
+        return pc.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER)
+                || pc.hasSkillEffect(CSkillId.ICE_LANCE)
+                || pc.hasSkillEffect(CSkillId.EARTH_BIND);
     }
 
-    protected static int calcDamage(L1Character attacker, L1PcInstance pc, int min, int max) {
+    protected static int calcDamage(CCreature attacker, User pc, int min, int max) {
         final double imm = pc.getImmuneReduction();
         if (imm != 0) {
             min -= (int) (min * imm);
             max -= (int) (max * imm);
         }
         int damage = GameUtils.getMagicDamage(attacker, pc, min, max);
-        if (pc.hasSkillEffect(L1SkillId.FAFU_MAAN) || pc.hasSkillEffect(L1SkillId.LIFE_MAAN)
-                || pc.hasSkillEffect(L1SkillId.SHAPE_MAAN) || pc.hasSkillEffect(L1SkillId.BIRTH_MAAN)) {
+        if (pc.hasSkillEffect(CSkillId.FAFU_MAAN) || pc.hasSkillEffect(CSkillId.LIFE_MAAN)
+                || pc.hasSkillEffect(CSkillId.SHAPE_MAAN) || pc.hasSkillEffect(CSkillId.BIRTH_MAAN)) {
             if (GameRandom.nextInt(100) < 35) damage /= 2;
         }
         damage -= pc.getDamageReductionByArmor();
-        if (pc.hasSkillEffect(L1SkillId.REDUCTION_ARMOR))
+        if (pc.hasSkillEffect(CSkillId.REDUCTION_ARMOR))
             damage -= (Math.max(pc.getLevel(), 50) - 50) / 5 + 1;
-        if (pc.hasSkillEffect(L1SkillId.IllUSION_AVATAR)) damage += damage / 5;
-        if (pc.hasSkillEffect(L1SkillId.PATIENCE)) damage -= 4;
-        if (pc.hasSkillEffect(L1SkillId.DRAGON_SKIN)) damage -= 3;
+        if (pc.hasSkillEffect(CSkillId.IllUSION_AVATAR)) damage += damage / 5;
+        if (pc.hasSkillEffect(CSkillId.PATIENCE)) damage -= 4;
+        if (pc.hasSkillEffect(CSkillId.DRAGON_SKIN)) damage -= 3;
         return damage;
     }
 }

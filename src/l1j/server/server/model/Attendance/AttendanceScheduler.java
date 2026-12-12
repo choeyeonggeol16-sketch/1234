@@ -8,7 +8,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.gametime.CDateTime;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.gametime.CTimeListener;
@@ -172,7 +172,7 @@ public final class AttendanceScheduler implements CTimeListener {
         }
     }
 
-    public boolean register(L1PcInstance pc, SC_ATTENDANCE_USER_DATA_EXTEND data) {
+    public boolean register(User pc, SC_ATTENDANCE_USER_DATA_EXTEND data) {
         final String account = pc.getAccountName();
         if (!running || account == null || account.isEmpty()) return false;
         synchronized (data) {
@@ -189,7 +189,7 @@ public final class AttendanceScheduler implements CTimeListener {
         }
     }
 
-    public void unregister(L1PcInstance pc, SC_ATTENDANCE_USER_DATA_EXTEND data) {
+    public void unregister(User pc, SC_ATTENDANCE_USER_DATA_EXTEND data) {
         final String account = pc.getAccountName();
         if (account == null) return;
         final Session session = sessions.get(account);
@@ -203,15 +203,15 @@ public final class AttendanceScheduler implements CTimeListener {
     }
 
     // Call before and after an eligibility change so neither side borrows the other's time.
-    public void settle(L1PcInstance pc) {
+    public void settle(User pc) {
         settle(pc, false);
     }
 
-    public void settleBeforeSave(L1PcInstance pc) {
+    public void settleBeforeSave(User pc) {
         settle(pc, true);
     }
 
-    private void settle(L1PcInstance pc, boolean saving) {
+    private void settle(User pc, boolean saving) {
         final String account = pc.getAccountName();
         if (account == null) return;
         final Session session = sessions.get(account);
@@ -248,7 +248,7 @@ public final class AttendanceScheduler implements CTimeListener {
 
     private final class Session {
         private final String account;
-        private final L1PcInstance pc;
+        private final User pc;
         private final SC_ATTENDANCE_USER_DATA_EXTEND data;
         private final int stamp;
         private final long epoch;
@@ -266,7 +266,7 @@ public final class AttendanceScheduler implements CTimeListener {
         private long due;
         private long generation;
 
-        Session(String account, L1PcInstance pc, SC_ATTENDANCE_USER_DATA_EXTEND data) {
+        Session(String account, User pc, SC_ATTENDANCE_USER_DATA_EXTEND data) {
             this.account = account;
             this.pc = pc;
             this.data = data;

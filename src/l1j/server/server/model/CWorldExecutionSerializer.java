@@ -7,7 +7,7 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 
 /**
  * Per-world CExecutionSerializer with a 2^22 ticket ring and eight slots of admission headroom.
@@ -55,7 +55,7 @@ final class CWorldExecutionSerializer {
 
     private static final class ExecutionPage {
         final CWorldObject[] objects = new CWorldObject[EXEC_PAGE_SIZE];
-        final L1Map[] destinations = new L1Map[EXEC_PAGE_SIZE];
+        final CMap[] destinations = new CMap[EXEC_PAGE_SIZE];
         final long[] coordinates = new long[EXEC_PAGE_SIZE];
         final long[] identities = new long[EXEC_PAGE_SIZE];
         final long[] ready = new long[EXEC_PAGE_SIZE];
@@ -127,7 +127,7 @@ final class CWorldExecutionSerializer {
     }
 
     boolean submit(int operation, CWorldObject object,
-            int x, int y, L1Map destination, long identity) {
+            int x, int y, CMap destination, long identity) {
         if (Thread.currentThread() == executionThread) {
             run(operation, object, x, y, destination, identity);
             return true;
@@ -227,7 +227,7 @@ final class CWorldExecutionSerializer {
         }
     }
 
-    private void run(int operation, CWorldObject object, int x, int y, L1Map destination, long identity) {
+    private void run(int operation, CWorldObject object, int x, int y, CMap destination, long identity) {
         if (++executionDepth > 4) {
             EXEC_LOG.warning("CWorld nested executable depth=" + executionDepth);
         }

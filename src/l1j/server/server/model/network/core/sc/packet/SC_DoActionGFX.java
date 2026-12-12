@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
@@ -40,15 +40,15 @@ public final class SC_DoActionGFX {
         return connection != null && connection.sendAction(objectId, actionId);
     }
 
-    public static void broadcast(L1Character cha, int actionId) {
+    public static void broadcast(CCreature cha, int actionId) {
         if (cha == null) return;
         // reference design one owned plaintext frame, fanout with existing L1 AOI/FIFO.
         CSharedBroadcast.sendAction(
                 cha, cha.getId(), actionId);
     }
 
-    public static void broadcast(L1PcInstance cha, int actionId) {
-        broadcast((L1Character) cha, actionId);
+    public static void broadcast(User cha, int actionId) {
+        broadcast((CCreature) cha, actionId);
     }
 
 

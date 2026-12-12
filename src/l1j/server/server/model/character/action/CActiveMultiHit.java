@@ -1,11 +1,11 @@
 package l1j.server.server.model.character.action;
 
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.thread.CIOThreadCallback.WheelTask;
@@ -19,7 +19,7 @@ public final class CActiveMultiHit implements WheelTask {
     private static final long OWNER_RETRY_MS = 50L;
     private static final int MAX_OWNER_RETRIES = 5;
 
-    private final L1Map terrain;
+    private final CMap terrain;
     private final long sourceId, targetId, sourceLife, targetLife, startedAt;
     private final int sourceSession, targetSession, sourceTeleport, targetTeleport;
     private final int sourceRelocation, targetRelocation, targetObjectId, token;
@@ -28,21 +28,21 @@ public final class CActiveMultiHit implements WheelTask {
     private int fouCharges, ownerRetries;
     private boolean fouBonusUsed;
 
-    public static void startTripleArrow(L1PcInstance source, L1Character target) {
+    public static void startTripleArrow(User source, CCreature target) {
         new CActiveMultiHit(source, target, source.newMultiHitToken(), false, 0).submit(source, target);
     }
 
-    public static void startFouSlayer(L1PcInstance source, L1Character target, int token, int charges) {
+    public static void startFouSlayer(User source, CCreature target, int token, int charges) {
         new CActiveMultiHit(source, target, token, true, charges).submit(source, target);
     }
 
-    private CActiveMultiHit(L1PcInstance source, L1Character target, int token, boolean fouSlayer, int charges) {
+    private CActiveMultiHit(User source, CCreature target, int token, boolean fouSlayer, int charges) {
         final CWorld world = CWorld.getInstance();
         terrain = source.getMap();
         sourceId = world.smartIdOf(source);
         targetId = world.smartIdOf(target);
-        sourceLife = L1PcInstance.focusWaveLifeOf(source);
-        targetLife = L1PcInstance.focusWaveLifeOf(target);
+        sourceLife = User.focusWaveLifeOf(source);
+        targetLife = User.focusWaveLifeOf(target);
         sourceSession = source.getSessionStamp();
         targetSession = sessionOf(target);
         sourceTeleport = source.teleportTimerEpoch();
@@ -56,7 +56,7 @@ public final class CActiveMultiHit implements WheelTask {
         startedAt = System.nanoTime();
     }
 
-    private void submit(L1PcInstance source, L1Character target) {
+    private void submit(User source, CCreature target) {
         if (!matches(source, target)) return;
         final CCreatureController controller = source.getCreatureController();
         if (controller == null || controller.actor() != source) return;
@@ -68,8 +68,8 @@ public final class CActiveMultiHit implements WheelTask {
     @Override public void run() {
         if (isCancelled()) return;
         final CWorld world = CWorld.getInstance();
-        if (!(world.findObjectBySmartId(sourceId) instanceof L1PcInstance source)
-                || !(world.findObjectBySmartId(targetId) instanceof L1Character target)
+        if (!(world.findObjectBySmartId(sourceId) instanceof User source)
+                || !(world.findObjectBySmartId(targetId) instanceof CCreature target)
                 || !matches(source, target)) {
             nextStrike = HIT_COUNT;
             return;
@@ -80,11 +80,11 @@ public final class CActiveMultiHit implements WheelTask {
         }
     }
 
-    @Override public void runOnController(L1PcInstance source) {
+    @Override public void runOnController(User source) {
         if (isCancelled()) return;
         final CCreatureController controller = source.getCreatureController();
         if (controller == null || !controller.IsExecutingActor(source)
-                || !(CWorld.getInstance().findObjectBySmartId(targetId) instanceof L1Character target)
+                || !(CWorld.getInstance().findObjectBySmartId(targetId) instanceof CCreature target)
                 || !matches(source, target)) {
             nextStrike = HIT_COUNT;
             return;
@@ -112,14 +112,14 @@ public final class CActiveMultiHit implements WheelTask {
         }
     }
 
-    private void schedule(L1PcInstance source, long delayMs) {
+    private void schedule(User source, long delayMs) {
         if (!CIOThreadCallback.getInstance().scheduleCharacterEffectTick(source, this, delayMs))
             nextStrike = HIT_COUNT;
     }
 
-    boolean isTarget(L1Character target) { return target.getId() == targetObjectId; }
+    boolean isTarget(CCreature target) { return target.getId() == targetObjectId; }
 
-    int consumeFouBonus(L1PcInstance source, L1Character target) {
+    int consumeFouBonus(User source, CCreature target) {
         if (!fouSlayer || !isTarget(target)) return NO_FOU_BONUS;
         if (fouBonusUsed || !matches(source, target)) return 0;
         fouBonusUsed = true;
@@ -129,33 +129,33 @@ public final class CActiveMultiHit implements WheelTask {
         return base + 20;
     }
 
-    boolean matches(L1PcInstance source, L1Character target) {
+    boolean matches(User source, CCreature target) {
         if (terrain == null || source.getMultiHitToken() != token || source.getMap() != terrain || target.getMap() != terrain
                 || source.getSessionStamp() != sourceSession || sessionOf(target) != targetSession
                 || source.teleportTimerEpoch() != sourceTeleport || teleportOf(target) != targetTeleport
                 || source.teleportPublicationRevision() != sourceRelocation
                 || target.teleportPublicationRevision() != targetRelocation
-                || L1PcInstance.focusWaveLifeOf(source) != sourceLife || L1PcInstance.focusWaveLifeOf(target) != targetLife
+                || User.focusWaveLifeOf(source) != sourceLife || User.focusWaveLifeOf(target) != targetLife
                 || !isLive(source) || !isLive(target)) return false;
         final CWorld world = CWorld.getInstance();
         return world.findObjectBySmartId(sourceId) == source && world.findObjectBySmartId(targetId) == target
-                && L1WorldMap.getInstance().findMap(terrain.getId()) == terrain;
+                && CWorldMap.getInstance().findMap(terrain.getId()) == terrain;
     }
 
-    private static boolean isLive(L1Character character) {
+    private static boolean isLive(CCreature character) {
         if (character.isDead() || character.getCurrentHp() <= 0) return false;
         return switch (character) {
-            case L1PcInstance pc -> !pc.get_teleport() && !pc.isLogoutStarted();
-            case L1NpcInstance npc -> !npc.isDestroyed();
+            case User pc -> !pc.get_teleport() && !pc.isLogoutStarted();
+            case CNPC npc -> !npc.isDestroyed();
             default -> true;
         };
     }
 
-    private static int sessionOf(L1Character target) {
-        return target instanceof L1PcInstance pc ? pc.getSessionStamp() : 0;
+    private static int sessionOf(CCreature target) {
+        return target instanceof User pc ? pc.getSessionStamp() : 0;
     }
 
-    private static int teleportOf(L1Character target) {
-        return target instanceof L1PcInstance pc ? pc.teleportTimerEpoch() : 0;
+    private static int teleportOf(CCreature target) {
+        return target instanceof User pc ? pc.teleportTimerEpoch() : 0;
     }
 }

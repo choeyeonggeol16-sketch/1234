@@ -14,8 +14,8 @@ import java.util.logging.Logger;
 import l1j.server.server.Account;
 import l1j.server.server.Opcodes;
 import l1j.server.server.authd.CAccountContainer;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.warehouse.ClanWarehouse;
@@ -167,7 +167,7 @@ public final class CUserSocket extends CSocket {
             throw new IllegalStateException("Account identity rejected (missing MAC, invalid account or closed socket)");
         }
     }
-    public void onCharacterChanged(l1j.server.server.model.Instance.L1PcInstance pc) {
+    public void onCharacterChanged(l1j.server.server.model.Instance.User pc) {
         if (isOpen() && !registry.setEntered(this, pc != null)) {
             close();
             throw new IllegalStateException("Entering-character account registration rejected");
@@ -521,7 +521,7 @@ public final class CUserSocket extends CSocket {
     private static final int CLOSE_STARTED = 1, CLEANUP_COMPLETE = 2, SERVER_DRAIN_REPORTED = 4,
             LOGOUT_STARTED = 8, IO_DRAINED = 16, CRAFT_LIST_SENDING = 32, FORCED_CHARACTER_CLOSE = 64;
     private volatile int socketLifecycle;
-    private record ForcedLogout(L1PcInstance pc, int stamp) { }
+    private record ForcedLogout(User pc, int stamp) { }
     private volatile ForcedLogout forcedLogout;
     private volatile CUserSocketReleaseTask terminalRelease;
     private static final AtomicReferenceFieldUpdater<CUserSocket, ForcedLogout> FORCED_LOGOUT =
@@ -536,13 +536,13 @@ public final class CUserSocket extends CSocket {
                 || (socketLifecycle & (CLOSE_STARTED | LOGOUT_STARTED | FORCED_CHARACTER_CLOSE)) != 0);
     }
 
-    public void onItemTransferFinished(L1PcInstance pc) {
+    public void onItemTransferFinished(User pc) {
         final CUserSocketReleaseTask release = terminalRelease;
         if (release != null && release.pc == pc) release.requestRelease();
     }
 
     /** An already closing actor is retired by the exact socket's release task. */
-    public boolean requiresTransportLogout(L1PcInstance pc) {
+    public boolean requiresTransportLogout(User pc) {
         if (_activeChar != pc || !isRetiringItemTransfers()) return false;
         final CUserSocketReleaseTask release = terminalRelease;
         return release == null || release.pc != pc || release.logoutThread != Thread.currentThread();
@@ -564,7 +564,7 @@ public final class CUserSocket extends CSocket {
 
     public void onTransportClosing() {
         if (!markLifecycle(CLOSE_STARTED)) return;
-        final L1PcInstance closing = getActiveChar();
+        final User closing = getActiveChar();
         if (closing != null) closing.dungeonTransportClosing(this);
         CWorld.playerSocketDisconnected(this);
         endCraftListSend();
@@ -2476,7 +2476,7 @@ public final class CUserSocket extends CSocket {
     }
 
     /** Claim the disconnect while the original actor still owns this socket. */
-    public void closeIfCurrentCharacter(L1PcInstance pc, int stamp) {
+    public void closeIfCurrentCharacter(User pc, int stamp) {
         synchronized (this) {
             if (pc == null || !pc.isItemTransferSession(this, stamp)
                     || !CLOSED.compareAndSet(this, 0, 1)) return;
@@ -2665,7 +2665,7 @@ public final class CUserSocket extends CSocket {
 	private int _emptyPacketCount;
 
 	private volatile Account account;
-	private volatile L1PcInstance _activeChar;
+	private volatile User _activeChar;
     private String loginRegistryKey; // guarded by this, published by CAccountContainer
     // Published only after the full asynchronous character-enter completion.
     // Prevents a half-initialized IN_GAME state from bypassing session guard.
@@ -2722,11 +2722,11 @@ public final class CUserSocket extends CSocket {
 
     /** An administrative kick also retires the exact private-store or auto-clan
      * session after its transport and packets have drained. */
-    public void kickAndLogout(L1PcInstance pc, int stamp) {
+    public void kickAndLogout(User pc, int stamp) {
         tryKickAndLogout(pc, stamp);
     }
 
-    public boolean tryKickAndLogout(L1PcInstance pc, int stamp) {
+    public boolean tryKickAndLogout(User pc, int stamp) {
         final boolean startClose;
         synchronized (this) {
             if (_activeChar != pc || pc.getNetConnection() != this || pc.getSessionStamp() != stamp) return false;
@@ -2769,7 +2769,7 @@ public final class CUserSocket extends CSocket {
         try { PlaySupport2019.onClientDetached(this); }
         catch (RuntimeException failure) { LOG.log(Level.WARNING, "Session detach failed during close", failure); }
         automationSession = null;
-		final L1PcInstance pc = _activeChar;
+		final User pc = _activeChar;
 
         if (pc == null) {
             cleanupAfterLogout(null);
@@ -2780,7 +2780,7 @@ public final class CUserSocket extends CSocket {
         task.requestRelease();
     }
 
-    private boolean matchesForcedLogout(L1PcInstance pc, int stamp) {
+    private boolean matchesForcedLogout(User pc, int stamp) {
         final ForcedLogout request = forcedLogout;
         return request != null && request.pc() == pc && request.stamp() == stamp;
     }
@@ -2791,14 +2791,14 @@ public final class CUserSocket extends CSocket {
         final ForcedLogout request = FORCED_LOGOUT.getAndSet(this, null);
         if (request == null || request.pc().isLogoutStarted()) return;
         submitTerminalRelease(() -> {
-            final L1PcInstance pc = request.pc();
+            final User pc = request.pc();
             final CUserSocket current = pc.getNetConnection();
             if (pc.getSessionStamp() == request.stamp() && (current == this || current == null))
                 logoutPlayer(pc);
         });
     }
 
-    private static void logoutPlayer(L1PcInstance pc) {
+    private static void logoutPlayer(User pc) {
         try { pc.logout(); }
         catch (Throwable failure) {
             LOG.log(Level.SEVERE, "[GameClient Close] deferred player logout failed", failure);
@@ -2820,7 +2820,7 @@ public final class CUserSocket extends CSocket {
     }
 
 
-	private void cleanupAfterLogout(L1PcInstance pc) {
+	private void cleanupAfterLogout(User pc) {
         try { registry.releaseCleanupIp(this); }
         catch (RuntimeException failure) { LOG.log(Level.WARNING, "Connection limit release failed", failure); }
 
@@ -2943,7 +2943,7 @@ public final class CUserSocket extends CSocket {
     public PlayerShopView getPlayerShopView() { return playerShopView; }
 
     /** Retain only the view whose exact viewer had its list admitted to SEND. */
-    public synchronized void publishPlayerShopView(L1PcInstance viewer, PlayerShopView view) {
+    public synchronized void publishPlayerShopView(User viewer, PlayerShopView view) {
         if (!view.currentFor(this, viewer)) return;
         playerShopView = view;
         // Transport closing can clear readiness before acquiring the session monitor.
@@ -2960,7 +2960,7 @@ public final class CUserSocket extends CSocket {
     public NpcShopView getNpcShopView() { return npcShopView; }
 
     /** Publish only after the matching shop list is admitted to SEND. */
-    public synchronized void publishNpcShopView(L1PcInstance pc, NpcShopView view) {
+    public synchronized void publishNpcShopView(User pc, NpcShopView view) {
         if (view != null && view.currentFor(this, pc)) {
             playerShopView = null;
             npcShopView = view;
@@ -2977,11 +2977,11 @@ public final class CUserSocket extends CSocket {
         return true;
     }
 
-    public synchronized void clearNpcShopViewFor(L1PcInstance pc) {
+    public synchronized void clearNpcShopViewFor(User pc) {
         if (_activeChar == pc) npcShopView = null;
     }
 
-    public void checkNpcShopRange(L1PcInstance pc) {
+    public void checkNpcShopRange(User pc) {
         final NpcShopView view = npcShopView;
         if (view != null && !view.currentFor(this, pc)) clearNpcShopView(view);
     }
@@ -2996,19 +2996,19 @@ public final class CUserSocket extends CSocket {
             long target, int dialogue, int house, long round, long deadline) {}
     private AuctionOffer auctionOffer;
 
-    public synchronized boolean offerAuction(L1PcInstance pc, int npcId, int houseId,
+    public synchronized boolean offerAuction(User pc, int npcId, int houseId,
             long roundId, long deadline) {
         if (roundId <= 0 || deadline <= System.currentTimeMillis() || pc.getClanid() <= 0
                 || !canReplyToNpcDialogue(pc, npcDialogueTarget, npcDialogueVersion)
                 || !(CWorld.getInstance().findObjectBySmartId(npcDialogueTarget)
-                    instanceof l1j.server.server.model.Instance.L1AuctionBoardInstance npc)
+                    instanceof l1j.server.server.model.Instance.CAuctionBoard npc)
                 || npc.getId() != npcId) return false;
         auctionOffer = new AuctionOffer(pc.getId(), pc.getSessionStamp(), pc.getClanid(),
                 npcId, npcDialogueTarget, npcDialogueVersion, houseId, roundId, deadline);
         return true;
     }
 
-    public synchronized long takeAuctionOffer(L1PcInstance pc, int npcId, int houseId) {
+    public synchronized long takeAuctionOffer(User pc, int npcId, int houseId) {
         final AuctionOffer offer = auctionOffer;
         if (offer == null || offer.house != houseId || offer.npcId != npcId
                 || offer.characterId != pc.getId() || offer.session != pc.getSessionStamp()
@@ -3029,7 +3029,7 @@ public final class CUserSocket extends CSocket {
         }
         if (smartId != 0L && warehouseNpcTarget != smartId
                 && IsWarehouseActor(_activeChar)
-                && CWorld.getInstance().findObjectBySmartId(smartId) instanceof L1NpcInstance npc
+                && CWorld.getInstance().findObjectBySmartId(smartId) instanceof CNPC npc
                 && IsWarehouseNpc(npc) && IsInWarehouseRange(_activeChar, npc)) {
             warehouseNpcTarget = smartId;
         }
@@ -3099,19 +3099,19 @@ public final class CUserSocket extends CSocket {
         if (vault != null) vault.ReleaseWarehouseUser(this, lease);
     }
 
-    public synchronized void ClearWarehouseViewFor(L1PcInstance pc) {
+    public synchronized void ClearWarehouseViewFor(User pc) {
         if (pc != null && _activeChar == pc) {
             warehouseNpcTarget = 0L;
             ClearWarehouseView();
         }
     }
 
-    public void CheckWarehouseRange(L1PcInstance pc) {
+    public void CheckWarehouseRange(User pc) {
         if (warehouseNpcTarget == 0L) return;
         synchronized (this) {
             if (_activeChar != pc || warehouseNpcTarget == 0L) return;
             if (!IsWarehouseActor(pc)
-                    || !(CWorld.getInstance().findObjectBySmartId(warehouseNpcTarget) instanceof L1NpcInstance npc)
+                    || !(CWorld.getInstance().findObjectBySmartId(warehouseNpcTarget) instanceof CNPC npc)
                     || !IsWarehouseNpc(npc) || !IsInWarehouseRange(pc, npc)) {
                 warehouseNpcTarget = 0L;
                 // A supplementary service uses the character, not this NPC.
@@ -3120,7 +3120,7 @@ public final class CUserSocket extends CSocket {
         }
     }
 
-    private boolean IsWarehouseActor(L1PcInstance pc) {
+    private boolean IsWarehouseActor(User pc) {
         return pc != null && _activeChar == pc && pc.getNetConnection() == this
                 && isConnected() && getConnectionState() == CConnectionState.IN_GAME
                 && !pc.isLogoutStarted() && !pc.isDead() && !pc.isGhost()
@@ -3128,11 +3128,11 @@ public final class CUserSocket extends CSocket {
                 && !pc.isAutoClanjoin() && getAccount() != null;
     }
 
-    private static boolean IsWarehouseNpc(L1NpcInstance npc) {
+    private static boolean IsWarehouseNpc(CNPC npc) {
         return !npc.isDead() && CObjectDB.IsWarehouseNPC(npc.getNpcTemplate());
     }
 
-    private static boolean IsInWarehouseRange(L1PcInstance pc, L1NpcInstance npc) {
+    private static boolean IsInWarehouseRange(User pc, CNPC npc) {
         return pc.getMapId() == npc.getMapId()
                 && Math.abs((long) pc.getX() - npc.getX()) <= 12
                 && Math.abs((long) pc.getY() - npc.getY()) <= 12;
@@ -3140,26 +3140,26 @@ public final class CUserSocket extends CSocket {
 
     // Called under the vault monitor by another session. Never take this
     // socket's monitor here (session -> inventory -> warehouse lock order).
-    public boolean IsWarehouseLeaseTargetLive(L1PcInstance pc) {
+    public boolean IsWarehouseLeaseTargetLive(User pc) {
         final long target = warehouseNpcTarget;
         return target != 0L && IsWarehouseActor(pc)
-                && CWorld.getInstance().findObjectBySmartId(target) instanceof L1NpcInstance npc
+                && CWorld.getInstance().findObjectBySmartId(target) instanceof CNPC npc
                 && IsWarehouseNpc(npc) && IsInWarehouseRange(pc, npc);
     }
 
-    public boolean IsWarehouseNpcInRange(L1PcInstance pc, int objectId) {
+    public boolean IsWarehouseNpcInRange(User pc, int objectId) {
         final long target = warehouseNpcTarget;
         if (!IsWarehouseActor(pc) || target == 0L) return false;
-        return CWorld.getInstance().findObjectBySmartId(target) instanceof L1NpcInstance npc
+        return CWorld.getInstance().findObjectBySmartId(target) instanceof CNPC npc
                 && npc.getId() == objectId && IsWarehouseNpc(npc) && IsInWarehouseRange(pc, npc);
     }
 
-    private boolean IsWarehouseViewTarget(L1PcInstance pc, int objectId, int kind) {
+    private boolean IsWarehouseViewTarget(User pc, int objectId, int kind) {
         if (kind == 20) return IsWarehouseActor(pc) && objectId == pc.getId();
         return IsWarehouseNpcInRange(pc, objectId);
     }
 
-    private boolean CanOpenWarehouseView(L1PcInstance pc, int objectId, int kind,
+    private boolean CanOpenWarehouseView(User pc, int objectId, int kind,
             int suppliedPassword, int expectedClanId) {
         if (!IsWarehouseViewTarget(pc, objectId, kind)) return false;
         return switch (kind) {
@@ -3177,7 +3177,7 @@ public final class CUserSocket extends CSocket {
         };
     }
 
-    public synchronized int BeginWarehouseView(L1PcInstance pc, int objectId, int kind,
+    public synchronized int BeginWarehouseView(User pc, int objectId, int kind,
             int suppliedPassword, int expectedClanId) {
         if (!IsWarehouseActor(pc)) return 0;
         // Preserve the only admitted cold request on duplicate clicks.
@@ -3197,7 +3197,7 @@ public final class CUserSocket extends CSocket {
     }
 
     // Only cold-load continuation, not permission to send or withdraw a pledge list.
-    public synchronized boolean IsPendingClanWarehouseLoad(L1PcInstance pc, int objectId,
+    public synchronized boolean IsPendingClanWarehouseLoad(User pc, int objectId,
             int kind, int clanId, int generation) {
         return (kind == 4 || kind == 5) && pledgeWarehouseView == null
                 && generation != 0 && generation == warehouseViewGeneration
@@ -3205,7 +3205,7 @@ public final class CUserSocket extends CSocket {
                 && warehouseViewClanId == clanId && CanOpenWarehouseView(pc, objectId, kind, 0, clanId);
     }
 
-    public synchronized boolean IsPendingWarehouseView(L1PcInstance pc, int objectId, int kind, int generation) {
+    public synchronized boolean IsPendingWarehouseView(User pc, int objectId, int kind, int generation) {
         return generation != 0 && generation == warehouseViewGeneration
                 && warehouseViewObjectId == objectId && warehouseViewKind == -kind
                 && IsWarehouseViewTarget(pc, objectId, kind)
@@ -3213,7 +3213,7 @@ public final class CUserSocket extends CSocket {
     }
 
     // Call only after the complete list was admitted by the existing SEND path.
-    public synchronized boolean BindWarehouseView(L1PcInstance pc, int objectId, int kind,
+    public synchronized boolean BindWarehouseView(User pc, int objectId, int kind,
             int suppliedPassword, int expectedClanId, int generation, int[] listedItemIds) {
         if (generation == 0 || generation != warehouseViewGeneration
                 || objectId != warehouseViewObjectId || warehouseViewKind != -kind
@@ -3235,7 +3235,7 @@ public final class CUserSocket extends CSocket {
                 && java.util.Arrays.binarySearch(warehouseViewItemIds, itemId) >= 0;
     }
 
-    public synchronized boolean CanUseWarehouse(L1PcInstance pc, int objectId, int kind) {
+    public synchronized boolean CanUseWarehouse(User pc, int objectId, int kind) {
         // L1 deposit is selected locally from inventory after NPC dialogue.
         if (kind == 2 || kind == 4 || kind == 8) return IsWarehouseNpcInRange(pc, objectId);
         if (warehouseViewKind != kind || warehouseViewObjectId != objectId) return false;
@@ -3258,14 +3258,14 @@ public final class CUserSocket extends CSocket {
         };
     }
 
-    public synchronized boolean CloseWarehouseView(L1PcInstance pc, int objectId, int kind) {
+    public synchronized boolean CloseWarehouseView(User pc, int objectId, int kind) {
         if (pc == null || _activeChar != pc || kind <= 0 || warehouseViewObjectId != objectId
                 || (warehouseViewKind != kind && warehouseViewKind != -kind)) return false;
         ClearWarehouseView();
         return true;
     }
 
-    public synchronized long AcquirePledgeWarehouseView(L1PcInstance pc, ClanWarehouse vault,
+    public synchronized long AcquirePledgeWarehouseView(User pc, ClanWarehouse vault,
             int objectId, int clanId, int generation) {
         if (generation == 0 || generation != warehouseViewGeneration || objectId != warehouseViewObjectId
                 || warehouseViewKind != -5 || vault == null || pledgeWarehouseView != null
@@ -3277,12 +3277,12 @@ public final class CUserSocket extends CSocket {
         return lease;
     }
 
-    public synchronized boolean OwnsPledgeWarehouse(L1PcInstance pc, ClanWarehouse vault) {
+    public synchronized boolean OwnsPledgeWarehouse(User pc, ClanWarehouse vault) {
         return vault != null && pledgeWarehouseView == vault
                 && vault.OwnsWarehouseUser(pc, this, pledgeWarehouseLease);
     }
 
-    public synchronized boolean BindPledgeWarehouseView(L1PcInstance pc, int objectId,
+    public synchronized boolean BindPledgeWarehouseView(User pc, int objectId,
             int clanId, ClanWarehouse vault, long lease, int generation, int[] listedItemIds) {
         return pledgeWarehouseView == vault && pledgeWarehouseLease == lease
                 && BindWarehouseView(pc, objectId, 5, 0, clanId, generation, listedItemIds);
@@ -3296,18 +3296,18 @@ public final class CUserSocket extends CSocket {
 
     public int npcDialogueVersion() { return npcDialogueVersion; }
 
-    public boolean canReplyToNpcDialogue(L1PcInstance pc, long smartId, int version) {
+    public boolean canReplyToNpcDialogue(User pc, long smartId, int version) {
         if (smartId == 0 || npcDialogueTarget != smartId || npcDialogueVersion != version
                 || !isConnected() || _activeChar != pc || pc.getNetConnection() != this
                 || getConnectionState() != CConnectionState.IN_GAME || pc.isDead()
                 || pc.isGhost() || pc.isPrivateShop() || pc.is무인상점() || pc.isAutoClanjoin()) return false;
-        return CWorld.getInstance().findObjectBySmartId(smartId) instanceof L1NpcInstance npc
+        return CWorld.getInstance().findObjectBySmartId(smartId) instanceof CNPC npc
                 && !npc.isDead() && pc.getMapId() == npc.getMapId()
                 && Math.abs((long) pc.getX() - npc.getX()) <= 6
                 && Math.abs((long) pc.getY() - npc.getY()) <= 6;
     }
 
-	public void setActiveChar(L1PcInstance pc) {
+	public void setActiveChar(User pc) {
         onCharacterChanged(pc);
         if (_activeChar != pc || pc == null) {
             _gameSessionReady = false;
@@ -3400,7 +3400,7 @@ public final class CUserSocket extends CSocket {
     }
 
     private boolean changePlaySupportAutomation(ClientAutomationSession expected, ClientAutomationSession next) {
-        final L1PcInstance pc = getActiveChar();
+        final User pc = getActiveChar();
         if (pc == null || !_gameSessionReady) return AUTOMATION.compareAndSet(this, expected, next);
         // A walk commits under this same monitor, so it cannot leave the
         // pre-PSS tile before we release that tile's claim.
@@ -3416,7 +3416,7 @@ public final class CUserSocket extends CSocket {
         return _gameSessionReady;
     }
 
-    public boolean isCurrentCharacter(L1PcInstance pc) {
+    public boolean isCurrentCharacter(User pc) {
         return pc != null && isConnected() && getActiveChar() == pc
                 && pc.getNetConnection() == this;
     }
@@ -3426,11 +3426,11 @@ public final class CUserSocket extends CSocket {
                 || getAccount() == null) {
             return false;
         }
-        final L1PcInstance pc = getActiveChar();
+        final User pc = getActiveChar();
         return isCurrentCharacter(pc) && !pc.isLogoutStarted();
     }
 
-    public void publishGameSessionReady(L1PcInstance pc) {
+    public void publishGameSessionReady(User pc) {
         if (pc != null && _activeChar == pc &&
                 _connectionState == CConnectionState.IN_GAME && isConnected()) {
             _gameSessionReady = true;
@@ -3445,7 +3445,7 @@ public final class CUserSocket extends CSocket {
         clearPssWindowSession();
     }
 
-	public L1PcInstance getActiveChar() {
+	public User getActiveChar() {
 		return _activeChar;
 	}
 
@@ -3717,7 +3717,7 @@ public final class CUserSocket extends CSocket {
 
     /** Keep exact actor ownership until admitted receipt work has settled. */
     private final class CUserSocketReleaseTask implements Runnable {
-        private final L1PcInstance pc;
+        private final User pc;
         private final int stamp;
         private volatile boolean waitingForCacheD;
         private volatile Thread logoutThread;
@@ -3725,7 +3725,7 @@ public final class CUserSocket extends CSocket {
         private boolean signaled;
         private boolean complete;
 
-        private CUserSocketReleaseTask(L1PcInstance pc) {
+        private CUserSocketReleaseTask(User pc) {
             this.pc = pc;
             stamp = pc.getSessionStamp();
         }

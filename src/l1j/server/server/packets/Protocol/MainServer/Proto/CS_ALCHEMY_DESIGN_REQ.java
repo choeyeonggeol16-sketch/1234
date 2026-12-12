@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.utils.HexHelper;
 
@@ -35,7 +35,7 @@ public final class CS_ALCHEMY_DESIGN_REQ {
 
         if (!hasHash) return;   // required
 
-        L1PcInstance pc = client.getActiveChar();
+        User pc = client.getActiveChar();
         if (pc == null) return;
 
         if (pc.isGm())

@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.rank.business.RankBusiness;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
@@ -36,7 +36,7 @@ public final class CS_MY_RANKING_REQ {
 
         if (!hasVersion) return;
 
-        L1PcInstance pc = client.getActiveChar();
+        User pc = client.getActiveChar();
         if (pc == null) return;
 
         RankBusiness.getInstance().ack_private_version(pc, version);

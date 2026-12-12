@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
 import l1j.server.server.model.character.companion.instance.CompanionUpdateFlag;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -77,7 +77,7 @@ public final class SC_COMPANION_STATUS_NOTI extends ProtoPacket {
      * 구 시그니처 동일 — update_flag 기반 부분 갱신.
      * 컴패니언 라인 전체가 이 메서드를 통해 상태를 통지한다.
      */
-    public static void send(L1PcInstance master, L1CompanionInstance companionInstance, int updateFlag) {
+    public static void send(User master, CCompanion companionInstance, int updateFlag) {
         if (master == null || companionInstance == null) return;
 
         int notiWire_objId = 0;
@@ -336,7 +336,7 @@ public final class SC_COMPANION_STATUS_NOTI extends ProtoPacket {
     }
 
     public static boolean sendFields(
-            L1PcInstance recipient, int _objId, byte[] _name, int _classId, int _level, int _exp, int _baseMaxHp,
+            User recipient, int _objId, byte[] _name, int _classId, int _level, int _exp, int _baseMaxHp,
             int _tempMaxHp, int _hp, int _baseStr, int _baseCon, int _baseInt, int _bonusStr, int _bonusCon, int _bonusInt,
             int _elixirUseCount, int _remainStats, int _tempStr, int _tempCon, int _tempInt, int _friendShipGuage,
             int _friendShipMarble, boolean _minusExpPenalty, int _ac, int _mr, double _movedelayReduce,
@@ -428,11 +428,11 @@ public final class SC_COMPANION_STATUS_NOTI extends ProtoPacket {
         return sendCtor(protoRecipient);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient) {
+    public static boolean sendNewInstance(User protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 }

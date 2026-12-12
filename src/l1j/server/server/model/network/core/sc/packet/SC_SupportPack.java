@@ -9,11 +9,11 @@ import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 public final class SC_SupportPack {
     private SC_SupportPack() {}
 
-    public static boolean send(L1PcInstance receiver, L1SupportInstance pet) {
+    public static boolean send(User receiver, CSupport pet) {
         return receiver != null && send(receiver.getNetConnection(), pet);
     }
 
-    public static boolean send(CUserSocket client, L1SupportInstance pet) {
+    public static boolean send(CUserSocket client, CSupport pet) {
         if (client == null || !client.isConnected() || pet == null ) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;

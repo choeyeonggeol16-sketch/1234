@@ -2,8 +2,8 @@ package l1j.server.server.utils;
 
 import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 
 public class NpcAiUtil {
 
@@ -11,7 +11,7 @@ public class NpcAiUtil {
     public static final int[] DY8 = { -1, -1, 0, 1, 1, 1, 0, -1 };
     
     public static int checkObject(int x, int y, short m, int d) {
-        final L1Map map = L1WorldMap.getInstance().getMap(m);
+        final CMap map = CWorldMap.getInstance().getMap(m);
         final TileOccupancyNpc occNpc = TileOccupancyNpc.getInstance();
         final TileOccupancy occPc = TileOccupancy.getInstance();
 
@@ -61,7 +61,7 @@ public class NpcAiUtil {
     }
     
     private static boolean isFreeStep(
-            L1Map map,
+            CMap map,
             TileOccupancyNpc occNpc,
             TileOccupancy occPc,
             int x, int y, short mapId, int dir) {

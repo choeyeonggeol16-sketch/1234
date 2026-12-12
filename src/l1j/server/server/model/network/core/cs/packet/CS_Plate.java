@@ -1,13 +1,13 @@
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
-import l1j.server.server.model.npc.dialog.L1NpcTalkData;
+import l1j.server.server.model.npc.dialog.CNpcTalkData;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1AuctionBoardInstance;
-import l1j.server.server.model.Instance.L1BoardInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CAuctionBoard;
+import l1j.server.server.model.Instance.CBoard;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 
@@ -27,7 +27,7 @@ public final class CS_Plate {
             return;
         }
 
-        final L1PcInstance pc =
+        final User pc =
                 client.getActiveChar();
 
         if (pc == null) {
@@ -39,21 +39,21 @@ public final class CS_Plate {
                         .getInstance()
                         .findObject(objectId);
 
-        if (!(object instanceof L1BoardInstance)
-                && !(object instanceof L1AuctionBoardInstance)) {
+        if (!(object instanceof CBoard)
+                && !(object instanceof CAuctionBoard)) {
 
             return;
         }
 
-        if (object instanceof L1NpcInstance) {
+        if (object instanceof CNPC) {
 
-            final L1NpcInstance npc =
-                    (L1NpcInstance) object;
+            final CNPC npc =
+                    (CNPC) object;
 
             if (npc.getNpcTemplate().get_npcId()
                     == NEW_BOARD_NPC_ID) {
 
-                final L1NpcTalkData talking =
+                final CNpcTalkData talking =
                         NPCTalkDataTable
                                 .getInstance()
                                 .getTemplate(

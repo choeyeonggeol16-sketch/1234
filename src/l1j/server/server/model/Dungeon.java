@@ -9,7 +9,7 @@ import java.util.logging.Logger;
 import gnu.trove.map.TLongObjectMap;
 import gnu.trove.map.hash.TLongObjectHashMap;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.gametime.CGameTime;
 
 public class Dungeon {
@@ -105,7 +105,7 @@ public class Dungeon {
 		}
 	}
 
-	public boolean dg(int locX, int locY, int mapId, L1PcInstance pc) {
+	public boolean dg(int locX, int locY, int mapId, User pc) {
 		int nowtime = CGameTime.getSecondOfDay();
 		
 		long key = makeKey(mapId, locX, locY);

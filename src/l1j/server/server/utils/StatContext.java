@@ -1,7 +1,7 @@
 package l1j.server.server.utils;
 
 import java.util.Arrays;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public class StatContext {
     private final int classType;
@@ -26,7 +26,7 @@ public class StatContext {
         }
     }
 
-    public boolean resolve(L1PcInstance pc) {
+    public boolean resolve(User pc) {
         if (pc == null) return false;
         
         final boolean redistributing = pc.getReturnStat() != 0;

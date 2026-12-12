@@ -4,11 +4,11 @@ import java.io.Serializable;
 import java.io.IOException;
 import l1j.server.server.utils.BytesOutputStream;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SupportInstance;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
-import l1j.server.server.shared.L1Type;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSupport;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
+import l1j.server.server.shared.CObjectType;
 import l1j.server.server.types.Point;
 
 /**
@@ -20,19 +20,19 @@ public class CWorldObject implements Serializable {
 	private int _x;
 	private int _y;
 	// Actual position. The spatial index publishes its own tile and terrain below.
-	private L1Map _map = L1Map.newNull();
+	private CMap _map = CMap.newNull();
 
 	public short getMapId() {
 		return (short) _map.getId();
 	}
 
 	public void setMap(short mapId) {
-		_map = L1WorldMap.getInstance().getMap(mapId);
+		_map = CWorldMap.getInstance().getMap(mapId);
 	}
 
 	// Zero is unpublished, including after deserialization. The grid writes the exact tile.
 	private transient volatile long _clusterPosition;
-	private transient volatile L1Map _clusterTerrain;
+	private transient volatile CMap _clusterTerrain;
 	private transient volatile int _clusterTerrainRevision;
 
 	public final int terrainPublicationRevision() { return _clusterTerrainRevision; }
@@ -41,15 +41,15 @@ public class CWorldObject implements Serializable {
 	private void setClusterPosition(long position) { _clusterPosition = position + 1L; }
 
 	// Read and update the terrain together with the tile under this object's monitor.
-	final L1Map clusterTerrain() { return _clusterTerrain; }
-	public final boolean isPublishedIn(L1Map terrain) {
+	final CMap clusterTerrain() { return _clusterTerrain; }
+	public final boolean isPublishedIn(CMap terrain) {
 		return terrain != null && getClusterMapId() == terrain.getId() && _clusterTerrain == terrain;
 	}
 
 	public static final long NO_PUBLISHED_TILE = Long.MIN_VALUE;
 
 	/** Read an exact tile after the position and the terrain generation agree with its publication. */
-	public final long publishedTileOn(L1Map terrain) {
+	public final long publishedTileOn(CMap terrain) {
 		final int revision = _clusterTerrainRevision;
 		if ((revision & 1) != 0) return NO_PUBLISHED_TILE;
 		final long position = LocalWorldMap.publishedPosition(this);
@@ -65,7 +65,7 @@ public class CWorldObject implements Serializable {
 	public static int tileX(long tile) { return (int) (tile >>> 32); }
 	public static int tileY(long tile) { return (int) tile; }
 
-	final void publishClusterPosition(long position, L1Map terrain) {
+	final void publishClusterPosition(long position, CMap terrain) {
 		if (_clusterTerrain == terrain) {
 			setClusterPosition(position);
 			return;
@@ -97,11 +97,11 @@ public class CWorldObject implements Serializable {
 				LocalWorldMap.positionY(position)), id == getClusterMapId() ? _clusterTerrain : null);
 	}
 
-	public L1Map getMap() {
+	public CMap getMap() {
 		return _map;
 	}
 
-	public void setMap(L1Map map) {
+	public void setMap(CMap map) {
 		if (map == null) {
 			throw new NullPointerException();
 		}
@@ -137,7 +137,7 @@ public class CWorldObject implements Serializable {
 		_y = y;
 	}
 
-	public final void SetPos(int x, int y, L1Map map) {
+	public final void SetPos(int x, int y, CMap map) {
 		SetPos(x, y);
 		_map = map;
 	}
@@ -147,16 +147,16 @@ public class CWorldObject implements Serializable {
 		SetPos(object._x, object._y);
 	}
 
-	public final void CopyPositionFrom(L1Location position) {
+	public final void CopyPositionFrom(CLocation position) {
 		_map = position._map;
 		SetPos(position.getX(), position.getY());
 	}
 
-	public final L1Location CopyPosition() {
-		return new L1Location(_x, _y, _map);
+	public final CLocation CopyPosition() {
+		return new CLocation(_x, _y, _map);
 	}
 
-	public void setLocation(L1Location position) {
+	public void setLocation(CLocation position) {
 		SetPos(position.getX(), position.getY());
 		setMap((short) position.getMapId());
 	}
@@ -170,7 +170,7 @@ public class CWorldObject implements Serializable {
 		return _map == object._map && isSamePoint(object);
 	}
 
-	public final boolean HasPosition(L1Location position) {
+	public final boolean HasPosition(CLocation position) {
 		return _map == position.getMap() && isSamePoint(position);
 	}
 
@@ -244,12 +244,12 @@ public class CWorldObject implements Serializable {
 		return Point.isInScreen(_x, _y, x, y);
 	}
 
-	public final L1Location randomLocation(int max, boolean randomTeleport) {
+	public final CLocation randomLocation(int max, boolean randomTeleport) {
 		return randomLocation(0, max, randomTeleport);
 	}
 
-	public final L1Location randomLocation(int min, int max, boolean randomTeleport) {
-		return L1Location.randomLocation(_x, _y, _map, min, max, randomTeleport);
+	public final CLocation randomLocation(int min, int max, boolean randomTeleport) {
+		return CLocation.randomLocation(_x, _y, _map, min, max, randomTeleport);
 	}
 
 	/**
@@ -258,7 +258,7 @@ public class CWorldObject implements Serializable {
 	 * @param perceivedFrom
 	 *            이 오브젝트를 인식한 PC
 	 */
-	public void onPerceive(L1PcInstance perceivedFrom) {
+	public void onPerceive(User perceivedFrom) {
 	}
 
 	/**
@@ -267,7 +267,7 @@ public class CWorldObject implements Serializable {
 	 * @param perceivedFrom
 	 *            이 오브젝트를 인식한 PC
 	 */
-	public void onPerceive(L1SupportInstance perceivedFrom) {
+	public void onPerceive(CSupport perceivedFrom) {
 	}
 
 	/**
@@ -276,9 +276,9 @@ public class CWorldObject implements Serializable {
 	 * @param actionFrom
 	 *            액션을 일으킨 PC
 	 */
-	public void onAction(L1PcInstance actionFrom) {
+	public void onAction(User actionFrom) {
 	}
-	public void onAction(L1PcInstance actionFrom, int adddmg) {
+	public void onAction(User actionFrom, int adddmg) {
 	}
 	/**
 	 * 오브젝트와 대화할 때 호출
@@ -286,15 +286,15 @@ public class CWorldObject implements Serializable {
 	 * @param talkFrom
 	 *            말을 건넨 PC
 	 */
-	public void onTalkAction(L1PcInstance talkFrom) {
+	public void onTalkAction(User talkFrom) {
 	}
 
-	public int getL1Type() {
-		return L1Type.L1TYPE_OBJECT;
+	public int getObjectTypeMask() {
+		return CObjectType.OBJECT;
 	}
 
 	public boolean instanceOf(int flg) {
-		return (getL1Type() & flg) > 0;
+		return (getObjectTypeMask() & flg) > 0;
 	}
 
     /** Fixed title-through-trailer fields shared by chest and lift-gate packets. */

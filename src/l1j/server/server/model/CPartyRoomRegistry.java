@@ -8,7 +8,7 @@ import java.util.function.LongSupplier;
 import l1j.server.Config;
 import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 
@@ -38,13 +38,13 @@ public final class CPartyRoomRegistry {
         return true;
     }
 
-    private static boolean online(CWorld world, L1PcInstance pc) {
+    private static boolean online(CWorld world, User pc) {
         final var socket = pc.getNetConnection();
         return socket != null && socket.isCurrentCharacter(pc) && !pc.isLogoutStarted()
                 && pc.getOnlineStatus() == 1 && world.isOnlinePlayer(pc);
     }
 
-    private static boolean canPost(CWorld world, L1PcInstance pc) {
+    private static boolean canPost(CWorld world, User pc) {
         if (!CCreatureSkillMod.CanChat(pc)) return false;
         if (pc.isGm()) return true;
         final int mapId = pc.getMapId();
@@ -54,7 +54,7 @@ public final class CPartyRoomRegistry {
                 && !StadiumManager.getInstance().is_on_stadium(mapId);
     }
 
-    public void Recruit(L1PcInstance pc, String param) {
+    public void Recruit(User pc, String param) {
         final CWorld world = CWorld.getInstance();
         if (!online(world, pc)) return;
         if (param.equals("취소")) {
@@ -139,7 +139,7 @@ public final class CPartyRoomRegistry {
     }
 
     /** A delayed logout must not erase a replacement character's new post. */
-    public boolean Unregister(L1PcInstance pc) {
+    public boolean Unregister(User pc) {
         synchronized (rooms) {
             expire(clock.getAsLong());
             final CPartyRoomInfo room = rooms.get(pc.getId());
@@ -164,7 +164,7 @@ public final class CPartyRoomRegistry {
         }
     }
 
-    public void List(L1PcInstance pc, String param) {
+    public void List(User pc, String param) {
         final CWorld world = CWorld.getInstance();
         if (!online(world, pc)) return;
         final var filter = CPartyRoomListFilter.parse(param, pc.getLevel());
@@ -181,7 +181,7 @@ public final class CPartyRoomRegistry {
         final var lines = new ArrayList<String>(limit);
         int matches = 0;
         for (CPartyRoomInfo room : snapshot) {
-            if (!(world.findObjectBySmartId(room.smartId()) instanceof L1PcInstance owner)
+            if (!(world.findObjectBySmartId(room.smartId()) instanceof User owner)
                     || owner.getSessionStamp() != room.session() || !online(world, owner)) {
                 retire(room);
                 continue;
@@ -193,7 +193,7 @@ public final class CPartyRoomRegistry {
             }
             final String name = owner.getName();
             if (!filter.IsFilteredCondition(room, name) || !canPost(world, owner)
-                    || pc.IsInBlockList(L1ExcludingList.CHAT, room.masterId(), name)) continue;
+                    || pc.IsInBlockList(CExcludingList.CHAT, room.masterId(), name)) continue;
             if (filter.IsInPage(matches++)) {
                 lines.add("[Lv." + room.minLevel() + "~" + room.maxLevel() + "] " + name + " ("
                         + size + "/" + Config.MAX_PT + ") " + room.title());

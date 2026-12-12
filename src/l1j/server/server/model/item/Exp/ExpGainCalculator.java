@@ -9,11 +9,11 @@ import l1j.server.server.Account;
 import l1j.server.server.auth.captcha.Captcha;
 import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.companion.basic.huntingground.CompanionHuntingGround;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
@@ -28,12 +28,12 @@ public final class ExpGainCalculator {
 
     private ExpGainCalculator() {}
 
-    public static int calcAddExpAndApplySideEffects(L1PcInstance pc, int exp) {
+    public static int calcAddExpAndApplySideEffects(User pc, int exp) {
         return calcAddExpWithEffects(pc, exp, null);
     }
 
     /** Calculate on the game owner and defer reward effects until a durable receipt commits. */
-    public static int calcAddExpWithEffects(L1PcInstance pc, int exp, Consumer<Runnable> afterCommit) {
+    public static int calcAddExpWithEffects(User pc, int exp, Consumer<Runnable> afterCommit) {
         if (pc == null) return 0;
         if (Config.STANDBY_SERVER) return 0;
         if (pc.isGhost()) return 0;
@@ -41,7 +41,7 @@ public final class ExpGainCalculator {
         return calcImpl(pc, exp, afterCommit);
     }
 
-    private static int calcImpl(L1PcInstance pc, int exp, Consumer<Runnable> afterCommit) {
+    private static int calcImpl(User pc, int exp, Consumer<Runnable> afterCommit) {
         try {
             final int level = pc.getLevel();
             final int mapId = pc.getMapId();
@@ -94,7 +94,7 @@ public final class ExpGainCalculator {
             // =========================================================
 
 
-            L1Clan clan = null;
+            CPledge clan = null;
             if (pc.getClanid() != 0) {
                 clan = pc.getClan();
                 if (clan == null) clan = CWorld.getInstance().getClan(pc.getClanid());
@@ -287,12 +287,12 @@ public final class ExpGainCalculator {
                 final double calculated = SC_REST_EXP_INFO_NOTI.calcDecreaseCharacterEinhasad(pc, eligible, ainBefore);
                 final int debit = (int) Math.max(0.0, Math.min(Integer.MAX_VALUE, calculated));
                 final int clanCredit = (int) Math.min(Integer.MAX_VALUE, eligible);
-                final int expiredSkill = emerald ? 0 : purple ? L1SkillId.DRAGON_PUPLE
-                        : topaz ? L1SkillId.DRAGON_TOPAZ : 0;
+                final int expiredSkill = emerald ? 0 : purple ? CSkillId.DRAGON_PUPLE
+                        : topaz ? CSkillId.DRAGON_TOPAZ : 0;
                 if (afterCommit == null) {
                     applyBlessingEffects(pc, account, clan, debit, clanCredit, hasAin, pcRoom, expiredSkill);
                 } else {
-                    final L1Clan creditedClan = clan;
+                    final CPledge creditedClan = clan;
                     afterCommit.accept(() -> applyBlessingEffects(pc, account, creditedClan, debit, clanCredit,
                             hasAin, pcRoom, expiredSkill));
                 }
@@ -309,7 +309,7 @@ public final class ExpGainCalculator {
     // 내부 유틸
     // ---------------------------
 
-    private static void applyBlessingEffects(L1PcInstance pc, Account account, L1Clan clan, int debit,
+    private static void applyBlessingEffects(User pc, Account account, CPledge clan, int debit,
             int clanCredit, boolean hasAin, boolean pcRoom, int expiredSkill) {
         if (debit > 0) account.addBlessOfAin(-debit, pc);
         if (clan != null) clan.addBlessCount(clanCredit);
@@ -318,7 +318,7 @@ public final class ExpGainCalculator {
             pc.removeSkillEffect(expiredSkill);
     }
 
-    private static int applyCompanionShare(L1PcInstance pc, int exp, Consumer<Runnable> afterCommit) {
+    private static int applyCompanionShare(User pc, int exp, Consumer<Runnable> afterCommit) {
         CompanionHuntingGround hground = CompanionHuntingGround.get_hunting_ground(pc.getMapId());
         if (hground != null) {
             double mag = hground.get_magnification_by_exp();
@@ -342,7 +342,7 @@ public final class ExpGainCalculator {
         return exp;
     }
 
-    private static int clampToNextLevel(L1PcInstance pc, int add_exp) {
+    private static int clampToNextLevel(User pc, int add_exp) {
         if (add_exp <= 0) return 0;
         if (pc.getLevel() >= 1) {
             int nextLvExp = ExpTable.getExpByLevel((pc.getLevel() + 1));
@@ -358,7 +358,7 @@ public final class ExpGainCalculator {
     }
     
     // 캡챠 시스템 분리 모듈화
-    private static boolean processCaptcha(L1PcInstance pc, int mapId) {
+    private static boolean processCaptcha(User pc, int mapId) {
         if (pc.getSafetyZone()) return true;
         if (mapId == 1936 || mapId == 107 || mapId == 2101 || mapId == 2151 || mapId == 612 || mapId == 254 || mapId == 1930) {
             return true;

@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Inventory.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import java.util.LinkedList;
 import java.util.List;
@@ -69,7 +69,7 @@ public final class SC_ADD_INVENTORY_NOTI extends ProtoPacket {
             if ((presentMask & (1L << 1)) != 0) w.uint32(3, _ownerOid);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, long presentMask, List<ItemInfo> _items, List<byte[]> _rawItems, boolean _onStart, int _ownerOid) {
+    public static boolean sendFields(User recipient, long presentMask, List<ItemInfo> _items, List<byte[]> _rawItems, boolean _onStart, int _ownerOid) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), presentMask, _items, _rawItems, _onStart, _ownerOid);
     }
 
@@ -101,15 +101,15 @@ public final class SC_ADD_INVENTORY_NOTI extends ProtoPacket {
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 
-    public static boolean sendItem(L1PcInstance recipient,
-            l1j.server.server.model.Instance.L1ItemInstance item, boolean onStart, int ownerOid) {
+    public static boolean sendItem(User recipient,
+            l1j.server.server.model.Instance.CItem item, boolean onStart, int ownerOid) {
         return ItemInfo.sendAddedItem(recipient, item, onStart, ownerOid);
     }
 
-    public static boolean sendEncodedItem(L1PcInstance recipient, byte[] body, boolean onStart, int ownerOid) {
+    public static boolean sendEncodedItem(User recipient, byte[] body, boolean onStart, int ownerOid) {
         return sendEncodedItem(recipient == null ? null : recipient.getNetConnection(), body, onStart, ownerOid);
     }
 
@@ -126,7 +126,7 @@ public final class SC_ADD_INVENTORY_NOTI extends ProtoPacket {
     }
 
     /** Existing login snapshot, written as a range without packet/list wrappers. */
-    public static boolean sendEncoded(L1PcInstance recipient, byte[][] bodies,
+    public static boolean sendEncoded(User recipient, byte[][] bodies,
             int from, int to, boolean onStart, int ownerOid) {
         return sendEncoded(recipient == null ? null : recipient.getNetConnection(), bodies, from, to, onStart, ownerOid);
     }

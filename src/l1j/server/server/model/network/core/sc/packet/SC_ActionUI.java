@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.StringTokenizer;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -55,13 +55,13 @@ public final class SC_ActionUI {
 
 	public static final class EventEntry {
 
-		public final L1NpcInstance npc;
+		public final CNPC npc;
 		public final int bossType;
 		public final int startTime;
 		public final int endTime;
 
 		public EventEntry(
-				L1NpcInstance npc,
+				CNPC npc,
 				int bossType,
 				int startTime,
 				int endTime) {
@@ -82,9 +82,9 @@ public final class SC_ActionUI {
         public final int notificationId;
         final byte[] name;
         final byte[] npcName;
-        final L1NpcInstance npc;
+        final CNPC npc;
 
-        public ShopEntry(int id, String name, L1NpcInstance npc) {
+        public ShopEntry(int id, String name, CNPC npc) {
             this.notificationId = id;
             this.name = name.getBytes(MS949);
             this.npcName = this.name;
@@ -111,7 +111,7 @@ public final class SC_ActionUI {
 		return size;
 	}
 
-    private static CUserSocket connectionOf(L1PcInstance pc) {
+    private static CUserSocket connectionOf(User pc) {
         if (pc == null) return null;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return null;
@@ -119,7 +119,7 @@ public final class SC_ActionUI {
         return connection != null && connection.isClientConnected() ? connection : null;
     }
 
-    public static boolean send(L1PcInstance pc, int code, boolean isOpen) {
+    public static boolean send(User pc, int code, boolean isOpen) {
         final CUserSocket connection = connectionOf(pc);
         if (connection == null) return false;
         final CIOFrame frame = connection.beginDirectFrame(16);
@@ -155,7 +155,7 @@ public final class SC_ActionUI {
         }
     }
 
-    public static boolean send(L1PcInstance pc, int type, int value) {
+    public static boolean send(User pc, int type, int value) {
         final CUserSocket connection = connectionOf(pc);
         if (connection == null) return false;
         final CIOFrame frame = connection.beginDirectFrame(32);
@@ -189,7 +189,7 @@ public final class SC_ActionUI {
     }
 
     // Older TAM(account) packet uses opcode 180, not the ordinary extended opcode.
-    public static boolean sendTamAccount(L1PcInstance pc, L1PcInstance source) {
+    public static boolean sendTamAccount(User pc, User source) {
         final CUserSocket connection = connectionOf(pc);
         if (connection == null) return false;
         final int tam = source != null && source.getAccount() != null
@@ -210,7 +210,7 @@ public final class SC_ActionUI {
         }
     }
 
-    public static boolean send(L1PcInstance pc, String clanname, int rank) {
+    public static boolean send(User pc, String clanname, int rank) {
         final CUserSocket connection = connectionOf(pc);
         if (connection == null) return false;
         final byte[] data = clanname != null ? clanname.getBytes() : null;
@@ -252,7 +252,7 @@ public final class SC_ActionUI {
     }
 
 
-    public static boolean send(L1PcInstance pc, byte[] flag) {
+    public static boolean send(User pc, byte[] flag) {
         final CUserSocket connection = connectionOf(pc);
         if (connection == null) return false;
         if (flag != null && flag.length > Integer.MAX_VALUE - 32) return false;
@@ -282,7 +282,7 @@ public final class SC_ActionUI {
         return result;
     }
 
-    public static boolean sendQuest(L1PcInstance pc) {
+    public static boolean sendQuest(User pc) {
         final CUserSocket connection = connectionOf(pc);
         if (connection == null) return false;
         final CIOFrame frame = connection.beginDirectFrame(QUEST_BYTES.length + 16);
@@ -304,19 +304,19 @@ public final class SC_ActionUI {
     private static final byte[] MAIN_NAME_BYTES = "orc".getBytes(MS949);
     private static final byte[] EMPTY_BYTES = new byte[0];
 
-    public static boolean sendEvents(L1PcInstance pc, int type, List<EventEntry> events) {
+    public static boolean sendEvents(User pc, int type, List<EventEntry> events) {
         return sendEvents(pc, type, events, null, null);
     }
 
     // Pack boss notifications and two shop notifications in the existing 0x008D frame.
     // Optional NPC links carry live world object IDs, not NPC template IDs.
-    public static boolean sendEvents(L1PcInstance pc, int type, List<EventEntry> events,
+    public static boolean sendEvents(User pc, int type, List<EventEntry> events,
                                      ShopEntry aden, ShopEntry general) {
         return sendEvents(connectionOf(pc), pc, type, events, aden, general);
     }
 
     /** Bind alarm delivery to the exact session whose watermark is being updated. */
-    public static boolean sendEvents(CUserSocket connection, L1PcInstance pc, int type,
+    public static boolean sendEvents(CUserSocket connection, User pc, int type,
                                      List<EventEntry> events, ShopEntry aden, ShopEntry general) {
         if (connection == null || pc == null || type != EVENT_SYSTEM
                 || !connection.isConnected() || !connection.isClientConnected()) return false;
@@ -454,7 +454,7 @@ public final class SC_ActionUI {
     }
 
     // 0x008E removes only the shop rows; the existing boss entries are untouched.
-    public static boolean removeShopEvents(L1PcInstance pc) {
+    public static boolean removeShopEvents(User pc) {
         final CUserSocket connection = connectionOf(pc);
         if (connection == null) return false;
         final CIOFrame frame = connection.beginDirectFrame(40);

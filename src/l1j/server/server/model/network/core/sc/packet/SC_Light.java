@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.config.CIOConfig;
@@ -69,7 +69,7 @@ public final class SC_Light {
     }
 
     public static void broadcast(
-            L1Character cha,
+            CCreature cha,
             int type) {
         if (cha == null) return;
         final int objectId = cha.getId();

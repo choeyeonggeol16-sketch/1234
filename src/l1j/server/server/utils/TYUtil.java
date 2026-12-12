@@ -3,8 +3,8 @@ package l1j.server.server.utils;
 import l1j.server.server.datatables.CObjectDB;
 import java.util.ArrayList;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -22,11 +22,11 @@ public class TYUtil
     return SystemUtil.GetIntTokenizeIntArray(str);
   }
 
-  public static L1ItemInstance GetItemInstByID(int itemId)
+  public static CItem GetItemInstByID(int itemId)
   {
     return CObjectDB.LoadItem().createItem(itemId);
   }
-  public static void SetSystemMessage(L1PcInstance pc, String msg)
+  public static void SetSystemMessage(User pc, String msg)
   {
     SC_SystemMessage.send(pc, msg);
   }

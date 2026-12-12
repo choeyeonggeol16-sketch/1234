@@ -2,10 +2,10 @@ package l1j.server.server.model.world.instance.raid.util;
 
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
 public class PoisonCludeSpawn implements Runnable{
 	private static String _exceptionMessage 			= "[" + PoisonCludeSpawn.class.getName() + "] data not found posionId : %d";
@@ -18,12 +18,12 @@ public class PoisonCludeSpawn implements Runnable{
 		{0,0,1,0,0},
 	};
 	
-	private L1Character 	_cha;
+	private CCreature 	_cha;
 	private int				_pid;
 	private int				_duration;
 	private int				_x;
 	private int				_y;
-	public PoisonCludeSpawn(L1Character cha, int x, int y, int poisonId, int duration){
+	public PoisonCludeSpawn(CCreature cha, int x, int y, int poisonId, int duration){
 		_cha 		= cha;
 		_pid		= poisonId;
 		_duration	= duration;
@@ -34,14 +34,14 @@ public class PoisonCludeSpawn implements Runnable{
 	@Override
 	public void run(){
 		try{
-			L1Npc poison = CObjectDB.GetNPC(_pid);
+			CNPCClassConst poison = CObjectDB.GetNPC(_pid);
 			if(poison == null)
 				throw new NullPointerException(String.format(_exceptionMessage, _pid));
 			
 			int					mid		= _cha.getMapId();
 			int					cx		= 0;
 			int					cy		= 0;
-			L1RaidPoisonInstance npc 	= null;
+			CRaidPoison npc 	= null;
 			
 			cx 	= _x - (POISON_MATRIX_SIZE / 2);
 			cy	= _y - (POISON_MATRIX_SIZE / 2);
@@ -50,7 +50,7 @@ public class PoisonCludeSpawn implements Runnable{
 					if(POISON_MATRIX[row][col] == 0)
 						continue;
 					
-					npc = new L1RaidPoisonInstance(poison);
+					npc = new CRaidPoison(poison);
 					npc.setId(IdFactory.getInstance().nextId());
 					npc.setCurrentSprite(poison.get_gfxid());
 					npc.setX(cx + row);
@@ -61,8 +61,8 @@ public class PoisonCludeSpawn implements Runnable{
 					npc.setMap((short)mid);
 					CWorld.getInstance().storeAndEnterWorld(npc);
 					npc.startTimedDelete(_duration);
-					if(_cha instanceof L1MonsterInstance)
-						npc.setOwner((L1MonsterInstance)_cha);
+					if(_cha instanceof CMonster)
+						npc.setOwner((CMonster)_cha);
 				}
 			}
 		}catch(Exception e){

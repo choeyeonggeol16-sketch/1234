@@ -1,9 +1,9 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
@@ -11,7 +11,7 @@ import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
 public final class CS_GiveItem {
 
@@ -28,7 +28,7 @@ public final class CS_GiveItem {
             return;
         }
 
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
 
         if (pc == null || (pc.isGhost() && !pc.isGm())) {
             return;
@@ -36,11 +36,11 @@ public final class CS_GiveItem {
 
         final CWorldObject object = CWorld.getInstance().findObject(targetId);
 
-        if (!(object instanceof L1NpcInstance)) {
+        if (!(object instanceof CNPC)) {
             return;
         }
 
-        final L1NpcInstance target = (L1NpcInstance) object;
+        final CNPC target = (CNPC) object;
         final CInventory targetInv = target.getInventory();
         final CInventory inv = pc.getInventory();
 
@@ -51,7 +51,7 @@ public final class CS_GiveItem {
             return;
         }
 
-        L1ItemInstance item = inv.GetByServerID(itemObjectId);
+        CItem item = inv.GetByServerID(itemObjectId);
 
         if (target.getNpcTemplate().get_npcId() != 45032) {
             if (pc.getLevel() > 0 && !pc.isGm()) {
@@ -147,8 +147,8 @@ public final class CS_GiveItem {
         }
 
         for (Object dollObject : pc.getDollList().values()) {
-            if (dollObject instanceof L1DollInstance) {
-                final L1DollInstance doll = (L1DollInstance) dollObject;
+            if (dollObject instanceof CMagicDoll) {
+                final CMagicDoll doll = (CMagicDoll) dollObject;
 
                 if (item.getId() == doll.getItemObjId()) {
                     SC_ServerMessage.send(pc, 210, item.getItem().getName());
@@ -165,7 +165,7 @@ public final class CS_GiveItem {
         }
 
         // 실제 소유권 이전이 성공한 뒤에만 NPC 후처리를 실행한다.
-        final L1ItemInstance moved = inv.tradeItem(item, count, targetInv);
+        final CItem moved = inv.tradeItem(item, count, targetInv);
         if (moved == null) {
             return;
         }
@@ -183,7 +183,7 @@ public final class CS_GiveItem {
 
     }
 
-    private static boolean isNpcItemReceivable(L1Npc npc) {
+    private static boolean isNpcItemReceivable(CNPCClassConst npc) {
         // Creation fallback alone does not grant an NPC permission to receive items.
         return switch (npc.getImpl()) {
             case "CNPC", "L1Npc", "CMonster", "L1Monster", "CGuardian", "L1Guardian",

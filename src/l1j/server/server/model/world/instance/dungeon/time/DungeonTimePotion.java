@@ -3,8 +3,8 @@ package l1j.server.server.model.world.instance.dungeon.time;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.survey.InterfaceSurvey;
 import l1j.server.server.model.character.survey.SurveySystemLoader;
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeInformationLoader;
@@ -42,15 +42,15 @@ public class DungeonTimePotion{
 		return _timer_id;
 	}
 	
-	public void use_potion(L1PcInstance pc, L1ItemInstance item){
+	public void use_potion(User pc, CItem item){
 		boolean registered = SurveySystemLoader.getInstance().registerSurvey(pc,
 				String.format("%s을(를) 사용하여, 시간을 충전하시겠습니까?", item.getName()), item.getId(), new InterfaceSurvey(){
 			@Override
-			public void survey(L1PcInstance pc, int num, boolean isYes) {
+			public void survey(User pc, int num, boolean isYes) {
 				if(!isYes)
 					return;
 				
-				L1ItemInstance item = pc.getInventory().GetByServerID(num);
+				CItem item = pc.getInventory().GetByServerID(num);
 				if(item == null || item.getItemId() != get_item_id()){
 					pc.sendPackets("충전 아이템을 찾을 수 없습니다.");
 					return;

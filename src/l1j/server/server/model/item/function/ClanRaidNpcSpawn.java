@@ -4,7 +4,7 @@ import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.shared.GameRandom;
 
 final class ClanRaidNpcSpawn {
@@ -20,7 +20,7 @@ final class ClanRaidNpcSpawn {
             int roomnumber) {
 
         try {
-            final L1NpcInstance npc =
+            final CNPC npc =
                     CObjectDB.CreateNPC(npcId);
 
             npc.setId(IdFactory.getInstance().nextId());
@@ -105,7 +105,7 @@ final class ClanRaidNpcSpawn {
             CWorld.getInstance().storeAndEnterWorld(npc);
 
             npc.refreshLight();
-            npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE);
+            npc.startChat(CNPC.CHAT_TIMING_APPEARANCE);
 
         } catch (Exception e) {
             e.printStackTrace();

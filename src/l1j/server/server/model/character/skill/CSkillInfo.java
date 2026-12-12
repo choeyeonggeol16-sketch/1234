@@ -3,8 +3,8 @@ package l1j.server.server.model.character.skill;
 import java.util.Iterator;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.effect.PcClanBuffEffects;
 import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
@@ -13,9 +13,9 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.utils.eKind;
 
 import static l1j.server.server.model.character.skill.CSkillEffect.Bonus.*;
-import static l1j.server.server.model.character.skill.L1SkillId.*;
+import static l1j.server.server.model.character.skill.CSkillId.*;
 
-/** One immutable runtime definition per ID. L1Skills still owns the game metadata. */
+/** One immutable runtime definition per ID. CSkillData still owns the game metadata. */
 public final class CSkillInfo {
     public static final int TOGO_BUFF_SECONDS = 1800;
     public static final int TOP_RANKER_BLESSING_SECONDS = 600;
@@ -357,21 +357,21 @@ public final class CSkillInfo {
 
     @FunctionalInterface
     interface PumpStartEffect extends CSkillEffect {
-        void apply(L1PcInstance target, int skillId, int duration);
+        void apply(User target, int skillId, int duration);
 
-        @Override default void pumpStart(L1PcInstance target, int skillId, int duration) {
+        @Override default void pumpStart(User target, int skillId, int duration) {
             apply(target, skillId, duration);
         }
     }
 
     @FunctionalInterface
     private interface ContextStartEffect {
-        void apply(L1PcInstance target, int skillId, int duration, int option, int gfx, boolean partyMember);
+        void apply(User target, int skillId, int duration, int option, int gfx, boolean partyMember);
     }
 
     private record ContextualCast(CSkillEffectActivation.SkillHandler cast, ContextStartEffect start)
             implements CSkillEffectActivation.SkillHandler {
-        @Override public CSkillEffectActivation.HandlerResult handle(L1SkillUse su, L1Character target,
+        @Override public CSkillEffectActivation.HandlerResult handle(CSkillUse su, CCreature target,
                 int undeadType, Iterator<?> targets) {
             return cast != null ? cast.handle(su, target, undeadType, targets)
                     : CSkillEffectActivation.HandlerResult.NOT_HANDLED;
@@ -480,7 +480,7 @@ public final class CSkillInfo {
     }
 
     /** Resolve the chosen source on the recipient owner without stacking the modifier. */
-    public static void ActivateAuraSkill(L1PcInstance pc, CSkillEffect_p_aura source) {
+    public static void ActivateAuraSkill(User pc, CSkillEffect_p_aura source) {
         if (source == null) {
             if (pc.hasSkillEffect(BRAVE_AVATAR_1ST)) pc.skillEffectRemoveFromOwner(BRAVE_AVATAR_1ST, true);
             else pc.setReceivedAuraFromOwner(null);
@@ -494,17 +494,17 @@ public final class CSkillInfo {
         SC_OwnCharStatus2.send(pc);
     }
 
-    CSkillEffectActivation.HandlerResult activateSkillEffects(L1SkillUse su, L1Character target,
+    CSkillEffectActivation.HandlerResult activateSkillEffects(CSkillUse su, CCreature target,
             int undeadType, Iterator<?> targets) {
         if (start != null) {
             final int skillId = su.hdSkillId();
-            final L1Character recipient = switch (skillId) {
+            final CCreature recipient = switch (skillId) {
                 case CYCLONE, FOCUS_SPRITS -> su.hdUser();
                 case LUCIFER, BLOW_ATTACK -> su.hdPlayer();
                 case HUNTER_BLESS, 성혈버프 -> target != null ? target : su.hdTarget();
                 default -> target;
             };
-            if (!(recipient instanceof L1PcInstance pc))
+            if (!(recipient instanceof User pc))
                 return cast == null ? CSkillEffectActivation.HandlerResult.NOT_HANDLED
                         : cast.handle(su, target, undeadType, targets);
             int duration = skillId == SHINING_AURA || skillId == SHIELD
@@ -525,7 +525,7 @@ public final class CSkillInfo {
                 : cast.handle(su, target, undeadType, targets);
     }
 
-    public static void contextStartFromOwner(L1PcInstance target, int skillId, int duration, int option,
+    public static void contextStartFromOwner(User target, int skillId, int duration, int option,
             int gfx, boolean partyMember) {
         final CSkillInfo info = get(skillId);
         if (info == null || !(info.cast instanceof ContextualCast contextual)) return;
@@ -540,7 +540,7 @@ public final class CSkillInfo {
         }
     }
 
-    public static void pumpStartFromOwner(L1PcInstance target, int skillId, int duration) {
+    public static void pumpStartFromOwner(User target, int skillId, int duration) {
         CSkillInfo info = get(skillId);
         if (info == null || info.start == null) return;
         final var session = target.BeginParamChange();
@@ -554,7 +554,7 @@ public final class CSkillInfo {
         }
     }
 
-    public static boolean hasDiseaseEffect(L1Character target) {
+    public static boolean hasDiseaseEffect(CCreature target) {
         return target.hasSkillEffect(DISEASE) || target.hasSkillEffect(MOB_DISEASE_1)
                 || target.hasSkillEffect(MOB_DISEASE_30);
     }
@@ -571,13 +571,13 @@ public final class CSkillInfo {
         return support ? (5L << 32) | 2L : (2L << 32) | 8L;
     }
 
-    public static boolean submitSupportBerserkers(L1PcInstance target) {
+    public static boolean submitSupportBerserkers(User target) {
         // The negative duration selects the support NPC's distinct attack bonuses.
         return target.submitSkillPumpStart(BERSERKERS, -320);
     }
 
     /** Shared stat application for casts and login restores with distinct timer and packet rules. */
-    public static void applyFixedModifierFromOwner(L1PcInstance target, int skillId) {
+    public static void applyFixedModifierFromOwner(User target, int skillId) {
         final long captured = switch (skillId) {
             case AQUA_PROTECTER, FREEZEENG_ARMOR -> 5;
             case SHINING_ARMOR -> 10;
@@ -614,7 +614,7 @@ public final class CSkillInfo {
         target.applySkillModifierFromOwner(skillId, captured);
     }
 
-    void pump(L1Character target, long captured, SkillEffectContainer.CCreatureSkillMod modifiers) {
+    void pump(CCreature target, long captured, SkillEffectContainer.CCreatureSkillMod modifiers) {
         for (CSkillEffect effect : effects) {
             if (effect.checkPumpCondition(target)) effect.pump(captured, modifiers);
         }
@@ -651,7 +651,7 @@ public final class CSkillInfo {
 
     CSkillEffectPumpEnd.StopHandler stopHandler() { return stop; }
 
-    public static boolean grantSupportAdvance(L1PcInstance target, int seconds) {
+    public static boolean grantSupportAdvance(User target, int seconds) {
         return CIOThreadCallback.getInstance().submitSupportAdvance(target, seconds);
     }
 }

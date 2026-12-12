@@ -4,18 +4,18 @@ import l1j.server.server.Opcodes;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CUserEquipment;
 
 public final class SC_SPMR {
     private SC_SPMR() {}
 
-    public static boolean send(L1PcInstance pc) {
+    public static boolean send(User pc) {
         if (pc == null || !pc.IsResistanceActive()) return false;
         if (CUserEquipment.deferPresetUi(pc, CUserEquipment.PRESET_UI_MAGIC)) return true;
-        if (pc.ParamChanged(L1PcInstance.PCB_MAGIC)) return true;
+        if (pc.ParamChanged(User.PCB_MAGIC)) return true;
         int sp = pc.GetStatSp() - pc.GetStatBaseSp();
-        if (pc.hasSkillEffect(l1j.server.server.model.character.skill.L1SkillId.STATUS_WISDOM_POTION)) sp -= 2;
+        if (pc.hasSkillEffect(l1j.server.server.model.character.skill.CSkillId.STATUS_WISDOM_POTION)) sp -= 2;
         if (sp < -128) sp = -128;
         if (sp > 300) sp = 300;
         final int mr = pc.GetMDefend() - pc.GetOrgMDefend();

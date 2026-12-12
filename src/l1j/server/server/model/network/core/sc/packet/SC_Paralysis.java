@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -20,12 +20,12 @@ public final class SC_Paralysis {
 
     private SC_Paralysis() {}
 
-    public static boolean send(L1PcInstance pc, int type, boolean flag) {
+    public static boolean send(User pc, int type, boolean flag) {
         return pc != null && send(pc.getNetConnection(), type, flag);
     }
 
-    public static boolean send(L1Character target, int type, boolean flag) {
-        return target instanceof L1PcInstance && send((L1PcInstance) target, type, flag);
+    public static boolean send(CCreature target, int type, boolean flag) {
+        return target instanceof User && send((User) target, type, flag);
     }
 
     public static boolean send(CUserSocket client, int type, boolean flag) {

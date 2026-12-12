@@ -5,8 +5,8 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import java.util.LinkedList;
 import java.util.Map;
 
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
@@ -23,13 +23,13 @@ public final class SC_ALCHEMY_EXTRA_INFO_NOTI extends ProtoPacket {
         _petballIds = petballIds;
     }
 
-    public static void send(L1PcInstance pc){
-        Map<Integer, L1DollInstance> dolls = pc.getDollList();
+    public static void send(User pc){
+        Map<Integer, CMagicDoll> dolls = pc.getDollList();
         if(dolls.size() <= 0)
             return;
 
         LinkedList<Integer> ids = new LinkedList<>();
-        for(L1DollInstance doll : dolls.values())
+        for(CMagicDoll doll : dolls.values())
             ids.add(doll.getItemObjId());
         SC_ALCHEMY_EXTRA_INFO_NOTI.sendConstructed(pc, ids);
     }
@@ -49,7 +49,7 @@ public final class SC_ALCHEMY_EXTRA_INFO_NOTI extends ProtoPacket {
         for (int id : _petballIds) w.int32(1, id);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, LinkedList<Integer> _petballIds) {
+    public static boolean sendFields(User recipient, LinkedList<Integer> _petballIds) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _petballIds);
     }
 
@@ -79,6 +79,6 @@ public final class SC_ALCHEMY_EXTRA_INFO_NOTI extends ProtoPacket {
     }
     public static boolean sendConstructed(CUserSocket protoRecipient, LinkedList<Integer> petballIds) { return sendCtor(protoRecipient, petballIds); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient, LinkedList<Integer> petballIds) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), petballIds); }
+    public static boolean sendConstructed(User protoRecipient, LinkedList<Integer> petballIds) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), petballIds); }
 
 }

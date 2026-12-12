@@ -13,8 +13,8 @@ import gnu.trove.map.TIntLongMap;
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntLongHashMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.world.residence.L1HouseLocation;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.world.residence.CHouseLocation;
 import l1j.server.server.shared.GameRandom;
 
 /** Published views of the escape rules and the per-map restart overrides. */
@@ -97,7 +97,7 @@ public final class CSetting {
     }
 
     /** Decode the point with the same settings view that selected it. */
-    public long GetEscapePoint(L1PcInstance pc) {
+    public long GetEscapePoint(User pc) {
         return pc == null ? DEFAULT_ESCAPE : getEscapePoint(pc, pc.getMapId(), pc.getX(), pc.getY());
     }
 
@@ -105,7 +105,7 @@ public final class CSetting {
         return groups.get(mapId);
     }
 
-    private long getEscapePoint(L1PcInstance pc, int mapId, int x, int y) {
+    private long getEscapePoint(User pc, int mapId, int x, int y) {
         if (pc.isInParty() && pc.isDead()) pc.getParty().refresh(pc);
 
         final RestartPointGroup group = GetRestartPointGroup(mapId);
@@ -115,9 +115,9 @@ public final class CSetting {
 
         // The territory draw also occurs when a town override supplies the result.
         final long point = rule.point(GameRandom.nextInt(3));
-        if (pc.isElf() && rule.elfTown > 0) return L1TownLocation.getTownRestartPoint(rule.elfTown);
-        if (pc.isDarkelf() && rule.darkElfTown > 0) return L1TownLocation.getTownRestartPoint(rule.darkElfTown);
-        if (rule.town > 0) return L1TownLocation.getTownRestartPoint(rule.town);
+        if (pc.isElf() && rule.elfTown > 0) return CTownLocation.getTownRestartPoint(rule.elfTown);
+        if (pc.isDarkelf() && rule.darkElfTown > 0) return CTownLocation.getTownRestartPoint(rule.darkElfTown);
+        if (rule.town > 0) return CTownLocation.getTownRestartPoint(rule.town);
         return GetRestartX(point) == 0 || GetRestartY(point) == 0 ? DEFAULT_ESCAPE : point;
     }
 
@@ -131,23 +131,23 @@ public final class CSetting {
         return restartPoints == null ? NO_RESTART_POINT : restartPoints.get(mapId);
     }
 
-    public long GetRestartPoint(L1PcInstance pc) {
+    public long GetRestartPoint(User pc) {
         return pc == null ? DEFAULT_RESTART : GetRestartPoint(pc, pc.getMapId(), pc.getX(), pc.getY());
     }
 
-    public long GetRestartPoint(L1PcInstance pc, int currentMapId, int x, int y) {
+    public long GetRestartPoint(User pc, int currentMapId, int x, int y) {
         try {
             final long override = GetRestartPointForMap(currentMapId);
             if (override != NO_RESTART_POINT) return override;
 
             final long point = getEscapePoint(pc, currentMapId, x, y);
             if (pc.getClanid() != 0) {
-                final L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+                final CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
                 if (clan != null) {
                     final int castleId = clan.getCastleId();
                     final int houseId = clan.getHouseId();
-                    if (castleId != 0) return L1CastleLocation.getCastleRestartPoint(castleId);
-                    if (houseId != 0) return L1HouseLocation.getHouseRestartPoint(houseId);
+                    if (castleId != 0) return CCastleLocation.getCastleRestartPoint(castleId);
+                    if (houseId != 0) return CHouseLocation.getHouseRestartPoint(houseId);
                 }
             }
             return point;

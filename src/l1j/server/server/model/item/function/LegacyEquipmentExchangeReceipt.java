@@ -1,13 +1,13 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -18,7 +18,7 @@ final class LegacyEquipmentExchangeReceipt {
     private LegacyEquipmentExchangeReceipt() {}
     private static final Logger LOG = Logger.getLogger("l1j.server.server.model.item.function.EconomyRewardItems");
 
-    public static void exchangeLegacyItem(L1PcInstance pc, L1ItemInstance source) {
+    public static void exchangeLegacyItem(User pc, CItem source) {
         if (pc == null || source == null
                 || pc.getInventory().GetByServerID(source.getId()) != source) return;
         final int id = source.getItemId();
@@ -32,10 +32,10 @@ final class LegacyEquipmentExchangeReceipt {
         } else {
             return;
         }
-        try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc,
+        try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(source, 1)) return;
-            final L1ItemInstance reward = tx.grant(rewardId, 1);
+            final CItem reward = tx.grant(rewardId, 1);
             if (reward == null) {
                 SC_SystemMessage.send(pc, "아이템을 소지할 수 없습니다.");
                 return;

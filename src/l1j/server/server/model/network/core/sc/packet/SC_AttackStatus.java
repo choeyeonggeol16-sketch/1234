@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -11,11 +11,11 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 public final class SC_AttackStatus {
     private SC_AttackStatus() {}
 
-    public static boolean send(L1PcInstance pc, int receiverId, int type) {
+    public static boolean send(User pc, int receiverId, int type) {
         return pc != null && send(pc.getNetConnection(), pc.getId(), pc.getHeading(), receiverId, type);
     }
 
-    public static boolean send(L1PcInstance pc, int attackerId, int heading, int receiverId, int type) {
+    public static boolean send(User pc, int attackerId, int heading, int receiverId, int type) {
         return pc != null && send(pc.getNetConnection(), attackerId, heading, receiverId, type);
     }
 
@@ -43,17 +43,17 @@ public static boolean send(CUserSocket client, int attackerId, int heading, int 
         }
     }
 
-    public static void broadcast(L1Character anchor, int attackerId, int heading, int receiverId, int type) {
+    public static void broadcast(CCreature anchor, int attackerId, int heading, int receiverId, int type) {
         if (anchor == null) return;
         CSharedBroadcast.sendExtended(anchor, CSharedBroadcast.FORMAT_ATTACKSTATUS, Opcodes.S_ATTACK, attackerId, heading, receiverId, type, 0, 0, 0, 0, 0, 0, 0, false);
     }
 
-    public static void broadcastFast(L1Character anchor, int attackerId, int heading, int receiverId, int type) {
+    public static void broadcastFast(CCreature anchor, int attackerId, int heading, int receiverId, int type) {
         if (anchor == null) return;
         CSharedBroadcast.sendExtended(anchor, CSharedBroadcast.FORMAT_ATTACKSTATUS, Opcodes.S_ATTACK, attackerId, heading, receiverId, type, 0, 0, 0, 0, 0, 0, 0, true);
     }
 
-    public static void sendAndBroadcast(L1PcInstance pc, int receiverId, int type, boolean fast) {
+    public static void sendAndBroadcast(User pc, int receiverId, int type, boolean fast) {
         if (pc == null) return;
         final int attackerId = pc.getId();
         final int heading = pc.getHeading();

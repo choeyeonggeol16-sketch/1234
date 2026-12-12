@@ -6,14 +6,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 
 public final class SC_AreaAttackEffect {
     private static final AtomicInteger SEQUENCE = new AtomicInteger();
     private SC_AreaAttackEffect() {}
 
-    public static void sendNoDirAndBroadcast(L1Character caster, ArrayList<L1Character> targets,
+    public static void sendNoDirAndBroadcast(CCreature caster, ArrayList<CCreature> targets,
                                               int gfx, int action) {
         if(caster==null)return;
         final int id=caster.getId(),x=caster.getX(),y=caster.getY();
@@ -21,7 +21,7 @@ public final class SC_AreaAttackEffect {
         final int count=targets==null?0:targets.size();
         final int[] ids=new int[count];
         for(int i=0;i<count;i++) {
-            final L1Character target=targets.get(i);
+            final CCreature target=targets.get(i);
             if(target!=null)ids[i]=target.getId();
         }
         final int seq=SEQUENCE.incrementAndGet();

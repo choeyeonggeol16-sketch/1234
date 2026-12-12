@@ -3,10 +3,10 @@ package l1j.server.server.model.network.core.cs.packet;
 import l1j.server.server.model.network.core.sc.packet.SC_WhoAmount;
 import l1j.server.Config;
 import l1j.server.server.datatables.MapsTable;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class CS_Who {
@@ -30,7 +30,7 @@ public final class CS_Who {
             return;
         }
 
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
 
         if (pc == null || pc.isGhost()) {
             return;
@@ -39,7 +39,7 @@ public final class CS_Who {
         final CWorld world = CWorld.getInstance();
 
         if (targetName != null && !targetName.isEmpty()) {
-            final L1PcInstance target = world.getPlayer(targetName);
+            final User target = world.getPlayer(targetName);
 
             if (target != null) {
                 sendPlayerInfo(pc, target);
@@ -54,7 +54,7 @@ public final class CS_Who {
         }
     }
 
-    private static void sendPlayerInfo(L1PcInstance pc, L1PcInstance target) {
+    private static void sendPlayerInfo(User pc, User target) {
 
         /*
          * 일반 유저는 GM(운영자) 정보 조회 불가.
@@ -77,7 +77,7 @@ public final class CS_Who {
         final String className = type >= 0 && type < CLASS_NAMES.length ? CLASS_NAMES[type] : "알수없음";
 
         String clanName = "\\fQ없음";
-        final L1Clan clan = target.getClan();
+        final CPledge clan = target.getClan();
 
         if (clan != null) {
             if (clan.getCastleId() != 0) {
@@ -90,8 +90,8 @@ public final class CS_Who {
         final float total = win + lose;
         final int winner = total > 0 ? (int) ((win * 100) / total) : 0;
 
-        final boolean wanted1 = target.hasSkillEffect(L1SkillId.USER_WANTED);
-        final boolean wanted2 = target.hasSkillEffect(L1SkillId.USER_WANTED1);
+        final boolean wanted1 = target.hasSkillEffect(CSkillId.USER_WANTED);
+        final boolean wanted2 = target.hasSkillEffect(CSkillId.USER_WANTED1);
         final String wantedStatus;
 
         if (wanted1) {

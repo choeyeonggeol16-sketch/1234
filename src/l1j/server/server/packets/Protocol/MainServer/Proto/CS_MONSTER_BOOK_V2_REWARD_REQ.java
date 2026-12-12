@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.monsterbook.WeeklyMonsterBookRewards;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MONSTER_BOOK_V2_REWARD_ACK.eResultCode;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.eMonsterBookV2RewardGrade;
@@ -34,7 +34,7 @@ public final class CS_MONSTER_BOOK_V2_REWARD_REQ {
         } catch (RuntimeException t) {
             System.out.println(String.format("[도감] 주간퀘스트 보상 예외. %s", client.getIp()));
             t.printStackTrace();
-            final L1PcInstance pc = client.getActiveChar();
+            final User pc = client.getActiveChar();
             if (pc != null)
                 SC_MONSTER_BOOK_V2_REWARD_ACK.send(pc, deckIndex, grade, eResultCode.REWARD_FAIL);
         }

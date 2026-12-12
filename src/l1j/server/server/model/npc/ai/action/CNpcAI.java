@@ -4,14 +4,14 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1GuardianInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.npc.spawn.group.L1MobGroupInfo;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CGuardian;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -49,16 +49,16 @@ public final class CNpcAI {
     }
 
     /** Base NPC keeps virtual hooks; decision and group policy live here. */
-    public static boolean noTarget(final L1NpcInstance npc) {
-        final L1Character master = npc.getMaster();
+    public static boolean noTarget(final CNPC npc) {
+        final CCreature master = npc.getMaster();
         if (master != null && master.getMapId() == npc.getMapId()
                 && npc.getTileLineDistance(master) > 2) {
             return npc.noTargetMaster();
         }
         if (!CWorld.getInstance().hasRecognizePlayerFast(npc)) return true;
         if (master == null && npc.isMovable() && !npc.isRest()) {
-            final L1MobGroupInfo group = npc.getMobGroupInfo();
-            final L1NpcInstance leader = group == null ? null : group.getActiveLeader();
+            final CMobGroupInfo group = npc.getMobGroupInfo();
+            final CNPC leader = group == null ? null : group.getActiveLeader();
             if (group == null || leader == npc) {
                 npc.noTargetNormal();
             } else {
@@ -68,11 +68,11 @@ public final class CNpcAI {
         return false;
     }
 
-    private static boolean idleGroupFollower(final L1MonsterInstance monster) {
+    private static boolean idleGroupFollower(final CMonster monster) {
         // Preserve the L1 blocked-combat random-walk fallback.
         return monster.getTarget() == null
                 && monster._desireBlockedAttackTargetId == 0
-                && L1MobGroupInfo.isFollower(monster);
+                && CMobGroupInfo.isFollower(monster);
     }
 
     /**
@@ -82,7 +82,7 @@ public final class CNpcAI {
      * return <= 0: no AI polling; action side or external event will wake us.
      */
     public static long tick(
-            final L1NpcInstance npc,
+            final CNPC npc,
             final long nowMs) {
 
         if (npc == null) {
@@ -168,7 +168,7 @@ public final class CNpcAI {
      * semantics are not lost when action cadence leaves AiEngine.
      */
     public static byte beforeActionTick(
-            final L1NpcInstance npc,
+            final CNPC npc,
             final long nowMs) {
 
         if (npc == null || notContinued(npc)) {
@@ -202,35 +202,35 @@ public final class CNpcAI {
              * Legacy process() returned without executing the controller and
              * waited getSleepTime() before the next THINK. Keep that delay.
              */
-            CCreatureController.think(npc);
+            CNpcController.think(npc);
             return PRE_WAIT;
         }
 
         npc.ExecuteSpecialAction();
 
-        if (npc instanceof L1SummonInstance) {
-            final L1Character master = npc.getMaster();
+        if (npc instanceof CSummon) {
+            final CCreature master = npc.getMaster();
 
             if (master != null
                     && master.get_Summonre() != 0) {
 
                 npc.deleteMe();
-                CCreatureController.set(
+                CNpcController.set(
                         npc,
-                        CCreatureController.ACTION_NOTHING);
+                        CNpcController.ACTION_NOTHING);
                 return PRE_STOP;
             }
         }
 
         // Legacy per-AI-tick default. Individual actions overwrite this.
         npc.setSleepTime(300L);
-        if (npc instanceof L1MonsterInstance monster && CDesirePQ.refreshCloakFocus(monster)) {
-            CCreatureController.think(npc);
+        if (npc instanceof CMonster monster && CDesirePQ.refreshCloakFocus(monster)) {
+            CNpcController.think(npc);
             return PRE_RETHINK;
         }
         npc.checkTarget();
 
-        final byte runningAction = CCreatureController.currentAction(npc);
+        final byte runningAction = CNpcController.currentAction(npc);
         if (npc.mobTeleport()) {
             // ReturnStartPoint submits on this owner and advances generation.
             // PRE_WAIT cannot execute or rearm the retired action.
@@ -240,21 +240,21 @@ public final class CNpcAI {
 
         // A hot reload may have enabled a patrol while a long-lived native
         // wander or guard stand owns cadence. Re-enter normal PQ arbitration.
-        if ((runningAction == CCreatureController.ACTION_MOVE_AROUND_NATIVE
-                || runningAction == CCreatureController.ACTION_STAND)
+        if ((runningAction == CNpcController.ACTION_MOVE_AROUND_NATIVE
+                || runningAction == CNpcController.ACTION_STAND)
                 && CDesireFactory.MakeMoveSuperPoint(npc) == CDesirePQ.PS_MOVE_SUPER_PT
                 && CWorld.getInstance().hasRecognizePlayerFast(npc)) {
-            CCreatureController.think(npc);
+            CNpcController.think(npc);
             return PRE_RETHINK;
         }
 
-        if (npc instanceof L1MonsterInstance
+        if (npc instanceof CMonster
                 && acceptsCombatRetarget(runningAction)) {
 
-            final L1Character requested = npc.npcChaseRetargetConsume();
+            final CCreature requested = npc.npcChaseRetargetConsume();
             if (requested != null) {
-                final L1MonsterInstance monster = (L1MonsterInstance) npc;
-                final L1Character winner =
+                final CMonster monster = (CMonster) npc;
+                final CCreature winner =
                         CDesirePQ.topAttackTarget(monster, nowMs);
                 if (winner != null
                         && winner != npc._target
@@ -265,7 +265,7 @@ public final class CNpcAI {
                         && monster._desireBlockedAttackTargetId
                                 != winner.getId()) {
                     npc._target = winner;
-                    CCreatureController.think(npc);
+                    CNpcController.think(npc);
                     return PRE_RETHINK;
                 }
             }
@@ -279,76 +279,76 @@ public final class CNpcAI {
          * selectAction(): MOVE_AROUND owns its own cadence and otherwise never
          * returns to THINK after the last player leaves the map.
          */
-        if (npc instanceof L1MonsterInstance) {
+        if (npc instanceof CMonster) {
             final byte currentAction =
-                    CCreatureController.currentAction(npc);
+                    CNpcController.currentAction(npc);
 
             if (currentAction
-                    == CCreatureController.ACTION_MOVE_AROUND_NATIVE
+                    == CNpcController.ACTION_MOVE_AROUND_NATIVE
                     && (!canMoveAround(npc)
-                            || idleGroupFollower((L1MonsterInstance) npc)
+                            || idleGroupFollower((CMonster) npc)
                             || (npc._target == null
                                     && !CWorld.getInstance()
                                             .hasRecognizePlayerFast(npc)))) {
 
                 stopMoveAroundRuntime(
-                        (L1MonsterInstance) npc);
+                        (CMonster) npc);
 
-                CCreatureController.think(npc);
+                CNpcController.think(npc);
                 return PRE_RETHINK;
             }
         }
 
         if (npc._target != null) {
             if (npc.getHiddenStatus()
-                    != L1NpcInstance.HIDDEN_STATUS_NONE) {
+                    != CNPC.HIDDEN_STATUS_NONE) {
 
-                CCreatureController.set(
+                CNpcController.set(
                         npc,
-                        CCreatureController.ACTION_NOTHING);
+                        CNpcController.ACTION_NOTHING);
                 return PRE_STOP;
             }
 
             final byte currentAction =
-                    CCreatureController.currentAction(npc);
+                    CNpcController.currentAction(npc);
 
             final boolean retailMoveAround =
-                    npc instanceof L1MonsterInstance
+                    npc instanceof CMonster
                     && currentAction
-                            == CCreatureController.ACTION_MOVE_AROUND_NATIVE
+                            == CNpcController.ACTION_MOVE_AROUND_NATIVE
                     && CDesirePQ.isMoveAroundTop(
-                            (L1MonsterInstance) npc,
+                            (CMonster) npc,
                             nowMs);
 
             final boolean fixedGuardHolding = CStandAction.isGuard(npc)
-                    && currentAction == CCreatureController.ACTION_STAND
+                    && currentAction == CNpcController.ACTION_STAND
                     && !CStandAction.canInterruptGuardStand(npc);
             if (!retailMoveAround && !fixedGuardHolding
-                    && !CCreatureController.isCombatAction(
+                    && !CNpcController.isCombatAction(
                             currentAction)) {
 
-                CCreatureController.think(npc);
+                CNpcController.think(npc);
                 return PRE_RETHINK;
             }
 
-        } else if (CCreatureController.isCombatAction(
-                CCreatureController.currentAction(npc))) {
+        } else if (CNpcController.isCombatAction(
+                CNpcController.currentAction(npc))) {
 
-            CCreatureController.think(npc);
+            CNpcController.think(npc);
             return PRE_RETHINK;
         }
 
         return PRE_EXECUTE;
     }
 
-    public static void stopFromController(final L1NpcInstance npc) {
+    public static void stopFromController(final CNPC npc) {
         if (npc != null) {
             stop(npc);
         }
     }
 
     private static byte prepareDecision(
-            final L1NpcInstance npc,
+            final CNPC npc,
             final boolean targetChecked,
             final long nowMs) {
 
@@ -358,8 +358,8 @@ public final class CNpcAI {
 
         npc.ExecuteSpecialAction();
 
-        if (npc instanceof L1SummonInstance) {
-            final L1Character master = npc.getMaster();
+        if (npc instanceof CSummon) {
+            final CCreature master = npc.getMaster();
 
             if (master != null
                     && master.get_Summonre() != 0) {
@@ -380,7 +380,7 @@ public final class CNpcAI {
 
         if (npc._target != null
                 && npc.getHiddenStatus()
-                        != L1NpcInstance.HIDDEN_STATUS_NONE) {
+                        != CNPC.HIDDEN_STATUS_NONE) {
             return PRE_STOP;
         }
 
@@ -392,8 +392,8 @@ public final class CNpcAI {
      * priority/order. Only the mutation point changes: CNpcAI submits a
      * primitive action id to the fixed CIO owner instead of executing it here.
      */
-    private static void selectAction(final L1NpcInstance creature) {
-        L1Character target = creature.getTarget();
+    private static void selectAction(final CNPC creature) {
+        CCreature target = creature.getTarget();
 
         /*
          * Retail warrior desire dispatch.
@@ -402,9 +402,9 @@ public final class CNpcAI {
          * MOVE_AROUND is the highest desire. Therefore target presence alone
          * must not force MOVE_TO_TARGET.
          */
-        if (creature instanceof L1MonsterInstance) {
-            final L1MonsterInstance monster =
-                    (L1MonsterInstance) creature;
+        if (creature instanceof CMonster) {
+            final CMonster monster =
+                    (CMonster) creature;
 
             final long nowMs =
                     System.currentTimeMillis();
@@ -448,11 +448,11 @@ public final class CNpcAI {
             while (desire == CDesirePQ.PS_USE_SKILL
                     && rejectedSkills < 64) {
                 final int skillId = CDesirePQ.activeSkillId(monster);
-                final L1Character skillTarget =
+                final CCreature skillTarget =
                         CDesirePQ.activeSkillTarget(monster);
                 if (skillId > 0 && skillTarget != null) {
-                    CCreatureController.submit(
-                            creature, CCreatureController.ACTION_USE_SKILL);
+                    CNpcController.submit(
+                            creature, CNpcController.ACTION_USE_SKILL);
                     return;
                 }
                 if (!CDesirePQ.removeUseSkillDesire(monster,
@@ -465,17 +465,17 @@ public final class CNpcAI {
             if (desire == CDesirePQ.PS_USE_SKILL) {
                 // Never execute an unrelated old target because a desire is
                 // temporarily invalid. Let the existing owner re-evaluate.
-                CCreatureController.submit(
-                        creature, CCreatureController.ACTION_THINK);
+                CNpcController.submit(
+                        creature, CNpcController.ACTION_THINK);
                 return;
             }
 
             if ((desire == CDesirePQ.PS_IDLE || desire == CDesirePQ.PS_MOVE_AROUND
                     || desire == CDesirePQ.PS_GET_ITEM)
-                    && (monster.isPickupItem() || CGetItemAction.targetItem(monster) != null
+                    && (monster.isPickupItem() || CNpcGetItemAction.targetItem(monster) != null
                             || desire == CDesirePQ.PS_GET_ITEM)) {
-                if (CGetItemAction.prepareMonsterItem(monster, nowMs)) {
-                    CCreatureController.submit(monster, CCreatureController.ACTION_GET_ITEM);
+                if (CNpcGetItemAction.prepareMonsterItem(monster, nowMs)) {
+                    CNpcController.submit(monster, CNpcController.ACTION_GET_ITEM);
                     return;
                 }
                 if (desire == CDesirePQ.PS_GET_ITEM) {
@@ -486,9 +486,9 @@ public final class CNpcAI {
             if (desire == CDesirePQ.PS_MOVE_AROUND) {
                 if (moveAroundRunnable) {
                     if (AddMoveSuperPointDesire(monster)) return;
-                    CCreatureController.submit(
+                    CNpcController.submit(
                             creature,
-                            CCreatureController.ACTION_MOVE_AROUND_NATIVE);
+                            CNpcController.ACTION_MOVE_AROUND_NATIVE);
                     return;
                 }
 
@@ -505,14 +505,14 @@ public final class CNpcAI {
                     // L1 _target captured by the previous action.
                     if (moveAroundRunnable
                             && CDesirePQ.isMoveAroundTop(monster, nowMs)) {
-                        CCreatureController.submit(
+                        CNpcController.submit(
                                 creature,
-                                CCreatureController.ACTION_MOVE_AROUND_NATIVE);
+                                CNpcController.ACTION_MOVE_AROUND_NATIVE);
                         return;
                     }
-                    CCreatureController.submit(
+                    CNpcController.submit(
                             creature,
-                            CCreatureController.ACTION_THINK);
+                            CNpcController.ACTION_THINK);
                     return;
                 }
                 creature._target = target;
@@ -526,15 +526,15 @@ public final class CNpcAI {
             // L1 target and attack rules; do not submit an impossible chase.
             if (CStandAction.isGuard(creature) && !creature.isMovable()
                     && !creature.isAttackPosition(target, creature.getAttackRange())) {
-                CCreatureController.submit(creature, CCreatureController.ACTION_STAND);
+                CNpcController.submit(creature, CNpcController.ACTION_STAND);
                 return;
             }
             if (!creature.isActionable()
                     && creature.isMovable()) {
 
-                CCreatureController.submit(
+                CNpcController.submit(
                         creature,
-                        CCreatureController.ACTION_ESCAPE);
+                        CNpcController.ACTION_ESCAPE);
                 return;
             }
 
@@ -542,34 +542,34 @@ public final class CNpcAI {
                     target,
                     creature.getAttackRange())) {
 
-                CCreatureController.submit(
+                CNpcController.submit(
                         creature,
-                        CCreatureController.ACTION_ATTACK);
+                        CNpcController.ACTION_ATTACK);
                 return;
             }
 
-            CCreatureController.submit(
+            CNpcController.submit(
                     creature,
-                    CCreatureController.ACTION_MOVE_TO_TARGET,
-                    CCreatureController.ACTION_ATTACK);
+                    CNpcController.ACTION_MOVE_TO_TARGET,
+                    CNpcController.ACTION_ATTACK);
             return;
         }
 
         // Monster candidates were already arbitrated against MOVE_AROUND.
-        if (!(creature instanceof L1MonsterInstance)) {
+        if (!(creature instanceof CMonster)) {
             creature.tickItemSearchCooldown();
             creature.checkTargetItem();
         }
 
-        if (!(creature instanceof L1MonsterInstance) && creature.isPickupItem()) {
-            if (CGetItemAction.targetItem(creature) == null) {
+        if (!(creature instanceof CMonster) && creature.isPickupItem()) {
+            if (CNpcGetItemAction.targetItem(creature) == null) {
                 creature.searchTargetItem();
             }
 
-            if (CGetItemAction.targetItem(creature) != null) {
-                CCreatureController.submit(
+            if (CNpcGetItemAction.targetItem(creature) != null) {
+                CNpcController.submit(
                         creature,
-                        CCreatureController.ACTION_GET_ITEM);
+                        CNpcController.ACTION_GET_ITEM);
                 return;
             }
         }
@@ -582,39 +582,39 @@ public final class CNpcAI {
                     return;
                 }
             } else if (!CWorld.getInstance().hasRecognizePlayerFast(creature)) {
-                CCreatureController.submit(creature, CCreatureController.ACTION_NOTHING);
+                CNpcController.submit(creature, CNpcController.ACTION_NOTHING);
                 return;
             }
-            CCreatureController.submit(creature, CCreatureController.ACTION_STAND);
+            CNpcController.submit(creature, CNpcController.ACTION_STAND);
             return;
         }
 
-        if (creature instanceof L1CompanionInstance
-                || creature instanceof L1SummonInstance) {
-            CCreatureController.submit(
+        if (creature instanceof CCompanion
+                || creature instanceof CSummon) {
+            CNpcController.submit(
                     creature,
-                    CCreatureController.ACTION_COMPANION);
+                    CNpcController.ACTION_COMPANION);
             return;
         }
 
-        final L1Character master = creature.getMaster();
+        final CCreature master = creature.getMaster();
 
         if (master != null
                 && master.getMapId() == creature.getMapId()
                 && creature.getTileLineDistance(master) > 2) {
 
-            CCreatureController.submit(
+            CNpcController.submit(
                     creature,
-                    CCreatureController.ACTION_FOLLOW_MASTER);
+                    CNpcController.ACTION_FOLLOW_MASTER);
             return;
         }
 
         if (!CWorld.getInstance()
                 .hasRecognizePlayerFast(creature)) {
 
-            CCreatureController.submit(
+            CNpcController.submit(
                     creature,
-                    CCreatureController.ACTION_NOTHING);
+                    CNpcController.ACTION_NOTHING);
             return;
         }
 
@@ -622,23 +622,23 @@ public final class CNpcAI {
                 && creature.isMovable()
                 && !creature.isRest()) {
 
-            if (L1MobGroupInfo.isFollower(creature)) {
+            if (CMobGroupInfo.isFollower(creature)) {
 
-                CCreatureController.submit(
+                CNpcController.submit(
                         creature,
-                        CCreatureController.ACTION_FOLLOW_GROUP);
+                        CNpcController.ACTION_FOLLOW_GROUP);
                 return;
             }
 
-            CCreatureController.submit(
+            CNpcController.submit(
                     creature,
-                    CCreatureController.ACTION_MOVE);
+                    CNpcController.ACTION_MOVE);
             return;
         }
 
-        CCreatureController.submit(
+        CNpcController.submit(
                 creature,
-                CCreatureController.ACTION_STAND);
+                CNpcController.ACTION_STAND);
     }
 
     /**
@@ -648,7 +648,7 @@ public final class CNpcAI {
      * isRest=true covers NPCs configured to stay in place while idle.
      */
     private static boolean canMoveAround(
-            final L1NpcInstance npc) {
+            final CNPC npc) {
 
         return npc != null
                 && npc.isMovable()
@@ -660,32 +660,32 @@ public final class CNpcAI {
      * ATTACK desires and hate are intentionally preserved.
      */
     private static void stopMoveAroundRuntime(
-            final L1MonsterInstance monster) {
+            final CMonster monster) {
 
         if (monster == null) {
             return;
         }
 
         SetMoving.clear(monster);
-        CMoveToTargetWaitAction.clear(monster);
+        CNpcMoveToTargetWaitAction.clear(monster);
         CDesirePQ.leaveMoveAround(monster);
     }
 
-    private static boolean AddMoveSuperPointDesire(L1NpcInstance npc) {
+    private static boolean AddMoveSuperPointDesire(CNPC npc) {
         if (CDesireFactory.MakeMoveSuperPoint(npc) != CDesirePQ.PS_MOVE_SUPER_PT
                 || !CWorld.getInstance().hasRecognizePlayerFast(npc)) return false;
-        CCreatureController.submit(npc, CCreatureController.ACTION_MOVE_SUPER_POINT);
+        CNpcController.submit(npc, CNpcController.ACTION_MOVE_SUPER_POINT);
         return true;
     }
 
-    private static void stop(final L1NpcInstance npc) {
+    private static void stop(final CNPC npc) {
         CSkillAction2.resetAllSkillUseCount(npc);
 
         // Clear CIO-owner movement/action state before objectId can be reused.
         CIOThreadCallback.getInstance().cancelNpcAction(npc);
         // A living hidden NPC suspends its AI, never enters death polling.
         // Clear on its owner before publishing the stopped state.
-        if (npc.getHiddenStatus() != L1NpcInstance.HIDDEN_STATUS_NONE
+        if (npc.getHiddenStatus() != CNPC.HIDDEN_STATUS_NONE
                 && !npc.isDead() && !npc.isDestroyed() && npc.getCurrentHp() > 0
                 && !npc.isDeathProcessing()) {
             npc.allTargetClear();
@@ -703,8 +703,8 @@ public final class CNpcAI {
         CNPCServer.getInstance().unregister(npc);
     }
 
-    private static boolean ChangeNPCState(final L1NpcInstance npc, final int event) {
-        if (!(npc instanceof L1MonsterInstance)
+    private static boolean ChangeNPCState(final CNPC npc, final int event) {
+        if (!(npc instanceof CMonster)
                 || npc.getMaxHp() / 3 <= npc.getCurrentHp()) {
             return false;
         }
@@ -712,30 +712,30 @@ public final class CNpcAI {
         final int animation;
         final int status;
         switch (event) {
-        case L1NpcInstance.HATE_EVENT_HIDE_SINK:
-            state = L1NpcInstance.HIDDEN_STATUS_SINK;
+        case CNPC.HATE_EVENT_HIDE_SINK:
+            state = CNPC.HIDDEN_STATUS_SINK;
             animation = ActionCodes.ACTION_Hide;
             status = 13;
             break;
-        case L1NpcInstance.HATE_EVENT_HIDE_ANTHARAS:
-            state = L1NpcInstance.HIDDEN_STATUS_SINK;
+        case CNPC.HATE_EVENT_HIDE_ANTHARAS:
+            state = CNPC.HIDDEN_STATUS_SINK;
             animation = ActionCodes.ACTION_AntharasHide;
             status = 20;
             break;
-        case L1NpcInstance.HATE_EVENT_HIDE_FLY:
-            state = L1NpcInstance.HIDDEN_STATUS_FLY;
+        case CNPC.HATE_EVENT_HIDE_FLY:
+            state = CNPC.HIDDEN_STATUS_FLY;
             animation = ActionCodes.ACTION_Moveup;
             status = 4;
             break;
-        case L1NpcInstance.HATE_EVENT_HIDE_DRAGON_FLY:
-            state = L1NpcInstance.HIDDEN_STATUS_FLY;
+        case CNPC.HATE_EVENT_HIDE_DRAGON_FLY:
+            state = CNPC.HIDDEN_STATUS_FLY;
             animation = ActionCodes.ACTION_Moveup;
             status = 11;
             break;
         default:
             return false;
         }
-        if (!npc.tryChangeHiddenStatus(L1NpcInstance.HIDDEN_STATUS_NONE, state)) {
+        if (!npc.tryChangeHiddenStatus(CNPC.HIDDEN_STATUS_NONE, state)) {
             return false;
         }
 
@@ -750,17 +750,17 @@ public final class CNpcAI {
         return true;
     }
 
-    static void broadcastAirLanding(final L1NpcInstance npc) {
+    static void broadcastAirLanding(final CNPC npc) {
         SC_DoActionGFX.broadcast(npc, ActionCodes.ACTION_Movedown);
         npc.setStatus(0);
         SC_WorldPutObject.broadcastNpc(npc);
-        npc.startChat(L1NpcInstance.CHAT_TIMING_HIDE);
+        npc.startChat(CNPC.CHAT_TIMING_HIDE);
     }
 
     /** Only accepted damage/hate, not new desires, survives the death boundary.
      * Run on the NPC owner before any XP or drop snapshot is taken.
      */
-    public static void DrainDeathContribution(final L1NpcInstance npc) {
+    public static void DrainDeathContribution(final CNPC npc) {
         CNPCEvent pending = npc.TakeDeathEvents();
         while (pending != null) {
             final CNPCEvent event = pending;
@@ -777,23 +777,23 @@ public final class CNpcAI {
         }
     }
 
-    private static void ApplyDeathContribution(L1NpcInstance npc, L1Character cha, int value) {
-        if (value <= L1NpcInstance.HATE_EVENT_HIDE_DRAGON_FLY
-                || (npc instanceof L1CompanionInstance
-                    && (value == L1CompanionInstance.PET_ATTACK || value == L1CompanionInstance.PET_PULL_BACK))
-                || L1NpcInstance.isClanHateEvent(value)) return;
-        final boolean attack = L1NpcInstance.isAttackHateEvent(value);
-        AddContribution(npc, cha, attack ? L1NpcInstance.eventDamage(value) : value, attack);
+    private static void ApplyDeathContribution(CNPC npc, CCreature cha, int value) {
+        if (value <= CNPC.HATE_EVENT_HIDE_DRAGON_FLY
+                || (npc instanceof CCompanion
+                    && (value == CCompanion.PET_ATTACK || value == CCompanion.PET_PULL_BACK))
+                || CNPC.isClanHateEvent(value)) return;
+        final boolean attack = CNPC.isAttackHateEvent(value);
+        AddContribution(npc, cha, attack ? CNPC.eventDamage(value) : value, attack);
     }
 
-    private static void AddContribution(L1NpcInstance npc, L1Character cha, int hate, boolean attack) {
+    private static void AddContribution(CNPC npc, CCreature cha, int hate, boolean attack) {
         final int damage = attack ? Math.max(0, hate) : 0;
         if (!npc.isFirstAttack() && hate != 0) {
             hate += npc.getMaxHp() / 10;
             npc.setFirstAttack(true);
         }
         final var contributions = npc.GetHateInfoList();
-        if (npc instanceof L1MonsterInstance || npc instanceof L1GuardianInstance) {
+        if (npc instanceof CMonster || npc instanceof CGuardian) {
             contributions.AddCombatContribution(cha, hate, damage);
         } else {
             contributions.AddHateInfo(cha, hate);
@@ -801,7 +801,7 @@ public final class CNpcAI {
     }
 
     private static boolean HandleEvent(
-            final L1NpcInstance npc,
+            final CNPC npc,
             final long nowMs) {
 
         boolean changed = false;
@@ -810,7 +810,7 @@ public final class CNpcAI {
         boolean sightDesireChanged = false;
         boolean interruptMoveAround = false;
         boolean invisibilityRetarget =
-                npc instanceof L1MonsterInstance monster && CDesirePQ.refreshCloakFocus(monster);
+                npc instanceof CMonster monster && CDesirePQ.refreshCloakFocus(monster);
         boolean airFoodScanned = false;
 
         /*
@@ -819,11 +819,11 @@ public final class CNpcAI {
          * but they do not silently replace that action's target mid-tick.
          */
         final boolean guardStanding = CStandAction.isGuard(npc)
-                && CCreatureController.currentAction(npc) == CCreatureController.ACTION_STAND;
+                && CNpcController.currentAction(npc) == CNpcController.ACTION_STAND;
         final boolean actionOwnsTarget =
                 npc.npcActionOwnsCadence()
-                && CCreatureController.isCombatAction(
-                        CCreatureController.currentAction(npc));
+                && CNpcController.isCombatAction(
+                        CNpcController.currentAction(npc));
 
         // The retail seven-second lifetime gate belongs to CLAN_ATTACKED,
         // not to SEE_CREATURE. Never retain a one-shot sight event for 7s.
@@ -834,7 +834,7 @@ public final class CNpcAI {
             try {
                 if (event.epoch != npc.npcEventEpoch() || npc.isDestroyed()
                         || dMoveTo.isReturningHome(npc)) continue;
-                final L1Character cha = event.cha;
+                final CCreature cha = event.cha;
 
                 if (cha == null) {
                     continue;
@@ -850,8 +850,8 @@ public final class CNpcAI {
 
                 // Keep attack and recall in the same FIFO, including a batch detached
                 // before recall. A later order can select a new target in this batch.
-                if ((eventValue == L1CompanionInstance.PET_ATTACK || eventValue == L1CompanionInstance.PET_PULL_BACK)
-                        && npc instanceof L1CompanionInstance companion) {
+                if ((eventValue == CCompanion.PET_ATTACK || eventValue == CCompanion.PET_PULL_BACK)
+                        && npc instanceof CCompanion companion) {
                     if (companion.OnPetCommand(eventValue, cha)) {
                         changed = true;
                         realHateChanged = false;
@@ -859,8 +859,8 @@ public final class CNpcAI {
                     continue;
                 }
 
-                if (eventValue >= L1NpcInstance.HATE_EVENT_HIDE_SINK
-                        && eventValue <= L1NpcInstance.HATE_EVENT_HIDE_DRAGON_FLY) {
+                if (eventValue >= CNPC.HATE_EVENT_HIDE_SINK
+                        && eventValue <= CNPC.HATE_EVENT_HIDE_DRAGON_FLY) {
                     if (ChangeNPCState(npc, eventValue)) {
                         changed = false;
                         realHateChanged = false;
@@ -872,27 +872,27 @@ public final class CNpcAI {
                     continue;
                 }
 
-                if (eventValue == L1NpcInstance.HATE_EVENT_AIR_FOOD) {
+                if (eventValue == CNPC.HATE_EVENT_AIR_FOOD) {
                     // Coalesce repeated approaches within the existing owner drain.
                     if (!airFoodScanned) {
                         airFoodScanned = true;
-                        CGetItemAction.searchItemFromAir(npc);
+                        CNpcGetItemAction.searchItemFromAir(npc);
                     }
                     continue;
                 }
 
-                if (eventValue == L1NpcInstance.HATE_EVENT_AIR_LAND) {
+                if (eventValue == CNPC.HATE_EVENT_AIR_LAND) {
                     final int hidden = npc.getHiddenStatus();
-                    if (cha instanceof L1PcInstance pc && !pc.isDead()
+                    if (cha instanceof User pc && !pc.isDead()
                             && pc.getCurrentHp() > 0 && pc.getMapId() == npc.getMapId()
                             && !pc.hasSkillEffect(60) && !pc.hasSkillEffect(97)
                             && npc.getCurrentHp() == npc.getMaxHp()
-                            && (hidden == L1NpcInstance.HIDDEN_STATUS_SINK
-                                    || hidden == L1NpcInstance.HIDDEN_STATUS_FLY)
+                            && (hidden == CNPC.HIDDEN_STATUS_SINK
+                                    || hidden == CNPC.HIDDEN_STATUS_FLY)
                             && npc.getTileLineDistance(pc.getX(), pc.getY())
-                                    <= (hidden == L1NpcInstance.HIDDEN_STATUS_SINK ? 2 : 1)
-                            && npc.tryChangeHiddenStatus(hidden, L1NpcInstance.HIDDEN_STATUS_NONE)) {
-                        if (hidden == L1NpcInstance.HIDDEN_STATUS_SINK) {
+                                    <= (hidden == CNPC.HIDDEN_STATUS_SINK ? 2 : 1)
+                            && npc.tryChangeHiddenStatus(hidden, CNPC.HIDDEN_STATUS_NONE)) {
+                        if (hidden == CNPC.HIDDEN_STATUS_SINK) {
                             SC_DoActionGFX.broadcast(npc, ActionCodes.ACTION_Appear);
                             npc.setStatus(0);
                             SC_WorldPutObject.broadcastNpc(npc);
@@ -900,13 +900,13 @@ public final class CNpcAI {
                         if (!pc.isGm()) {
                             npc.GetHateInfoList().AddHateInfo(pc, 0);
                             npc._target = pc;
-                            if (npc instanceof L1MonsterInstance) {
-                                CDesirePQ.ensureAttackCandidate((L1MonsterInstance) npc, pc, nowMs);
+                            if (npc instanceof CMonster) {
+                                CDesirePQ.ensureAttackCandidate((CMonster) npc, pc, nowMs);
                                 attackDesireChanged = true;
                             }
                             changed = true;
                         }
-                        if (hidden == L1NpcInstance.HIDDEN_STATUS_FLY) {
+                        if (hidden == CNPC.HIDDEN_STATUS_FLY) {
                             broadcastAirLanding(npc);
                         }
                     }
@@ -914,10 +914,10 @@ public final class CNpcAI {
                 }
 
                 // Discard combat/sight events queued before a hide transition.
-                if (npc.getHiddenStatus() != L1NpcInstance.HIDDEN_STATUS_NONE) continue;
+                if (npc.getHiddenStatus() != CNPC.HIDDEN_STATUS_NONE) continue;
 
                 if (eventValue
-                        == L1NpcInstance.HATE_EVENT_SIGHT) {
+                        == CNPC.HATE_EVENT_SIGHT) {
 
                     if (!NpcEventFactory.isSightTargetCandidate(
                             npc,
@@ -928,9 +928,9 @@ public final class CNpcAI {
 
                     npc.GetHateInfoList().EnsureHateInfo(cha);
 
-                    if (npc instanceof L1MonsterInstance) {
-                        final L1MonsterInstance monster =
-                                (L1MonsterInstance) npc;
+                    if (npc instanceof CMonster) {
+                        final CMonster monster =
+                                (CMonster) npc;
 
                         CDesirePQ.addSightAttack(
                                 monster,
@@ -938,7 +938,7 @@ public final class CNpcAI {
                                 nowMs);
                         sightDesireChanged = true;
 
-                        final L1Character desireTarget =
+                        final CCreature desireTarget =
                                 CDesirePQ.topAttackTarget(
                                         monster,
                                         nowMs);
@@ -957,22 +957,22 @@ public final class CNpcAI {
                     continue;
                 }
 
-                if (eventValue == L1NpcInstance.HATE_EVENT_GROUP_LINK) {
+                if (eventValue == CNPC.HATE_EVENT_GROUP_LINK) {
                     // Awareness is owner-only and never accumulates damage hate.
                     if (!npc.GetHateInfoListOrEmpty().IsEmpty() || cha == npc || cha.isDead()
                             || cha.getCurrentHp() <= 0 || cha.getMapId() != npc.getMapId()
-                            || (cha instanceof L1NpcInstance helper && helper.isDestroyed())
+                            || (cha instanceof CNPC helper && helper.isDestroyed())
                             || (cha.isInvisble() && !npc.getNpcTemplate().is_agrocoi())) {
                         continue;
                     }
-                    if (npc instanceof L1MonsterInstance
+                    if (npc instanceof CMonster
                             && CDesirePQ.ensureAttackCandidate(
-                                    (L1MonsterInstance) npc, cha, nowMs)) {
+                                    (CMonster) npc, cha, nowMs)) {
                         npc.GetHateInfoList().AddCombatContribution(cha, 0, 0);
                         changed = true;
                         attackDesireChanged = true;
                         sightDesireChanged = true;
-                    } else if (npc instanceof L1GuardianInstance) {
+                    } else if (npc instanceof CGuardian) {
                         // Former Guardian.setLink wrote hate/checkTarget off-owner.
                         // Preserve its idle-only, non-drop-hate behavior.
                         npc.GetHateInfoList().AddHateInfo(cha, 0);
@@ -981,25 +981,25 @@ public final class CNpcAI {
                     continue;
                 }
 
-                if (eventValue == L1NpcInstance.HATE_EVENT_CLOAK_FOCUS) {
-                    if (npc instanceof L1MonsterInstance monster && cha instanceof L1PcInstance wearer
+                if (eventValue == CNPC.HATE_EVENT_CLOAK_FOCUS) {
+                    if (npc instanceof CMonster monster && cha instanceof User wearer
                             && CDesirePQ.beginCloakFocus(monster, wearer, nowMs)) {
                         invisibilityRetarget = true;
                     }
                     continue;
                 }
 
-                if (eventValue == L1NpcInstance.HATE_EVENT_INVISIBILITY) {
-                    if (!(npc instanceof L1MonsterInstance)
+                if (eventValue == CNPC.HATE_EVENT_INVISIBILITY) {
+                    if (!(npc instanceof CMonster)
                             || cha != npc._target
                             || !cha.isInvisble()) {
                         continue;
                     }
 
-                    final L1MonsterInstance monster =
-                            (L1MonsterInstance) npc;
+                    final CMonster monster =
+                            (CMonster) npc;
 
-                    if (cha instanceof L1PcInstance wearer && CDesirePQ.hasCloakFocus(monster, wearer)) {
+                    if (cha instanceof User wearer && CDesirePQ.hasCloakFocus(monster, wearer)) {
                         invisibilityRetarget |= CDesirePQ.refreshCloakFocus(monster);
                         continue;
                     }
@@ -1012,7 +1012,7 @@ public final class CNpcAI {
                     CDesirePQ.removeAttack(monster, cha);
                     npc.GetHateInfoListOrEmpty().RemoveByCreature(cha);
 
-                    final L1Character alternate =
+                    final CCreature alternate =
                             CDesirePQ.GetTopDesire(monster, cha.getId());
 
                     if (alternate != null) npc.GetHateInfoList().EnsureHateInfo(alternate);
@@ -1023,21 +1023,21 @@ public final class CNpcAI {
                     continue;
                 }
 
-                if (L1NpcInstance.isAttackHateEvent(
+                if (CNPC.isAttackHateEvent(
                         eventValue)) {
 
                     final int damage =
-                            L1NpcInstance.eventDamage(
+                            CNPC.eventDamage(
                                     eventValue);
 
-                    if (npc instanceof L1MonsterInstance) {
+                    if (npc instanceof CMonster) {
 
                         /*
                          * warrior::ATTACKED
                          * damage/max_hp/0.05*100 (including damage=0)
                          */
                         CDesirePQ.addAttacked(
-                                (L1MonsterInstance) npc,
+                                (CMonster) npc,
                                 cha,
                                 damage,
                                 nowMs);
@@ -1056,17 +1056,17 @@ public final class CNpcAI {
                     continue;
                 }
 
-                if (L1NpcInstance.isClanHateEvent(
+                if (CNPC.isClanHateEvent(
                         eventValue)) {
 
                     final int damage =
-                            L1NpcInstance.eventDamage(
+                            CNPC.eventDamage(
                                     eventValue);
 
-                    if (npc instanceof L1MonsterInstance) {
+                    if (npc instanceof CMonster) {
 
                         if (CDesirePQ.addClanAttacked(
-                                (L1MonsterInstance) npc,
+                                (CMonster) npc,
                                 cha,
                                 damage,
                                 nowMs)) {
@@ -1114,20 +1114,20 @@ public final class CNpcAI {
         // desire is still top, so lower-priority sight never resets a rest.
         if (interruptMoveAround || invisibilityRetarget
                 || (sightDesireChanged
-                        && CCreatureController.currentAction(npc)
-                                == CCreatureController.ACTION_MOVE_AROUND_NATIVE)) {
-            CCreatureController.submit(
+                        && CNpcController.currentAction(npc)
+                                == CNpcController.ACTION_MOVE_AROUND_NATIVE)) {
+            CNpcController.submit(
                     npc,
-                    CCreatureController.ACTION_THINK);
+                    CNpcController.ACTION_THINK);
         }
 
         if (attackDesireChanged && actionOwnsTarget
-                && npc instanceof L1MonsterInstance) {
-            final byte action = CCreatureController.currentAction(npc);
+                && npc instanceof CMonster) {
+            final byte action = CNpcController.currentAction(npc);
             if (acceptsCombatRetarget(action)) {
-                final L1Character winner =
+                final CCreature winner =
                         CDesirePQ.topAttackTarget(
-                                (L1MonsterInstance) npc,
+                                (CMonster) npc,
                                 nowMs);
                 npc.npcChaseRetargetRequest(
                         winner != npc._target ? winner : null);
@@ -1135,13 +1135,13 @@ public final class CNpcAI {
         }
 
         if (changed && !actionOwnsTarget) {
-            if (npc instanceof L1MonsterInstance
+            if (npc instanceof CMonster
                     && CDesirePQ.isActive(
-                            (L1MonsterInstance) npc)) {
+                            (CMonster) npc)) {
 
-                final L1Character desireTarget =
+                final CCreature desireTarget =
                         CDesirePQ.topAttackTarget(
-                                (L1MonsterInstance) npc,
+                                (CMonster) npc,
                                 nowMs);
 
                 if (desireTarget != null) {
@@ -1165,18 +1165,18 @@ public final class CNpcAI {
         // Interrupt only an actual patrol pause. Do not shorten a walking
         // deadline and do not disturb casts, return-home, or a replacement action.
         if (changed && npc.getTarget() != null
-                && CCreatureController.currentAction(npc) == CCreatureController.ACTION_MOVE_SUPER_POINT
+                && CNpcController.currentAction(npc) == CNpcController.ACTION_MOVE_SUPER_POINT
                 && dMoveSuperPoint.waiting(npc)) {
-            CCreatureController.rethinkNow(npc);
+            CNpcController.rethinkNow(npc);
         }
 
         // A new admitted enemy must not wait for the guard's 40-second idle
         // timer. Reuse the owner generation/wake path, leaving active combat
         // and movement cadence unchanged.
         if (changed && guardStanding
-                && (CCreatureController.currentAction(npc) != CCreatureController.ACTION_STAND
+                && (CNpcController.currentAction(npc) != CNpcController.ACTION_STAND
                     || CStandAction.canInterruptGuardStand(npc))) {
-            CCreatureController.rethinkNow(npc);
+            CNpcController.rethinkNow(npc);
         }
         return changed;
     }
@@ -1187,25 +1187,25 @@ public final class CNpcAI {
      * Casting and escape actions keep their existing targeting contract.
      */
     private static boolean acceptsCombatRetarget(final byte action) {
-        return action == CCreatureController.ACTION_ATTACK
-                || action == CCreatureController.ACTION_MOVE_TO_TARGET
-                || action == CCreatureController.ACTION_MOVE_TO_TARGET_RELATIVE
-                || action == CCreatureController.ACTION_MOVE_TO_TARGET_WAIT;
+        return action == CNpcController.ACTION_ATTACK
+                || action == CNpcController.ACTION_MOVE_TO_TARGET
+                || action == CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE
+                || action == CNpcController.ACTION_MOVE_TO_TARGET_WAIT;
     }
 
 
     private static boolean interruptMoveAroundOnHit(
-            final L1NpcInstance npc,
-            final L1Character attacker,
+            final CNPC npc,
+            final CCreature attacker,
             final long nowMs) {
 
-        if (!(npc instanceof L1MonsterInstance)
-                || CCreatureController.currentAction(npc)
-                        != CCreatureController.ACTION_MOVE_AROUND_NATIVE) {
+        if (!(npc instanceof CMonster)
+                || CNpcController.currentAction(npc)
+                        != CNpcController.ACTION_MOVE_AROUND_NATIVE) {
             return false;
         }
 
-        final L1MonsterInstance monster = (L1MonsterInstance) npc;
+        final CMonster monster = (CMonster) npc;
         if (!CDesirePQ.prioritizeMoveAroundAttacker(monster, attacker, nowMs)) {
             return false;
         }
@@ -1215,12 +1215,12 @@ public final class CNpcAI {
     }
 
     private static boolean notContinued(
-            final L1NpcInstance npc) {
+            final CNPC npc) {
 
         return npc.isDestroyed()
                 || npc.isDead()
                 || npc.getCurrentHp() <= 0
                 || npc.getHiddenStatus()
-                        != L1NpcInstance.HIDDEN_STATUS_NONE;
+                        != CNPC.HIDDEN_STATUS_NONE;
     }
 }

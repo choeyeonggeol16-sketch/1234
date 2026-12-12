@@ -21,7 +21,7 @@ package l1j.server.server;
 import java.util.logging.Logger;
 
 import l1j.server.Server;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.announcement.Announcements;
 
 /**
@@ -179,7 +179,7 @@ public class Shutdown extends Thread {
 	 * @param restart
 	 *            true if the server will restart after shutdown
 	 */
-	public void startShutdown(L1PcInstance activeChar, int seconds, boolean restart) {
+	public void startShutdown(User activeChar, int seconds, boolean restart) {
 		Announcements _an = Announcements.getInstance();
 		_log.warning("GM: " + activeChar.getId() + " issued shutdown command. " + _modeText[shutdownMode] + " in "
 				+ seconds + " seconds!");
@@ -197,7 +197,7 @@ public class Shutdown extends Thread {
 	 * @param activeChar
 	 *            GM who issued the abort command
 	 */
-	public void abort(L1PcInstance activeChar) {
+	public void abort(User activeChar) {
 		Announcements _an = Announcements.getInstance();
 		_log.warning("GM: " + activeChar.getName() + " issued shutdown ABORT. ");
 		_an.announceToAll("Server aborts shutdown and continues normal operation!");

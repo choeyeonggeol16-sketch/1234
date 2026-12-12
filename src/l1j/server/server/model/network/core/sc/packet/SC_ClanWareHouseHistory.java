@@ -1,13 +1,13 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public final class SC_ClanWareHouseHistory {
     private SC_ClanWareHouseHistory() {}
 
     /** Keep the history window protocol while returning zero rows. */
-    public static void send(L1PcInstance pc) {
+    public static void send(User pc) {
         if (pc == null || pc.getClanid() <= 0) return;
         final var client = pc.getNetConnection();
         if (client == null || !client.isConnected() || client.getActiveChar() != pc) return;

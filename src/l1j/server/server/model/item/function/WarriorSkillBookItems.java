@@ -2,9 +2,9 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.character.skill.acquire.CSkillBook;
 
-import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.L1SkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.L1SkillId.SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
+import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
+import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
@@ -31,16 +31,16 @@ import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
 import static l1j.server.server.model.item.function.TransformationItems.*;
 
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 
 public final class WarriorSkillBookItems {
     private WarriorSkillBookItems() {}
-	public static void 전사스킬(L1PcInstance pc, L1ItemInstance item, boolean ispassibe) {
+	public static void 전사스킬(User pc, CItem item, boolean ispassibe) {
 		final CSkillDB table = CSkillDB.getInstance();
-		L1Skills skill = table.acquireDB().findWarriorBook(item.getItemId());
+		CSkillData skill = table.acquireDB().findWarriorBook(item.getItemId());
 		// Missing skill definitions must not destroy the corresponding book.
 		if (skill == null) {
 			SC_SystemMessage.send(pc, "습득할 수 있는 스킬을 찾지 못했습니다.");

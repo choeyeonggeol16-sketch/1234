@@ -4,7 +4,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -14,22 +14,22 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 public final class SC_ChatPacket {
 
     // Direct SEND variants for immediate chat sends; cached/broadcast packets stay immutable.
-    public static boolean sendDirect(L1PcInstance recipient, L1PcInstance source, String chat) {
+    public static boolean sendDirect(User recipient, User source, String chat) {
         return sendDirectRaw(recipient, MODE_MSG_TYPE1, Opcodes.S_MESSAGE, 1, 0,
                 chat == null ? "" : chat, "", 0, 0);
     }
 
-    public static boolean sendDirect(L1PcInstance recipient, L1PcInstance source, String chat, int test) {
+    public static boolean sendDirect(User recipient, User source, String chat, int test) {
         return sendDirectRaw(recipient, MODE_SAY_TEST, Opcodes.S_SAY, 15,
                 source == null ? 0 : source.getId(), chat == null ? "" : chat, "", 0, 0);
     }
 
-    public static boolean sendDirect(L1PcInstance recipient, String chat) {
+    public static boolean sendDirect(User recipient, String chat) {
         return sendDirectRaw(recipient, MODE_MSG_GLOBAL, Opcodes.S_MESSAGE, 0x0F,
                 0, chat == null ? "" : chat, "", 0, 0);
     }
 
-    public static boolean sendDirect(L1PcInstance recipient, String chat, int opcode) {
+    public static boolean sendDirect(User recipient, String chat, int opcode) {
         return sendDirectRaw(recipient, MODE_OPCODE_TYPE2, opcode, 2,
                 0, chat == null ? "" : chat, "", 0, 0);
     }
@@ -58,20 +58,20 @@ public final class SC_ChatPacket {
                 b -> writeNativeChat(b,opcode,2,0,safe,false));
     }
 
-    public static boolean sendComplex0(L1PcInstance receiver, L1PcInstance source, String chat, int opcode) {
+    public static boolean sendComplex0(User receiver, User source, String chat, int opcode) {
         if (source == null) return false;
         final String name = source.getName() == null ? "" : source.getName();
         return sendDirectRaw(receiver, MODE_COMPLEX_0, opcode, 0, source.getId(),
                 name + ": " + (chat == null ? "" : chat), "", 0, 0);
     }
 
-    public static void broadcastComplex0(L1PcInstance source, String chat, int opcode) {
+    public static void broadcastComplex0(User source, String chat, int opcode) {
         if(source==null)return;
         final String name=source.getName()==null?"":source.getName();
         final String formatted=name+": "+(chat==null?"":chat);
         if(!fitsBroadcastChat(formatted,true))return;
         final CWorld world=CWorld.getInstance();
-        final java.util.List<L1PcInstance> visible=world.borrowVisiblePlayerFast(source);
+        final java.util.List<User> visible=world.borrowVisiblePlayerFast(source);
         try {
             CSharedBroadcast.sendWrittenRecipientsBestEffort(visible,
                 b -> writeNativeChat(b,opcode,0,source.getId(),formatted,true));
@@ -110,7 +110,7 @@ public final class SC_ChatPacket {
 
 
     
-    private static boolean sendDirectRaw(L1PcInstance recipient, int mode, int opcode,
+    private static boolean sendDirectRaw(User recipient, int mode, int opcode,
             int type, int objectId, String text1, String text2, int x, int y) {
         if (recipient == null || mode == 0) return false;
         final CUserSocket socket = recipient.getNetConnection();
@@ -151,7 +151,7 @@ public final class SC_ChatPacket {
 
 
     
-    public static boolean sendTargetMsg(L1PcInstance receiver, String targetName, int type, String chat) {
+    public static boolean sendTargetMsg(User receiver, String targetName, int type, String chat) {
         final String formatted = "[" + (targetName == null ? "" : targetName) + "] " + (chat == null ? "" : chat);
         return sendDirectRaw(receiver, MODE_TARGET_MSG, Opcodes.S_MESSAGE, type, 0, formatted, "", 0, 0);
     }

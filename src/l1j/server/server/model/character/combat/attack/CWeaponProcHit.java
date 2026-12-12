@@ -5,11 +5,11 @@ import java.util.logging.Logger;
 
 import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.skill.MagicBalance;
@@ -18,9 +18,9 @@ import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSki
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Kind;
 import l1j.server.server.model.character.action.CAttackAction;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
 /** Resolves attack bonuses at the victim's existing HP admission point. */
@@ -59,7 +59,7 @@ public final class CWeaponProcHit {
      * rollback publishes the original hit without the proc; unknown outcomes
      * use the inventory transaction's existing quarantine policy.
      */
-    public static boolean trySubmitDiceDagger(L1PcInstance attacker, L1Character target, L1ItemInstance weapon,
+    public static boolean trySubmitDiceDagger(User attacker, CCreature target, CItem weapon,
             Definition definition, int enchant, int baseDamage, long sounds, int events) {
         if (!CEnchantedWeaponMagic.supportsDiceDagger(definition) || weapon == null
                 || attacker.getWeapon() != weapon || weapon.getItemId() != definition.itemId()
@@ -67,14 +67,14 @@ public final class CWeaponProcHit {
                 || attacker.isItemTransferBusy() || !CEnchantedWeaponMagic.isTargetAdmitted(attacker, target)) return false;
         final CWorld world = CWorld.getInstance();
         final long sourceId = world.smartIdOf(attacker), targetId = world.smartIdOf(target);
-        final L1Map terrain = attacker.getMap();
+        final CMap terrain = attacker.getMap();
         if (sourceId == 0L || targetId == 0L || terrain == null || terrain != target.getMap()) return false;
         final DiceDaggerImpact impact = new DiceDaggerImpact(attacker, target, definition, enchant, baseDamage,
                 sounds, events, weapon.getId(), weapon.getLogName(), sourceId, targetId, terrain,
-                attacker.getSessionStamp(), target instanceof L1PcInstance pc ? pc.getSessionStamp() : 0,
-                L1PcInstance.focusWaveLifeOf(attacker), L1PcInstance.focusWaveLifeOf(target));
+                attacker.getSessionStamp(), target instanceof User pc ? pc.getSessionStamp() : 0,
+                User.focusWaveLifeOf(attacker), User.focusWaveLifeOf(target));
         boolean submitted = false;
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(attacker, weapon.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(attacker, weapon.getId())) {
             if (!tx.stageDiceDaggerConsumption(weapon, enchant)) return false;
             tx.onFailure(() -> impact.complete(false));
             tx.commitAfterInventoryRelease(() -> impact.complete(true));
@@ -86,9 +86,9 @@ public final class CWeaponProcHit {
     }
 
     /** Immutable launch identity; allocated only on a successful probability roll. */
-    private record DiceDaggerImpact(L1PcInstance attacker, L1Character target, Definition definition,
+    private record DiceDaggerImpact(User attacker, CCreature target, Definition definition,
             int enchant, int baseDamage, long sounds, int events, int weaponObjectId, String weaponName,
-            long sourceId, long targetId, L1Map terrain, int attackerSession, int targetSession,
+            long sourceId, long targetId, CMap terrain, int attackerSession, int targetSession,
             long attackerLife, long targetLife) {
         void complete(boolean consumed) {
             if (consumed) {
@@ -103,34 +103,34 @@ public final class CWeaponProcHit {
             final CWorld world = CWorld.getInstance();
             if (attacker.getSessionStamp() != attackerSession || attacker.isLogoutStarted()
                     || attacker.isGhost() || attacker.get_teleport()
-                    || L1PcInstance.focusWaveLifeOf(attacker) != attackerLife
-                    || L1PcInstance.focusWaveLifeOf(target) != targetLife
+                    || User.focusWaveLifeOf(attacker) != attackerLife
+                    || User.focusWaveLifeOf(target) != targetLife
                     || world.findObjectBySmartId(sourceId) != attacker || world.findObjectBySmartId(targetId) != target
                     || attacker.getMap() != terrain || target.getMap() != terrain
-                    || L1WorldMap.getInstance().findMap(terrain.getId()) != terrain
+                    || CWorldMap.getInstance().findMap(terrain.getId()) != terrain
                     || !CEnchantedWeaponMagic.isTargetAdmitted(attacker, target)) return;
             final int hitEvents = consumed ? events | DICE_DAGGER_COMMITTED : events & ~WEAPON_LINKS;
             final Definition active = consumed ? definition : null;
-            if (target instanceof L1PcInstance pc) {
+            if (target instanceof User pc) {
                 if (pc.getSessionStamp() != targetSession || AreaBasedRule.blocksPcWeaponHit(attacker, pc)) return;
                 pc.getCreatureController().OnWeaponProcHit(attacker, active, enchant, baseDamage,
                         sounds, targetLife, weaponObjectId, hitEvents);
-            } else if (target instanceof L1MonsterInstance monster
+            } else if (target instanceof CMonster monster
                     && !CAttackAction.isSpecialNpcImmune(attacker, monster)
-                    && !L1AttackHelper.isSafeZoneAttackBlocked(attacker, monster)) {
+                    && !CAttackHelper.isSafeZoneAttackBlocked(attacker, monster)) {
                 monster.receiveWeaponProcHit(attacker, active, enchant, baseDamage, sounds, hitEvents);
             }
         }
     }
 
-    public static void settlePc(L1PcInstance attacker, L1PcInstance victim, Definition definition, int enchant,
+    public static void settlePc(User attacker, User victim, Definition definition, int enchant,
             int baseDamage, long sounds, int attackerSession, long attackerLife, long victimLife,
             int weaponObjectId, int events) {
-        if (victimLife != L1PcInstance.focusWaveLifeOf(victim)
+        if (victimLife != User.focusWaveLifeOf(victim)
                 || !CCreatureSkillMod.CanGetDamageHP(victim) || victim.get_teleport()
                 || victim.getCurrentHp() <= 0 || victim.isDead()) return;
         final boolean sameCaster = attacker.getSessionStamp() == attackerSession
-                && L1PcInstance.focusWaveLifeOf(attacker) == attackerLife
+                && User.focusWaveLifeOf(attacker) == attackerLife
                 && attacker.getMap() == victim.getMap()
                 && !attacker.isLogoutStarted() && !attacker.isGhost() && !attacker.get_teleport()
                 && CWorld.getInstance().findObject(attacker.getId()) == attacker;
@@ -152,34 +152,34 @@ public final class CWeaponProcHit {
                 allowProc ? events : events & SHOW_DAMAGE_MOTION, null, (events & KEYLINK_BASE) != 0);
     }
 
-    public static void settleDelayed(L1PcInstance attacker, L1Character target, Definition definition, int enchant) {
+    public static void settleDelayed(User attacker, CCreature target, Definition definition, int enchant) {
         settleTimed(attacker, target, definition, enchant, true);
     }
 
     /** Returns whether this impact used the activation's linked effect opportunity. */
-    public static boolean settleTimed(L1PcInstance attacker, L1Character target, Definition definition, int enchant,
+    public static boolean settleTimed(User attacker, CCreature target, Definition definition, int enchant,
             boolean allowLinkedProcs) {
         return settleTimed(attacker, target, definition, enchant, allowLinkedProcs, null);
     }
 
-    static boolean settleTimed(L1PcInstance attacker, L1Character target, Definition definition, int enchant,
+    static boolean settleTimed(User attacker, CCreature target, Definition definition, int enchant,
             boolean allowLinkedProcs, MagicBalance balance) {
         final int events = allowLinkedProcs ? WEAPON_LINKS : 0;
-        if (target instanceof L1PcInstance victim)
+        if (target instanceof User victim)
             return settlePc(attacker, victim, definition, enchant, 0, 0L, events, balance, false);
-        if (target instanceof L1MonsterInstance monster)
+        if (target instanceof CMonster monster)
             return monster.receiveWeaponProcHit(attacker, definition, enchant, 0, 0L, events, balance);
         return false;
     }
 
-    static void settleAreaSecondary(L1PcInstance attacker, L1Character target, Definition definition, int enchant) {
-        if (target instanceof L1PcInstance victim)
+    static void settleAreaSecondary(User attacker, CCreature target, Definition definition, int enchant) {
+        if (target instanceof User victim)
             settlePc(attacker, victim, definition, enchant, 0, 0L, AREA_SECONDARY, null, false);
-        else if (target instanceof L1MonsterInstance monster)
+        else if (target instanceof CMonster monster)
             monster.receiveWeaponProcHit(attacker, definition, enchant, 0, 0L, AREA_SECONDARY);
     }
 
-    private static boolean settlePc(L1PcInstance attacker, L1PcInstance victim, Definition definition, int enchant,
+    private static boolean settlePc(User attacker, User victim, Definition definition, int enchant,
             int baseDamage, long sounds, int events, MagicBalance balance, boolean keylinkBase) {
         final boolean admitted = CEnchantedWeaponMagic.isTargetAdmitted(attacker, victim);
         final boolean directSpell = (events & DIRECT_SPELL) != 0;
@@ -226,7 +226,7 @@ public final class CWeaponProcHit {
         return magicEvent;
     }
 
-    public static long resolve(L1PcInstance attacker, L1Character target, Definition definition, int enchant,
+    public static long resolve(User attacker, CCreature target, Definition definition, int enchant,
             int events, MagicBalance balance) {
         if (definition == null || definition.kind() == Kind.STATUS) return 0L;
         try {
@@ -242,12 +242,12 @@ public final class CWeaponProcHit {
         }
     }
 
-    public static long rollBaseEarring(L1PcInstance attacker, int events) {
+    public static long rollBaseEarring(User attacker, int events) {
         final boolean directSpellWithEarring = (events & DIRECT_SPELL_DOLL_ONLY) == DIRECT_SPELL;
         return (events & KEYLINK_BASE) != 0 || directSpellWithEarring ? CItemTriggerSkills.bonusPhysicalHit(attacker) : 0L;
     }
 
-    public static long rollBaseDoll(L1PcInstance attacker, L1Character target, L1DollInstance doll, int events) {
+    public static long rollBaseDoll(User attacker, CCreature target, CMagicDoll doll, int events) {
         if (doll == null) return 0L;
         if ((events & KEYLINK_BASE) != 0) return MagicDollCombatProcs.rollOnWeaponMagic(attacker, target, doll);
         if ((events & DIRECT_SPELL) != 0) return MagicDollCombatProcs.rollOnDirectSpell(attacker, target, doll);
@@ -255,12 +255,12 @@ public final class CWeaponProcHit {
                 ? MagicDollCombatProcs.rollOnBaseHit(attacker, target, doll, (events & MELEE_DOLL) != 0) : 0L;
     }
 
-    public static long rollWeaponEarring(L1PcInstance attacker, Definition definition, boolean magicEvent, int events) {
+    public static long rollWeaponEarring(User attacker, Definition definition, boolean magicEvent, int events) {
         return magicEvent && (events & WEAPON_LINKS) != 0 && definition.earringEligible()
                 ? CItemTriggerSkills.bonusPhysicalHit(attacker) : 0L;
     }
 
-    public static long rollWeaponDoll(L1PcInstance attacker, L1Character target, L1DollInstance doll,
+    public static long rollWeaponDoll(User attacker, CCreature target, CMagicDoll doll,
             Definition definition, boolean magicEvent, int events) {
         return doll != null && magicEvent && (events & WEAPON_LINKS) != 0 && definition.dollEligible()
                 ? MagicDollCombatProcs.rollOnWeaponMagic(attacker, target, doll) : 0L;
@@ -286,8 +286,8 @@ public final class CWeaponProcHit {
                 ? CEnchantedWeaponMagic.damage(result) : 0;
     }
 
-    public static void publishAccepted(L1PcInstance attacker, L1Character target, Definition definition, long result,
-            L1DollInstance doll, long baseDoll, long procDoll, int enchant, int hpLoss, int procHpLoss, boolean baseAccepted, int events) {
+    public static void publishAccepted(User attacker, CCreature target, Definition definition, long result,
+            CMagicDoll doll, long baseDoll, long procDoll, int enchant, int hpLoss, int procHpLoss, boolean baseAccepted, int events) {
         if ((events & AREA_SECONDARY) != 0) return;
         try {
             MagicDollCombatProcs.publishWeaponMagicEffect(attacker, target, doll, (int) (baseDoll >>> 32));
@@ -305,7 +305,7 @@ public final class CWeaponProcHit {
             MagicDollCombatProcs.publishWeaponMagicEffect(attacker, target, doll, (int) (procDoll >>> 32));
             if (baseAccepted && definition != null) {
                 if ((events & DELAYED_BASE) != 0) {
-                    if (target instanceof L1PcInstance) armDelayed(attacker, target, definition, enchant);
+                    if (target instanceof User) armDelayed(attacker, target, definition, enchant);
                 } else if (definition.kind() == Kind.STATUS || definition.statusBaseChancePercent() > 0) {
                     CWeaponProcSpecial.applyStatus(attacker, target, definition, enchant);
                 }
@@ -315,7 +315,7 @@ public final class CWeaponProcHit {
         }
     }
 
-    public static void armDelayed(L1PcInstance attacker, L1Character target, Definition definition, int enchant) {
+    public static void armDelayed(User attacker, CCreature target, Definition definition, int enchant) {
         final var weapon = attacker.getWeapon();
         if (weapon != null && weapon.getItem().getEnchantMagic() == definition && weapon.getEnchantLevel() == enchant)
             CEnchantedWeaponMagic.scheduleDelayed(attacker, target, weapon, definition, enchant);

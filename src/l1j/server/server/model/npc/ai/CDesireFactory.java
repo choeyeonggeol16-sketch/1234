@@ -1,14 +1,14 @@
 package l1j.server.server.model.npc.ai;
 
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.CCreature;
 
 public final class CDesireFactory {
     private CDesireFactory() { }
 
-    public static byte MakeMoveSuperPoint(L1NpcInstance npc) {
+    public static byte MakeMoveSuperPoint(CNPC npc) {
         return CSuperPointManager.Active() && CSuperPointManager.Find(npc) != null
                 && CDesirePQ.canMoveSuperPoint(npc) ? CDesirePQ.PS_MOVE_SUPER_PT : CDesirePQ.PS_IDLE;
     }
@@ -19,8 +19,8 @@ public final class CDesireFactory {
      * This is the verified state/target/value registration path only.
      */
     public static boolean MakeAttack(
-            final L1MonsterInstance npc,
-            final L1Character target,
+            final CMonster npc,
+            final CCreature target,
             final float desireValue,
             final long nowMs) {
         return CDesirePQ.addAttackDesire(
@@ -28,8 +28,8 @@ public final class CDesireFactory {
     }
 
     public static boolean MakeAttack(
-            final L1MonsterInstance npc,
-            final L1Character target,
+            final CMonster npc,
+            final CCreature target,
             final int moveType,
             final boolean flag,
             final float desireValue,
@@ -40,13 +40,13 @@ public final class CDesireFactory {
                 flag, desireValue, boost, levelDifference, nowMs);
     }
 
-    public static boolean MakeGetItem(final L1MonsterInstance npc,
-            final L1ItemInstance item, final float value, final long nowMs) {
+    public static boolean MakeGetItem(final CMonster npc,
+            final CItem item, final float value, final long nowMs) {
         return CDesirePQ.addGetItem(npc, item, value, nowMs);
     }
 
     public static boolean MakeUseSkill(
-            final L1MonsterInstance npc,
+            final CMonster npc,
             final int targetId,
             final int skillId,
             final int moveType,
@@ -60,7 +60,7 @@ public final class CDesireFactory {
             return false;
         }
         if (targetId != 0) {
-            final L1Character target = npc.getTarget() != null
+            final CCreature target = npc.getTarget() != null
                     && npc.getTarget().getId() == targetId
                     ? npc.getTarget() : null;
             // An unrelated target is resolved and checked on dispatch.

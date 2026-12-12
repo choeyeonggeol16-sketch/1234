@@ -9,7 +9,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import l1j.server.server.model.character.skill.passive.PassiveInfo;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 
 /** Permanent skill SQL for CacheD receipts and ordered character login. */
 public final class CSkillAcquireStorage {
@@ -46,7 +46,7 @@ public final class CSkillAcquireStorage {
         }
     }
 
-    public static void insert(Connection con, int charId, L1Skills skill) throws SQLException {
+    public static void insert(Connection con, int charId, CSkillData skill) throws SQLException {
         try (PreparedStatement insert = con.prepareStatement(INSERT)) {
             bind(insert, charId, skill);
             if (insert.executeUpdate() != 1)
@@ -54,7 +54,7 @@ public final class CSkillAcquireStorage {
         }
     }
 
-    public static void insertBatch(Connection con, int charId, List<L1Skills> skills, boolean idempotent)
+    public static void insertBatch(Connection con, int charId, List<CSkillData> skills, boolean idempotent)
             throws SQLException {
         if (skills.isEmpty()) return;
         if (skills.size() == 1 && !idempotent) {
@@ -62,7 +62,7 @@ public final class CSkillAcquireStorage {
             return;
         }
         try (PreparedStatement insert = con.prepareStatement(idempotent ? IDEMPOTENT_INSERT : INSERT)) {
-            for (L1Skills skill : skills) {
+            for (CSkillData skill : skills) {
                 bind(insert, charId, skill);
                 insert.addBatch();
             }
@@ -75,7 +75,7 @@ public final class CSkillAcquireStorage {
         }
     }
 
-    private static void bind(PreparedStatement insert, int charId, L1Skills skill) throws SQLException {
+    private static void bind(PreparedStatement insert, int charId, CSkillData skill) throws SQLException {
         insert.setInt(1, charId);
         insert.setInt(2, skill.getSkillId());
         insert.setString(3, skill.getName());
@@ -109,7 +109,7 @@ public final class CSkillAcquireStorage {
     }
 
     public static void restoreConvertedSkill(Connection con, int charId, int legacyId, int classType,
-            L1Skills skill) throws SQLException {
+            CSkillData skill) throws SQLException {
         try (PreparedStatement insert = con.prepareStatement(
                 "INSERT INTO character_skills (char_obj_id,skill_id,skill_name,is_active,activetimeleft) "
                 + "SELECT b.char_obj_id,?,?,0,0 FROM character_buff b JOIN characters c ON c.objid=b.char_obj_id "

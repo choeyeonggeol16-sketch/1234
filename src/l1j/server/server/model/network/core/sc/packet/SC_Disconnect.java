@@ -4,7 +4,7 @@ import l1j.server.server.Opcodes;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.packet.IPacketWriter;
 
 public final class SC_Disconnect {
@@ -27,7 +27,7 @@ public final class SC_Disconnect {
         buffer.writeD(0);
     }
 
-    public static boolean send(L1PcInstance pc) {
+    public static boolean send(User pc) {
         return pc != null && send(pc.getNetConnection());
     }
 

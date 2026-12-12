@@ -4,10 +4,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.Instance.L1DollInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.Instance.CMagicDoll;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.config.CIOConfig;
@@ -27,7 +27,7 @@ public final class SC_UseAttackSkill {
 
 	public static boolean send(
 			CUserSocket client,
-			L1Character cha,
+			CCreature cha,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -48,7 +48,7 @@ public final class SC_UseAttackSkill {
 
 	public static boolean send(
 			CUserSocket client,
-			L1Character cha,
+			CCreature cha,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -70,7 +70,7 @@ public final class SC_UseAttackSkill {
 
 	public static boolean send(
 			CUserSocket client,
-			L1Character cha,
+			CCreature cha,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -92,7 +92,7 @@ public final class SC_UseAttackSkill {
 
 	public static boolean send(
 			CUserSocket client,
-			L1Character cha,
+			CCreature cha,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -155,7 +155,7 @@ public final class SC_UseAttackSkill {
 	}
 
 	public static void broadcast(
-			L1Character cha,
+			CCreature cha,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -174,7 +174,7 @@ public final class SC_UseAttackSkill {
 	}
 
 	public static void broadcast(
-			L1Character cha,
+			CCreature cha,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -194,7 +194,7 @@ public final class SC_UseAttackSkill {
 	}
 
 	public static void broadcast(
-			L1Character cha,
+			CCreature cha,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -214,7 +214,7 @@ public final class SC_UseAttackSkill {
 	}
 
 	public static void broadcast(
-			L1Character cha,
+			CCreature cha,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -265,7 +265,7 @@ public final class SC_UseAttackSkill {
 }
 
 	public static boolean sendAndBroadcast(
-			L1PcInstance pc,
+			User pc,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -284,7 +284,7 @@ public final class SC_UseAttackSkill {
 	}
 
 	public static boolean sendAndBroadcast(
-			L1PcInstance pc,
+			User pc,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -304,7 +304,7 @@ public final class SC_UseAttackSkill {
 	}
 
 	public static boolean sendAndBroadcast(
-			L1PcInstance pc,
+			User pc,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -324,7 +324,7 @@ public final class SC_UseAttackSkill {
 	}
 
 	public static boolean sendAndBroadcast(
-			L1PcInstance pc,
+			User pc,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -397,8 +397,8 @@ public final class SC_UseAttackSkill {
 	 * and broadcast it around another character.
 	 */
 	public static void broadcast(
-			L1Character anchor,
-			L1Character source,
+			CCreature anchor,
+			CCreature source,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -418,8 +418,8 @@ public final class SC_UseAttackSkill {
 	}
 
 	public static void broadcast(
-			L1Character anchor,
-			L1Character source,
+			CCreature anchor,
+			CCreature source,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -440,8 +440,8 @@ public final class SC_UseAttackSkill {
 	}
 
 	public static void broadcast(
-			L1Character anchor,
-			L1Character source,
+			CCreature anchor,
+			CCreature source,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -462,8 +462,8 @@ public final class SC_UseAttackSkill {
 	}
 
 	public static void broadcast(
-			L1Character anchor,
-			L1Character source,
+			CCreature anchor,
+			CCreature source,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -521,8 +521,8 @@ public final class SC_UseAttackSkill {
 	 */
 	public static boolean sendAndBroadcast(
 			CUserSocket selfClient,
-			L1Character source,
-			L1Character anchor,
+			CCreature source,
+			CCreature anchor,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -545,8 +545,8 @@ public final class SC_UseAttackSkill {
 
 	public static boolean sendAndBroadcast(
 			CUserSocket selfClient,
-			L1Character source,
-			L1Character anchor,
+			CCreature source,
+			CCreature anchor,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -617,8 +617,8 @@ public final class SC_UseAttackSkill {
 
 	public static boolean sendDollAndBroadcast(
 			CUserSocket selfClient,
-			L1DollInstance source,
-			L1Character anchor,
+			CMagicDoll source,
+			CCreature anchor,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -693,9 +693,9 @@ public final class SC_UseAttackSkill {
 	 * exactly as two legacy broadcast calls would.
 	 */
 	public static void broadcastPair(
-			L1Character source,
-			L1Character firstAnchor,
-			L1Character secondAnchor,
+			CCreature source,
+			CCreature firstAnchor,
+			CCreature secondAnchor,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -717,9 +717,9 @@ public final class SC_UseAttackSkill {
 	}
 
 	public static void broadcastPair(
-			L1Character source,
-			L1Character firstAnchor,
-			L1Character secondAnchor,
+			CCreature source,
+			CCreature firstAnchor,
+			CCreature secondAnchor,
 			int targetObj,
 			int spellGfx,
 			int x,
@@ -790,7 +790,7 @@ public final class SC_UseAttackSkill {
 	}
 
 	private static void broadcastPrepared(
-			L1Character anchor,
+			CCreature anchor,
 			int actionId,
 			int chaId,
 			int targetObjId,
@@ -880,14 +880,14 @@ public final class SC_UseAttackSkill {
 	}
 
 	private static int fixActionId(
-			L1Character cha,
+			CCreature cha,
 			int actionId) {
 
 		int fixed = actionId;
 
-		if (cha instanceof L1PcInstance) {
+		if (cha instanceof User) {
 			if (cha.hasSkillEffect(
-					L1SkillId.SHAPE_CHANGE)
+					CSkillId.SHAPE_CHANGE)
 					&& fixed
 							== ActionCodes.ACTION_SkillAttack) {
 

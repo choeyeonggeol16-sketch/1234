@@ -2,7 +2,7 @@ package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.CReplyChecker;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -19,7 +19,7 @@ public final class CS_InvitePartyTarget {
 			return;
 		}
 
-		final L1PcInstance pc = client.getActiveChar();
+		final User pc = client.getActiveChar();
 
 		if (pc == null || pc.isGhost()) {
 			return;
@@ -53,7 +53,7 @@ public final class CS_InvitePartyTarget {
 		}
 	}
 
-	private static void handleNormalPartyInvite(L1PcInstance pc, int type, int targetId, String targetName) {
+	private static void handleNormalPartyInvite(User pc, int type, int targetId, String targetName) {
 
 		CWorldObject targetObject;
 
@@ -66,7 +66,7 @@ public final class CS_InvitePartyTarget {
 				return;
 			}
 
-			final L1PcInstance target = CWorld.getInstance().getPlayer(targetName);
+			final User target = CWorld.getInstance().getPlayer(targetName);
 
 			if (target == null) {
 				SC_ServerMessage.send(pc, 109, targetName);
@@ -82,11 +82,11 @@ public final class CS_InvitePartyTarget {
 			targetObject = CWorld.getInstance().findObject(targetId);
 		}
 
-		if (!(targetObject instanceof L1PcInstance)) {
+		if (!(targetObject instanceof User)) {
 			return;
 		}
 
-		final L1PcInstance targetPc = (L1PcInstance) targetObject;
+		final User targetPc = (User) targetObject;
 
 		if (pc.getId() == targetPc.getId()) {
 			return;
@@ -111,13 +111,13 @@ public final class CS_InvitePartyTarget {
             SC_SystemMessage.send(pc, "이미 승인 대기 중이거나 초대할 수 없는 상태입니다.");
 	}
 
-	private static void handleChatPartyInvite(L1PcInstance pc, String targetName) {
+	private static void handleChatPartyInvite(User pc, String targetName) {
 
 		if (targetName == null || targetName.isEmpty()) {
 			return;
 		}
 
-		final L1PcInstance targetPc = CWorld.getInstance().getPlayer(targetName);
+		final User targetPc = CWorld.getInstance().getPlayer(targetName);
 
 		if (targetPc == null) {
 			SC_ServerMessage.send(pc, 109, targetName);
@@ -142,15 +142,15 @@ public final class CS_InvitePartyTarget {
             SC_SystemMessage.send(pc, "이미 승인 대기 중이거나 초대할 수 없는 상태입니다.");
 	}
 
-	private static void handlePassLeader(L1PcInstance pc, int targetId) {
+	private static void handlePassLeader(User pc, int targetId) {
 
 		final CWorldObject targetObject = CWorld.getInstance().findObject(targetId);
 
-		if (!(targetObject instanceof L1PcInstance)) {
+		if (!(targetObject instanceof User)) {
 			return;
 		}
 
-		final L1PcInstance targetPc = (L1PcInstance) targetObject;
+		final User targetPc = (User) targetObject;
 
 		if (pc.getId() == targetPc.getId()) {
 			return;

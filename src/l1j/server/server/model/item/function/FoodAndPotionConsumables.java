@@ -1,10 +1,10 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.cs.packet.CS_Attr;
 import l1j.server.server.model.network.core.sc.packet.SC_CurseBlind;
 import l1j.server.server.model.network.core.sc.packet.SC_Karma;
@@ -14,10 +14,10 @@ import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.character.effect.poison.DamagePoison;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FLOATING_EYE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_MITHRIL_POWDER;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_WATER;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_WATER_OF_EVA;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FLOATING_EYE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_MITHRIL_POWDER;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER_OF_EVA;
 import static l1j.server.server.model.item.function.CombatAbilityItems.블레이즈스턴;
 import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableConsume;
 import static l1j.server.server.model.item.function.PcRoomPassTransactions.피씨방코인;
@@ -33,7 +33,7 @@ final class FoodAndPotionConsumables {
     private FoodAndPotionConsumables() {}
 
     // The inventory debit has already committed before optional packets are sent.
-    private static void sendFoodNotices(L1PcInstance pc, String nameId,
+    private static void sendFoodNotices(User pc, String nameId,
                                          boolean blindNotice, boolean foodNotice) {
         if (blindNotice) {
             try {
@@ -63,7 +63,7 @@ final class FoodAndPotionConsumables {
         }
     }
 
-    private static void sendKarmaNotices(L1PcInstance pc) {
+    private static void sendKarmaNotices(User pc) {
         try {
             SC_Karma.send(pc);
         } catch (RuntimeException failure) {
@@ -77,8 +77,8 @@ final class FoodAndPotionConsumables {
     }
 
     static ItemActionResult handleCashScroll(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         int itemId = use.itemId();
         if (itemId == 30063) {
             if (!(pc.getMapId() >= 1005 && pc.getMapId() <= 1022
@@ -99,16 +99,16 @@ final class FoodAndPotionConsumables {
     }
 
     static ItemActionResult handlePotion(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         int itemId = use.itemId();
         if (PotionEffects.usePotionCase(pc, item, itemId)) return ItemActionResult.STOP;
         return ItemActionResult.COMPLETE;
     }
 
     static ItemActionResult handleFood(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         int itemId = use.itemId();
         // Capture immutable template data before the receipt can remove the input stack.
         final int foodVolume = item.getItem().getFoodVolume() / 10;
@@ -138,8 +138,8 @@ final class FoodAndPotionConsumables {
     }
 
     static ItemActionResult handleKarmaPotion(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         if (pc.GetKarma() >= -10000000) {
             final int karmaDelta = (int) (-15000 * Config.RATE_KARMA);
             UseDurableConsume(pc, item, () -> {

@@ -2,13 +2,13 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1TowerInstance;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CTower;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
@@ -25,8 +25,8 @@ final class TargetPolymorphWands {
     private TargetPolymorphWands() {}
 
     static ItemActionResult handleResurrectionScroll(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         int itemId = use.itemId();
         String text = use.text();
         int spellTargetId = use.spellTargetId();
@@ -43,8 +43,8 @@ final class TargetPolymorphWands {
                 return ItemActionResult.STOP;
             }
             CWorldObject target = CWorld.getInstance().findObject(spellTargetId);
-            if (spellTargetId == pc.getId() || (target != null && target instanceof L1Character)) {
-                L1Character cha = spellTargetId == pc.getId() ? pc : (L1Character) target;
+            if (spellTargetId == pc.getId() || (target != null && target instanceof CCreature)) {
+                CCreature cha = spellTargetId == pc.getId() ? pc : (CCreature) target;
                 if (itemId == 40008 || itemId == 140008) {
                     // Charged wands must commit the last-charge deletion (or
                     // charge decrement) before changing the target's form.
@@ -56,8 +56,8 @@ final class TargetPolymorphWands {
                     try {
                         if (item.getRecordingColumns() != 0)
                             pc.getInventory().saveItem(item, CUserInventory.COL_SAVE_ALL);
-                        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                                l1j.server.server.model.network.core.cs.packet.User.CheckAndSetPendingUseETCItem(pc,
+                        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                                l1j.server.server.model.network.core.cs.packet.CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                                 l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
                             if (oldCharge == 1) {
                                 // The old removeItem(item) removed the exhausted instance.

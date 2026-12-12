@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.assembly;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.item.doll.DollOption;
 import l1j.server.server.model.item.doll.DollPotentialEffects;
 import l1j.server.server.model.item.doll.DollRegistry;
@@ -96,7 +96,7 @@ final class DollOptionPresentation {
 
     }
 
-    static void writePotential(L1ItemInstance item, ItemPresentOutStream out) {
+    static void writePotential(CItem item, ItemPresentOutStream out) {
         if (Config.잠재력활성화) DollPotentialEffects.writeTooltip(out, item.get_item_level());
     }
 }

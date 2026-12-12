@@ -8,18 +8,18 @@ import java.util.Map;
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 
 /** Static selectors narrow the search while the XML load order controls priority. */
 public final class NpcActionIndex {
-    private record Candidate(int order, L1NpcXmlAction action) {}
+    private record Candidate(int order, CNpcXmlAction action) {}
 
     private static final Candidate[] NO_CANDIDATES = new Candidate[0];
 
     private record NpcCandidates(Candidate[] anyNpc, TIntObjectMap<Candidate[]> exactNpcs,
             Candidate[] firstExactNpc) {
-        Candidate[] forNpc(L1NpcInstance npc) {
+        Candidate[] forNpc(CNPC npc) {
             if (npc == null || exactNpcs.isEmpty()) return NO_CANDIDATES;
             var template = npc.getNpcTemplate();
             // With no template, the first NPC-specific predicate is still evaluated in XML order.
@@ -35,11 +35,11 @@ public final class NpcActionIndex {
     private final NpcCandidates anyName;
     private final Map<String, NpcCandidates> exactNames;
 
-    public NpcActionIndex(List<L1NpcAction> actions) {
+    public NpcActionIndex(List<CNpcAction> actions) {
         var wildcard = new NpcCandidatesBuilder();
         var builders = new HashMap<String, NpcCandidatesBuilder>();
         for (int i = 0; i < actions.size(); i++) {
-            var action = (L1NpcXmlAction) actions.get(i);
+            var action = (CNpcXmlAction) actions.get(i);
             String name = action.indexedName();
             var builder = name == null ? wildcard : builders.computeIfAbsent(name, ignored -> new NpcCandidatesBuilder());
             builder.add(new Candidate(i, action));
@@ -50,13 +50,13 @@ public final class NpcActionIndex {
         exactNames = Map.copyOf(names);
     }
 
-    public L1NpcAction firstAccepted(String name, L1PcInstance pc, CWorldObject obj) {
+    public CNpcAction firstAccepted(String name, User pc, CWorldObject obj) {
         var named = name == null ? EMPTY : exactNames.getOrDefault(name, EMPTY);
-        var npc = obj instanceof L1NpcInstance target ? target : null;
+        var npc = obj instanceof CNPC target ? target : null;
         return firstAccepted(name, pc, obj, named.forNpc(npc), named.anyNpc(), anyName.forNpc(npc), anyName.anyNpc());
     }
 
-    private static L1NpcAction firstAccepted(String name, L1PcInstance pc, CWorldObject obj,
+    private static CNpcAction firstAccepted(String name, User pc, CWorldObject obj,
             Candidate[] namedNpc, Candidate[] namedAnyNpc, Candidate[] anyNameNpc, Candidate[] anyNameAnyNpc) {
         int i = 0, j = 0, k = 0, l = 0;
         // Wildcards may have higher priority than exact matches. Merge the four ordered subsets.
@@ -89,7 +89,7 @@ public final class NpcActionIndex {
         private Candidate firstExactNpc;
 
         void add(Candidate candidate) {
-            L1NpcXmlAction action = candidate.action();
+            CNpcXmlAction action = candidate.action();
             int count = action.indexedNpcCount();
             if (count == 0) {
                 anyNpc.add(candidate);

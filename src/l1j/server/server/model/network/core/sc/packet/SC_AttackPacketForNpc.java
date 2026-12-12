@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.config.CIOConfig;
@@ -18,7 +18,7 @@ public final class SC_AttackPacketForNpc {
 
 	public static boolean send(
 			CUserSocket client,
-			L1Character cha,
+			CCreature cha,
 			int npcObjectId,
 			int type) {
 
@@ -37,7 +37,7 @@ public final class SC_AttackPacketForNpc {
 	}
 
 	public static void broadcast(
-			L1Character cha,
+			CCreature cha,
 			int npcObjectId,
 			int type) {
 
@@ -53,18 +53,18 @@ public final class SC_AttackPacketForNpc {
 	}
 
 	public static void broadcast(
-			L1Character anchor,
-			L1Character cha,
+			CCreature anchor,
+			CCreature cha,
 			int npcObjectId,
 			int type) {
         broadcast(anchor, cha, npcObjectId, type, false);
     }
 
-    public static void broadcastSwing(L1Character anchor, L1Character target, int npcObjectId, int type) {
+    public static void broadcastSwing(CCreature anchor, CCreature target, int npcObjectId, int type) {
         broadcast(anchor, target, npcObjectId, type, true);
     }
 
-    private static void broadcast(L1Character anchor, L1Character cha, int npcObjectId, int type, boolean swingOnly) {
+    private static void broadcast(CCreature anchor, CCreature cha, int npcObjectId, int type, boolean swingOnly) {
         if (anchor == null) return;
         final int chaId = cha != null ? cha.getId() : 0;
         final int heading = cha != null ? cha.getHeading() : 0;

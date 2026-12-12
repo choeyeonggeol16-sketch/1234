@@ -7,8 +7,8 @@ import java.util.logging.Logger;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -42,7 +42,7 @@ public final class CIceCaveDungeon {
             this.log = Logger.getLogger(loggerName);
         }
 
-        public void start(L1PcInstance player) {
+        public void start(User player) {
             CInstantZone<CIceCaveDungeon> zone = null;
             try {
                 zone = zones.tryOpen(2151, borrowedMapId, firstMapId, lastMapId);
@@ -75,7 +75,7 @@ public final class CIceCaveDungeon {
     private final CInstantZone<CIceCaveDungeon> zone;
     private final Type type;
     private final int mapId;
-    private final List<ArrayList<L1NpcInstance>> rooms = List.of(
+    private final List<ArrayList<CNPC>> rooms = List.of(
             new ArrayList<>(), new ArrayList<>(), new ArrayList<>(),
             new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
     private int room = 1;
@@ -123,7 +123,7 @@ public final class CIceCaveDungeon {
     }
 
     private void openDoor(int doorId) {
-        for (L1NpcInstance npc : rooms.getFirst()) {
+        for (CNPC npc : rooms.getFirst()) {
             if (npc instanceof CDoor door && npc.getNpcId() == doorId
                     && door.getOpenStatus() == ActionCodes.ACTION_Close) {
                 door.Open();

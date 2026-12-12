@@ -9,23 +9,23 @@ import java.util.logging.Logger;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.Instance.L1CastleGuardInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.Instance.CCastleGuard;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.action.CAttackAction;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_Door;
 import l1j.server.server.model.network.core.sc.packet.SC_DoorPack;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.model.world.residence.HouseTable;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
 /** A stationary world door with one synchronized transition for state and collision. */
-public final class CDoor extends L1NpcInstance {
+public final class CDoor extends CNPC {
     private static final long serialVersionUID = 1L;
     private static final Logger LOG = Logger.getLogger(CDoor.class.getName());
     private static final int AUTO_CLOSE_TIMER = 0x444F4F52;
@@ -41,8 +41,8 @@ public final class CDoor extends L1NpcInstance {
     private volatile int crackStatus;
     private boolean retiring;
     private boolean deleteRequested;
-    private L1Map attachedMap;
-    private L1Map blockedMap;
+    private CMap attachedMap;
+    private CMap blockedMap;
     private int blockedX;
     private int blockedY;
     private int generation = 1;
@@ -51,19 +51,19 @@ public final class CDoor extends L1NpcInstance {
     private boolean retryTimer;
     private PendingUse pending;
 
-    public CDoor(L1Npc template) { super(template); }
+    public CDoor(CNPCClassConst template) { super(template); }
 
     @Override
     public boolean shouldUseNpcOccupancy() { return false; }
 
     @Override
-    public void onAction(L1PcInstance pc) {
+    public void onAction(User pc) {
         if (getMaxHp() > 1 && getCurrentHp() > 0 && !isDead() && !isDestroyed())
             CAttackAction.attackPcNpc(pc, this, true);
     }
 
     @Override
-    public synchronized void onPerceive(L1PcInstance player) {
+    public synchronized void onPerceive(User player) {
         if (player == null || _destroyed) return;
         bestEffort(() -> {
             if (!SC_DoorPack.send(player, this)) return;
@@ -104,19 +104,19 @@ public final class CDoor extends L1NpcInstance {
     }
 
     @Override
-    public synchronized void receiveDamage(L1Character attacker, int damage) {
+    public synchronized void receiveDamage(CCreature attacker, int damage) {
         if (!usable() || pending != null || getMaxHp() <= 1 || getCurrentHp() <= 0) return;
         final int hp = applyNpcHpDelta(-(long) damage);
         if (hp == 0) {
             destroyDoor();
             return;
         }
-        if (attacker instanceof L1PcInstance player) {
+        if (attacker instanceof User player) {
             final var world = CWorld.getInstance();
             final var clan = world.getClan(player.getClanid());
-            if (clan == null || clan.getCastleId() != L1CastleLocation.getCastleIdByArea(player)) {
+            if (clan == null || clan.getCastleId() != CCastleLocation.getCastleIdByArea(player)) {
                 for (var actor : world.getVisibleObjects(player)) {
-                    if (actor instanceof L1CastleGuardInstance guard) guard.setTarget(player);
+                    if (actor instanceof CCastleGuard guard) guard.setTarget(player);
                 }
             }
         }
@@ -297,7 +297,7 @@ public final class CDoor extends L1NpcInstance {
 
     synchronized void CancelRetirement() { if (!_destroyed) retiring = false; }
 
-    public synchronized boolean CanBeOpenedBy(L1PcInstance pc, int x, int y) {
+    public synchronized boolean CanBeOpenedBy(User pc, int x, int y) {
         if (pc == null || !usable() || pc.isDead() || pc.isGhost() || pc.getMap() != attachedMap
                 || CWorld.getInstance().findObject(getId()) != this
                 || Math.abs((long) pc.getX() - x) > 1 || Math.abs((long) pc.getY() - y) > 1
@@ -326,7 +326,7 @@ public final class CDoor extends L1NpcInstance {
         return Math.abs((long) x - a) <= 1 && Math.abs((long) y - b) <= 1;
     }
 
-    public synchronized void DoDoorAction(L1PcInstance pc, int x, int y) {
+    public synchronized void DoDoorAction(User pc, int x, int y) {
         if (pending != null || !CanBeOpenedBy(pc, x, y)) return;
         final boolean open = openStatus == ActionCodes.ACTION_Close;
         final boolean chest = doorId >= 8001 && doorId <= 8010;
@@ -343,14 +343,14 @@ public final class CDoor extends L1NpcInstance {
     }
 
     static final class PendingUse {
-        final L1PcInstance pc;
+        final User pc;
         final int x;
         final int y;
         final int stamp;
         final boolean open;
         boolean committed;
 
-        PendingUse(L1PcInstance pc, int x, int y, boolean open) {
+        PendingUse(User pc, int x, int y, boolean open) {
             this.pc = pc;
             this.x = x;
             this.y = y;
@@ -388,7 +388,7 @@ public final class CDoor extends L1NpcInstance {
     }
 
     private void ValidatePlaneCollision(int status) {
-        final L1Map map = attachedMap;
+        final CMap map = attachedMap;
         final boolean closed = map != null && !_destroyed && !isDead() && status == ActionCodes.ACTION_Close;
         if (blockedMap != null && (!closed || blockedMap != map || blockedX != getX() || blockedY != getY()))
             clearCollision();
@@ -405,7 +405,7 @@ public final class CDoor extends L1NpcInstance {
         blockedMap = null;
     }
 
-    private void applyCollision(L1Map map, int x, int y, int delta) {
+    private void applyCollision(CMap map, int x, int y, int delta) {
         final int start = Math.min(leftEdge, rightEdge), end = Math.max(leftEdge, rightEdge);
         if (start == 0 || start == end) {
             map.AdjustClosedDoor(x, y, delta);
@@ -422,7 +422,7 @@ public final class CDoor extends L1NpcInstance {
         bestEffort(() -> SendDoorStatus(null));
     }
 
-    private void SendDoorStatus(L1PcInstance player) {
+    private void SendDoorStatus(User player) {
         final int x = getEntranceX(), y = getEntranceY();
         final int start = Math.min(leftEdge, rightEdge), end = Math.max(leftEdge, rightEdge);
         final int width = end - start;
@@ -441,8 +441,8 @@ public final class CDoor extends L1NpcInstance {
         }
     }
 
-    private void sendTile(L1PcInstance player, int x, int y, int mapX, int mapY) {
-        final L1Map map = attachedMap;
+    private void sendTile(User player, int x, int y, int mapX, int mapY) {
+        final CMap map = attachedMap;
         final int blocked = map != null && map.isClosedDoorCached(mapX, mapY) ? 1 : 0;
         if (player == null) SC_Door.broadcast(this, x, y, direction, blocked);
         else SC_Door.send(player, x, y, direction, blocked);

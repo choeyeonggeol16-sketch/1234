@@ -12,15 +12,15 @@ import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 public class Give extends javax.swing.JFrame {
 
 	/** Creates new form Give */
-	public Give(L1PcInstance pcc) {
+	public Give(User pcc) {
 		initComponents(pcc.getName());
 		setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);        
 		this.setSize(221,this.getHeight()); // 274
@@ -134,12 +134,12 @@ public class Give extends javax.swing.JFrame {
 			return;
 		}
 
-		L1PcInstance pc = CWorld.getInstance().getPlayer(PcName.getText());
+		User pc = CWorld.getInstance().getPlayer(PcName.getText());
 		if (pc == null || pc.isLogoutStarted()) {
 			JOptionPane.showMessageDialog(this, "해당 캐릭터가 접속 중이 아닙니다.");
 			return;
 		}
-		L1Item template = CObjectDB.GetItem(itemId);
+		CItemConstInfo template = CObjectDB.GetItem(itemId);
 		if (template == null) {
 			JOptionPane.showMessageDialog(this, "아이템 번호를 확인하세요.");
 			return;
@@ -176,11 +176,11 @@ public class Give extends javax.swing.JFrame {
 		}
 	}
 
-	private static int grant(CUserInventory inventory, L1Item template, int requested, int enchant) {
+	private static int grant(CUserInventory inventory, CItemConstInfo template, int requested, int enchant) {
 		synchronized (inventory) {
 			if (inventory.getOwner().isLogoutStarted()) return 0;
 			// Probe with a detached image. Only the inventory registers rows it keeps.
-			L1ItemInstance probe = new L1ItemInstance(template);
+			CItem probe = new CItem(template);
 			int count = Math.min(requested, CInventory.MAX_AMOUNT - inventory.GetItemAmount(template.getItemId()));
 			if (!template.isStackable()) count = Math.min(count, CUserInventory.MAX_SIZE - inventory.getSize());
 			if (count <= 0) return 0;

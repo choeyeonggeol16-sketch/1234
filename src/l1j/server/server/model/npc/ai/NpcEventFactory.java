@@ -5,76 +5,76 @@ import java.util.ArrayList;
 import gnu.trove.map.hash.TIntIntHashMap;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1CastleGuardInstance;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1GuardInstance;
-import l1j.server.server.model.Instance.L1GuardianInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1ScarecrowInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CCastleGuard;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CGuard;
+import l1j.server.server.model.Instance.CGuardian;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CScarecrow;
+import l1j.server.server.model.Instance.CSummon;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.npc.spawn.group.L1MobGroupInfo;
+import l1j.server.server.model.npc.spawn.group.CMobGroupInfo;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.templates.L1Npc;
-import l1j.server.server.model.npc.ai.action.CGetItemAction;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.templates.CNPCClassConst;
+import l1j.server.server.model.npc.ai.action.CNpcGetItemAction;
 import l1j.server.server.model.npc.ai.action.dMoveTo;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.types.Point;
 
 public final class NpcEventFactory {
 
-    public static CNPCEvent CreateSeeCreatureEvent(L1NpcInstance npc, L1Character creature) {
-        return CNPCEvent.Create(creature, L1NpcInstance.HATE_EVENT_SIGHT, npc.npcEventEpoch());
+    public static CNPCEvent CreateSeeCreatureEvent(CNPC npc, CCreature creature) {
+        return CNPCEvent.Create(creature, CNPC.HATE_EVENT_SIGHT, npc.npcEventEpoch());
     }
 
-    public static CNPCEvent CreateAttackedEvent(L1NpcInstance npc, L1Character creature, int damage) {
-        return CNPCEvent.Create(creature, L1NpcInstance.HATE_EVENT_ATTACKED_TAG
-                | Math.min(damage, L1NpcInstance.HATE_EVENT_DAMAGE_VALUE_MASK), npc.npcEventEpoch());
+    public static CNPCEvent CreateAttackedEvent(CNPC npc, CCreature creature, int damage) {
+        return CNPCEvent.Create(creature, CNPC.HATE_EVENT_ATTACKED_TAG
+                | Math.min(damage, CNPC.HATE_EVENT_DAMAGE_VALUE_MASK), npc.npcEventEpoch());
     }
 
-    public static CNPCEvent CreateClanAttackedEvent(L1NpcInstance npc, L1Character creature, int damage) {
-        return CNPCEvent.Create(creature, L1NpcInstance.HATE_EVENT_CLAN_TAG
-                | Math.min(damage, L1NpcInstance.HATE_EVENT_DAMAGE_VALUE_MASK), npc.npcEventEpoch());
+    public static CNPCEvent CreateClanAttackedEvent(CNPC npc, CCreature creature, int damage) {
+        return CNPCEvent.Create(creature, CNPC.HATE_EVENT_CLAN_TAG
+                | Math.min(damage, CNPC.HATE_EVENT_DAMAGE_VALUE_MASK), npc.npcEventEpoch());
     }
 
-    public static CNPCEvent CreateHateEvent(L1NpcInstance npc, L1Character creature, int hate) {
+    public static CNPCEvent CreateHateEvent(CNPC npc, CCreature creature, int hate) {
         return CNPCEvent.Create(creature, hate, npc.npcEventEpoch());
     }
 
-    public static CNPCEvent CreateInvisibilityEvent(L1NpcInstance npc, L1Character creature) {
-        return CNPCEvent.Create(creature, L1NpcInstance.HATE_EVENT_INVISIBILITY, npc.npcEventEpoch());
+    public static CNPCEvent CreateInvisibilityEvent(CNPC npc, CCreature creature) {
+        return CNPCEvent.Create(creature, CNPC.HATE_EVENT_INVISIBILITY, npc.npcEventEpoch());
     }
 
     /** L1 flying-monster requests reuse the existing pooled NPC inbox. */
-    public static void requestAirFood(final L1NpcInstance npc) {
-        if (!CGetItemAction.canSearchFromAir(npc)) return;
-        postAirEvent(npc, npc, L1NpcInstance.HATE_EVENT_AIR_FOOD);
+    public static void requestAirFood(final CNPC npc) {
+        if (!CNpcGetItemAction.canSearchFromAir(npc)) return;
+        postAirEvent(npc, npc, CNPC.HATE_EVENT_AIR_FOOD);
     }
 
-    public static void requestAirLanding(final L1NpcInstance npc, final L1PcInstance pc) {
+    public static void requestAirLanding(final CNPC npc, final User pc) {
         if (npc == null || pc == null || npc.isDead() || npc.isDestroyed()
                 || npc.getCurrentHp() <= 0
-                || npc.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_NONE
+                || npc.getHiddenStatus() == CNPC.HIDDEN_STATUS_NONE
                 || npc.getMapId() != pc.getMapId()) return;
         // Existing pooled landing event now also covers the underground state.
-        postAirEvent(npc, pc, L1NpcInstance.HATE_EVENT_AIR_LAND);
+        postAirEvent(npc, pc, CNPC.HATE_EVENT_AIR_LAND);
     }
 
-    public static void requestHide(final L1MonsterInstance npc, final int event) {
+    public static void requestHide(final CMonster npc, final int event) {
         if (npc == null || npc.isDead() || npc.isDestroyed()
                 || npc.getCurrentHp() <= 0
-                || npc.getHiddenStatus() != L1NpcInstance.HIDDEN_STATUS_NONE
-                || event < L1NpcInstance.HATE_EVENT_HIDE_SINK
-                || event > L1NpcInstance.HATE_EVENT_HIDE_DRAGON_FLY) return;
+                || npc.getHiddenStatus() != CNPC.HIDDEN_STATUS_NONE
+                || event < CNPC.HATE_EVENT_HIDE_SINK
+                || event > CNPC.HATE_EVENT_HIDE_DRAGON_FLY) return;
         postAirEvent(npc, npc, event);
     }
 
-    private static void postAirEvent(final L1NpcInstance npc, final L1Character source,
+    private static void postAirEvent(final CNPC npc, final CCreature source,
             final int event) {
         CNPCServer.getInstance().HandleEvent(npc,
                 CNPCEvent.Create(source, event, npc.npcEventEpoch()));
@@ -83,7 +83,7 @@ public final class NpcEventFactory {
 
     /*
      * owner-side primitive AI events.
-     * 객체 event를 만들지 않고 L1NpcInstance field에 coalesce한다.
+     * 객체 event를 만들지 않고 CNPC field에 coalesce한다.
      */
     public static final int EVENT_BLOCKED_RETARGET = 1;
 
@@ -142,7 +142,7 @@ public final class NpcEventFactory {
 	 * 조회할 때마다 ArrayList 만드는 GC 제거.
 	 */
     private static final int RETAINED_HATE_TARGETS = 512;
-    private static final ThreadLocal<ArrayList<L1Character>> HATE_TARGET_BUFFER = ThreadLocal.withInitial(() -> new ArrayList<>(16));
+    private static final ThreadLocal<ArrayList<CCreature>> HATE_TARGET_BUFFER = ThreadLocal.withInitial(() -> new ArrayList<>(16));
 
     private static final int RETAIL_CLAN_HELP_RANGE_WORLD = 500;
     private static final int CLAN_HELP_RANGE_TILES = 12;
@@ -224,7 +224,7 @@ public final class NpcEventFactory {
 		NPC_RELATION.put(targetId, 1);
 	}
 
-	public static boolean needsNpcRelationEvent(L1NpcInstance npc) {
+	public static boolean needsNpcRelationEvent(CNPC npc) {
 		return npc != null
 				&& npc.getNpcTemplate() != null
 				&& NPC_RELATION.containsKey(npc.getNpcId());
@@ -248,8 +248,8 @@ public final class NpcEventFactory {
 
 
 	public static void seeCreature(
-			L1NpcInstance npc,
-			L1Character creature) {
+			CNPC npc,
+			CCreature creature) {
 
 		if (npc == null || creature == null) {
 			return;
@@ -264,9 +264,9 @@ public final class NpcEventFactory {
 	 * 이건 일반 타겟 검색이 아니다. 실제 occupancy body-block 예외만 처리한다.
 	 * 반환된 대상은 다음 DesirePQ arbitration에서 우선되도록 승격한다.
 	 */
-	public static L1Character addBlockedBodyAttackDesire(
-			L1MonsterInstance npc,
-			L1Character currentTarget,
+	public static CCreature addBlockedBodyAttackDesire(
+			CMonster npc,
+			CCreature currentTarget,
 			int blockedX,
 			int blockedY,
 			long nowMs) {
@@ -282,7 +282,7 @@ public final class NpcEventFactory {
 		final int dx = blockedX - sx;
 		final int dy = blockedY - sy;
 
-		L1Character blocker =
+		CCreature blocker =
 				findBlockedPcAt(
 						npc,
 						currentTarget,
@@ -364,26 +364,26 @@ public final class NpcEventFactory {
 	 * world scan은 하지 않는다. 이미 이 NPC가 알고 있는 object만 한 번 순회한다.
 	 * PC만 대상이며 GM/GM-invis/ghost/shop/dead/invisible-not-detectable은 제외한다.
 	 */
-	public static L1Character addBlockedPlayerAttackDesire(
-			L1MonsterInstance npc,
-			L1Character currentTarget,
+	public static CCreature addBlockedPlayerAttackDesire(
+			CMonster npc,
+			CCreature currentTarget,
 			long nowMs) {
 
 		if (npc == null || currentTarget == null) {
 			return null;
 		}
 
-		L1PcInstance best = null;
+		User best = null;
 		int bestDist = Integer.MAX_VALUE;
 		int bestId = Integer.MAX_VALUE;
 
 		for (CWorldObject obj : npc.getKnownObjects()) {
-			if (!(obj instanceof L1PcInstance)) {
+			if (!(obj instanceof User)) {
 				continue;
 			}
 
-			final L1PcInstance pc =
-					(L1PcInstance) obj;
+			final User pc =
+					(User) obj;
 
 			if (pc == currentTarget
 					|| !isBlockedPlayerCandidate(
@@ -424,8 +424,8 @@ public final class NpcEventFactory {
 	}
 
 	private static boolean isBlockedPlayerCandidate(
-			L1MonsterInstance npc,
-			L1PcInstance pc) {
+			CMonster npc,
+			User pc) {
 
 		if (npc == null
 				|| pc == null
@@ -451,9 +451,9 @@ public final class NpcEventFactory {
 		return true;
 	}
 
-	private static L1Character findBlockedPcAt(
-			L1MonsterInstance npc,
-			L1Character currentTarget,
+	private static CCreature findBlockedPcAt(
+			CMonster npc,
+			CCreature currentTarget,
 			int x,
 			int y,
 			long nowMs) {
@@ -475,12 +475,12 @@ public final class NpcEventFactory {
 				CWorld.getInstance()
 						.findObject(occupierId);
 
-		if (!(obj instanceof L1PcInstance)) {
+		if (!(obj instanceof User)) {
 			return null;
 		}
 
-		final L1PcInstance pc =
-				(L1PcInstance) obj;
+		final User pc =
+				(User) obj;
 
 		return isBlockedPlayerCandidate(
 				npc,
@@ -489,9 +489,9 @@ public final class NpcEventFactory {
 				: null;
 	}
 
-	private static L1Character findBlockedNpcBodyAt(
-			L1MonsterInstance npc,
-			L1Character currentTarget,
+	private static CCreature findBlockedNpcBodyAt(
+			CMonster npc,
+			CCreature currentTarget,
 			int x,
 			int y) {
 
@@ -512,14 +512,14 @@ public final class NpcEventFactory {
 				CWorld.getInstance()
 						.findObject(occupierId);
 
-		if (!(obj instanceof L1SummonInstance)
-				&& !(obj instanceof L1CompanionInstance)) {
+		if (!(obj instanceof CSummon)
+				&& !(obj instanceof CCompanion)) {
 
 			return null;
 		}
 
-		final L1Character blocker =
-				(L1Character) obj;
+		final CCreature blocker =
+				(CCreature) obj;
 
 		if (blocker.isDead()
 				|| blocker.getCurrentHp() <= 0
@@ -539,11 +539,11 @@ public final class NpcEventFactory {
 	 * producer는 AI owner의 MOVE action이므로 별도 queue/object가 필요 없다.
 	 */
 	public static boolean queueBlockedRetarget(
-			L1NpcInstance npc,
-			L1Character currentTarget,
+			CNPC npc,
+			CCreature currentTarget,
 			int blockType) {
 
-		if (!(npc instanceof L1MonsterInstance)
+		if (!(npc instanceof CMonster)
 				|| currentTarget == null
 				|| currentTarget != npc._target) {
 			return false;
@@ -576,12 +576,12 @@ public final class NpcEventFactory {
 	 * stale event가 새 hate target을 덮어쓰지 않게 target id를 검증한다.
 	 */
 	public static boolean consumeBlockedRetarget(
-			L1NpcInstance npc,
+			CNPC npc,
 			int blockedTargetId,
 			int blockType,
 			long nowMs) {
 
-		if (!(npc instanceof L1MonsterInstance)
+		if (!(npc instanceof CMonster)
 				|| blockedTargetId == 0) {
 			return false;
 		}
@@ -591,7 +591,7 @@ public final class NpcEventFactory {
 			return false;
 		}
 
-		final L1Character current = npc._target;
+		final CCreature current = npc._target;
 
 		if (current == null
 				|| current.getId() != blockedTargetId
@@ -601,8 +601,8 @@ public final class NpcEventFactory {
 			return false;
 		}
 
-		final L1MonsterInstance monster =
-				(L1MonsterInstance) npc;
+		final CMonster monster =
+				(CMonster) npc;
 
 		/*
 		 * 1순위:
@@ -610,7 +610,7 @@ public final class NpcEventFactory {
 		 * 길막 사건인데 주변 knownObjects를 다시 뒤지는 게 아니라,
 		 * 사건의 원인 객체를 먼저 AI 판단 대상으로 올린다.
 		 */
-		L1Character candidate =
+		CCreature candidate =
 				findActualBlockerCandidate(
 						monster,
 						current,
@@ -676,9 +676,9 @@ public final class NpcEventFactory {
 	 * 현재 target 방향을 우선으로 8방향 bounded probe.
 	 * 객체/컬렉션 생성 없음.
 	 */
-	private static L1Character findActualBlockerCandidate(
-			L1MonsterInstance npc,
-			L1Character current,
+	private static CCreature findActualBlockerCandidate(
+			CMonster npc,
+			CCreature current,
 			int blockType,
 			long nowMs) {
 
@@ -735,12 +735,12 @@ public final class NpcEventFactory {
 					CWorld.getInstance()
 							.findObject(occupierId);
 
-			if (!(obj instanceof L1Character)) {
+			if (!(obj instanceof CCreature)) {
 				continue;
 			}
 
-			final L1Character blocker =
-					(L1Character) obj;
+			final CCreature blocker =
+					(CCreature) obj;
 
 			final boolean eligible =
 					isBlockedRetargetCandidate(
@@ -777,9 +777,9 @@ public final class NpcEventFactory {
 	 * 따라서 BLOCKED_RETARGET에서 knownObjects를 다시 뒤지지 않는다.
 	 * 현재 target만 제외하고 retained target 후보 중 가장 가까운 visible 대상을 고른다.
 	 */
-	private static L1Character findBlockedRetargetCandidate(
-	        L1MonsterInstance npc,
-	        L1Character current,
+	private static CCreature findBlockedRetargetCandidate(
+	        CMonster npc,
+	        CCreature current,
 	        int range,
 	        long nowMs) {
 
@@ -787,17 +787,17 @@ public final class NpcEventFactory {
 	        return null;
 	    }
 
-	    final ArrayList<L1Character> cached = HATE_TARGET_BUFFER.get();
-        final ArrayList<L1Character> retained = cached.isEmpty() ? cached : new ArrayList<>();
+	    final ArrayList<CCreature> cached = HATE_TARGET_BUFFER.get();
+        final ArrayList<CCreature> retained = cached.isEmpty() ? cached : new ArrayList<>();
         try {
             npc.GetHateInfoListOrEmpty().CopyCreaturesTo(retained);
 
-	    L1Character best = null;
+	    CCreature best = null;
 	    int bestDist = Integer.MAX_VALUE;
 	    int bestId = Integer.MAX_VALUE;
 
 	    for (int i = 0, size = retained.size(); i < size; i++) {
-	        final L1Character cha = retained.get(i);
+	        final CCreature cha = retained.get(i);
 
 	        if (cha == null
 	                || cha == current
@@ -860,8 +860,8 @@ public final class NpcEventFactory {
 	 * - faction/duel/immediate 등 기존 NPC 적대 규칙을 그대로 사용
 	 */
 	private static boolean isBlockedRetargetCandidate(
-			L1MonsterInstance npc,
-			L1Character target,
+			CMonster npc,
+			CCreature target,
 			long nowMs) {
 
 		if (npc == null
@@ -882,9 +882,9 @@ public final class NpcEventFactory {
             return false;
         }
 
-		if (target instanceof L1PcInstance) {
-			final L1PcInstance pc =
-					(L1PcInstance) target;
+		if (target instanceof User) {
+			final User pc =
+					(User) target;
 
 //			if (pc.isGm()
 //					|| pc.isGhost()
@@ -903,15 +903,15 @@ public final class NpcEventFactory {
 					nowMs);
 		}
 
-		if (target instanceof L1SummonInstance
-				|| target instanceof L1CompanionInstance) {
+		if (target instanceof CSummon
+				|| target instanceof CCompanion) {
 			return true;
 		}
 
-		if (target instanceof L1NpcInstance) {
+		if (target instanceof CNPC) {
 			return isNpcTargetCandidate(
 					npc,
-					(L1NpcInstance) target);
+					(CNPC) target);
 		}
 
 		return false;
@@ -938,40 +938,40 @@ public final class NpcEventFactory {
 	 * searchTarget polling을 제거한 NPC 종류.
 	 * 다음 subclass를 event-only로 옮길 때 여기만 추가하면 CNpcAI도 같이 따라간다.
 	 */
-	public static boolean usesEventTargeting(L1NpcInstance npc) {
-		return npc instanceof L1MonsterInstance
-				|| npc instanceof L1GuardInstance
-				|| npc instanceof L1CastleGuardInstance
-				|| npc instanceof L1GuardianInstance;
+	public static boolean usesEventTargeting(CNPC npc) {
+		return npc instanceof CMonster
+				|| npc instanceof CGuard
+				|| npc instanceof CCastleGuard
+				|| npc instanceof CGuardian;
 	}
 
 	/**
 	 * SEE_CREATURE owner-side 공통 후보 판정.
 	 */
 	public static boolean isSightTargetCandidate(
-			L1NpcInstance npc,
-			L1Character target,
+			CNPC npc,
+			CCreature target,
 			long nowMs) {
 
-		if (npc instanceof L1MonsterInstance) {
+		if (npc instanceof CMonster) {
 			return isSightTargetCandidate(
-					(L1MonsterInstance) npc,
+					(CMonster) npc,
 					target,
 					nowMs);
 		}
 
-		if (npc instanceof L1GuardInstance) {
-			return ((L1GuardInstance) npc)
+		if (npc instanceof CGuard) {
+			return ((CGuard) npc)
 					.isSightTargetCandidate(target);
 		}
 
-		if (npc instanceof L1CastleGuardInstance) {
-			return ((L1CastleGuardInstance) npc)
+		if (npc instanceof CCastleGuard) {
+			return ((CCastleGuard) npc)
 					.isSightTargetCandidate(target);
 		}
 
-		if (npc instanceof L1GuardianInstance) {
-			return ((L1GuardianInstance) npc)
+		if (npc instanceof CGuardian) {
+			return ((CGuardian) npc)
 					.isSightTargetCandidate(target);
 		}
 
@@ -979,14 +979,14 @@ public final class NpcEventFactory {
 	}
 
 
-    public static CNPCEvent CreateHelpEvent(final L1NpcInstance helper,
-            final L1Character attacker) {
-        return CNPCEvent.Create(attacker, L1NpcInstance.HATE_EVENT_GROUP_LINK,
+    public static CNPCEvent CreateHelpEvent(final CNPC helper,
+            final CCreature attacker) {
+        return CNPCEvent.Create(attacker, CNPC.HATE_EVENT_GROUP_LINK,
                 helper.npcEventEpoch());
     }
 
-    private static void NotifyHelp(final L1NpcInstance helper,
-            final L1Character attacker) {
+    private static void NotifyHelp(final CNPC helper,
+            final CCreature attacker) {
         if (helper == null || attacker == null || helper == attacker
                 || helper.isDead() || helper.isDestroyed()
                 || helper.getCurrentHp() <= 0 || attacker.isDead()
@@ -997,21 +997,21 @@ public final class NpcEventFactory {
     }
 
     /** L1 MP damage and guardian awareness keep their non-damage assist contract. */
-    public static void OnClanAwareness(final L1NpcInstance source,
-            final L1Character attacker) {
+    public static void OnClanAwareness(final CNPC source,
+            final CCreature attacker) {
         if (!CanRequestHelp(source, attacker)) return;
         DispatchClanHelp(source, attacker, 0);
         onPartyAttacked(source, attacker);
     }
 
-    public static void onClanAttacked(final L1MonsterInstance source,
-            final L1Character attacker, final int damage) {
+    public static void onClanAttacked(final CMonster source,
+            final CCreature attacker, final int damage) {
         if (damage <= 0 || !CanRequestHelp(source, attacker)) return;
         DispatchClanHelp(source, attacker, damage);
     }
 
-    private static boolean CanRequestHelp(final L1NpcInstance source,
-            final L1Character attacker) {
+    private static boolean CanRequestHelp(final CNPC source,
+            final CCreature attacker) {
         return source != null && attacker != null && source != attacker
                 && !source.isDestroyed() && !source.isDead()
                 && source.getCurrentHp() > 0 && !attacker.isDead()
@@ -1019,9 +1019,9 @@ public final class NpcEventFactory {
                 && source.getMapId() == attacker.getMapId();
     }
 
-    private static void DispatchClanHelp(final L1NpcInstance source,
-            final L1Character attacker, final int damage) {
-        final L1Npc sourceTemplate = source.getNpcTemplate();
+    private static void DispatchClanHelp(final CNPC source,
+            final CCreature attacker, final int damage) {
+        final CNPCClassConst sourceTemplate = source.getNpcTemplate();
         if (sourceTemplate == null) return;
         final int family = sourceTemplate.get_family();
         if (!CClanHelpTable.mayHaveHelper(family)) return;
@@ -1034,7 +1034,7 @@ public final class NpcEventFactory {
         try {
             for (int i = 0, n = nearby.size(); i < n; i++) {
                 final CWorldObject object = nearby.get(i);
-                if (!(object instanceof L1NpcInstance helper)
+                if (!(object instanceof CNPC helper)
                         || !IsClanHelpCandidate(source, sourceTemplate, helper,
                                 sx, sy, mapId, damage)) continue;
 
@@ -1050,13 +1050,13 @@ public final class NpcEventFactory {
         }
     }
 
-    private static boolean IsClanHelpCandidate(final L1NpcInstance source,
-            final L1Npc sourceTemplate, final L1NpcInstance helper,
+    private static boolean IsClanHelpCandidate(final CNPC source,
+            final CNPCClassConst sourceTemplate, final CNPC helper,
             final int sx, final int sy, final int mapId, final int damage) {
         if (helper == source || helper.isDestroyed() || helper.isDead()
                 || helper.getCurrentHp() <= 0 || helper.getMapId() != mapId
-                || !(helper instanceof L1MonsterInstance
-                        || (damage == 0 && helper instanceof L1GuardianInstance))) return false;
+                || !(helper instanceof CMonster
+                        || (damage == 0 && helper instanceof CGuardian))) return false;
         final long dx = (long) helper.getX() - sx;
         final long dy = (long) helper.getY() - sy;
         if (damage > 0 ? dx * dx + dy * dy > CLAN_HELP_RANGE_SQ
@@ -1065,12 +1065,12 @@ public final class NpcEventFactory {
     }
 
     public static void onPartyAttacked(
-            final L1NpcInstance source,
-            final L1Character attacker) {
+            final CNPC source,
+            final CCreature attacker) {
 
         if (!CanRequestHelp(source, attacker)) return;
 
-        final L1MobGroupInfo group = source.getMobGroupInfo();
+        final CMobGroupInfo group = source.getMobGroupInfo();
         final int groupId = source.getMobGroupId();
 
         if (group != null) {
@@ -1078,8 +1078,8 @@ public final class NpcEventFactory {
             final var grid = world.getClusterGrid();
             final var terrain = source.getMap();
             final int sx = source.getX(), sy = source.getY(), sourceId = source.getId();
-            for (L1NpcInstance member : group.getMembersSnapshot()) {
-                if (!(member instanceof L1MonsterInstance helper)
+            for (CNPC member : group.getMembersSnapshot()) {
+                if (!(member instanceof CMonster helper)
                         || helper == source || helper.getMobGroupInfo() != group
                         || helper.isDead() || helper.isDestroyed() || helper.getCurrentHp() <= 0
                         || !grid.isPublishedScreenNeighbor(terrain, sx, sy, sourceId, helper)
@@ -1102,12 +1102,12 @@ public final class NpcEventFactory {
                 final CWorldObject obj =
                         nearby.get(i);
 
-                if (!(obj instanceof L1MonsterInstance)) {
+                if (!(obj instanceof CMonster)) {
                     continue;
                 }
 
-                final L1MonsterInstance helper =
-                        (L1MonsterInstance) obj;
+                final CMonster helper =
+                        (CMonster) obj;
 
                 if (helper == source
                         || helper.isDead()
@@ -1132,8 +1132,8 @@ public final class NpcEventFactory {
     }
 
     private static boolean isClanHelpRelation(
-            final L1Npc source,
-            final L1Npc helper) {
+            final CNPCClassConst source,
+            final CNPCClassConst helper) {
 
         if (source == null || helper == null) {
             return false;
@@ -1154,21 +1154,21 @@ public final class NpcEventFactory {
 
     private static final int CLOAK_FOCUS_RADIUS = 4;
 
-    public static void onPlayerInvisibility(L1PcInstance pc) {
+    public static void onPlayerInvisibility(User pc) {
         if (pc != null) pc.clearCloakInvisibility();
         notifyPlayerInvisibility(pc, false);
     }
 
-    public static void onPlayerCloakInvisibility(L1PcInstance pc) {
+    public static void onPlayerCloakInvisibility(User pc) {
         notifyPlayerInvisibility(pc, true);
     }
 
-    private static void notifyPlayerInvisibility(L1PcInstance pc, boolean cloak) {
+    private static void notifyPlayerInvisibility(User pc, boolean cloak) {
         if (pc == null || !pc.isInvisble()) return;
         var nearby = pc.borrowKnownObjects();
         try {
             for (int i = 0; i < nearby.size(); i++) {
-                if (!(nearby.get(i) instanceof L1MonsterInstance monster)
+                if (!(nearby.get(i) instanceof CMonster monster)
                         || monster.isDead() || monster.isDestroyed()
                         || monster.getMap() != pc.getMap()) continue;
                 if (monster.getTarget() == pc) {
@@ -1183,30 +1183,30 @@ public final class NpcEventFactory {
     }
 
     /** Only a confirmed walk in an active cloak revisits already known nearby NPCs. */
-    public static void onCloakedPlayerWalk(L1PcInstance pc) {
+    public static void onCloakedPlayerWalk(User pc) {
         var nearby = pc.borrowKnownObjects();
         try {
             for (int i = 0; i < nearby.size(); i++) {
-                if (nearby.get(i) instanceof L1MonsterInstance monster) postCloakFocus(monster, pc);
+                if (nearby.get(i) instanceof CMonster monster) postCloakFocus(monster, pc);
             }
         } finally {
             pc.releaseKnownObjects(nearby);
         }
     }
 
-    private static void postCloakFocus(L1MonsterInstance monster, L1PcInstance pc) {
-        final L1Character target = monster.getTarget();
+    private static void postCloakFocus(CMonster monster, User pc) {
+        final CCreature target = monster.getTarget();
         if (target == null || target == pc || !isCloakFocusCandidate(monster, pc)) return;
         CNPCServer.getInstance().HandleEvent(monster,
-                CNPCEvent.Create(pc, L1NpcInstance.HATE_EVENT_CLOAK_FOCUS, monster.npcEventEpoch()));
+                CNPCEvent.Create(pc, CNPC.HATE_EVENT_CLOAK_FOCUS, monster.npcEventEpoch()));
     }
 
-    static boolean isCloakFocusCandidate(L1MonsterInstance npc, L1PcInstance pc) {
+    static boolean isCloakFocusCandidate(CMonster npc, User pc) {
         if (!pc.isCloakInvisible() || pc.isGhost() || pc.isPrivateShop() || pc.isLogoutStarted()
                 || pc.isDead() || pc.getCurrentHp() <= 0 || pc.get_teleport()
                 || npc.isDead() || npc.isDestroyed() || npc.getCurrentHp() <= 0
-                || npc.getHiddenStatus() != L1NpcInstance.HIDDEN_STATUS_NONE) return false;
-        final L1Map terrain = npc.getMap();
+                || npc.getHiddenStatus() != CNPC.HIDDEN_STATUS_NONE) return false;
+        final CMap terrain = npc.getMap();
         if (pc.getMap() != terrain) return false;
         final long from = npc.publishedTileOn(terrain);
         final long to = pc.publishedTileOn(terrain);
@@ -1225,17 +1225,17 @@ public final class NpcEventFactory {
 	 * Existing AOI known-object membership does not call onPerceive() twice.
 	 * No periodic scan or off-owner NPC state mutation is introduced.
 	 */
-	public static void onPlayerVisibilityRestored(final L1PcInstance pc) {
+	public static void onPlayerVisibilityRestored(final User pc) {
         if (pc == null || pc.isInvisble()) return;
         pc.clearCloakInvisibility();
         if (pc.isGmInvis() || pc.isGhost() || pc.isDead()
                 || pc.isPrivateShop() || pc.getCurrentHp() <= 0) return;
 
 		for (CWorldObject obj : pc.getKnownObjects()) {
-			if (!(obj instanceof L1MonsterInstance)) {
+			if (!(obj instanceof CMonster)) {
 				continue;
 			}
-			final L1MonsterInstance monster = (L1MonsterInstance) obj;
+			final CMonster monster = (CMonster) obj;
 			if (monster.isDestroyed() || monster.isDead()
 					|| monster.getCurrentHp() <= 0
 					|| monster.getMapId() != pc.getMapId()
@@ -1244,25 +1244,25 @@ public final class NpcEventFactory {
 			}
             if (CDesirePQ.hasCloakFocus(monster, pc)) {
                 CNPCServer.getInstance().HandleEvent(monster,
-                        CNPCEvent.Create(pc, L1NpcInstance.HATE_EVENT_CLOAK_FOCUS, monster.npcEventEpoch()));
+                        CNPCEvent.Create(pc, CNPC.HATE_EVENT_CLOAK_FOCUS, monster.npcEventEpoch()));
             }
 			onSeePlayer(monster, pc);
 		}
 	}
 
-	public static L1PcInstance findInvisibilityRetarget(
-			final L1MonsterInstance monster,
-			final L1Character oldTarget) {
+	public static User findInvisibilityRetarget(
+			final CMonster monster,
+			final CCreature oldTarget) {
 
 		if (monster == null || oldTarget == null) {
 			return null;
 		}
 
-		L1PcInstance best = null;
+		User best = null;
 		int bestDist = Integer.MAX_VALUE;
 		int bestId = Integer.MAX_VALUE;
 
-		for (L1PcInstance pc : CWorld.getInstance().getVisiblePlayerFast(monster)) {
+		for (User pc : CWorld.getInstance().getVisiblePlayerFast(monster)) {
 			if (pc == null || pc == oldTarget) {
 				continue;
 			}
@@ -1294,8 +1294,8 @@ public final class NpcEventFactory {
 	 * 이미 AOI가 건네준 단일 PC만 판정한다. 주변 player scan 없음.
 	 */
 	public static void onSeePlayer(
-			L1MonsterInstance npc,
-			L1PcInstance pc) {
+			CMonster npc,
+			User pc) {
 
 		if (npc == null || pc == null) {
 			return;
@@ -1310,7 +1310,7 @@ public final class NpcEventFactory {
 		 * (shape, sprite, chaotic player or a special map) remain exceptions.
 		 * Evaluate those rules before dropping the one-shot AOI event.
 		 */
-		final L1Npc template = npc.getNpcTemplate();
+		final CNPCClassConst template = npc.getNpcTemplate();
 		if (template == null) {
 			return;
 		}
@@ -1329,7 +1329,7 @@ public final class NpcEventFactory {
 
     /** A known monster can cross the player's screen boundary inside the wider AOI. */
     public static void retryKnownAggression(
-            L1MonsterInstance monster, L1PcInstance pc, boolean enteredScreen) {
+            CMonster monster, User pc, boolean enteredScreen) {
         if (canRetryAggression(monster)
                 && (enteredScreen || (monster.getNpcTemplate().is_agro() && !monster.hasPendingHate()))
                 && isKnownAggressionCandidate(monster, pc, System.currentTimeMillis())) {
@@ -1338,7 +1338,7 @@ public final class NpcEventFactory {
     }
 
     /** The return action drops combat events. Reacquire a still-visible player once it retires. */
-    public static void onAggressiveMonsterReturned(L1MonsterInstance monster) {
+    public static void onAggressiveMonsterReturned(CMonster monster) {
         if (!canRetryAggression(monster) || !monster.getNpcTemplate().is_agro()) return;
         final CWorld world = CWorld.getInstance();
         final int recognizeRange = Config.PC_RECOGNIZE_RANGE;
@@ -1347,9 +1347,9 @@ public final class NpcEventFactory {
         final var observers = world.borrowVisiblePlayerFast(monster, radius);
         try {
             final long now = System.currentTimeMillis();
-            L1PcInstance preferred = null;
+            User preferred = null;
             for (int i = 0, size = observers.size(); i < size; i++) {
-                final L1PcInstance player = observers.get(i);
+                final User player = observers.get(i);
                 if (isKnownAggressionCandidate(monster, player, now)
                         && isBetterSightTarget(monster, player, preferred)) {
                     preferred = player;
@@ -1361,20 +1361,20 @@ public final class NpcEventFactory {
         }
     }
 
-    private static boolean canRetryAggression(L1MonsterInstance monster) {
+    private static boolean canRetryAggression(CMonster monster) {
         return monster.getTarget() == null && !monster.isDead() && !monster.isDestroyed()
-                && monster.getCurrentHp() > 0 && monster.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_NONE
+                && monster.getCurrentHp() > 0 && monster.getHiddenStatus() == CNPC.HIDDEN_STATUS_NONE
                 && !dMoveTo.isReturningHome(monster);
     }
 
-    private static boolean isKnownAggressionCandidate(L1MonsterInstance monster, L1PcInstance pc, long now) {
+    private static boolean isKnownAggressionCandidate(CMonster monster, User pc, long now) {
         return !pc.get_teleport() && isMonsterOnPlayerScreen(monster, pc)
                 && isPlayerTargetCandidate(monster, pc, now);
     }
 
-    private static boolean isMonsterOnPlayerScreen(L1MonsterInstance monster, L1PcInstance pc) {
+    private static boolean isMonsterOnPlayerScreen(CMonster monster, User pc) {
         if (pc.isLogoutStarted() || !pc.knownsObject(monster)) return false;
-        final L1Map terrain = pc.getMap();
+        final CMap terrain = pc.getMap();
         final long playerTile = pc.publishedTileOn(terrain);
         final long monsterTile = monster.publishedTileOn(terrain);
         return playerTile != CWorldObject.NO_PUBLISHED_TILE && monsterTile != CWorldObject.NO_PUBLISHED_TILE
@@ -1390,7 +1390,7 @@ public final class NpcEventFactory {
 	 * 실제 주변 query는 faction/duel/immediate 관계에 참가하는 소수 NPC만 수행한다.
 	 * 양방향을 한 번에 검사하므로 moved가 공격자든 피공격자든 관계를 놓치지 않는다.
 	 */
-	public static void onNpcWorldEvent(L1NpcInstance moved) {
+	public static void onNpcWorldEvent(CNPC moved) {
 		if (moved == null
 				|| moved.isDead()
 				|| moved.getCurrentHp() <= 0) {
@@ -1409,8 +1409,8 @@ public final class NpcEventFactory {
 		 */
 		final boolean guardEvent =
 				moved.getMapId() == 1708
-				&& (moved instanceof L1GuardInstance
-						|| moved instanceof L1MonsterInstance);
+				&& (moved instanceof CGuard
+						|| moved instanceof CMonster);
 
 		if (!relationEvent && !guardEvent) {
 			return;
@@ -1425,12 +1425,12 @@ public final class NpcEventFactory {
 
 				if (obj == null
 						|| obj == moved
-						|| !(obj instanceof L1NpcInstance)) {
+						|| !(obj instanceof CNPC)) {
 					continue;
 				}
 
-				final L1NpcInstance other =
-						(L1NpcInstance) obj;
+				final CNPC other =
+						(CNPC) obj;
 
 				if (other.getMapId() != moved.getMapId()) {
 					continue;
@@ -1443,26 +1443,26 @@ public final class NpcEventFactory {
 				 * seeCreature() -> CNPCEvent -> AI owner에서 반영한다.
 				 */
 				if (guardEvent) {
-					if (moved instanceof L1GuardInstance
-							&& other instanceof L1MonsterInstance) {
+					if (moved instanceof CGuard
+							&& other instanceof CMonster) {
 
-						final L1GuardInstance guard =
-								(L1GuardInstance) moved;
+						final CGuard guard =
+								(CGuard) moved;
 
 						if (guard._target == null) {
 							guard.seeCreature(
-									(L1MonsterInstance) other);
+									(CMonster) other);
 						}
 
-					} else if (moved instanceof L1MonsterInstance
-							&& other instanceof L1GuardInstance) {
+					} else if (moved instanceof CMonster
+							&& other instanceof CGuard) {
 
-						final L1GuardInstance guard =
-								(L1GuardInstance) other;
+						final CGuard guard =
+								(CGuard) other;
 
 						if (guard._target == null) {
 							guard.seeCreature(
-									(L1MonsterInstance) moved);
+									(CMonster) moved);
 						}
 					}
 				}
@@ -1477,18 +1477,18 @@ public final class NpcEventFactory {
 					continue;
 				}
 
-				if (moved instanceof L1MonsterInstance) {
-					final L1MonsterInstance attacker =
-							(L1MonsterInstance) moved;
+				if (moved instanceof CMonster) {
+					final CMonster attacker =
+							(CMonster) moved;
 
 					if (isNpcTargetCandidate(attacker, other)) {
 						attacker.seeCreature(other);
 					}
 				}
 
-				if (other instanceof L1MonsterInstance) {
-					final L1MonsterInstance attacker =
-							(L1MonsterInstance) other;
+				if (other instanceof CMonster) {
+					final CMonster attacker =
+							(CMonster) other;
 
 					if (isNpcTargetCandidate(attacker, moved)) {
 						attacker.seeCreature(moved);
@@ -1502,8 +1502,8 @@ public final class NpcEventFactory {
 
 	/** 단일 NPC candidate 판정. 주변 검색 없음. */
 	public static boolean isNpcTargetCandidate(
-			L1MonsterInstance npc,
-			L1NpcInstance target) {
+			CMonster npc,
+			CNPC target) {
 
 		if (npc == null || target == null || npc == target) {
 			return false;
@@ -1535,33 +1535,33 @@ public final class NpcEventFactory {
 
 		/* GATE_A는 Scarecrow 포함 기존 규칙을 그대로 허용. */
 		if (myFaction == F_GATE_A) {
-			return target instanceof L1MonsterInstance
-					|| target instanceof L1ScarecrowInstance;
+			return target instanceof CMonster
+					|| target instanceof CScarecrow;
 		}
 
 		/* 일반 faction enemy는 Monster만. */
-		if (!(target instanceof L1MonsterInstance)) {
+		if (!(target instanceof CMonster)) {
 			return false;
 		}
 
-		return ((L1MonsterInstance) target).getHiddenStatus() == 0;
+		return ((CMonster) target).getHiddenStatus() == 0;
 	}
 
 	/** owner drain에서 SEE sentinel을 검증할 때 사용. */
 	public static boolean isSightTargetCandidate(
-			L1MonsterInstance npc,
-			L1Character target,
+			CMonster npc,
+			CCreature target,
 			long nowMs) {
 
-		if (target instanceof L1PcInstance) {
-			final L1PcInstance pc = (L1PcInstance) target;
+		if (target instanceof User) {
+			final User pc = (User) target;
 			return isMonsterOnPlayerScreen(npc, pc) && isPlayerTargetCandidate(npc, pc, nowMs);
 		}
 
-		if (target instanceof L1NpcInstance) {
+		if (target instanceof CNPC) {
 			return isNpcTargetCandidate(
 					npc,
-					(L1NpcInstance) target);
+					(CNPC) target);
 		}
 
 		return false;
@@ -1572,9 +1572,9 @@ public final class NpcEventFactory {
 	 * 실제 hate가 생긴 target은 CNpcAI에서 이 비교 자체를 하지 않는다.
 	 */
 	public static boolean isBetterSightTarget(
-			L1MonsterInstance npc,
-			L1Character candidate,
-			L1Character current) {
+			CMonster npc,
+			CCreature candidate,
+			CCreature current) {
 
 		if (candidate == null) {
 			return false;
@@ -1586,8 +1586,8 @@ public final class NpcEventFactory {
 			return false;
 		}
 
-		final boolean candidateNpc = candidate instanceof L1NpcInstance;
-		final boolean currentNpc = current instanceof L1NpcInstance;
+		final boolean candidateNpc = candidate instanceof CNPC;
+		final boolean currentNpc = current instanceof CNPC;
 
 		/* 기존 searchTarget(): NPC target을 PC보다 먼저 찾았다. */
 		if (candidateNpc != currentNpc) {
@@ -1595,15 +1595,15 @@ public final class NpcEventFactory {
 		}
 
 		if (candidateNpc) {
-			final int cr = npcTargetRank(npc, (L1NpcInstance) candidate);
-			final int rr = npcTargetRank(npc, (L1NpcInstance) current);
+			final int cr = npcTargetRank(npc, (CNPC) candidate);
+			final int rr = npcTargetRank(npc, (CNPC) current);
 			if (cr != rr) {
 				return cr > rr;
 			}
-		} else if (candidate instanceof L1PcInstance
-				&& current instanceof L1PcInstance) {
-			final L1PcInstance a = (L1PcInstance) candidate;
-			final L1PcInstance b = (L1PcInstance) current;
+		} else if (candidate instanceof User
+				&& current instanceof User) {
+			final User a = (User) candidate;
+			final User b = (User) current;
 			final int al = a.getLawful();
 			final int bl = b.getLawful();
 
@@ -1620,8 +1620,8 @@ public final class NpcEventFactory {
 	}
 
 	private static int npcTargetRank(
-			L1MonsterInstance npc,
-			L1NpcInstance target) {
+			CMonster npc,
+			CNPC target) {
 
 		final int want = specialTargetId(npc.getNpcId());
 		if (want != 0) {
@@ -1648,7 +1648,7 @@ public final class NpcEventFactory {
 	 * 2. GATE_A 적대
 	 * 3. 일반 진영 적대
 	 */
-	public static L1NpcInstance findNpcTarget(L1MonsterInstance npc) {
+	public static CNPC findNpcTarget(CMonster npc) {
 		final int myId = npc.getNpcId();
 		final int want = specialTargetId(myId);
 		final int myFaction = factionOf(myId);
@@ -1666,19 +1666,19 @@ public final class NpcEventFactory {
 		final var grid = CWorld.getInstance().getClusterGrid();
 		final var nearby = grid.borrowNearby(npc, -1);
 
-		L1MonsterInstance factionTarget = null;
+		CMonster factionTarget = null;
 
 		try {
 			for (int i = 0, size = nearby.size(); i < size; i++) {
 				final CWorldObject obj = nearby.get(i);
 
-				if (!(obj instanceof L1MonsterInstance)
-						&& !(obj instanceof L1ScarecrowInstance)) {
+				if (!(obj instanceof CMonster)
+						&& !(obj instanceof CScarecrow)) {
 					continue;
 				}
 
-				final L1NpcInstance target =
-						(L1NpcInstance) obj;
+				final CNPC target =
+						(CNPC) obj;
 
 				if (target.isDead()) {
 					continue;
@@ -1705,12 +1705,12 @@ public final class NpcEventFactory {
 				/*
 				 * 일반 faction enemy는 Monster만 가능.
 				 */
-				if (!(target instanceof L1MonsterInstance)) {
+				if (!(target instanceof CMonster)) {
 					continue;
 				}
 
-				final L1MonsterInstance mon =
-						(L1MonsterInstance) target;
+				final CMonster mon =
+						(CMonster) target;
 
 				if (mon.getHiddenStatus() != 0) {
 					continue;
@@ -1747,8 +1747,8 @@ public final class NpcEventFactory {
 	 * - 실제 target 반영은 setHate() -> CNpcAI owner drain에서 수행한다.
 	 */
 	public static boolean isPlayerTargetCandidate(
-			L1MonsterInstance npc,
-			L1PcInstance pc,
+			CMonster npc,
+			User pc,
 			long now) {
 
 		if (npc == null || pc == null) {
@@ -1769,7 +1769,7 @@ public final class NpcEventFactory {
 			return false;
 		}
 
-		final L1Npc t = npc.getNpcTemplate();
+		final CNPCClassConst t = npc.getNpcTemplate();
 		if (t == null || (pc.isInvisble() && !t.is_agrocoi())) {
 			return false;
 		}
@@ -1836,7 +1836,7 @@ public final class NpcEventFactory {
 				}
 
 				boolean targetable =
-						pc.hasSkillEffect(L1SkillId.SHAPE_CHANGE)
+						pc.hasSkillEffect(CSkillId.SHAPE_CHANGE)
 						? agrososc
 						: agro;
 
@@ -1863,8 +1863,8 @@ public final class NpcEventFactory {
 	        GUARD_HELP_RANGE * GUARD_HELP_RANGE;
 
 	public static void onGuardAttacked(
-	        final L1NpcInstance source,
-	        final L1Character attacker) {
+	        final CNPC source,
+	        final CCreature attacker) {
 
 	    if (source == null
 	            || attacker == null
@@ -1874,10 +1874,10 @@ public final class NpcEventFactory {
 	    }
 
 	    final boolean townGuard =
-	            source instanceof L1GuardInstance;
+	            source instanceof CGuard;
 
 	    final boolean castleGuard =
-	            source instanceof L1CastleGuardInstance;
+	            source instanceof CCastleGuard;
 
 	    if (!townGuard && !castleGuard) {
 	        return;
@@ -1896,7 +1896,7 @@ public final class NpcEventFactory {
 
 	            final CWorldObject obj = nearby.get(i);
 
-	            if (!(obj instanceof L1NpcInstance)
+	            if (!(obj instanceof CNPC)
 	                    || obj == source) {
 	                continue;
 	            }
@@ -1906,17 +1906,17 @@ public final class NpcEventFactory {
 	             * 성 경비는 성 경비끼리만 지원.
 	             */
 	            if (townGuard) {
-	                if (!(obj instanceof L1GuardInstance)) {
+	                if (!(obj instanceof CGuard)) {
 	                    continue;
 	                }
 	            } else {
-	                if (!(obj instanceof L1CastleGuardInstance)) {
+	                if (!(obj instanceof CCastleGuard)) {
 	                    continue;
 	                }
 	            }
 
-	            final L1NpcInstance helper =
-	                    (L1NpcInstance) obj;
+	            final CNPC helper =
+	                    (CNPC) obj;
 
 	            if (helper.isDead()
 	                    || helper.getCurrentHp() <= 0

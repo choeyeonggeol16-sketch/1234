@@ -8,7 +8,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -45,7 +45,7 @@ public final class SC_CharacterConfig {
         return new Snapshot(length, data);
     }
 
-    public static boolean send(L1PcInstance pc, Snapshot snapshot) {
+    public static boolean send(User pc, Snapshot snapshot) {
         return pc != null && send(pc.getNetConnection(), snapshot);
     }
 

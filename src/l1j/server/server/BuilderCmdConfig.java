@@ -34,8 +34,8 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 import org.xml.sax.SAXException;
 
-import l1j.server.server.model.L1Location;
-import l1j.server.server.templates.L1ItemSetItem;
+import l1j.server.server.model.CLocation;
+import l1j.server.server.templates.CItemSetEntry;
 import l1j.server.server.utils.IterableElementList;
 
 public class BuilderCmdConfig {
@@ -77,7 +77,7 @@ public class BuilderCmdConfig {
 			int locX = Integer.valueOf(element.getAttribute("LocX"));
 			int locY = Integer.valueOf(element.getAttribute("LocY"));
 			int mapId = Integer.valueOf(element.getAttribute("MapId"));
-			ROOMS.put(name.toLowerCase(), new L1Location(locX, locY, mapId));
+			ROOMS.put(name.toLowerCase(), new CLocation(locX, locY, mapId));
 		}
 	}
 
@@ -86,16 +86,16 @@ public class BuilderCmdConfig {
 			super("ItemSet");
 		}
 
-		public L1ItemSetItem loadItem(Element element) {
+		public CItemSetEntry loadItem(Element element) {
 			int id = Integer.valueOf(element.getAttribute("Id"));
 			int amount = Integer.valueOf(element.getAttribute("Amount"));
 			int enchant = Integer.valueOf(element.getAttribute("Enchant"));
-			return new L1ItemSetItem(id, amount, enchant);
+			return new CItemSetEntry(id, amount, enchant);
 		}
 
 		@Override
 		public void loadElement(Element element) {
-			List<L1ItemSetItem> list = new ArrayList<L1ItemSetItem>();
+			List<CItemSetEntry> list = new ArrayList<CItemSetEntry>();
 			NodeList nodes = element.getChildNodes();
 			for (Element elem : new IterableElementList(nodes)) {
 				if (elem.getNodeName().equalsIgnoreCase("Item")) {
@@ -114,8 +114,8 @@ public class BuilderCmdConfig {
 		_loaders.put("itemsetlist", instance.new ItemSetLoader());
 	}
 
-	public static HashMap<String, L1Location> ROOMS = new HashMap<String, L1Location>();
-	public static HashMap<String, List<L1ItemSetItem>> ITEM_SETS = new HashMap<String, List<L1ItemSetItem>>();
+	public static HashMap<String, CLocation> ROOMS = new HashMap<String, CLocation>();
+	public static HashMap<String, List<CItemSetEntry>> ITEM_SETS = new HashMap<String, List<CItemSetEntry>>();
 
 	private static Document loadXml(String file)
 			throws ParserConfigurationException, SAXException, IOException {

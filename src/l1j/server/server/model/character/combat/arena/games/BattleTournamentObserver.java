@@ -7,8 +7,8 @@ import java.util.function.BooleanSupplier;
 
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.world.instance.CInstanceWork;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.combat.arena.CombatInformation;
@@ -16,11 +16,11 @@ import l1j.server.server.model.character.combat.arena.CombatObserver;
 import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
 import l1j.server.server.model.character.combat.statistics.shared.UserKda;
 import l1j.server.server.model.item.reward.AbstractReward;
-import l1j.server.server.model.item.treasure.L1TreasureChest;
+import l1j.server.server.model.item.treasure.CTreasureChest;
 import l1j.server.server.model.item.treasure.TreasureChestAttackFilter;
 import l1j.server.server.model.item.treasure.TreasureChestCompensator;
 import l1j.server.server.model.item.treasure.TreasureChestOpenFilter;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.packethelper.PacketFactory;
 import l1j.server.server.shared.EPcStatus;
 import l1j.server.server.shared.EStatus;
@@ -127,7 +127,7 @@ public class BattleTournamentObserver extends CombatObserver{
 		if(team_id != -1){
 			return new TreasureChestOpenFilter(){
 				@Override
-				public boolean isFilter(L1PcInstance pc){
+				public boolean isFilter(User pc){
 					if(pc != null && _user_kda_dictionary != null){
 						UserKda kda = _user_kda_dictionary.get(pc.getId());
 						return !(kda != null && kda.get_team_id() == team_id && pc.getInventory().DeleteItemInInventory(key_item_id, 1));
@@ -139,7 +139,7 @@ public class BattleTournamentObserver extends CombatObserver{
 		}else{
 			return new TreasureChestOpenFilter(){
 				@Override
-				public boolean isFilter(L1PcInstance pc){
+				public boolean isFilter(User pc){
 					return !pc.getInventory().DeleteItemInInventory(key_item_id, 1);
 				}
 			};
@@ -149,7 +149,7 @@ public class BattleTournamentObserver extends CombatObserver{
 	private TreasureChestCompensator createChestCompensator(int grade, ArrayList<DropItemBuilder> chest_rewards){
 		return new TreasureChestCompensator(){
 			@Override
-			public void compensate(L1TreasureChest chest){
+			public void compensate(CTreasureChest chest){
 				ArrayList<DropItemBuilder> list = new ArrayList<DropItemBuilder>(chest_rewards);
 				GameRandom.shuffle(list);
 				int count 		= (grade + 1) * CombatLoadManager.COMBAT_BT_CHEST_DROPITEM_AMOUNT;
@@ -170,7 +170,7 @@ public class BattleTournamentObserver extends CombatObserver{
 		if(team_id != -1){
 			return new TreasureChestAttackFilter(){
 				@Override
-				public boolean isFilter(L1PcInstance pc){
+				public boolean isFilter(User pc){
 					UserKda kda = _user_kda_dictionary.get(pc.getId());
 					return !(kda != null && kda.get_team_id() != team_id);
 				}
@@ -178,7 +178,7 @@ public class BattleTournamentObserver extends CombatObserver{
 		}else{
 			return new TreasureChestAttackFilter(){
 				@Override
-				public boolean isFilter(L1PcInstance pc){
+				public boolean isFilter(User pc){
 					return true;
 				}
 			};
@@ -187,7 +187,7 @@ public class BattleTournamentObserver extends CombatObserver{
 	
 	protected void spawn_shop(int npc_id, int x, int y, int h){
 		try{
-            L1NpcInstance npc = CObjectDB.LoadNPC(). newNpcInstance(npc_id);
+            CNPC npc = CObjectDB.LoadNPC(). newNpcInstance(npc_id);
 			npc.setId(IdFactory.getInstance().nextId());
 			npc.setMap(_copyMapId);
 			npc.setX(x);
@@ -216,7 +216,7 @@ public class BattleTournamentObserver extends CombatObserver{
 		initialize_chest();
 		initialize_shop();
 		
-		L1Map m = copyMap();
+		CMap m = copyMap();
 		m.set_isUseResurrection(true);
 		
 		BattleTournamentInformation t_info = get_tournament_info();
@@ -304,7 +304,7 @@ public class BattleTournamentObserver extends CombatObserver{
 		return this;
 	}
 
-    boolean runAreaAction(L1Map terrain, BooleanSupplier action) {
+    boolean runAreaAction(CMap terrain, BooleanSupplier action) {
         if (!is_running()) return false;
         final boolean[] ran = { false };
         enterZone(() -> {
@@ -334,7 +334,7 @@ public class BattleTournamentObserver extends CombatObserver{
 	}
 	
 	@Override
-	public void on_kill(L1PcInstance attacker, L1PcInstance receiver){
+	public void on_kill(User attacker, User receiver){
 		if(attacker == null || !attacker.is_combat_field() || receiver == null || !receiver.is_combat_field())
 			return;
 		
@@ -382,7 +382,7 @@ public class BattleTournamentObserver extends CombatObserver{
 	}
 	
 	@Override
-	public void leave(L1PcInstance pc){
+	public void leave(User pc){
 		if(pc == null || !pc.is_combat_field())
 			return;
 		CParty party = pc.getParty(); 
@@ -408,7 +408,7 @@ public class BattleTournamentObserver extends CombatObserver{
 	}
 	
 	@Override
-	public void remove(L1PcInstance pc){
+	public void remove(User pc){
 		if(is_closed() || is_disposing())
 			return;
 		

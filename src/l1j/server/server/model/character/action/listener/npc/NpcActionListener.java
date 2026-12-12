@@ -6,8 +6,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.character.action.listener.ActionListener;
 
@@ -140,7 +140,7 @@ public class NpcActionListener implements ActionListener{
 	public boolean is_opened(){
 		return _is_opened;
 	}
-	public String result_un_opened(L1PcInstance pc){
+	public String result_un_opened(User pc){
 		return RESULT_INDEX.UN_OPENED.result(this);
 	}
 	public NpcActionListener set_need_level(int need_level){
@@ -150,7 +150,7 @@ public class NpcActionListener implements ActionListener{
 	public int get_need_level(){
 		return _need_level;
 	}
-	public String result_short_level(L1PcInstance pc){
+	public String result_short_level(User pc){
 		return RESULT_INDEX.SHORT_LEVEL.result(this);
 	}
 	public NpcActionListener set_need_buff(int need_buff){
@@ -160,7 +160,7 @@ public class NpcActionListener implements ActionListener{
 	public int get_need_buff(){
 		return _need_buff;
 	}
-	public String result_no_buff(L1PcInstance pc){
+	public String result_no_buff(User pc){
 		return RESULT_INDEX.NO_BUFF.result(this);
 	}
 	public NpcActionListener set_need_pc_buff(boolean need_pc_buff){
@@ -170,7 +170,7 @@ public class NpcActionListener implements ActionListener{
 	public boolean is_need_pc_buff(){
 		return _need_pc_buff;
 	}
-	public String result_no_pc_buff(L1PcInstance pc){
+	public String result_no_pc_buff(User pc){
 		return RESULT_INDEX.NO_PC_BUFF.result(this);
 	}
 	public NpcActionListener set_need_item_id(int need_item_id){
@@ -180,7 +180,7 @@ public class NpcActionListener implements ActionListener{
 	public int get_need_item_id(){
 		return _need_item_id;
 	}
-	public String result_short_item(L1PcInstance pc){
+	public String result_short_item(User pc){
 		return RESULT_INDEX.SHORT_ITEM.result(this);
 	}
 	public NpcActionListener set_need_item_amount(int need_item_amount){
@@ -191,7 +191,7 @@ public class NpcActionListener implements ActionListener{
 		return _need_item_amount;
 	}
 	
-	public String result_success(L1PcInstance pc){
+	public String result_success(User pc){
 		return get_result_actions(RESULT_INDEX.SUCCESS);
 	}
 	
@@ -222,7 +222,7 @@ public class NpcActionListener implements ActionListener{
 		return _result_actions[result_index.toInt()];
 	}
 	
-    protected String consumeAndAct(L1PcInstance pc, int itemId, int amount) {
+    protected String consumeAndAct(User pc, int itemId, int amount) {
         return pc.getInventory().DeleteItemInInventory(itemId, amount)
                 ? result_success(pc) : result_short_item(pc);
     }
@@ -233,7 +233,7 @@ public class NpcActionListener implements ActionListener{
 	}
 	
 	@Override
-	public final String to_action(L1PcInstance pc, CWorldObject target){
+	public final String to_action(User pc, CWorldObject target){
 		if(!is_opened())
 			return result_un_opened(pc);
 		
@@ -252,7 +252,7 @@ public class NpcActionListener implements ActionListener{
 		if (need_item_id > 0 && need_item_amount > 0)
 			return consumeAndAct(pc, need_item_id, need_item_amount);
 		else if(need_item_id > 0 && need_item_amount == -1){
-			L1ItemInstance item = pc.getInventory().GetFirstItemByClassID(need_item_id);
+			CItem item = pc.getInventory().GetFirstItemByClassID(need_item_id);
 			if(item == null){
 				// 지배의 탑 npc일 경우 환상부적이 있는지 체크한다.
 				if(m_tower_npcs.contains(_npc_id)){	

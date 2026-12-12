@@ -1,8 +1,8 @@
 package l1j.server.server.model.item.cooking;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.cooking.CookingRegistry.Def;
 import l1j.server.server.model.item.cooking.CookingRegistry.Group;
 import l1j.server.server.model.item.function.ItemTransactionActions;
@@ -23,7 +23,7 @@ public final class CookingUseService {
     private static final int COOKING_EFFECT_GFX = 6392;
     private static final Logger LOG = Logger.getLogger(CookingUseService.class.getName());
 
-    public static void useCookingItem(L1PcInstance pc, L1ItemInstance item) {
+    public static void useCookingItem(User pc, CItem item) {
         if (pc == null || item == null || item.getItem() == null) return;
 
         final int itemId = item.getItem().getItemId();
@@ -87,7 +87,7 @@ public final class CookingUseService {
     /**
      * Registry에 등록된 skillId에 한해서 직접 시작한다.
      */
-    public static boolean startCookingSkill(L1PcInstance pc, int skillId, int timeSec) {
+    public static boolean startCookingSkill(User pc, int skillId, int timeSec) {
         if (pc == null) return false;
 
         final Def def = CookingRegistry.bySkillId(skillId);

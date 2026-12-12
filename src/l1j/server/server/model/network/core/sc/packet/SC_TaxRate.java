@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -32,7 +32,7 @@ public final class SC_TaxRate {
         }
     }
 
-    public static boolean send(L1PcInstance pc, int objectId, int taxrate) {
+    public static boolean send(User pc, int objectId, int taxrate) {
         return pc != null && send(pc.getNetConnection(), objectId, taxrate);
     }
 }

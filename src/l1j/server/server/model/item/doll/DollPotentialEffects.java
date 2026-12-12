@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.Config;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.item.ItemScript;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.utils.ItemPresentOutStream;
@@ -121,7 +121,7 @@ public final class DollPotentialEffects {
         // Compile all potential definitions before any doll can be summoned.
     }
 
-    public static void apply(L1PcInstance pc, int level, int sign) {
+    public static void apply(User pc, int level, int sign) {
         final Definition definition = DEFINITIONS.get(level);
         if (definition == null) return;
         for (Effect effect : definition.effects()) {
@@ -177,7 +177,7 @@ public final class DollPotentialEffects {
         }
     }
 
-    private static void updateSkill(L1PcInstance pc, int skill, int sign) {
+    private static void updateSkill(User pc, int skill, int sign) {
         if (sign > 0) pc.setSkillEffect(skill, 3600 * 1000);
         else pc.removeSkillEffect(skill);
     }

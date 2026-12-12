@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.item.ItemTime;
 
@@ -14,7 +14,7 @@ final class ItemActionCompletion {
     // The inventory method first checks the transfer gate, then only updates
     // packet presentation for these columns. Preserve gate failures, but a
     // disconnected client must not cancel already submitted persistence.
-    private static void notifyItemState(L1PcInstance pc, L1ItemInstance item, int column) {
+    private static void notifyItemState(User pc, CItem item, int column) {
         try {
             pc.getInventory().updateItem(item, column);
         } catch (RuntimeException notificationFailure) {
@@ -30,10 +30,10 @@ final class ItemActionCompletion {
      * while CacheD is still verifying its preimage. Removed last units have no
      * surviving inventory row on which to persist a timestamp.
      */
-    static void finishCommittedConsumable(L1PcInstance pc, L1ItemInstance input) {
+    static void finishCommittedConsumable(User pc, CItem input) {
         if (input.getItem().getType2() == 0
-                && ((l1j.server.server.templates.L1EtcItem) input.getItem()).get_delayEffect() > 0) {
-            L1ItemInstance live = pc.getInventory().GetByServerID(input.getId());
+                && ((l1j.server.server.templates.CEtcItem) input.getItem()).get_delayEffect() > 0) {
+            CItem live = pc.getInventory().GetByServerID(input.getId());
             if (live == input) {
                 final ItemTime oldLastUsed = live.GetLastUsedValue();
                 live.SetLastUsedMillis(System.currentTimeMillis());
@@ -50,8 +50,8 @@ final class ItemActionCompletion {
     }
 
     static void finish(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         int itemId = use.itemId();
         boolean isDelayEffect = use.delayEffect();
         // Legacy handlers may have removed the last unit before returning

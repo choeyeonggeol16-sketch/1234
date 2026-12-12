@@ -2,7 +2,7 @@ package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.datatables.KeyTable;
@@ -16,13 +16,13 @@ import l1j.server.server.model.world.instance.dungeon.training.BossTrainingSyste
 import l1j.server.server.model.world.instance.dungeon.orim.OrimController;
 import l1j.server.server.model.world.instance.dungeon.fanstasyisland.FantasyIslandSystem;
 
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.datatables.UBTable;
-import l1j.server.server.model.L1HauntedHouse;
-import l1j.server.server.model.L1Racing;
-import l1j.server.server.model.L1UltimateBattle;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.CHauntedHouse;
+import l1j.server.server.model.CRacing;
+import l1j.server.server.model.CUltimateBattle;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -30,9 +30,9 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import java.util.Random;
 import l1j.server.Config;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
-import l1j.server.server.utils.L1SpawnUtil;
+import l1j.server.server.utils.CSpawnUtil;
 import l1j.server.server.utils.TYUtil;
 
 
@@ -44,23 +44,23 @@ import l1j.server.server.model.world.instance.dungeon.bossraid2.QueenSystem2;
 final class NpcGameEventActions {
     private NpcGameEventActions() {}
 
-	static String enterUb(L1PcInstance pc, int npcId) {
-		L1UltimateBattle ub = UBTable.getInstance().getUbForNpcId(npcId);
+	static String enterUb(User pc, int npcId) {
+		CUltimateBattle ub = UBTable.getInstance().getUbForNpcId(npcId);
 		if (ub == null || !ub.isActive()) return "colos2";
 		if (ub.isNowUb()) return "colos1";
 		return ub.EnterEventMatch(pc);
 	}
 
-	static String enterHauntedHouse(L1PcInstance pc) {
-		if (L1HauntedHouse.getInstance().getHauntedHouseStatus() == L1HauntedHouse.STATUS_PLAYING) {
+	static String enterHauntedHouse(User pc) {
+		if (CHauntedHouse.getInstance().getHauntedHouseStatus() == CHauntedHouse.STATUS_PLAYING) {
 			SC_ServerMessage.send(pc, 1182);
 			return "";
 		}
-		if (L1HauntedHouse.getInstance().getHauntedHouseStatus() == L1HauntedHouse.STATUS_CLEANUP) {
+		if (CHauntedHouse.getInstance().getHauntedHouseStatus() == CHauntedHouse.STATUS_CLEANUP) {
 			SC_ServerMessage.send(pc, 1183);
 			return "";
 		}
-		if (L1HauntedHouse.getInstance().getMembersCount() >= 10) {
+		if (CHauntedHouse.getInstance().getMembersCount() >= 10) {
 			SC_ServerMessage.send(pc, 1184);
 			return "";
 		}
@@ -70,41 +70,41 @@ final class NpcGameEventActions {
 			return "";
 		}
 
-		if (!L1HauntedHouse.getInstance().isMember(pc)) {
-			if (!pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, 1000)) {
+		if (!CHauntedHouse.getInstance().isMember(pc)) {
+			if (!pc.getInventory().HaveItemByClassId(CItemId.ADENA, 1000)) {
 				SC_ServerMessage.send(pc, 189);
 				return "";
 			}
 
-			pc.getInventory().DeleteItemAmount(L1ItemId.ADENA, 1000);
+			pc.getInventory().DeleteItemAmount(CItemId.ADENA, 1000);
 
-			L1HauntedHouse.getInstance().addMember(pc);
+			CHauntedHouse.getInstance().addMember(pc);
 		}
 
 
-		if (L1Racing.getInstance().contains(0, pc)) {
-			L1Racing.getInstance().remove(0, pc);
+		if (CRacing.getInstance().contains(0, pc)) {
+			CRacing.getInstance().remove(0, pc);
 		}
 
 		return "";
 	}
 
 	static String[] makeUbInfoStrings(int npcId) {
-		L1UltimateBattle ub = UBTable.getInstance().getUbForNpcId(npcId);
+		CUltimateBattle ub = UBTable.getInstance().getUbForNpcId(npcId);
 		return ub == null ? null : ub.makeUbInfoStrings();
 	}
 
-	static String enterPe(L1PcInstance pc, int npcId) {
-		if (L1Racing.getInstance().getGameStatus() == L1HauntedHouse.STATUS_PLAYING) {
+	static String enterPe(User pc, int npcId) {
+		if (CRacing.getInstance().getGameStatus() == CHauntedHouse.STATUS_PLAYING) {
 			SC_ServerMessage.send(pc, 1182);
 			return "";
 		}
 
-		if (L1Racing.getInstance().getGameStatus() == L1HauntedHouse.STATUS_CLEANUP) {
+		if (CRacing.getInstance().getGameStatus() == CHauntedHouse.STATUS_CLEANUP) {
 			SC_ServerMessage.send(pc, 1182);
 			return "";
 		}
-		if (L1Racing.getInstance().getMembersCount() >= 8) {
+		if (CRacing.getInstance().getMembersCount() >= 8) {
 			SC_ServerMessage.send(pc, 1184);
 			return "";
 		}
@@ -114,28 +114,28 @@ final class NpcGameEventActions {
 			return "";
 		}
 
-		if (!L1Racing.getInstance().isMember(pc)) {
-			if (!pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, 1000)) {
+		if (!CRacing.getInstance().isMember(pc)) {
+			if (!pc.getInventory().HaveItemByClassId(CItemId.ADENA, 1000)) {
 				SC_ServerMessage.send(pc, 189);
 				return "";
 			}
 
-			pc.getInventory().DeleteItemAmount(L1ItemId.ADENA, 1000);
+			pc.getInventory().DeleteItemAmount(CItemId.ADENA, 1000);
 
-			L1Racing.getInstance().add(0, pc);
+			CRacing.getInstance().add(0, pc);
 		}
 
 
-		if (L1HauntedHouse.getInstance().isMember(pc)) {
-			L1Racing.getInstance().remove(0, pc);
+		if (CHauntedHouse.getInstance().isMember(pc)) {
+			CRacing.getInstance().remove(0, pc);
 		}
 
 		return "";
 	}
 
-    static void comaCheck(L1PcInstance pc, int type, int objid) {
+    static void comaCheck(User pc, int type, int objid) {
         if (type != 3 && type != 5) return;
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 7000021)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, 7000021)) {
             int remaining = type;
             for (int id = 3000022; id <= 3000026 && remaining > 0; id++) {
                 if (!pc.getInventory().HaveItemByClassId(id, 1)) continue;
@@ -155,7 +155,7 @@ final class NpcGameEventActions {
         }
     }
 
-    static void giveComaBuff(L1PcInstance pc, int objid) {
+    static void giveComaBuff(User pc, int objid) {
         final int death = pc.getComaFirstPiece(), ghost = pc.getGhostHousePiece();
         final int race = pc.getPetRacePiece(), pet = pc.getComaFourthPiece();
         final int battle = pc.getUltimateBattlePiece();
@@ -171,7 +171,7 @@ final class NpcGameEventActions {
             SC_NPCTalkReturn.send(pc, objid, "coma3_1");
             return;
         }
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 7000021)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, 7000021)) {
             if (!debitComaPiece(tx, 3000022, death) || !debitComaPiece(tx, 3000023, ghost)
                     || !debitComaPiece(tx, 3000024, race) || !debitComaPiece(tx, 3000025, pet)
                     || !debitComaPiece(tx, 3000026, battle)) {
@@ -184,11 +184,11 @@ final class NpcGameEventActions {
         }
     }
 
-    private static boolean debitComaPiece(L1InventoryTransaction tx, int itemId, int count) {
+    private static boolean debitComaPiece(CInventoryTransaction tx, int itemId, int count) {
         return count == 0 || tx.debit(itemId, count);
     }
 
-    private static void commitComa(L1InventoryTransaction tx, L1PcInstance pc, int type, int objid, String failurePage) {
+    private static void commitComa(CInventoryTransaction tx, User pc, int type, int objid, String failurePage) {
         tx.onFailure(() -> SC_NPCTalkReturn.send(pc, objid, failurePage));
         tx.commitAfterInventoryRelease(() -> {
             if (!CIOThreadCallback.getInstance().submitComaReward(pc, type == 5))
@@ -198,7 +198,7 @@ final class NpcGameEventActions {
     }
 
 
-	static void resetPiece(L1PcInstance pc) {
+	static void resetPiece(User pc) {
 		pc.setComaFirstPiece(0);
 		pc.setGhostHousePiece(0);
 		pc.setPetRacePiece(0);
@@ -206,7 +206,7 @@ final class NpcGameEventActions {
 		pc.setUltimateBattlePiece(0);
 	}
 
-	static void selectComa(L1PcInstance pc, int objid) {
+	static void selectComa(User pc, int objid) {
 		String[] htmldata = new String[] { String.valueOf(pc.getComaFirstPiece()),
 				String.valueOf(pc.getGhostHousePiece()), String.valueOf(pc.getPetRacePiece()),
 				String.valueOf(pc.getComaFourthPiece()), String.valueOf(pc.getUltimateBattlePiece()) };
@@ -250,7 +250,7 @@ final class NpcGameEventActions {
         "'흑기사 대장 커츠'가 중앙에 소환되었습니다."
     };
 
-    static String bossKey(L1PcInstance pc, L1NpcInstance npc, String command, String tail, Random random) {
+    static String bossKey(User pc, CNPC npc, String command, String tail, Random random) {
         if ("AA".equalsIgnoreCase(command)) {
             final int[] bosses;
             try {
@@ -276,7 +276,7 @@ final class NpcGameEventActions {
                 tail = "bosskey10";
                 continue;
             }
-            L1SpawnUtil.spawn2(32878, 32816, (short) pc.getMapId(), BOSS_IDS[i], 0, 3600 * 1000, 0);
+            CSpawnUtil.spawn2(32878, 32816, (short) pc.getMapId(), BOSS_IDS[i], 0, 3600 * 1000, 0);
             SC_NpcChatPacket.sendNpc(pc, npc, BOSS_MESSAGES[i], 0);
         }
         return tail;
@@ -284,17 +284,17 @@ final class NpcGameEventActions {
 
 	private static void spawn(int x, int y, short MapId, int Heading, int npcId, int randomRange) {
 		try {// 타입이란부분에 월래2였는데 얼음여왕은 1을 죠 타입을따라가보면
-            L1NpcInstance npc = CObjectDB.LoadNPC().newNpcInstance(npcId);
-			L1SpawnUtil.prepareLegacyEventSpawn(npc, x, y, MapId, Heading, randomRange);
+            CNPC npc = CObjectDB.LoadNPC().newNpcInstance(npcId);
+			CSpawnUtil.prepareLegacyEventSpawn(npc, x, y, MapId, Heading, randomRange);
 
-			L1SpawnUtil.publishLegacyEventSpawn(npc, Heading);
+			CSpawnUtil.publishLegacyEventSpawn(npc, Heading);
 
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 	}
 
-	static String fantasyIsland(L1PcInstance pc, String s, String htmlid) {
+	static String fantasyIsland(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("enter")) {
 						FantasyIslandSystem.getInstance().startRaid(pc);	
 						}
@@ -304,7 +304,7 @@ final class NpcGameEventActions {
 	}
 
 
-    static String bossTraining(L1PcInstance pc, L1NpcInstance npc, String s, String htmlid) {
+    static String bossTraining(User pc, CNPC npc, String s, String htmlid) {
         final BossTrainingSystem training = BossTrainingSystem.getInstance();
         if (s.equalsIgnoreCase("1")) {
             if (pc.getInventory().HaveItemByClassId(80500)) return "bosskey6";
@@ -316,13 +316,13 @@ final class NpcGameEventActions {
             return rentTrainingRoom(pc, npc, training, 4 << (s.charAt(0) - '2'), htmlid);
         }
         if (s.equalsIgnoreCase("6")) {
-            L1ItemInstance key = pc.getInventory().GetFirstItemByClassID(80500);
+            CItem key = pc.getInventory().GetFirstItemByClassID(80500);
             if (key == null || !training.enter(pc, key)) return "bosskey2";
         }
         return htmlid;
     }
 
-    private static String rentTrainingRoom(L1PcInstance pc, L1NpcInstance npc,
+    private static String rentTrainingRoom(User pc, CNPC npc,
             BossTrainingSystem training, int count, String htmlid) {
         final int npcId = npc.getId();
         final var client = pc.getNetConnection();
@@ -330,7 +330,7 @@ final class NpcGameEventActions {
         final long dialogueTarget = CWorld.getInstance().smartIdOf(npc);
         BossTraining reserved = null;
         boolean submitted = false;
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, npc.getNpcId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, npc.getNpcId())) {
             if (pc.getInventory().HaveItemByClassId(80500)) return "bosskey6";
             if (!tx.debit(40308, count * 300)) return "bosskey5";
             final BossTraining room = training.reserveRaid();
@@ -338,7 +338,7 @@ final class NpcGameEventActions {
             reserved = room;
             final int[] keyIds = new int[count];
             for (int i = 0; i < count; i++) {
-                L1ItemInstance key = tx.grant(80500, 1);
+                CItem key = tx.grant(80500, 1);
                 if (key == null || key.getItem().isStackable()) {
                     sendTrainingKeyFailure(pc);
                     return htmlid;
@@ -367,11 +367,11 @@ final class NpcGameEventActions {
         }
     }
 
-    private static void sendTrainingKeyFailure(L1PcInstance pc) {
+    private static void sendTrainingKeyFailure(User pc) {
         SC_SystemMessage.send(pc, "훈련소 열쇠를 모두 지급하지 못했습니다.");
     }
 
-    static String valakasReady(L1PcInstance pc, int templateId, String command, String htmlid) {
+    static String valakasReady(User pc, int templateId, String command, String htmlid) {
         if (!command.equalsIgnoreCase("a")) return htmlid;
         if (pc.getLevel() < 60) return "eldnas3";
         final ValakasReadyStart rooms = ValakasReadyStart.getInstance();
@@ -381,7 +381,7 @@ final class NpcGameEventActions {
         }
         ValakasReady reserved = null;
         boolean submitted = false;
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, templateId)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, templateId)) {
             if (!tx.debit(820001, 1)) return "eldnas1";
             final ValakasReady room = rooms.reserve(pc);
             if (room == null) {
@@ -401,7 +401,7 @@ final class NpcGameEventActions {
         return htmlid;
     }
 
-    static String valakasRaid(L1PcInstance pc, int templateId, String command, String htmlid) {
+    static String valakasRaid(User pc, int templateId, String command, String htmlid) {
         if (!command.equalsIgnoreCase("enter")) return htmlid;
         if (pc.getLevel() < 60) return "fd_death2";
         if (pc.getInventory().HaveItemByClassId(203003, 1)) return htmlid;
@@ -412,7 +412,7 @@ final class NpcGameEventActions {
         }
         ValakasStart reserved = null;
         boolean submitted = false;
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, templateId)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, templateId)) {
             if (pc.getInventory().HaveItemByClassId(203003, 1) || tx.grant(203003, 1) == null) return htmlid;
             final ValakasStart room = rooms.reserve(pc);
             if (room == null) {
@@ -432,21 +432,21 @@ final class NpcGameEventActions {
         return htmlid;
     }
 
-    private static void sendValakasLimit(L1PcInstance pc) {
+    private static void sendValakasLimit(User pc) {
         SC_SystemMessage.send(pc, "인스턴스 던전을 더 이상 생성할수 없습니다.");
     }
 
-    private static void sendValakasFailure(L1PcInstance pc) {
+    private static void sendValakasFailure(User pc) {
         SC_SystemMessage.send(pc, "발라카스 인스턴스 입장을 완료하지 못했습니다.");
     }
 
-    static String orim(L1PcInstance pc, CWorldObject obj, String s, String htmlid) {
-        if (s.equalsIgnoreCase("b")) return enterOrim(pc, (L1NpcInstance) obj, htmlid);
+    static String orim(User pc, CWorldObject obj, String s, String htmlid) {
+        if (s.equalsIgnoreCase("b")) return enterOrim(pc, (CNPC) obj, htmlid);
         if (s.equalsIgnoreCase("c")) {
             if (pc.getInventory().HaveItemByClassId(410095, 1)) return "j_html03";
-            try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, ((L1NpcInstance) obj).getNpcId())) {
+            try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, ((CNPC) obj).getNpcId())) {
                 if (pc.getInventory().HaveItemByClassId(410095, 1)) return "j_html03";
-                L1ItemInstance jar = tx.grant(410095, 1);
+                CItem jar = tx.grant(410095, 1);
                 if (jar == null) return htmlid;
                 String jarName = jar.getName();
                 tx.commitAfterInventoryRelease(() -> SC_ServerMessage.send(pc, 143, "$7918", jarName));
@@ -463,12 +463,12 @@ final class NpcGameEventActions {
         return htmlid;
     }
 
-    private static String enterOrim(L1PcInstance leader, L1NpcInstance npc, String htmlid) {
+    private static String enterOrim(User leader, CNPC npc, String htmlid) {
         if (OrimController.getInstance().getInDunOpen()) return orimBusy(leader, npc);
         final CParty party = leader.getParty();
         if (party == null || !party.isLeader(leader)) return "id0_2";
-        final L1PcInstance[] members = party.getMembers();
-        for (L1PcInstance member : members) {
+        final User[] members = party.getMembers();
+        for (User member : members) {
             if (member == null || member.getMapId() != 0) break;
             if (!member.getInventory().HaveItemByClassId(410096, 1)) {
                 orimMissingOrb(leader, member);
@@ -483,10 +483,10 @@ final class NpcGameEventActions {
         final OrimController room = OrimController.reserveAdmission();
         if (room == null) return orimBusy(leader, npc);
         boolean submitted = false;
-        try (L1InventoryTransaction tx = members.length == 2
-                ? L1InventoryTransaction.begin(leader, members[0] == leader ? members[1] : members[0])
-                : L1InventoryTransaction.beginParty(leader, members)) {
-            for (L1PcInstance member : members) {
+        try (CInventoryTransaction tx = members.length == 2
+                ? CInventoryTransaction.begin(leader, members[0] == leader ? members[1] : members[0])
+                : CInventoryTransaction.beginParty(leader, members)) {
+            for (User member : members) {
                 if (!tx.debit(member, 410096, 1)) {
                     orimMissingOrb(leader, member);
                     return htmlid;
@@ -503,7 +503,7 @@ final class NpcGameEventActions {
                 String departure = leader.getName() + " 님이 동료들과 함께 해상던전으로 떠났습니다.";
                 SC_PacketBox.broadcastGreen(departure);
                 CWorld.getInstance().broadcastServerMessage("\\aD" + departure);
-                for (L1PcInstance member : members) {
+                for (User member : members) {
                     CIOThreadCallback.getInstance().completeSession(member.getNetConnection(), () -> {
                         if (member.getParty() == party && member.getMapId() == 0)
                             member.TeleportToLocation(32796, 32801, 9101, member.getHeading(), 169, true, false);
@@ -519,10 +519,10 @@ final class NpcGameEventActions {
         return htmlid;
     }
 
-    private static boolean orimPartyCurrent(L1PcInstance leader, CParty party, L1PcInstance[] members) {
+    private static boolean orimPartyCurrent(User leader, CParty party, User[] members) {
         if (members.length < 2 || leader.getParty() != party || !party.isLeader(leader)
                 || party.getNumOfMembers() != members.length) return false;
-        for (L1PcInstance member : members) {
+        for (User member : members) {
             if (member == null || member.getParty() != party || member.getMapId() != 0
                     || !party.isMember(member)) return false;
             var client = member.getNetConnection();
@@ -531,18 +531,18 @@ final class NpcGameEventActions {
         return true;
     }
 
-    private static String orimBusy(L1PcInstance pc, L1NpcInstance npc) {
+    private static String orimBusy(User pc, CNPC npc) {
         SC_NpcChatPacket.sendNpc(pc, npc, "이미 해상던전으로 선발대가 출발했다네. 잠시후 다시오게.", 0);
         return "";
     }
 
-    private static void orimMissingOrb(L1PcInstance leader, L1PcInstance member) {
+    private static void orimMissingOrb(User leader, User member) {
         String message = "파티원의 누군가가 시공의 구슬이 없습니다.";
         SC_SystemMessage.send(leader, message);
         SC_SystemMessage.send(member, message);
     }
 
-    static boolean enterClanRaid(L1PcInstance pc, String s) {
+    static boolean enterClanRaid(User pc, String s) {
         if (!s.equalsIgnoreCase("1")) return true;
         if (pc.getClanid() == 0) {
             SC_SystemMessage.send(pc, "혈맹 가입자만 진행 가능합니다.");
@@ -560,7 +560,7 @@ final class NpcGameEventActions {
         return true;
     }
 
-    static boolean enterBossRaid(L1PcInstance pc) {
+    static boolean enterBossRaid(User pc) {
         if (!pc.isInParty()) {
             SC_SystemMessage.send(pc, "파티중이 아닙니다. 2인 파티이상 출입 가능합니다.");
             return true;

@@ -1,18 +1,18 @@
 package l1j.server.server.model.item.function;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.templates.CSkillData;
 
 /** Empty level 1-5 spell scrolls: inputs and the written scroll share one receipt. */
 public final class BlankMagicScrolls {
@@ -21,7 +21,7 @@ public final class BlankMagicScrolls {
 
     private BlankMagicScrolls() {}
 
-    public static void write(L1PcInstance pc, L1ItemInstance scroll, int skillIndex) {
+    public static void write(User pc, CItem scroll, int skillIndex) {
         if (pc == null || scroll == null) return;
         final int scrollId = scroll.getItemId();
         if (scrollId < 40090 || scrollId > 40094) return;
@@ -34,7 +34,7 @@ public final class BlankMagicScrolls {
             return;
         }
         if (pc.getInventory().GetByServerID(scroll.getId()) != scroll || scroll.isEquipped()) return;
-        final L1Skills skill = CSkillDB.getInstance().getTemplate(skillIndex + 1);
+        final CSkillData skill = CSkillDB.getInstance().getTemplate(skillIndex + 1);
         if (skill == null) {
             SC_ServerMessage.send(pc, 79);
             return;
@@ -57,7 +57,7 @@ public final class BlankMagicScrolls {
             SC_ServerMessage.send(pc, 299);
             return;
         }
-        try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc,
+        try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(scroll, 1)) return;
             if (materialId != 0 && materialCount > 0
@@ -65,7 +65,7 @@ public final class BlankMagicScrolls {
                 SC_ServerMessage.send(pc, 299);
                 return;
             }
-            final L1ItemInstance result = tx.grant(40859 + skillIndex, 1);
+            final CItem result = tx.grant(40859 + skillIndex, 1);
             if (result == null) {
                 SC_ServerMessage.send(pc, 82);
                 return;

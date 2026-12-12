@@ -1,9 +1,9 @@
 package l1j.server.server.model.character.skill;
 
-import static l1j.server.server.model.character.skill.L1SkillId.*;
+import static l1j.server.server.model.character.skill.CSkillId.*;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
 
@@ -16,7 +16,7 @@ public final class BraveSpeedEffects {
 
     private BraveSpeedEffects() {}
 
-    public static void cancelTimer(L1PcInstance pc, int skillId) {
+    public static void cancelTimer(User pc, int skillId) {
         if (skillId == FOCUS_WAVE) {
             pc.removeSkillEffect(skillId);
             return;
@@ -25,7 +25,7 @@ public final class BraveSpeedEffects {
         onEnd(pc, skillId);
     }
 
-    public static void onEnd(L1Character target, int ending) {
+    public static void onEnd(CCreature target, int ending) {
         final int current = target.getBraveSpeed();
         int source = 0;
         int speed = 0;
@@ -39,7 +39,7 @@ public final class BraveSpeedEffects {
             if (id == STATUS_FRUIT || candidate == current) break;
         }
         target.setBraveSpeed(speed);
-        if (!(target instanceof L1PcInstance pc) || target.getId() == 0) return;
+        if (!(target instanceof User pc) || target.getId() == 0) return;
 
         final int focusMode = pc.getFocusWaveBraveMode();
         if (source != STATUS_FRUIT) {
@@ -63,11 +63,11 @@ public final class BraveSpeedEffects {
         SC_SkillBrave.broadcastFast(pc, pc.getId(), mode, 0);
     }
 
-    private static int speedFor(L1Character target, int source) {
+    private static int speedFor(CCreature target, int source) {
         return switch (source) {
             case STATUS_FRUIT -> target.isPassive(PassiveID.DARK_HORSE.toInt()) ? 3 : 4;
             case HOLY_WALK, MOVING_ACCELERATION -> 4;
-            case STATUS_BRAVE -> target instanceof L1PcInstance pc ? pc.getStatusBraveMode() : 1;
+            case STATUS_BRAVE -> target instanceof User pc ? pc.getStatusBraveMode() : 1;
             default -> 1;
         };
     }

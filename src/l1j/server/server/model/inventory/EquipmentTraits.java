@@ -3,9 +3,9 @@ package l1j.server.server.model.inventory;
 import java.util.Arrays;
 import java.util.TreeMap;
 
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.inventory.EquipmentOptionScript.Section;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 /** Special equipment capabilities attached to item definitions. */
 public final class EquipmentTraits {
@@ -15,7 +15,7 @@ public final class EquipmentTraits {
         NO_WIS_ARMOR_MP, STANDARD_ACCESSORY_ENCHANT
     }
 
-    public static boolean usesStandardAccessoryProgression(L1Item item) {
+    public static boolean usesStandardAccessoryProgression(CItemConstInfo item) {
         final int type = item.getType();
         if (item.getType2() != 2 || type < 8 || type > 12) return false;
         final int grade = item.getGrade();
@@ -113,7 +113,7 @@ public final class EquipmentTraits {
                 }
             } else if (key == Value.EQUIPPED_SKILL) {
                 values[key.ordinal()] = switch (raw) {
-                    case "TELEPORT_RULER" -> L1SkillId.TELEPORT_RULER;
+                    case "TELEPORT_RULER" -> CSkillId.TELEPORT_RULER;
                     default -> throw new IllegalArgumentException("Unknown equipment skill " + raw);
                 };
             } else {

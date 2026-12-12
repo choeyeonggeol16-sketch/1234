@@ -2,7 +2,7 @@ package l1j.server.server.model.world.transport;
 
 import l1j.server.Config;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
@@ -60,7 +60,7 @@ public final class CShipController extends CEvent {
                 var boarding = new CAsyncSendConstBuffer(
                     SC_PacketBox.nativeGreenWriter("서둘러 배에 승선해주십시오."),
                     Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (L1PcInstance pc : CWorld.getInstance().getVisiblePlayers(445)) {
+            for (User pc : CWorld.getInstance().getVisiblePlayers(445)) {
                 SC_SkillSound.send(pc, pc.getId(), 631);
                 CSharedBroadcast.sendRecipient(docked, pc);
                 CSharedBroadcast.sendRecipient(boarding, pc);
@@ -69,7 +69,7 @@ public final class CShipController extends CEvent {
     }
 
     private static void returnPassengers() {
-        for (L1PcInstance pc : CWorld.getInstance().getVisiblePlayers(447)) {
+        for (User pc : CWorld.getInstance().getVisiblePlayers(447)) {
             final var source = pc.getMap();
             final var session = pc.getNetConnection();
             if (session == null) continue;

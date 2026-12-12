@@ -5,9 +5,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1TreasureBox.TYPE;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CTreasureBox.TYPE;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -16,17 +16,17 @@ import l1j.server.server.utils.MessageUtil;
 
 /** Sends acquisition notices in grant order after inventory replay. */
 final class RandomBoxItemAnnouncer {
-    private static final Logger LOG = Logger.getLogger(L1TreasureBox.class.getName());
+    private static final Logger LOG = Logger.getLogger(CTreasureBox.class.getName());
 
     private RandomBoxItemAnnouncer() {}
 
     record Announcement(int objectId, int rewardId, String acquiredName, String itemName, boolean randomReward) {}
 
-    static void announceCommitted(L1PcInstance pc, int boxId, TYPE type, boolean specialBoss,
+    static void announceCommitted(User pc, int boxId, TYPE type, boolean specialBoss,
                                   List<Announcement> rewards) {
         for (Announcement reward : rewards) {
             try {
-                L1ItemInstance live = pc.getInventory().GetByServerID(reward.objectId());
+                CItem live = pc.getInventory().GetByServerID(reward.objectId());
                 if (live != null) live.setOpenEffect(live.getItem().isEndedTimeMessage() ? 0x01 : 0x20);
                 SC_ServerMessage.send(pc, 403, reward.acquiredName());
                 if (specialBoss) {
@@ -42,7 +42,7 @@ final class RandomBoxItemAnnouncer {
         }
     }
 
-    private static void broadcast(L1PcInstance pc, int boxId, TYPE type, Announcement reward) {
+    private static void broadcast(User pc, int boxId, TYPE type, Announcement reward) {
         String name = reward.itemName();
         switch (ItemAnnounceDB.select(boxId, reward.rewardId(), type, reward.randomReward())) {
             case NONE -> {}
@@ -69,7 +69,7 @@ final class RandomBoxItemAnnouncer {
         }
     }
 
-    private static void named(L1PcInstance pc, String box, String name) {
+    private static void named(User pc, String box, String name) {
         SC_PacketBox.broadcastGreen(pc.getName() + "님께서 " + box + "에서 \\f3(" + name + ")\\f2 를(을) 획득하였습니다.");
         SC_SystemMessage.broadcast(pc.getName() + "님께서 " + box + "에서 (" + name + ") 를(을) 획득하였습니다.");
     }

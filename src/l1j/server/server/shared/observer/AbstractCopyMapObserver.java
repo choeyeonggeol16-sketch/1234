@@ -3,8 +3,8 @@ package l1j.server.server.shared.observer;
 import java.util.Collection;
 import java.util.List;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.world.cleanup.MapCleaner;
 import l1j.server.server.model.world.cleanup.MapCleanerFilterFactory;
 import l1j.server.server.model.world.instance.CInstantZone;
@@ -32,13 +32,13 @@ public abstract class AbstractCopyMapObserver implements InstanceObserver {
         if (observable != null) observable.onNotify(this, reason);
     }
 
-    protected final L1Map copyMap() {
+    protected final CMap copyMap() {
         final var current = zone;
         return current == null ? null : current.map();
     }
 
-    protected final Collection<L1PcInstance> visibleZonePlayers() {
-        final L1Map map = copyMap();
+    protected final Collection<User> visibleZonePlayers() {
+        final CMap map = copyMap();
         return map == null ? List.of() : CWorld.getInstance().getVisiblePlayers(map);
     }
 

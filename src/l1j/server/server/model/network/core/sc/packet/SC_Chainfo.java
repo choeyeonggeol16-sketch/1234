@@ -8,7 +8,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.Opcodes;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.network.buffer.Assemble;
@@ -161,7 +161,7 @@ public final class SC_Chainfo {
 		buffer.writeS(obj._contentText);
 	}
 
-    public static boolean send(L1PcInstance receiver, int number, String cha) {
+    public static boolean send(User receiver, int number, String cha) {
         if (receiver == null) return false;
         final CUserSocket client = receiver.getNetConnection();
         if (client == null || !client.isConnected()) return false;

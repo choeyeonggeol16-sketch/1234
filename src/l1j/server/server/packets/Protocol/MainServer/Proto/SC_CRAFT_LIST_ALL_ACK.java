@@ -10,7 +10,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
@@ -112,7 +112,7 @@ public final class SC_CRAFT_LIST_ALL_ACK {
     // 제작 목록 요청
     // ------------------------------------------------------------------
 
-    public static void send(final L1PcInstance pc, final byte[] hash_val) {
+    public static void send(final User pc, final byte[] hash_val) {
         if (pc == null) {
             return;
         }
@@ -186,7 +186,7 @@ public final class SC_CRAFT_LIST_ALL_ACK {
     // ------------------------------------------------------------------
 
     private static void sendNextChunk(
-            final L1PcInstance pc, 
+            final User pc,
             final CUserSocket client, 
             final List<byte[]> caches,
             final long sendId, 
@@ -259,7 +259,7 @@ public final class SC_CRAFT_LIST_ALL_ACK {
     }
 
     private static void scheduleNextChunk(
-            final L1PcInstance pc, 
+            final User pc,
             final CUserSocket client, 
             final List<byte[]> caches,
             final long sendId, 

@@ -4,9 +4,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.datatables.CObjectDB;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 
@@ -15,7 +15,7 @@ public record ItemEnchanter(int enchanterId, int itemId, int itemAmount,
     private static final int ROLL_TOTAL = 1_000_000;
     private static final Logger LOG = Logger.getLogger(ItemEnchanter.class.getName());
 
-    public static boolean use(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target) {
+    public static boolean use(User pc, CItem scroll, CItem target) {
         if (pc == null || scroll == null || target == null
                 || !pc.getInventory().HaveItemByClassId(scroll.getItemId())
                 || !pc.getInventory().HaveItemByClassId(target.getItemId())) return false;
@@ -35,8 +35,8 @@ public record ItemEnchanter(int enchanterId, int itemId, int itemAmount,
         return true;
     }
 
-    private void enchant(L1PcInstance pc, L1ItemInstance scroll,
-            L1ItemInstance target, ItemEnchantee recipe) {
+    private void enchant(User pc, CItem scroll,
+            CItem target, ItemEnchantee recipe) {
         if (pc.isItemTransferBusy() || pc.getTradeID() != 0) return;
         final var templates = CObjectDB.LoadItem();
         if (templates.getTemplate(recipe.itemId()) == null
@@ -54,7 +54,7 @@ public record ItemEnchanter(int enchanterId, int itemId, int itemAmount,
                 || (vaporizationProbabilityByMillions > 0
                         && GameRandom.isWinning(ROLL_TOTAL, vaporizationProbabilityByMillions));
         final String targetName = target.getName();
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc,
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc,
                 CacheD.accountOrderKey("enchant:" + pc.getId()))) {
             if (!tx.debit(scroll, itemAmount) || (consumeTarget && !tx.debit(target, recipe.itemAmount()))) return;
             if (success && tx.grant(recipe.rewardItemId(), recipe.rewardItemAmount()) == null) return;

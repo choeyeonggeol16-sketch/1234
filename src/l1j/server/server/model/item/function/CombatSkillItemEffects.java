@@ -1,9 +1,9 @@
 package l1j.server.server.model.item.function;
 
 
-import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.L1SkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.L1SkillId.SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
+import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
+import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
@@ -29,19 +29,19 @@ import static l1j.server.server.model.item.function.TowerCharmCraftingItems.*;
 import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
 import static l1j.server.server.model.item.function.TransformationItems.*;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 public final class CombatSkillItemEffects {
     private CombatSkillItemEffects() {}
-	public static void 매직실드(L1PcInstance pc) {
+	public static void 매직실드(User pc) {
         MagicShieldItemEffect.매직실드(pc);
     }
 
-    public static void 군주광역스턴(L1PcInstance pc) {
+    public static void 군주광역스턴(User pc) {
         CrownAreaStunItemEffect.군주광역스턴(pc);
     }
 	
-	public static void 비전텔레포트(L1PcInstance pc, int spellsc_x, int spellsc_y ) {
+	public static void 비전텔레포트(User pc, int spellsc_x, int spellsc_y ) {
         VisionTeleportItemEffect.비전텔레포트(pc, spellsc_x, spellsc_y);
     }
 }

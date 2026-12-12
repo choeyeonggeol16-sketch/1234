@@ -1,9 +1,9 @@
 package l1j.server.server.model.item.function;
 
 
-import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.L1SkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.L1SkillId.SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
+import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
+import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
@@ -30,10 +30,10 @@ import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
 import static l1j.server.server.model.item.function.TransformationItems.*;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
@@ -44,12 +44,12 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 public final class WandInspectionItems {
     private WandInspectionItems() {}
-	public static void useFieldObjectRemovalWand1(L1PcInstance pc, int targetId, L1ItemInstance item) {
+	public static void useFieldObjectRemovalWand1(User pc, int targetId, CItem item) {
 		SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
 		SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
 		CWorldObject target = CWorld.getInstance().findObject(targetId);
-		if (target != null && target instanceof L1NpcInstance) {
-			L1NpcInstance npc = (L1NpcInstance) target;
+		if (target != null && target instanceof CNPC) {
+			CNPC npc = (CNPC) target;
 			SC_SystemMessage.send(pc, "\\f;NPC이름: \\aA"+npc.getName());
 			SC_SystemMessage.send(pc, "\\f;NPC번호: \\aA"+npc.getNpcId()+"  \\f;이미지번호(GfxId) : \\aA"+npc.getCurrentSpriteId());
 			SC_SystemMessage.send(pc, "\\f;해당위치: \\aAX - " + npc.getX() + " \\f;/ \\aAY - " + npc.getY() + " \\f;/ \\aAMap - " + npc.getMapId());
@@ -65,14 +65,14 @@ public final class WandInspectionItems {
 		}
 	}
 
-	public static void serchdroplist2(L1PcInstance pc, int targetId, L1ItemInstance item) {
+	public static void serchdroplist2(User pc, int targetId, CItem item) {
 		long curtime = System.currentTimeMillis() / 1000;
 
 		SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
 		SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
 		CWorldObject target = CWorld.getInstance().findObject(targetId);
-		if (target != null && target instanceof L1MonsterInstance) {
-			L1MonsterInstance npc = (L1MonsterInstance) target;
+		if (target != null && target instanceof CMonster) {
+			CMonster npc = (CMonster) target;
 
 			int transformId = npc.getNpcTemplate().getTransformId();
 			if (transformId == -1) {

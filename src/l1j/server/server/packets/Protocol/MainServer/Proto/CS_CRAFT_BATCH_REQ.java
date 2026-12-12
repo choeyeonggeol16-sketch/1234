@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 
@@ -27,7 +27,7 @@ public final class CS_CRAFT_BATCH_REQ {
             }
             if (!hasNpc || !hasCraft || !hasCount) return;
 
-            final L1PcInstance pc = client.getActiveChar();
+            final User pc = client.getActiveChar();
             if (!CraftRequestAccess.active(client, pc)) return;
             final var npc = CraftRequestAccess.findNpc(npcId);
             if (count <= 0 || count > CraftRequestAccess.MAX_COUNT || npc == null

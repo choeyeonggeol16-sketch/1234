@@ -29,9 +29,9 @@ public final class HouseTable {
 
     private static final TimeZone TZ = TimeZone.getTimeZone(Config.TIME_ZONE);
 
-    private final ConcurrentHashMap<Integer, L1House> _houses = new ConcurrentHashMap<>(256);
+    private final ConcurrentHashMap<Integer, CHouse> _houses = new ConcurrentHashMap<>(256);
 
-    private record HouseSnapshot(L1House[] houses, TIntObjectHashMap<L1House> byKeeperId) {}
+    private record HouseSnapshot(CHouse[] houses, TIntObjectHashMap<CHouse> byKeeperId) {}
 
     private final AtomicReference<HouseSnapshot> _snapshot = new AtomicReference<>();
     private final AtomicBoolean _snapshotDirty = new AtomicBoolean(true);
@@ -55,7 +55,7 @@ public final class HouseTable {
 
 
     public static void reload() {
-        L1AuctionTransaction.reloadTables(() -> {
+        CAuctionTransaction.reloadTables(() -> {
             final HouseTable loaded;
             synchronized (HouseTable.class) {
                 _instance = loaded = new HouseTable();
@@ -78,7 +78,7 @@ public final class HouseTable {
              ResultSet rs = pstm.executeQuery()) {
 
             while (rs.next()) {
-                L1House house = new L1House();
+                CHouse house = new CHouse();
                 house.setHouseId(rs.getInt(1));
                 house.setHouseName(rs.getString(2));
                 house.setHouseArea(rs.getInt(3));
@@ -113,10 +113,10 @@ public final class HouseTable {
     }
 
     private void rebuildSnapshot() {
-        L1House[] houses = _houses.values().toArray(new L1House[0]);
-        var byKeeperId = new TIntObjectHashMap<L1House>(houses.length);
+        CHouse[] houses = _houses.values().toArray(new CHouse[0]);
+        var byKeeperId = new TIntObjectHashMap<CHouse>(houses.length);
         // Keep the first row of the former iteration even when keeper IDs are shared.
-        for (L1House house : houses) byKeeperId.putIfAbsent(house.getKeeperId(), house);
+        for (CHouse house : houses) byKeeperId.putIfAbsent(house.getKeeperId(), house);
         _snapshot.set(new HouseSnapshot(houses, byKeeperId));
         _snapshotDirty.set(false);
     }
@@ -149,17 +149,17 @@ public final class HouseTable {
         }
     }
 
-    public L1House[] getHouseTableList() {
+    public CHouse[] getHouseTableList() {
         ensureSnapshot();
         return _snapshot.get().houses();
     }
 
-    public L1House findByKeeperId(int keeperId) {
+    public CHouse findByKeeperId(int keeperId) {
         ensureSnapshot();
         return _snapshot.get().byKeeperId().get(keeperId);
     }
 
-    public L1House getHouseTable(int houseId) {
+    public CHouse getHouseTable(int houseId) {
         return _houses.get(houseId);
     }
 
@@ -167,7 +167,7 @@ public final class HouseTable {
     public boolean renameHouse(int houseId, int clanId, int leaderId, String name) {
         if (houseId <= 0 || clanId <= 0 || leaderId <= 0 || name == null
                 || name.isEmpty() || name.length() > 16) return false;
-        L1House house = _houses.get(houseId);
+        CHouse house = _houses.get(houseId);
         if (house == null) return false;
         synchronized (house) {
             if (_houses.get(houseId) != house || house.isOnSale()) return false;
@@ -190,7 +190,7 @@ public final class HouseTable {
         }
     }
 
-    public void updateHouse(L1House house) {
+    public void updateHouse(CHouse house) {
         if (house == null) return;
 
         try (Connection con = DatabaseFactory.getInstance().getConnection();
@@ -212,7 +212,7 @@ public final class HouseTable {
             pstm.executeUpdate();
 
             synchronized (this) {
-                L1House previous = _houses.put(house.getHouseId(), house);
+                CHouse previous = _houses.put(house.getHouseId(), house);
                 _snapshotDirty.set(true);
                 if (previous == null) _idCacheDirty.set(true);
             }

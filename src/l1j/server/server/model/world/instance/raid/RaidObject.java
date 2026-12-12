@@ -13,16 +13,16 @@ import l1j.server.server.Account;
 import l1j.server.server.model.network.thread.CServerTimer;
 
 import l1j.server.server.model.world.instance.CInstantZoneManager;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.instance.raid.CRaidDoor;
-import l1j.server.server.model.Instance.L1RaidPortalInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.Instance.CRaidPortal;
+import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.sc.packet.SC_DisplayEffect;
 import l1j.server.server.model.network.core.sc.packet.SC_OnlyEffect;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -61,12 +61,12 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
 	protected volatile int								_state;			// 현재 오브젝트의 상태
 	protected final Object							_lock;			// 각각 오브젝트 인스턴스를 동기화하기 위한.
 	protected int								_baseMapId;		// base map id.
-	protected volatile L1Map 							_copyMap;		// copy map.
-	protected volatile ArrayList<L1PcInstance> 			_users;			// 현재 입장 유저 리스트.
-	protected L1PcInstance						_owner;			// 현재 인스턴스를 오픈한 유저
-	protected L1RaidPortalInstance				_portal;		// 포탈 인스턴스.
+	protected volatile CMap 							_copyMap;		// copy map.
+	protected volatile ArrayList<User> 			_users;			// 현재 입장 유저 리스트.
+	protected User						_owner;			// 현재 인스턴스를 오픈한 유저
+	protected CRaidPortal				_portal;		// 포탈 인스턴스.
 	protected CRaidDoor				_door;			// 도어 인스턴스.
-	protected L1NpcInstance						_boss;			// 보스 몬스터.
+	protected CNPC						_boss;			// 보스 몬스터.
 	protected RaidType						_type;			// 레이드 타입.
 	protected ArrayList<CompensatorElement>		_compensators;	// 보상 리스트
 	protected ArrayList<RaidBossSkill>		_skills;		// 스킬 리스트
@@ -74,7 +74,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
 	private static final Logger LOG = Logger.getLogger(RaidObject.class.getName());
     // Only _users appears in combat, door, reward and announcement snapshots.
     // Both lists change under _lock. User identity follows the specific session.
-    private final ArrayList<L1PcInstance> enteringUsers = new ArrayList<>();
+    private final ArrayList<User> enteringUsers = new ArrayList<>();
     private final Set<Thread> eventThreads = new HashSet<>();
     private final Set<CServerTimer> productTimers = new HashSet<>();
     private CServerTimer expiry;
@@ -83,9 +83,9 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
     private volatile boolean opened;
     private static final int RS_RESET = 16;
     private int active;
-    protected ArrayList<L1NpcInstance> _npcList;
+    protected ArrayList<CNPC> _npcList;
     protected RaidNpcSpawn _bossSpawn;
-    public RaidObject(L1PcInstance owner, RaidType type){
+    public RaidObject(User owner, RaidType type){
 		_state			= RS_CLOSE;
 		_lock			= new Object();
 		_baseMapId 		= type.getInputMapId();
@@ -151,11 +151,11 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
         return accepted[0];
     }
 
-	public L1Map getCopyMap(){
+	public CMap getCopyMap(){
 		return _copyMap;
 	}
 	public int getCopyMapId(){
-        L1Map map = _copyMap;
+        CMap map = _copyMap;
         return map == null ? -1 : map.getId();
 	}
 	
@@ -188,7 +188,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
         zone = null;
     }
 
-    private static void deleteNpc(L1NpcInstance npc) {
+    private static void deleteNpc(CNPC npc) {
         try {
             npc.deleteMe();
         } catch (RuntimeException failure) {
@@ -196,14 +196,14 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
         }
     }
 
-    public void addUser(L1PcInstance pc) {
+    public void addUser(User pc) {
         final CInstantZone<RaidObject> room = zone;
         if (room != null && opened) room.EnterZone(pc);
     }
 
     @Override
-    public final boolean RequestEnterZone(L1PcInstance pc) {
-        if (pc.hasSkillEffect(L1SkillId.DRAGONRAID_BUFF)) {
+    public final boolean RequestEnterZone(User pc) {
+        if (pc.hasSkillEffect(CSkillId.DRAGONRAID_BUFF)) {
             SC_ServerMessage.send(pc, 1626);
             return false;
         }
@@ -237,7 +237,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
     }
 
     @Override
-    public final boolean OnEnterZone(L1PcInstance pc, boolean arrived) {
+    public final boolean OnEnterZone(User pc, boolean arrived) {
         synchronized (_lock) {
             if (!enteringUsers.remove(pc) || !arrived || closing || _state == RS_RESET
                     || pc.getMap() != _copyMap || pc.isLogoutStarted()) return false;
@@ -248,12 +248,12 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
         }
     }
 
-    public void delUser(L1PcInstance pc) {
+    public void delUser(User pc) {
         LeaveZoneWithoutTeleport(pc);
     }
 
     @Override
-    public void LeaveZoneWithoutTeleport(L1PcInstance pc) {
+    public void LeaveZoneWithoutTeleport(User pc) {
         synchronized (_lock) {
             if (_users.contains(pc)) {
                 var members = new ArrayList<>(_users);
@@ -263,7 +263,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
         }
     }
 
-    public void doorMove(L1PcInstance pc) {
+    public void doorMove(User pc) {
         final CInstantZone<RaidObject> room = zone;
         if (room == null) return;
         room.enter(() -> {
@@ -295,14 +295,14 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
         });
     }
 
-    void startEffect(L1NpcInstance caster, Runnable effect) {
+    void startEffect(CNPC caster, Runnable effect) {
         CInstanceEvents.start(() -> runActivity(effect, caster, true));
     }
 
     protected void scheduleProduct(Runnable action, long delay) {
         synchronized (_lock) {
             if (closing || _state != RS_START) return;
-            final L1NpcInstance boss = _boss;
+            final CNPC boss = _boss;
             final CServerTimer[] handle = new CServerTimer[1];
             handle[0] = CInstanceWork.schedule(() -> {
                 synchronized (_lock) { productTimers.remove(handle[0]); }
@@ -313,7 +313,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
         }
     }
 
-    private void runActivity(Runnable action, L1NpcInstance expectedBoss, boolean interruptible) {
+    private void runActivity(Runnable action, CNPC expectedBoss, boolean interruptible) {
         final CInstantZone<RaidObject> room = zone;
         if (room == null) return;
         room.enter(() -> {
@@ -395,7 +395,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
 		int spSize 				= spawnList.size();	
 		int stype				= 0;
 		RaidNpcSpawn 	spawn 	= null;
-		_npcList				= new ArrayList<L1NpcInstance>(spSize);
+		_npcList				= new ArrayList<CNPC>(spSize);
 		for(int i=0; i<spSize; i++){
 			spawn 	= spawnList.get(i);
 			stype	= spawn.getSpawnType();
@@ -435,7 +435,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
 	}
 
 	protected void setPortalSpawn(RaidNpcSpawn spawn){			// portal spawn은 공용으로 자주 사용될 것이므로 abstract가 아니다.
-		_portal = (L1RaidPortalInstance)spawn.spawn(_owner.getMapId(), _owner.getX(), _owner.getY());
+		_portal = (CRaidPortal)spawn.spawn(_owner.getMapId(), _owner.getX(), _owner.getY());
 		_portal.setRaidObject(this);
 	}
 	protected void setDoorSpawn(RaidNpcSpawn spawn){				// door 역시 portal과 같은맥락.
@@ -453,7 +453,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
             boolean reachedBossArea = false;
             while (!reachedBossArea && _state == RS_READY && !CInstanceEvents.isStopping()) {
                 Thread.sleep(500);
-                for (L1PcInstance player : _users) {
+                for (User player : _users) {
                     if (player == null) continue;
                     if (player.getMap() != _copyMap || player.isLogoutStarted()) continue;
                     if (_bossSpawn.isInArea(player)) {
@@ -470,7 +470,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
                         index < startMessages.length ? SC_ServerMessage.nativeWriter(startMessages[index])
                                 : SC_SystemMessage.nativeWriter(lastMessage),
                         Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-                    for (L1PcInstance player : _users) {
+                    for (User player : _users) {
                         if (player != null && player.getMapId() == copyMapId)
                             CSharedBroadcast.sendRecipient(shared, player);
                     }
@@ -551,13 +551,13 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
         final var room = zone;
         try {
             for (CWorldObject object : CWorld.getInstance().snapshotZoneOccupants(room.map())) {
-                if (object instanceof L1PcInstance pc) {
+                if (object instanceof User pc) {
                     try { _type.outRaid(pc); }
                     catch (RuntimeException failure) {
                         LOG.log(Level.WARNING, "Evacuating dragon raid member " + pc.getId(), failure);
                     }
-                } else if (object instanceof L1NpcInstance npc
-                        && !(npc instanceof L1SummonInstance)
+                } else if (object instanceof CNPC npc
+                        && !(npc instanceof CSummon)
                         && !CInstantZoneManager.isPlayerCompanion(npc)) {
                     if (npc == _door) _door.setRaidObject(null);
                     deleteNpc(npc);
@@ -573,7 +573,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
 		var members = _users;
 		int usize = members.size();
 		int mid		= getCopyMapId();
-		L1PcInstance pc;
+		User pc;
 		for(int i=0; i<usize; i++){
 			pc = members.get(i);
 			if(pc != null && !pc.isDead() && pc.getMapId() == mid)
@@ -600,7 +600,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
 			var members = _users;
 			size = members.size();
 			
-			L1PcInstance pc 		= null;
+			User pc 		= null;
 			try(var raidShared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                     SC_PacketBox.nativeDragonRaidBuffWriter(
                        (int)(RaidLoadManager.MRS_RAID_DELAY/1000)),
@@ -613,14 +613,14 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
 				final Account account = pc.getAccount();
 				SC_OnlyEffect.send(pc, pc.getId(), 7783);
                 SC_OnlyEffect.broadcast(pc, pc.getId(), 7783);
-				pc.setSkillEffect(L1SkillId.DRAGONRAID_BUFF, (int)RaidLoadManager.MRS_RAID_DELAY);
+				pc.setSkillEffect(CSkillId.DRAGONRAID_BUFF, (int)RaidLoadManager.MRS_RAID_DELAY);
 				long raidBuffUntil = System.currentTimeMillis() + RaidLoadManager.MRS_RAID_DELAY;
 				l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(raidShared,pc);
 				RaidUserTimeStore.update(account, raidBuffUntil);
 			}
         }
 			
-			ArrayList<L1PcInstance> pcs = new ArrayList<L1PcInstance>();
+			ArrayList<User> pcs = new ArrayList<User>();
 			pcs.addAll(CWorld.getInstance().getAllPlayers());
 			RaidMessage.RAID_CLEAR_SUCCESS_MESSAGE.sendMessage(pcs);
 			pcs.clear();
@@ -637,7 +637,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
 	 *  **/
 	@Override
 	public String toString(){
-        L1PcInstance owner = _owner;
+        User owner = _owner;
         return "Dragon raid " + _type.getName() + ", map " + getCopyMapId() + ", state " + _state
                 + ", owner " + (owner == null ? "-" : owner.getName()) + ", members " + _users.size();
     }
@@ -647,7 +647,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
         // the teleport ACK when the last confirmed player leaves.
         synchronized (_lock) {
             if (!enteringUsers.isEmpty()) return true;
-            for (L1PcInstance pc : _users) if (pc.getMap() == _copyMap) return true;
+            for (User pc : _users) if (pc.getMap() == _copyMap) return true;
             return false;
         }
     }
@@ -666,8 +666,8 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
 
     protected void resetRaid() {
         for (CWorldObject object : CWorld.getInstance().snapshotZoneOccupants(_copyMap)) {
-            if (object instanceof L1NpcInstance npc
-                    && !(npc instanceof L1SummonInstance)
+            if (object instanceof CNPC npc
+                    && !(npc instanceof CSummon)
                     && !CInstantZoneManager.isPlayerCompanion(npc)
                     && npc != _portal && (_npcList == null || !_npcList.contains(npc))) {
                 deleteNpc(npc);
@@ -689,7 +689,7 @@ public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission
 		int	size				= 0;
 		int mid					= getCopyMapId();
 		String pck = null;
-		L1PcInstance pc			= null;
+		User pc			= null;
 		while(allTime > 10){
 			try{
 				pck = String.format("%d초 후 마을로 이동합니다.", allTime / 1000);
@@ -721,10 +721,10 @@ for(int i=0; i<size; i++){
 		}
 	}
 	
-	public Collection<L1PcInstance> getUsersView(){
+	public Collection<User> getUsersView(){
         return Collections.unmodifiableList(_users);
 	}
-	public void notifyRaidPickupItem(L1PcInstance pc, L1ItemInstance item, int count){
+	public void notifyRaidPickupItem(User pc, CItem item, int count){
 		try{
 			String msg = String.format("[%s]님이 %s(을)를 %d개를 획득했습니다.", pc.getName(), item.getLogName(), count);
 			SC_SystemMessage.broadcastRecipients(getUsersView(),msg);

@@ -3,14 +3,14 @@ package l1j.server.server.model.item.function;
 import static l1j.server.server.model.item.function.TravelUseTables.*;
 
 import l1j.server.server.model.CSetting;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.world.residence.L1HouseLocation;
-import l1j.server.server.model.L1TownLocation;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CPledge;
+import l1j.server.server.model.world.residence.CHouseLocation;
+import l1j.server.server.model.CTownLocation;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
@@ -24,7 +24,7 @@ import l1j.server.server.templates.CItemBookmark;
 final class ClanInnReturnScrollUse {
     private ClanInnReturnScrollUse() {}
 
-    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId) {
+    static void use(CUserSocket client, User pc, CItem itemInstance, int itemId) {
         switch (itemId) {
 		case 40124:
 		case 30086:// 혈맹 귀환 스크롤
@@ -42,7 +42,7 @@ final class ClanInnReturnScrollUse {
 				SC_SystemMessage.send(pc, "이곳에서 사용할수 없습니다.");
 				return;
 			}
-			if (pc.hasSkillEffect(L1SkillId.버닝샷)) {
+			if (pc.hasSkillEffect(CSkillId.버닝샷)) {
 				SC_SystemMessage.send(pc, "\\fY버닝샷중에는 이동 및 귀환이 불가합니다.");
 				return;
 			}
@@ -52,7 +52,7 @@ final class ClanInnReturnScrollUse {
 			}
 
 			if (pc.getClanid() != 0) { // 크란 소속
-				L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
+				CPledge clan = CWorld.getInstance().getClan(pc.getClanid());
 				if (clan != null) {
 					castle_id = clan.getCastleId();
 					house_id = clan.getHouseId();
@@ -62,17 +62,17 @@ final class ClanInnReturnScrollUse {
 			final CSetting settings = CSetting.getInstance();
 			final long point;
 			if (castle_id != 0) { // 성주 크란원
-				point = L1CastleLocation.getCastleRestartPoint(castle_id);
+				point = CCastleLocation.getCastleRestartPoint(castle_id);
 			} else if (house_id != 0) { // 아지트 소유 크란원
-				point = L1HouseLocation.getHouseRestartPoint(house_id);
+				point = CHouseLocation.getHouseRestartPoint(house_id);
 			} else if (pc.getHomeTownId() > 0) {
-				point = L1TownLocation.getTownRestartPoint(pc.getHomeTownId());
+				point = CTownLocation.getTownRestartPoint(pc.getHomeTownId());
 			} else {
 				point = settings.GetEscapePoint(pc);
 			}
 			final int returnX = settings.GetRestartX(point), returnY = settings.GetRestartY(point);
 			final int returnMap = settings.GetRestartMap(point);
-			TeleportItemPayment.use(pc, l1iteminstance, returnX, returnY, returnMap, pc.getAutoHunt(), () -> {
+			TeleportItemPayment.use(pc, itemInstance, returnX, returnY, returnMap, pc.getAutoHunt(), () -> {
 				if (!clanOwnedReturn) {
 					SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 				}
@@ -81,7 +81,7 @@ final class ClanInnReturnScrollUse {
 			break;
 
 		case InnHelper.INN_KEYID:
-			if (!InnRoom.isUsableKey(l1iteminstance)) {
+			if (!InnRoom.isUsableKey(itemInstance)) {
 				InnRoom.rejectKeyUse(pc);
 				return;
 			}
@@ -97,11 +97,11 @@ final class ClanInnReturnScrollUse {
 				pc.TeleportToLocation(33431, 32798, 4, 5, 169, true, pc.getAutoHunt());
 				if (pc.get_teleport()) break;
 			}	
-			InnRoom.input(l1iteminstance, pc);
+			InnRoom.input(itemInstance, pc);
 			break;
 
 		case 700023:
-			CItemBookmark.UseBookmarkItem(pc, l1iteminstance);
+			CItemBookmark.UseBookmarkItem(pc, itemInstance);
 			break;
         
         }

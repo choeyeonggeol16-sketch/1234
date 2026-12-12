@@ -2,12 +2,12 @@ package l1j.server.server.model.item.function;
 
 import java.util.logging.Level;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
 
@@ -17,18 +17,18 @@ import l1j.server.server.storage.CacheD;
 public final class ItemTransactionActions {
     private ItemTransactionActions() {}
 
-    public static void consume(L1PcInstance pc, L1ItemInstance input, Runnable effect) {
+    public static void consume(User pc, CItem input, Runnable effect) {
         if (!owned(pc, input)) return;
         consumeInputs(pc, input, 1, null, effect, null);
     }
 
-    public static void consumeTwo(L1PcInstance pc, L1ItemInstance first,
-                                  L1ItemInstance second, Runnable effect) {
+    public static void consumeTwo(User pc, CItem first,
+                                  CItem second, Runnable effect) {
         if (first == second || !owned(pc, first) || !owned(pc, second)) return;
         consumeInputs(pc, first, 1, second, effect, null);
     }
 
-    static void consumeTeleport(L1PcInstance pc, L1ItemInstance input, int count, L1PcInstance.PaidTeleport request,
+    static void consumeTeleport(User pc, CItem input, int count, User.PaidTeleport request,
             Runnable effect) {
         if (owned(pc, input)) consumeInputs(pc, input, count, null, effect, request);
     }
@@ -36,7 +36,7 @@ public final class ItemTransactionActions {
     // A rolled-back receipt has already released its owner gate. A disconnected
     // client's error packet must never turn the confirmed rollback callback
     // itself into another failure.
-    static void failureNotice(L1PcInstance pc, String message) {
+    static void failureNotice(User pc, String message) {
         try {
             SC_SystemMessage.send(pc, message);
         } catch (RuntimeException notificationFailure) {
@@ -45,12 +45,12 @@ public final class ItemTransactionActions {
         }
     }
 
-    private static boolean owned(L1PcInstance pc, L1ItemInstance input) {
+    private static boolean owned(User pc, CItem input) {
         return pc != null && input != null && pc.getInventory().GetByServerID(input.getId()) == input;
     }
 
-    private static void consumeInputs(L1PcInstance pc, L1ItemInstance first, int count,
-                                      L1ItemInstance second, Runnable effect, L1PcInstance.PaidTeleport teleport) {
+    private static void consumeInputs(User pc, CItem first, int count,
+                                      CItem second, Runnable effect, User.PaidTeleport teleport) {
         try {
             // Older legacy item actions can leave a changed live stack waiting
             // for the periodic inventory save. Submit only the input rows that
@@ -67,7 +67,7 @@ public final class ItemTransactionActions {
             failureNotice(pc, "아이템 저장 준비에 실패했습니다.");
             return;
         }
-        try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc,
+        try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(first, count) || (second != null && !tx.debit(second, 1))) return;
             if (teleport != null) TeleportItemPayment.checkBeforeCharge(tx, pc, teleport);

@@ -2,7 +2,7 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
@@ -636,7 +636,7 @@ public final class SC_NewCreateItem {
 	
 	
 
-    public static boolean sendTypeCk(L1PcInstance pc, int type, boolean ck) {
+    public static boolean sendTypeCk(User pc, int type, boolean ck) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
@@ -673,7 +673,7 @@ public final class SC_NewCreateItem {
         }
     }
 
-    public static boolean sendSubtype(L1PcInstance pc, int type, int subType) {
+    public static boolean sendSubtype(User pc, int type, int subType) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         final CIOFrame frame = beginFrame(socket, 64);
@@ -687,7 +687,7 @@ public final class SC_NewCreateItem {
         return finishFrame(socket, frame);
     }
 
-    public static boolean sendBuffOrder(L1PcInstance pc, int type, int order, int subOrder, int count) {
+    public static boolean sendBuffOrder(User pc, int type, int order, int subOrder, int count) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         final CIOFrame frame = beginFrame(socket, 128);
@@ -701,7 +701,7 @@ public final class SC_NewCreateItem {
         return finishFrame(socket, frame);
     }
 
-    public static boolean sendTamPoint(L1PcInstance pc, CUserSocket client) {
+    public static boolean sendTamPoint(User pc, CUserSocket client) {
         if (pc == null) return false;
         return sendTamPoint(client != null ? client : pc.getNetConnection());
     }
@@ -720,7 +720,7 @@ public final class SC_NewCreateItem {
         return finishFrame(socket, frame);
     }
 
-    public static boolean sendSubtypeObjid(L1PcInstance pc, int type, int subType, int objId) {
+    public static boolean sendSubtypeObjid(User pc, int type, int subType, int objId) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         final CIOFrame frame = beginFrame(socket, 96);
@@ -734,7 +734,7 @@ public final class SC_NewCreateItem {
         return finishFrame(socket, frame);
     }
 
-    public static boolean sendCastleTime(L1PcInstance pc, int warType, int second, String castle) {
+    public static boolean sendCastleTime(User pc, int warType, int second, String castle) {
         if (pc == null) return false;
         final String name = castle == null ? "" : castle;
         final CUserSocket socket = pc.getNetConnection();

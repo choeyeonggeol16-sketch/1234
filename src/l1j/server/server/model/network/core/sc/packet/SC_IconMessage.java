@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter;
@@ -55,15 +55,15 @@ public final class SC_IconMessage {
         };
     }
 
-    public static boolean sendGm(L1PcInstance pc, String message) {
+    public static boolean sendGm(User pc, String message) {
         return send(pc, message, GM_COLOR, 28, 60);
     }
 
-    public static boolean send(L1PcInstance pc, String message, SimpleRgb color, int surface, int duration) {
+    public static boolean send(User pc, String message, SimpleRgb color, int surface, int duration) {
         return sendInternal(pc, message, 0, color, surface, duration, false);
     }
 
-    public static boolean send(L1PcInstance pc, int index, SimpleRgb color, int surface, int duration) {
+    public static boolean send(User pc, int index, SimpleRgb color, int surface, int duration) {
         return sendInternal(pc, null, index, color, surface, duration, true);
     }
 
@@ -86,7 +86,7 @@ public final class SC_IconMessage {
                 + ProtoBroadcastFields.bytesSize(rgb);
     }
 
-    private static boolean sendInternal(L1PcInstance pc, String message, int index, SimpleRgb color,
+    private static boolean sendInternal(User pc, String message, int index, SimpleRgb color,
                                         int surface, int duration, boolean indexMode) {
         if (pc == null) return false;
         final CUserSocket connection = pc.getNetConnection();

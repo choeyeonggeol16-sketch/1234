@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.combat.statistics.chart;
 import java.util.Calendar;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.gametime.CDateTime;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.gametime.CTimeListener;
@@ -36,7 +36,7 @@ public class KdaChartScheduler implements CTimeListener {
 			_updator.dispose();
 	}
 	
-	public void onLoginUser(L1PcInstance pc){
+	public void onLoginUser(User pc){
 		_updator.onLoginUser(pc);
 	}
 	

@@ -1,10 +1,10 @@
 package l1j.server.server.model.npc.ai;
 
 import l1j.server.Config;
-import l1j.server.server.model.L1Location;
+import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.shared.GameRandom;
 
@@ -32,34 +32,34 @@ public record CNpcSpecialAction(AIClass aiClass, int dx, int dy, int range, int 
         if (!valid) throw new IllegalArgumentException("Invalid parameters for " + aiClass);
     }
 
-    public static boolean HasSpecialAction(L1NpcInstance npc) {
+    public static boolean HasSpecialAction(CNPC npc) {
         return CNPCAIManager.HandleEvent(npc, Event.HasAction);
     }
 
-    public static void Execute(L1NpcInstance npc) {
+    public static void Execute(CNPC npc) {
         CNPCAIManager.HandleEvent(npc, Event.Execute);
     }
 
-    public static void OnCreated(L1NpcInstance npc, int npcId) {
+    public static void OnCreated(CNPC npc, int npcId) {
         if (npcId == CNPCAIManager.ANCIENT_GUARDIAN) npc.setStatus(6);
     }
 
-    public static void OnTransform(L1NpcInstance npc, int previousId, int nextId) {
+    public static void OnTransform(CNPC npc, int previousId, int nextId) {
         if (previousId == CNPCAIManager.ANCIENT_GUARDIAN && npc.getStatus() == 6) npc.setStatus(0);
         OnCreated(npc, nextId);
     }
 
-    public static boolean CheckCondition(L1NpcInstance npc) {
+    public static boolean CheckCondition(CNPC npc) {
         return npc.getNpcId() == CNPCAIManager.ANCIENT_GUARDIAN
                 && CNPCAIManager.HandleEvent(npc, Event.CheckCondition);
     }
 
-    public static void OnHpChanged(L1NpcInstance npc, int hp) {
+    public static void OnHpChanged(CNPC npc, int hp) {
         if (hp > 0 && npc.getNpcId() == CNPCAIManager.ANCIENT_GUARDIAN)
             CNPCAIManager.HandleEvent(npc, Event.HpChanged);
     }
 
-    boolean HandleEvent(L1NpcInstance npc, Event event) {
+    boolean HandleEvent(CNPC npc, Event event) {
         switch (event) {
             case HasAction -> { return aiClass != AIClass.AncientGuardian; }
             case Execute -> {
@@ -86,7 +86,7 @@ public record CNpcSpecialAction(AIClass aiClass, int dx, int dy, int range, int 
         return false;
     }
 
-    private void Awaken(L1NpcInstance npc) {
+    private void Awaken(CNPC npc) {
         synchronized (npc) {
             if (npc.getNpcId() != CNPCAIManager.ANCIENT_GUARDIAN || npc.isDestroyed() || npc.isDead()
                     || npc.getCurrentHp() <= 0 || npc.getStatus() != 6 || HpPercent(npc) > hpPercent) return;
@@ -96,31 +96,31 @@ public record CNpcSpecialAction(AIClass aiClass, int dx, int dy, int range, int 
         }
     }
 
-    private static int HpPercent(final L1NpcInstance npc) {
+    private static int HpPercent(final CNPC npc) {
         // Preserve the original truncation and floating-point boundary.
         return (int) (((double) npc.getCurrentHp() / (double) npc.getMaxHp()) * 100D);
     }
 
-    private void MoveShip(final L1NpcInstance npc) {
+    private void MoveShip(final CNPC npc) {
         if (Config.seadunship == 1) {
             final int dir = npc.moveDirection(npc.getX() + dx, npc.getY() + dy);
             npc.setDirectionMove(dir);
         }
     }
 
-    private void SandStorm(final L1NpcInstance npc) {
+    private void SandStorm(final CNPC npc) {
         for (CWorldObject obj : npc.getKnownObjects()) {
-            if (obj instanceof L1PcInstance pc && !pc.isDead() && npc.getTileLineDistance(pc) <= range) {
-                final L1Location loc = pc.randomLocation(scatter, true);
+            if (obj instanceof User pc && !pc.isDead() && npc.getTileLineDistance(pc) <= range) {
+                final CLocation loc = pc.randomLocation(scatter, true);
                 pc.TeleportToLocation(loc.getX(), loc.getY(), (short) loc.getMapId(),
                         pc.getHeading(), 169, true, pc.getAutoHunt());
             }
         }
     }
 
-    private void FieldTrap(final L1NpcInstance npc) {
+    private void FieldTrap(final CNPC npc) {
         for (CWorldObject obj : npc.getKnownObjects()) {
-            if (obj instanceof L1PcInstance pc && !pc.isDead() && npc.getTileLineDistance(pc) <= range) {
+            if (obj instanceof User pc && !pc.isDead() && npc.getTileLineDistance(pc) <= range) {
                 final int chance = GameRandom.nextInt(100) + 1;
                 if (chance < cut1) pc.TeleportToLocation(33445, 33130, 4, pc.getHeading(), 169, true, pc.getAutoHunt());
                 else if (chance < cut2) pc.TeleportToLocation(33428, 33244, 4, pc.getHeading(), 169, true, pc.getAutoHunt());

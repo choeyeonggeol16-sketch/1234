@@ -12,16 +12,16 @@ import org.jctools.queues.MpmcArrayQueue;
 import org.jctools.queues.MpscUnboundedArrayQueue;
 import org.jctools.queues.MpscArrayQueue;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.character.combat.attack.CWeaponProcSpecial;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.CNpcMaker;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.npc.ai.action.CCreatureController;
+import l1j.server.server.model.npc.ai.action.CNpcController;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 
 
@@ -78,7 +78,7 @@ public final class CNPCServer {
 
     private static final class CorpseEvent {
         boolean skillReserved;
-        L1NpcInstance npc;
+        CNPC npc;
         int generation;
         long smartId;
         int timerId;
@@ -94,10 +94,10 @@ public final class CNPCServer {
 
         // Successful weapon status admission snapshot. The existing npc and
         // smartId fields carry the target and target smart ID.
-        L1PcInstance statusAttacker;
-        L1ItemInstance statusWeapon;
+        User statusAttacker;
+        CItem statusWeapon;
         Definition statusDefinition;
-        L1Map statusTerrain;
+        CMap statusTerrain;
         long statusAttackerId;
         long statusAttackerLife;
         long statusTargetLife;
@@ -189,12 +189,12 @@ public final class CNPCServer {
         }
     }
 
-    private static int shardIndex(L1NpcInstance npc) {
+    private static int shardIndex(CNPC npc) {
         return (npc.getId() & 0x7fffffff) & (WORKERS - 1);
     }
 
     /** AI가 시작될 때 최초 deadline을 owner timer에 등록한다. */
-    public void register(L1NpcInstance npc) {
+    public void register(CNPC npc) {
         final Shard producer = beginPost();
         if (producer == null) return;
         try {
@@ -216,7 +216,7 @@ public final class CNPCServer {
     }
 
     /** AI가 sleep/종료/삭제될 때 wheel에서 제거한다. */
-    public void unregister(L1NpcInstance npc) {
+    public void unregister(CNPC npc) {
         final Shard producer = beginPost();
         if (producer == null) return;
         try {
@@ -231,7 +231,7 @@ public final class CNPCServer {
     }
 
     /** Already admitted producer; share the existing high-priority removal ticket. */
-    private void postUnregister(L1NpcInstance npc) {
+    private void postUnregister(CNPC npc) {
         if (!npc.aiEngineTryQueueUnregister()) return;
         final Shard shard = _shards[shardIndex(npc)];
         shard._unregister.offer(npc);
@@ -245,7 +245,7 @@ public final class CNPCServer {
     /** Accept a lease and publish through the existing coalesced wake.
      * Never execute arbitrary AI callbacks on an external producer.
      */
-    public void HandleEvent(L1NpcInstance npc, CNPCEvent event) {
+    public void HandleEvent(CNPC npc, CNPCEvent event) {
         final Shard producer = beginPost();
         if (producer == null) {
             CNPCEvent.Release(event);
@@ -264,7 +264,7 @@ public final class CNPCServer {
         }
     }
 
-    public void wake(L1NpcInstance npc) {
+    public void wake(CNPC npc) {
         final Shard producer = beginPost();
         if (producer == null) return;
         try {
@@ -284,7 +284,7 @@ public final class CNPCServer {
         }
     }
 
-    public void scheduleDelete(L1NpcInstance npc, int delayMs) {
+    public void scheduleDelete(CNPC npc, int delayMs) {
         final Shard producer = beginPost();
         if (producer == null) return;
         try {
@@ -302,7 +302,7 @@ public final class CNPCServer {
         }
     }
 
-    public boolean enqueueCorpse(L1NpcInstance npc, int generation, long smartId) {
+    public boolean enqueueCorpse(CNPC npc, int generation, long smartId) {
         final Shard producer = beginPost();
         if (producer == null) return false;
         try {
@@ -335,12 +335,12 @@ public final class CNPCServer {
     /** Work admission remains open while loaders queue initial registrations. */
     public boolean isRunning() { return _running; }
 
-    public boolean isOwnerThread(L1NpcInstance npc) {
+    public boolean isOwnerThread(CNPC npc) {
         return npc != null && Thread.currentThread() == _shards[shardIndex(npc)]._thread;
     }
 
     /** CNpcAI normally calls this inline on its existing NPC owner. */
-    public void submitAction(L1NpcInstance npc, byte action, byte pending) {
+    public void submitAction(CNPC npc, byte action, byte pending) {
         final Shard producer = beginPost();
         if (producer == null) {
             // CCreatureController.submit claimed cadence before reaching here.
@@ -354,8 +354,8 @@ public final class CNPCServer {
             return;
         }
         if (isOwnerThread(npc)) {
-            if (action == CCreatureController.ACTION_NONE) CCreatureController.cancelFromAi(npc);
-            else CCreatureController.acceptFromAi(npc, action, pending);
+            if (action == CNpcController.ACTION_NONE) CNpcController.cancelFromAi(npc);
+            else CNpcController.acceptFromAi(npc, action, pending);
         } else {
             // Preserve exact action and pending intent across the owner boundary.
             final int admissionEpoch = npc.npcActionAdmissionEpoch();
@@ -380,7 +380,7 @@ public final class CNPCServer {
         }
     }
 
-    public void cancelAction(L1NpcInstance npc) {
+    public void cancelAction(CNPC npc) {
         final Shard producer = beginPost();
         if (producer == null) {
             if (npc != null) {
@@ -393,7 +393,7 @@ public final class CNPCServer {
             if (npc == null) return;
             if (isOwnerThread(npc)) {
                 synchronized (npc) {
-                    CCreatureController.cancelFromAi(npc);
+                    CNpcController.cancelFromAi(npc);
                     npc.npcControllerDisarm();
                 }
                 // Disarming from outside the expiry bucket must remove the
@@ -421,7 +421,7 @@ public final class CNPCServer {
         }
     }
 
-    public void armActionTimer(L1NpcInstance npc, int generation, long delayMs) {
+    public void armActionTimer(CNPC npc, int generation, long delayMs) {
         final Shard producer = beginPost();
         if (producer == null) return;
         try {
@@ -456,7 +456,7 @@ public final class CNPCServer {
     }
 
     /** Keep the owner cadence after either action setup or a due callback fails. */
-    public void recoverActionFailure(L1NpcInstance npc, int generation, int admissionEpoch, Throwable failure) {
+    public void recoverActionFailure(CNPC npc, int generation, int admissionEpoch, Throwable failure) {
         final Shard shard = _shards[shardIndex(npc)];
         if (Thread.currentThread() != shard._thread) {
             _log.log(Level.WARNING, "[NPC-ACTION] failed outside owner npc=" + safeNpcId(npc), failure);
@@ -492,7 +492,7 @@ public final class CNPCServer {
     }
 
     /** Reuse the existing NPC owner completion transport for wheel expirations. */
-    public boolean postNpcTimer(L1NpcInstance npc, long smartId, int timerId, int generation) {
+    public boolean postNpcTimer(CNPC npc, long smartId, int timerId, int generation) {
         final Shard producer = beginPost();
         if (producer == null) return false;
         try {
@@ -538,7 +538,7 @@ public final class CNPCServer {
      * The existing per-NPC wake ticket serializes the clear on its NPC shard,
      * even when deletion originates in an event/controller thread.
      */
-    public void clearDestroyedNpcSkills(L1NpcInstance npc) {
+    public void clearDestroyedNpcSkills(CNPC npc) {
         if (npc == null || !npc.isDestroyed()) return;
         final Shard producer = beginPost();
         if (producer == null) return;
@@ -556,7 +556,7 @@ public final class CNPCServer {
         }
     }
 
-    public boolean postNpcSkill(L1NpcInstance npc, byte op, int skillId, int duration) {
+    public boolean postNpcSkill(CNPC npc, byte op, int skillId, int duration) {
         final Shard producer = beginPost();
         if (producer == null) return false;
         try {
@@ -589,7 +589,7 @@ public final class CNPCServer {
         }
     }
 
-    public boolean postNpcSkillHeartbeat(L1NpcInstance npc, int generation) {
+    public boolean postNpcSkillHeartbeat(CNPC npc, int generation) {
         final Shard producer = beginPost();
         if (producer == null) return false;
         try {
@@ -612,10 +612,10 @@ public final class CNPCServer {
      * The caller captures and validates the snapshot before admission.
      * Preserve the old WheelTask common-pool rejection policy (no skill reserve).
      */
-    public boolean postNpcWeaponStatus(L1MonsterInstance npc, L1PcInstance attacker,
-            L1ItemInstance weapon, Definition definition, int enchant, long attackerId, long targetId,
+    public boolean postNpcWeaponStatus(CMonster npc, User attacker,
+            CItem weapon, Definition definition, int enchant, long attackerId, long targetId,
             long attackerLife, long targetLife, int session, int attackerTerrain, int targetTerrain,
-            int weaponGeneration, L1Map terrain) {
+            int weaponGeneration, CMap terrain) {
         final Shard producer = beginPost();
         if (producer == null) return false;
         try {
@@ -645,7 +645,7 @@ public final class CNPCServer {
     }
 
     /** Existing pooled NPC completion transport also delivers rare effect ticks. */
-    public boolean postNpcWheelTask(L1NpcInstance npc, CIOThreadCallback.WheelTask task) {
+    public boolean postNpcWheelTask(CNPC npc, CIOThreadCallback.WheelTask task) {
         final Shard producer = beginPost();
         if (producer == null) return false;
         try {
@@ -671,7 +671,7 @@ public final class CNPCServer {
     }
 
     /** Death settlement uses the existing coalesced wake, even with AI stopped. */
-    public boolean postNpcDeath(L1NpcInstance npc, Runnable task) {
+    public boolean postNpcDeath(CNPC npc, Runnable task) {
         final Shard producer = beginPost();
         if (producer == null) return false;
         try {
@@ -685,7 +685,7 @@ public final class CNPCServer {
 
     // Used only after a producer has been admitted by beginPost(). Unlike
     // ordinary AI wake, cancellation must reach the owner even if AI stopped.
-    private void signalDeferred(L1NpcInstance npc) {
+    private void signalDeferred(CNPC npc) {
         if (!npc.aiEngineTryQueueWake()) return;
         final Shard shard = _shards[shardIndex(npc)];
         shard._wake.offer(npc);
@@ -773,12 +773,12 @@ public final class CNPCServer {
         private final AtomicInteger _activePosts = new AtomicInteger();
 
         /** 다중 producer -> 단일 NPC owner. queue item은 NPC reference뿐이며 command object를 만들지 않는다. */
-        private final MpscUnboundedArrayQueue<L1NpcInstance> _register = new MpscUnboundedArrayQueue<>(COMMAND_CHUNK);
-        private final MpscUnboundedArrayQueue<L1NpcInstance> _unregister = new MpscUnboundedArrayQueue<>(COMMAND_CHUNK);
-        private final MpscUnboundedArrayQueue<L1NpcInstance> _wake = new MpscUnboundedArrayQueue<>(COMMAND_CHUNK);
+        private final MpscUnboundedArrayQueue<CNPC> _register = new MpscUnboundedArrayQueue<>(COMMAND_CHUNK);
+        private final MpscUnboundedArrayQueue<CNPC> _unregister = new MpscUnboundedArrayQueue<>(COMMAND_CHUNK);
+        private final MpscUnboundedArrayQueue<CNPC> _wake = new MpscUnboundedArrayQueue<>(COMMAND_CHUNK);
         private final MpscArrayQueue<CorpseEvent> _corpse = new MpscArrayQueue<>(EVENT_QUEUE_CAPACITY);
 
-        private final L1NpcInstance[] _wheelHeads = new L1NpcInstance[WHEEL_SIZE];
+        private final CNPC[] _wheelHeads = new CNPC[WHEEL_SIZE];
         // Conservative lower bound per existing bucket. Far-future daily work
         // can share the wheel without being visited on every revolution.
         private final long[] _wheelEarliestTick = new long[WHEEL_SIZE];
@@ -793,7 +793,7 @@ public final class CNPCServer {
         private int _suppressedActionFailures;
         // Owner-only detached expiry chain. The bucket index remains on each
         // waiting NPC so unregister/scheduleNext can unlink it in O(1).
-        private L1NpcInstance _pendingBucketHead;
+        private CNPC _pendingBucketHead;
         private int _pendingBucketIndex = -1;
 
         private Shard(int id) {
@@ -801,7 +801,7 @@ public final class CNPCServer {
             _cursorTick = System.currentTimeMillis() / TIMER_RESOLUTION_MS;
         }
 
-        private void logActionFailure(L1NpcInstance npc, Throwable failure) {
+        private void logActionFailure(CNPC npc, Throwable failure) {
             final long now = System.nanoTime();
             if (_lastActionFailureLogNanos != 0L
                     && now - _lastActionFailureLogNanos < ACTION_FAILURE_LOG_INTERVAL_NS) {
@@ -946,7 +946,7 @@ public final class CNPCServer {
         }
 
         private void drainCommands() {
-            L1NpcInstance npc;
+            CNPC npc;
             int count;
 
             // stop/cancel을 가장 먼저 반영한다.
@@ -1028,7 +1028,7 @@ public final class CNPCServer {
                         synchronized (npc) {
                             // Resurrection may have retired the pending request.
                             if (npc.npcActionConsumeDeferredCancel()) {
-                                CCreatureController.cancelFromAi(npc);
+                                CNpcController.cancelFromAi(npc);
                                 npc.npcControllerDisarm();
                             }
                         }
@@ -1078,7 +1078,7 @@ public final class CNPCServer {
                         }
                         break;
                     case EVENT_WEAPON_STATUS:
-                        if (event.npc instanceof L1MonsterInstance monster) {
+                        if (event.npc instanceof CMonster monster) {
                             CWeaponProcSpecial.applyNpcStatusFromOwner(event.statusAttacker, monster,
                                     event.statusWeapon, event.statusDefinition, event.statusEnchant,
                                     event.statusAttackerId, event.smartId, event.statusAttackerLife,
@@ -1094,15 +1094,15 @@ public final class CNPCServer {
                     case EVENT_ACTION:
                         if (event.npc != null && event.npc.aiEngineIsRunning()
                                 && event.generation == event.npc.npcActionAdmissionEpoch()) {
-                            if (event.action == CCreatureController.ACTION_NONE) {
+                            if (event.action == CNpcController.ACTION_NONE) {
                                 synchronized (event.npc) {
                                     if (event.npc.aiEngineIsRunning()
                                             && event.generation == event.npc.npcActionAdmissionEpoch()) {
-                                        CCreatureController.cancelFromAi(event.npc);
+                                        CNpcController.cancelFromAi(event.npc);
                                     }
                                 }
                             } else {
-                                CCreatureController.acceptFromAi(event.npc, event.action, event.pendingAction,
+                                CNpcController.acceptFromAi(event.npc, event.action, event.pendingAction,
                                         event.generation);
                             }
                         }
@@ -1121,7 +1121,7 @@ public final class CNPCServer {
                         if (event.npc != null) {
                             synchronized (event.npc) {
                                 if (event.generation == event.npc.npcActionAdmissionEpoch()) {
-                                    CCreatureController.cancelFromAi(event.npc);
+                                    CNpcController.cancelFromAi(event.npc);
                                     event.npc.npcControllerDisarm();
                                 }
                             }
@@ -1164,8 +1164,8 @@ public final class CNPCServer {
             }
             int processed = 0;
             while (_pendingBucketHead != null && processed++ < WHEEL_NPC_BUDGET) {
-                final L1NpcInstance npc = _pendingBucketHead;
-                final L1NpcInstance next = npc.aiEngineWheelNext();
+                final CNPC npc = _pendingBucketHead;
+                final CNPC next = npc.aiEngineWheelNext();
                 _pendingBucketHead = next;
                 if (next != null) next.aiEngineWheelPrev(null);
 
@@ -1181,7 +1181,7 @@ public final class CNPCServer {
                 final long deleteAt = npc.npcDeleteDeadlineMs();
                 if (deleteAt > 0L && deleteAt <= nowMs) {
                     try {
-                        npc.TimerExpired(L1NpcInstance.TIMER_TIMED_DELETE,
+                        npc.TimerExpired(CNPC.TIMER_TIMED_DELETE,
                                 npc.npcDeleteGeneration());
                     } catch (Throwable t) {
                         _log.log(Level.SEVERE,
@@ -1221,7 +1221,7 @@ public final class CNPCServer {
                     final int generation = npc.npcControllerDueGeneration();
                     npc.npcControllerDisarm();
                     try {
-                        CCreatureController.TimerExpired(npc, generation);
+                        CNpcController.TimerExpired(npc, generation);
                     } catch (Throwable t) {
                         _log.log(Level.SEVERE, "[NPC-ACTION] tick failed npc=" + safeNpcId(npc), t);
                     }
@@ -1252,12 +1252,12 @@ public final class CNPCServer {
             return true;
         }
 
-        private void schedule(L1NpcInstance npc, long deadlineMs) {
+        private void schedule(CNPC npc, long deadlineMs) {
             npc.aiEngineDeadlineMs(deadlineMs);
             scheduleNext(npc);
         }
 
-        private void scheduleNext(L1NpcInstance npc) {
+        private void scheduleNext(CNPC npc) {
             unlink(npc);
 
             if (npc.isDestroyed()) {
@@ -1298,7 +1298,7 @@ public final class CNPCServer {
             }
 
             final int bucket = (int) (deadlineTick & WHEEL_MASK);
-            final L1NpcInstance oldHead = _wheelHeads[bucket];
+            final CNPC oldHead = _wheelHeads[bucket];
             _wheelEarliestTick[bucket] = oldHead == null ? deadlineTick
                     : Math.min(_wheelEarliestTick[bucket], deadlineTick);
 
@@ -1313,14 +1313,14 @@ public final class CNPCServer {
             _scheduledCount++;
         }
 
-        private void unlink(L1NpcInstance npc) {
+        private void unlink(CNPC npc) {
             final int bucket = npc.aiEngineWheelBucket();
             if (bucket < 0) {
                 return;
             }
 
-            final L1NpcInstance prev = npc.aiEngineWheelPrev();
-            final L1NpcInstance next = npc.aiEngineWheelNext();
+            final CNPC prev = npc.aiEngineWheelPrev();
+            final CNPC next = npc.aiEngineWheelNext();
 
             if (prev != null) {
                 prev.aiEngineWheelNext(next);
@@ -1345,7 +1345,7 @@ public final class CNPCServer {
         private void clearOwnerState() {
             // CNPCServer is a static singleton. Stop paths must not retain NPCs
             // and timer payloads in its queues after the owner exits.
-            L1NpcInstance queued;
+            CNPC queued;
             while ((queued = _unregister.poll()) != null) {
                 queued.aiEngineClearQueuedUnregister();
                 queued.aiEngineClearQueuedWake();
@@ -1385,11 +1385,11 @@ public final class CNPCServer {
                 if (event.skillReserved) _skillReserveFree.offer(event);
                 else _corpseFree.offer(event);
             }
-            L1NpcInstance pending = _pendingBucketHead;
+            CNPC pending = _pendingBucketHead;
             _pendingBucketHead = null;
             _pendingBucketIndex = -1;
             while (pending != null) {
-                final L1NpcInstance next = pending.aiEngineWheelNext();
+                final CNPC next = pending.aiEngineWheelNext();
                 pending.aiEngineWheelPrev(null);
                 pending.aiEngineWheelNext(null);
                 pending.aiEngineWheelBucket(-1);
@@ -1397,10 +1397,10 @@ public final class CNPCServer {
                 pending = next;
             }
             for (int i = 0; i < _wheelHeads.length; i++) {
-                L1NpcInstance npc = _wheelHeads[i];
+                CNPC npc = _wheelHeads[i];
                 _wheelHeads[i] = null;
                 while (npc != null) {
-                    final L1NpcInstance next = npc.aiEngineWheelNext();
+                    final CNPC next = npc.aiEngineWheelNext();
                     npc.aiEngineWheelPrev(null);
                     npc.aiEngineWheelNext(null);
                     npc.aiEngineWheelBucket(-1);
@@ -1412,7 +1412,7 @@ public final class CNPCServer {
         }
     }
 
-    private static int safeNpcId(L1NpcInstance npc) {
+    private static int safeNpcId(CNPC npc) {
         try {
             return npc.getNpcTemplate().get_npcId();
         } catch (Throwable t) {

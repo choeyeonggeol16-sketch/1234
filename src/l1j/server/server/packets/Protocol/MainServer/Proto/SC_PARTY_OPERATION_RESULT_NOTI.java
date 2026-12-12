@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -43,7 +43,7 @@ public final class SC_PARTY_OPERATION_RESULT_NOTI extends ProtoPacket {
         w.int32(1, _type.toInt()).string(2, _actorName);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, Type _type, String _actorName) {
+    public static boolean sendFields(User recipient, Type _type, String _actorName) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _type, _actorName);
     }
 
@@ -76,6 +76,6 @@ public final class SC_PARTY_OPERATION_RESULT_NOTI extends ProtoPacket {
     public static boolean sendConstructed(CUserSocket protoRecipient, Type type, String actorName) { return sendCtor(protoRecipient, type, actorName); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, Type type, String actorName) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), type, actorName); }
+            User protoRecipient, Type type, String actorName) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), type, actorName); }
 
 }

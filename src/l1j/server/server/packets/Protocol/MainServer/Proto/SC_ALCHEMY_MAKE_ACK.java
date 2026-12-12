@@ -2,8 +2,8 @@ package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacketWriter;
@@ -37,7 +37,7 @@ public final class SC_ALCHEMY_MAKE_ACK extends ProtoPacket {
         public int toInt(){ return value; }
         public boolean equals(ResultCode v){ return value == v.value; }
 
-        public void sendCachedMessage(L1PcInstance pc){
+        public void sendCachedMessage(User pc){
             if(cachedBytes == null){
                 cachedBytes = new SC_ALCHEMY_MAKE_ACK(this).encode();
             }
@@ -59,7 +59,7 @@ public final class SC_ALCHEMY_MAKE_ACK extends ProtoPacket {
     }
 
     /** 결과코드 + 아이템 정보 (성공 응답용) */
-    public static SC_ALCHEMY_MAKE_ACK success(ResultCode resultCode, L1ItemInstance item){
+    public static SC_ALCHEMY_MAKE_ACK success(ResultCode resultCode, CItem item){
         java.util.LinkedList<OutputItem> items = new java.util.LinkedList<>();
         items.add(new OutputItem(item.getId(), item.get_gfxid(), item.getBless()));
         return new SC_ALCHEMY_MAKE_ACK(resultCode, items);
@@ -93,7 +93,7 @@ public final class SC_ALCHEMY_MAKE_ACK extends ProtoPacket {
     }
 
     /** REQ 쪽 편의 — 결과코드만 캐시 전송 */
-    static void sendCached(ResultCode code, L1PcInstance pc){
+    static void sendCached(ResultCode code, User pc){
         code.sendCachedMessage(pc);
     }
 
@@ -110,7 +110,7 @@ public final class SC_ALCHEMY_MAKE_ACK extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, ResultCode _resultCode, java.util.LinkedList<OutputItem> _outputItems) {
+    public static boolean sendFields(User recipient, ResultCode _resultCode, java.util.LinkedList<OutputItem> _outputItems) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _resultCode, _outputItems);
     }
 
@@ -145,22 +145,22 @@ public final class SC_ALCHEMY_MAKE_ACK extends ProtoPacket {
         return sendCtor(protoRecipient, resultCode, null);
     }
 
-    public static boolean sendSuccess(CUserSocket protoRecipient, ResultCode resultCode, L1ItemInstance item) {
+    public static boolean sendSuccess(CUserSocket protoRecipient, ResultCode resultCode, CItem item) {
         java.util.LinkedList<OutputItem> items = new java.util.LinkedList<>();
                 items.add(new OutputItem(item.getId(), item.get_gfxid(), item.getBless()));
                 return sendCtor(protoRecipient, resultCode, items);
     }
 
-    public static boolean sendSuccess(L1PcInstance protoRecipient, ResultCode resultCode, L1ItemInstance item) {
+    public static boolean sendSuccess(User protoRecipient, ResultCode resultCode, CItem item) {
         return sendSuccess(protoRecipient == null ? null : protoRecipient.getNetConnection(), resultCode, item);
     }
     public static boolean sendConstructed(CUserSocket protoRecipient, ResultCode resultCode, java.util.LinkedList<OutputItem> outputItems) { return sendCtor(protoRecipient, resultCode, outputItems); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient, ResultCode resultCode, java.util.LinkedList<OutputItem> outputItems) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), resultCode, outputItems); }
+    public static boolean sendConstructed(User protoRecipient, ResultCode resultCode, java.util.LinkedList<OutputItem> outputItems) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), resultCode, outputItems); }
 
     public static boolean sendConstructed(CUserSocket protoRecipient, ResultCode resultCode) { return sendCtor(protoRecipient, resultCode); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, ResultCode resultCode) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), resultCode); }
+            User protoRecipient, ResultCode resultCode) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), resultCode); }
 
 }

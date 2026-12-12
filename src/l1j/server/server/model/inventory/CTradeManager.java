@@ -1,7 +1,7 @@
 package l1j.server.server.model.inventory;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 /** Active trade registry. Only participants in a live exchange occupy entries.
@@ -15,7 +15,7 @@ public final class CTradeManager {
     public static CTradeManager getInstance() { return INSTANCE; }
     public synchronized CTrade FindTrade(int id) { return trades.get(id); }
 
-    public boolean CreateTrade(L1PcInstance requester, L1PcInstance replier) {
+    public boolean CreateTrade(User requester, User replier) {
         final CTrade trade = attach(requester, replier);
         if (trade == null) return false;
         try {
@@ -25,7 +25,7 @@ public final class CTradeManager {
             throw failure;
         }
     }
-    private synchronized CTrade attach(L1PcInstance first, L1PcInstance second) {
+    private synchronized CTrade attach(User first, User second) {
         if (first == null || second == null || first == second || first.getId() == second.getId()
                 || first.GetTrade() != null || second.GetTrade() != null
                 || lastId == Integer.MAX_VALUE) return null;
@@ -59,7 +59,7 @@ public final class CTradeManager {
         if (trade.first().GetTrade() == trade) trade.first().SetTrade(null);
         if (trade.second().GetTrade() == trade) trade.second().SetTrade(null);
     }
-    public void CancelTrade(L1PcInstance player) {
+    public void CancelTrade(User player) {
         if (player == null) return;
         CTrade trade = player.GetTrade();
         if (trade != null) trade.Canceled(player);

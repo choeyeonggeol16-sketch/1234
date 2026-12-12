@@ -2,8 +2,8 @@ package l1j.server.server.model.item.assembly;
 
 import java.util.Arrays;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.combat.titan.TitanProcEngine;
 import l1j.server.server.model.character.effect.poison.PoisonEffect;
@@ -20,7 +20,7 @@ import l1j.server.server.model.item.proc.CItemTriggerSkill;
 import l1j.server.server.model.item.proc.CItemTriggerSkill.Definition;
 import l1j.server.server.model.item.proc.CItemTriggerSkill.Kind;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.ItemPresentOutStream;
 import l1j.server.server.utils.eKind;
 
@@ -85,8 +85,8 @@ final class EquipmentOptionPresentation {
             this.bonuses = bonuses;
         }
 
-        long base(L1ItemInstance item, L1PcInstance owner, boolean weapon, boolean ranged) {
-            final L1Item template = item.getItem();
+        long base(CItem item, User owner, boolean weapon, boolean ranged) {
+            final CItemConstInfo template = item.getItem();
             return switch (this) {
                 case STR -> template.get_addstr();
                 case DEX -> template.get_adddex();
@@ -149,7 +149,7 @@ final class EquipmentOptionPresentation {
 
     private EquipmentOptionPresentation() {}
 
-    static void write(L1ItemInstance item, L1PcInstance owner, ItemPresentOutStream out, boolean compact) {
+    static void write(CItem item, User owner, ItemPresentOutStream out, boolean compact) {
         final Scratch cached = SCRATCH.get();
         final Scratch scratch = cached.inUse ? new Scratch() : cached;
         scratch.inUse = true;
@@ -161,9 +161,9 @@ final class EquipmentOptionPresentation {
         }
     }
 
-    private static void writeEquipment(L1ItemInstance item, L1PcInstance owner, ItemPresentOutStream out,
+    private static void writeEquipment(CItem item, User owner, ItemPresentOutStream out,
             boolean compact, int[] bonuses) {
-        final L1Item template = item.getItem();
+        final CItemConstInfo template = item.getItem();
         final int itemId = template.getItemId();
         final boolean weapon = template.getType2() == 1;
         final int enchant = item.getEnchantLevel();
@@ -225,7 +225,7 @@ final class EquipmentOptionPresentation {
         out.writeNativeOption(ItemStat.PVP_MAGIC_DMG_RED.opcode, bonuses[ItemStat.PVP_MAGIC_DMG_RED.ordinal()]);
     }
 
-    private static boolean writeDragonArmorEffects(L1Item template, ItemPresentOutStream out) {
+    private static boolean writeDragonArmorEffects(CItemConstInfo template, ItemPresentOutStream out) {
         final int itemId = template.getItemId();
         if (itemId >= 22196 && itemId <= 22199 && PoisonEffect.grantsItemPoisonImmunity(itemId)) {
             out.writePoisonImmunity();
@@ -236,7 +236,7 @@ final class EquipmentOptionPresentation {
         return true;
     }
 
-    private static boolean writeTriggeredEffects(L1ItemInstance item, int enchant, ItemPresentOutStream out) {
+    private static boolean writeTriggeredEffects(CItem item, int enchant, ItemPresentOutStream out) {
         final int itemId = item.getItemId();
         final var definitions = CItemTriggerSkill.current().definitionsFor(itemId);
         if (definitions.isEmpty()) return false;
@@ -276,9 +276,9 @@ final class EquipmentOptionPresentation {
         }
     }
 
-    private static void writeHeader(L1ItemInstance item, ItemPresentOutStream out, boolean weapon,
+    private static void writeHeader(CItem item, ItemPresentOutStream out, boolean weapon,
             int enchant, int enchantAc, int bonusAc, int weaponEnchantDamage) {
-        final L1Item template = item.getItem();
+        final CItemConstInfo template = item.getItem();
         final long displayedEnchant;
         final int baseDefense;
         if (weapon) {
@@ -333,7 +333,7 @@ final class EquipmentOptionPresentation {
         return value > 0 ? "+" + value : Long.toString(value);
     }
 
-    private static int classMask(L1Item item) {
+    private static int classMask(CItemConstInfo item) {
         return (item.isUseRoyal() ? 1 : 0)
                 | (item.isUseKnight() ? 2 : 0)
                 | (item.isUseElf() ? 4 : 0)
@@ -344,9 +344,9 @@ final class EquipmentOptionPresentation {
                 | (item.isUse전사() ? 128 : 0);
     }
 
-    private static void writeDetails(L1ItemInstance item, ItemPresentOutStream out,
+    private static void writeDetails(CItem item, ItemPresentOutStream out,
             ItemEffectRegistry.Def registered, boolean describedTrigger, boolean nativeHpDrain) {
-        final L1Item template = item.getItem();
+        final CItemConstInfo template = item.getItem();
         final var enchantMagic = template.getEnchantMagic();
         final String magicName = enchantMagic == null ? template.getMagicName()
                 : enchantMagic.allows(item.getEnchantLevel()) ? enchantMagic.name() : null;

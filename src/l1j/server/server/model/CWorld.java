@@ -14,20 +14,20 @@ import l1j.server.Config;
 import l1j.server.server.appcenter.AppCenterService;
 import l1j.server.server.datatables.CNpcMakerDB;
 import l1j.server.server.datatables.MapsTable;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1FurnitureInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1DollInstance;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CFurniture;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CMagicDoll;
 import l1j.server.server.model.Instance.CMerchant;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.trap.CWorldTrap;
-import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.inventory.L1GroundInventory;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.inventory.CGroundInventory;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
@@ -38,8 +38,8 @@ import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.world.instance.inn.InnHelper;
 import l1j.server.server.model.world.instance.inn.InnRoom;
 import l1j.server.server.model.world.siege.War;
-import l1j.server.server.shared.L1Type;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.shared.CObjectType;
+import l1j.server.server.templates.CNPCClassConst;
 
 /**
  * Owns the world registries and spatial indexes. Synchronous mutations keep
@@ -54,7 +54,7 @@ public final class CWorld {
     private final CWorldUsers users = new CWorldUsers();
     // Login can precede cell publication and a named player can already have
     // exit coordinates while its old visible body is being retired.
-    private final Set<L1PcInstance> playersOutsideCells = ConcurrentHashMap.newKeySet();
+    private final Set<User> playersOutsideCells = ConcurrentHashMap.newKeySet();
 
     private final CClanRegistry clanRegistry = new CClanRegistry();
     private final CWorldNpcIndex npcLookup = new CWorldNpcIndex();
@@ -91,7 +91,7 @@ public final class CWorld {
         _instance = new CWorld();
     }
 
-    private final L1ObjectFactory objectFactory = new L1ObjectFactory();
+    private final CObjectFactory objectFactory = new CObjectFactory();
     private final Collection<CWorldObject> allObjects = Collections.unmodifiableCollection(objectFactory.values());
     private final LocalWorldMap clusterGrid = new LocalWorldMap();
     private final WorldCollisionHash collision = WorldCollisionHash.getInstance();
@@ -127,11 +127,11 @@ public final class CWorld {
     }
 
     public boolean AsyncMove(CWorldObject object, int x, int y, int mapId) {
-        return object != null && publishWorld(EXEC_MOVE, object, x, y, L1WorldMap.getInstance().findMap(mapId));
+        return object != null && publishWorld(EXEC_MOVE, object, x, y, CWorldMap.getInstance().findMap(mapId));
     }
 
     /** Ground item expiry shares the same world identity serializer as removal. */
-    public boolean AsyncItemTimer(L1ItemInstance item, int timerId, int generation) {
+    public boolean AsyncItemTimer(CItem item, int timerId, int generation) {
         return publishWorld(EXEC_ITEM_TIMER, item, timerId, generation, null);
     }
 
@@ -139,11 +139,11 @@ public final class CWorld {
         return execution.backlog();
     }
 
-    private boolean publishWorld(int operation, CWorldObject object, int x, int y, L1Map destination) {
+    private boolean publishWorld(int operation, CWorldObject object, int x, int y, CMap destination) {
         return object != null && execution.submit(operation, object, x, y, destination, objectFactory.worldIdentityOf(object));
     }
 
-    void executeWorld(int operation, CWorldObject object, int x, int y, L1Map destination, long identity) {
+    void executeWorld(int operation, CWorldObject object, int x, int y, CMap destination, long identity) {
         // A queued STORE followed by ENTER may have been admitted before the first
         // registration existed. Bind that dependency now, then validate under the
         // factory stripe at the actual mutation (same Java object can be reinstalled).
@@ -172,8 +172,8 @@ public final class CWorld {
             relocateVisibleObject(object, x, y, destination, identity);
             break;
         case EXEC_ITEM_TIMER:
-            if (object instanceof L1ItemInstance && objectFactory.findByWorldIdentity(identity) == object) {
-                ((L1ItemInstance) object).TimerExpired(x, y);
+            if (object instanceof CItem && objectFactory.findByWorldIdentity(identity) == object) {
+                ((CItem) object).TimerExpired(x, y);
             }
             break;
         default:
@@ -211,11 +211,11 @@ public final class CWorld {
         return objectFactory.values();
     }
 
-    public List<L1FurnitureInstance> findFurnitureByItem(int itemObjectId) {
+    public List<CFurniture> findFurnitureByItem(int itemObjectId) {
         return npcLookup.furniture.find(itemObjectId);
     }
 
-    public static void furnitureItemChanged(L1FurnitureInstance furniture) {
+    public static void furnitureItemChanged(CFurniture furniture) {
         CWorld world = _instance;
         if (world != null) world.npcLookup.furniture.rekey(furniture);
     }
@@ -254,7 +254,7 @@ public final class CWorld {
     }
 
     /** Unload a saved key at logout. The room keeps only its ID for the next login. */
-    public void unloadInnKey(L1ItemInstance key) {
+    public void unloadInnKey(CItem key) {
         if (key.getItemId() != InnHelper.INN_KEYID) throw new IllegalArgumentException("Expected an inn key");
         leaveAndRemoveObject(key, 0L, false);
     }
@@ -268,7 +268,7 @@ public final class CWorld {
         // across both operations, otherwise a delayed leave can erase the new
         // registration's visibility/occupancy after the ID has been reinstalled.
         // Object -> ID stripe is also the order used by relocation and visibility.
-        if (object instanceof L1GroundInventory) {
+        if (object instanceof CGroundInventory) {
             removeVisibleObject(object, expected);
             return;
         }
@@ -284,11 +284,11 @@ public final class CWorld {
         }
         clusterGrid.reconcileLeave(object, oldPos);
         if (removed) {
-            if (object instanceof L1NpcInstance npc) {
+            if (object instanceof CNPC npc) {
                 npc.StopRegenerationIfUnregistered();
                 npc.retireTimedChatRegistration();
             }
-            if (destroyKey && object instanceof L1ItemInstance item && item.getItemId() == InnHelper.INN_KEYID)
+            if (destroyKey && object instanceof CItem item && item.getItemId() == InnHelper.INN_KEYID)
                 InnRoom.remove(item);
         }
     }
@@ -326,7 +326,7 @@ public final class CWorld {
             installed = objectFactory.worldIdentityOf(object);
         }
         // Keep NPC regeneration and chat initialization outside the registry page monitor.
-        if (object instanceof L1NpcInstance npc) {
+        if (object instanceof CNPC npc) {
             npc.StartRegeneration();
             npc.requestTimedChatRefresh();
         }
@@ -350,7 +350,7 @@ public final class CWorld {
             }
         }
         clusterGrid.reconcileLeave(previous, oldPos);
-        if (previous instanceof L1NpcInstance npc) {
+        if (previous instanceof CNPC npc) {
             npc.StopRegenerationIfUnregistered();
             npc.retireTimedChatRegistration();
         }
@@ -361,27 +361,27 @@ public final class CWorld {
     }
 
     private void installSecondary(CWorldObject object) {
-        if (object instanceof L1PcInstance) {
-            final L1PcInstance pc = (L1PcInstance) object;
+        if (object instanceof User) {
+            final User pc = (User) object;
             if (LocalWorldMap.publishedPosition(pc) == LocalWorldMap.NO_POSITION) playersOutsideCells.add(pc);
             users.register(pc);
             if (pc.isPrivateShop()) AppCenterService.privateShopChanged(pc);
-        } else if (object instanceof L1NpcInstance npc) {
-            npcLookup.add(npc, npc instanceof L1SummonInstance ? objectFactory.smartIdOf(npc) : 0L);
+        } else if (object instanceof CNPC npc) {
+            npcLookup.add(npc, npc instanceof CSummon ? objectFactory.smartIdOf(npc) : 0L);
         }
     }
 
     private void removeSecondary(CWorldObject object) {
-        if (object instanceof L1PcInstance) {
-            final L1PcInstance pc = (L1PcInstance) object;
+        if (object instanceof User) {
+            final User pc = (User) object;
             users.remove(pc);
             playersOutsideCells.remove(pc);
             if (pc.isPrivateShop()) AppCenterService.privateShopChanged(pc);
-        } else if (object instanceof L1NpcInstance npc) {
+        } else if (object instanceof CNPC npc) {
             npcLookup.remove(npc);
             // ID replacement bypasses deleteMe(). Never remove a successor
             // that happens to use the same object number.
-            if (npc instanceof L1SummonInstance summon) summon.UnlinkSummonedNpc();
+            if (npc instanceof CSummon summon) summon.UnlinkSummonedNpc();
         }
     }
 
@@ -390,10 +390,10 @@ public final class CWorld {
     static final int PICK_GROUND = 2;
 
     /** Carries the generation at death even when the terrain of a borrowed base room is reused. */
-    public static class DropOrigin extends L1Location {
+    public static class DropOrigin extends CLocation {
         private final CInstantZone<?> generation;
 
-        public DropOrigin(L1Location position) {
+        public DropOrigin(CLocation position) {
             super(position);
             generation = CInstantZoneManager.destination(getMapId());
         }
@@ -408,32 +408,32 @@ public final class CWorld {
         }
     }
 
-    boolean PickItemCond(CInventory source, L1ItemInstance item, int count) {
+    boolean PickItemCond(CInventory source, CItem item, int count) {
         return groundItems.ownsStack(source, item, count);
     }
 
-    int PickItem(L1Location origin, CInventory source, L1ItemInstance item, int count,
-            L1PcInstance recipient) {
+    int PickItem(CLocation origin, CInventory source, CItem item, int count,
+            User recipient) {
         return groundItems.pickItem(origin, source, item, count, recipient);
     }
 
-    boolean PutItem(L1Location origin, CInventory source, L1ItemInstance item) {
+    boolean PutItem(CLocation origin, CInventory source, CItem item) {
         return groundItems.putItem(origin, source, item);
     }
 
-    boolean RecoverDropRemainder(L1Location origin, CInventory source, L1ItemInstance item) {
+    boolean RecoverDropRemainder(CLocation origin, CInventory source, CItem item) {
         return groundItems.recoverRemainder(origin, source, item);
     }
 
-    public boolean deleteGroundItem(L1ItemInstance item, L1Map expected) {
+    public boolean deleteGroundItem(CItem item, CMap expected) {
         return groundItems.deleteGroundItem(item, expected);
     }
 
-    public L1GroundInventory findGroundInventory(int x, int y, short mapId) {
+    public CGroundInventory findGroundInventory(int x, int y, short mapId) {
         return groundItems.findGroundInventory(x, y, mapId);
     }
 
-    public L1GroundInventory getGroundInventory(int x, int y, short mapId) {
+    public CGroundInventory getGroundInventory(int x, int y, short mapId) {
         return groundItems.getGroundInventory(x, y, mapId);
     }
 
@@ -447,7 +447,7 @@ public final class CWorld {
 
         final long newPos;
         synchronized (object) {
-            if (object instanceof L1GroundInventory && !registeredOnly) {
+            if (object instanceof CGroundInventory && !registeredOnly) {
                 // Ground tiles have coordinate-derived IDs and no factory registration.
                 if (!mapObjects.enter(object, false)) return;
                 newPos = clusterGrid.enterSilently(object);
@@ -459,19 +459,19 @@ public final class CWorld {
                     // Traps and certain item publications legitimately have no factory entry.
                     // A registered actor's late enter must never displace its replacement.
                     final boolean canonical = owner == object;
-                    if (!canonical && (registeredOnly || object instanceof L1PcInstance || object instanceof L1NpcInstance || object instanceof L1DollInstance))
+                    if (!canonical && (registeredOnly || object instanceof User || object instanceof CNPC || object instanceof CMagicDoll))
                         return;
                     final CWorldObject local = canonical ? null : mapObjects.mapOnlyOwner(id);
                     if ((!canonical && owner != null) || (local != null && local != object)
                             || !mapObjects.enter(object, canonical)) {
                         // The inventory insertion path uses failure to undo the staged item and its timer.
-                        if (!registeredOnly && object instanceof L1ItemInstance)
+                        if (!registeredOnly && object instanceof CItem)
                             throw new IllegalStateException("Conflicting ground item visibility: " + id);
                         return;
                     }
                     if (!canonical) mapObjects.rememberMapOnly(object);
                     final long old = LocalWorldMap.publishedPosition(object);
-                    if (old != LocalWorldMap.NO_POSITION && (object instanceof L1PcInstance || object instanceof L1NpcInstance)
+                    if (old != LocalWorldMap.NO_POSITION && (object instanceof User || object instanceof CNPC)
                             && (LocalWorldMap.positionMap(old) != object.getMapId()
                             || LocalWorldMap.positionX(old) != object.getX() || LocalWorldMap.positionY(old) != object.getY()))
                         collision.leaveCreature(object, LocalWorldMap.publishedTerrain(object),
@@ -479,19 +479,19 @@ public final class CWorld {
                     if (object instanceof CDoor door) door.EnterWorld();
                     collision.enterCreature(object);
                     newPos = clusterGrid.enterSilently(object);
-                    if (object instanceof L1PcInstance pc
+                    if (object instanceof User pc
                             && LocalWorldMap.publishedPosition(pc) != LocalWorldMap.NO_POSITION) {
                         playersOutsideCells.remove(pc);
                     }
                 }
             }
         }
-        if (object instanceof L1NpcInstance) {
-            NpcEventFactory.onNpcWorldEvent((L1NpcInstance) object);
+        if (object instanceof CNPC) {
+            NpcEventFactory.onNpcWorldEvent((CNPC) object);
         }
 
-        if (object instanceof L1PcInstance) {
-            final L1PcInstance pc = (L1PcInstance) object;
+        if (object instanceof User) {
+            final User pc = (User) object;
             pc.onWorldMove(pc.getMapId(), pc.getX(), pc.getY());
         }
         clusterGrid.reconcileEnter(object, newPos);
@@ -520,26 +520,26 @@ public final class CWorld {
     // Called under the object monitor. Keep numeric collision ownership and map membership
     // ordered with ID replacements, while ground tiles require no factory page.
     private long removeVisibleObjectLocked(CWorldObject object) {
-        if (object instanceof L1GroundInventory) {
+        if (object instanceof CGroundInventory) {
             mapObjects.remove(object, object.getClusterMapId());
             return clusterGrid.leaveSilently(object);
         }
         synchronized (objectFactory.slotLock(object.getId())) {
             if (object instanceof CDoor door) door.LeaveWorld();
             mapObjects.forgetMapOnly(object);
-            if (object instanceof L1PcInstance pc && objectFactory.find(pc.getId()) == pc) {
+            if (object instanceof User pc && objectFactory.find(pc.getId()) == pc) {
                 playersOutsideCells.add(pc);
             }
             final long old = LocalWorldMap.publishedPosition(object);
             if (old != LocalWorldMap.NO_POSITION) {
                 int map = LocalWorldMap.positionMap(old);
                 boolean removed = mapObjects.remove(object, map);
-                if (object instanceof L1PcInstance || object instanceof L1NpcInstance) {
+                if (object instanceof User || object instanceof CNPC) {
                     final CWorldObject current = removed ? null : objectFactory.find(object.getId());
                     // The collision table stores numeric IDs. Retiring an old actor at
                     // the replacement's exact tile must preserve the new occupancy.
                     if (current == null || LocalWorldMap.publishedPosition(current) != old
-                            || (object instanceof L1PcInstance) != (current instanceof L1PcInstance)) {
+                            || (object instanceof User) != (current instanceof User)) {
                         collision.leaveCreature(object, LocalWorldMap.publishedTerrain(object), LocalWorldMap.positionX(old), LocalWorldMap.positionY(old));
                     }
                 }
@@ -551,10 +551,10 @@ public final class CWorld {
     /** Respawn a hidden, map-only trap on the same published terrain. */
     public boolean relocateTrap(CWorldTrap trap, int x, int y) {
         synchronized (trap) {
-            final L1Map map = trap.getMap();
+            final CMap map = trap.getMap();
             synchronized (objectFactory.slotLock(trap.getId())) {
                 if (mapObjects.mapOnlyOwner(trap.getId()) != trap || !trap.isPublishedIn(map)
-                        || L1WorldMap.getInstance().findMap(map.getId()) != map
+                        || CWorldMap.getInstance().findMap(map.getId()) != map
                         || !mapObjects.move(trap, map.getId(), x, y)) return false;
                 trap.SetPos(x, y, map);
                 clusterGrid.relocateSilently(trap);
@@ -565,15 +565,15 @@ public final class CWorld {
 
     public void moveVisibleObject(CWorldObject object, int newMap) {
         if (object == null) return;
-        final L1Map destination = L1WorldMap.getInstance().findMap(newMap);
+        final CMap destination = CWorldMap.getInstance().findMap(newMap);
         synchronized (object) {
             relocateLocked(object, object.getX(), object.getY(), destination);
         }
     }
 
     /** Update saved exit coordinates without moving the live world body. */
-    public static void setPlayerExitPosition(L1PcInstance pc, int x, int y, int mapId) {
-        final L1Map terrain = L1WorldMap.getInstance().getMap((short) mapId);
+    public static void setPlayerExitPosition(User pc, int x, int y, int mapId) {
+        final CMap terrain = CWorldMap.getInstance().getMap((short) mapId);
         final CWorld world = _instance;
         if (world == null) {
             pc.SetPos(x, y, terrain);
@@ -603,47 +603,47 @@ public final class CWorld {
 
     public void relocateVisibleObject(CWorldObject object, int x, int y, int mapId) {
         if (object != null)
-            relocateVisibleObject(object, x, y, L1WorldMap.getInstance().findMap(mapId));
+            relocateVisibleObject(object, x, y, CWorldMap.getInstance().findMap(mapId));
     }
 
     /** A delayed caller holding a recycled terrain reference cannot enter the replacement. */
-    public boolean relocateVisibleObject(CWorldObject object, int x, int y, L1Map destination) {
+    public boolean relocateVisibleObject(CWorldObject object, int x, int y, CMap destination) {
         return relocateVisibleObject(object, x, y, destination, 0L);
     }
 
     /** Claim the landing tile before publishing the new position. Keep the old tile on refusal. */
-    public boolean teleportVisibleObject(L1Character actor, int x, int y, L1Map destination) {
+    public boolean teleportVisibleObject(CCreature actor, int x, int y, CMap destination) {
         return tryTeleportVisibleObject(actor, x, y, destination) == TeleportResult.MOVED;
     }
 
     /** Publish the landing through the viewer controllers after the NPC's departure has been sent. */
-    public void reconcileNpcTeleportArrival(L1NpcInstance npc) {
+    public void reconcileNpcTeleportArrival(CNPC npc) {
         if (npc.isDestroyed() || objectFactory.find(npc.getId()) != npc) return;
         clusterGrid.reconcileEnter(npc, LocalWorldMap.publishedPosition(npc));
     }
 
     public enum TeleportResult { MOVED, OCCUPIED, REFUSED }
 
-    public TeleportResult tryTeleportVisibleObject(L1Character actor, int x, int y, L1Map destination) {
+    public TeleportResult tryTeleportVisibleObject(CCreature actor, int x, int y, CMap destination) {
         return tryTeleportVisibleObject(actor, x, y, destination, false);
     }
 
-    public TeleportResult tryRaidRecallTile(L1PcInstance pc, int x, int y, L1Map destination) {
+    public TeleportResult tryRaidRecallTile(User pc, int x, int y, CMap destination) {
         return tryTeleportVisibleObject(pc, x, y, destination, true);
     }
 
-    private TeleportResult tryTeleportVisibleObject(L1Character actor, int x, int y, L1Map destination,
+    private TeleportResult tryTeleportVisibleObject(CCreature actor, int x, int y, CMap destination,
             boolean forceLandingClaim) {
         synchronized (actor) {
-            if (actor instanceof L1PcInstance pc && pc.isLogoutStarted()
-                    || actor instanceof L1NpcInstance npc && npc.isDestroyed()) return TeleportResult.REFUSED;
+            if (actor instanceof User pc && pc.isLogoutStarted()
+                    || actor instanceof CNPC npc && npc.isDestroyed()) return TeleportResult.REFUSED;
             synchronized (objectFactory.slotLock(actor.getId())) {
                 if (!canRelocate(actor, x, y, destination, 0L)) return TeleportResult.REFUSED;
                 final long source = LocalWorldMap.publishedPosition(actor);
-                final L1Map sourceMap = LocalWorldMap.publishedTerrain(actor);
+                final CMap sourceMap = LocalWorldMap.publishedTerrain(actor);
                 final int oldX = LocalWorldMap.positionX(source), oldY = LocalWorldMap.positionY(source);
                 final boolean sameTile = sourceMap == destination && oldX == x && oldY == y;
-                final boolean useOccupancy = forceLandingClaim || !(sourceMap == destination && actor instanceof L1PcInstance pc
+                final boolean useOccupancy = forceLandingClaim || !(sourceMap == destination && actor instanceof User pc
                         && pc.isPlaySupportHuntingOnMap(destination.getId()));
                 if (useOccupancy && !collision.claimTeleportTile(actor, destination, x, y))
                     return TeleportResult.OCCUPIED;
@@ -653,7 +653,7 @@ public final class CWorld {
                 }
                 // Even on the same terrain, an accepted teleport retires delayed attacks.
                 actor.advanceTeleportPublicationRevision();
-                if (actor instanceof L1PcInstance pc) {
+                if (actor instanceof User pc) {
                     final int oldMapId = pc.getMapId();
                     clusterGrid.movePcSilently(pc, x, y, destination);
                     playersOutsideCells.remove(pc);
@@ -665,36 +665,36 @@ public final class CWorld {
                 if (!sameTile || !useOccupancy) collision.leaveCreature(actor, sourceMap, oldX, oldY);
                 // Crossing a map boundary always checks the landing. If a
                 // still-installed lease applies there, release the landing claim.
-                if ((sourceMap != destination || forceLandingClaim) && actor instanceof L1PcInstance pc
+                if ((sourceMap != destination || forceLandingClaim) && actor instanceof User pc
                         && pc.isPlaySupportHuntingOnMap(destination.getId())) {
                     collision.leaveCreature(pc, destination, x, y);
                 }
             }
         }
-        if (actor instanceof L1PcInstance pc) pc.InvalidateWarehouseAccess();
+        if (actor instanceof User pc) pc.InvalidateWarehouseAccess();
         return TeleportResult.MOVED;
     }
 
-    public boolean canClaimTeleportTile(L1PcInstance actor, int x, int y, L1Map destination) {
+    public boolean canClaimTeleportTile(User actor, int x, int y, CMap destination) {
         return canClaimTeleportDestination(actor, x, y, destination)
                 && ((actor.getMap() == destination && actor.isPlaySupportHuntingOnMap(destination.getId()))
                     || collision.canEnter((short) destination.getId(), x, y, actor.getId()));
     }
 
-    public boolean canClaimRaidRecallTile(L1PcInstance actor, int x, int y, L1Map destination) {
+    public boolean canClaimRaidRecallTile(User actor, int x, int y, CMap destination) {
         return canClaimTeleportDestination(actor, x, y, destination)
                 && collision.canEnter((short) destination.getId(), x, y, actor.getId());
     }
 
-    private boolean canClaimTeleportDestination(L1PcInstance actor, int x, int y, L1Map destination) {
+    private boolean canClaimTeleportDestination(User actor, int x, int y, CMap destination) {
         return canRelocate(actor, x, y, destination, 0L) && mapObjects.canMove(actor, destination.getId());
     }
 
     /** Apply a PSS start or stop at the actor's current published tile. */
-    public void refreshPlaySupportOccupancy(L1PcInstance pc, CUserSocket session) {
+    public void refreshPlaySupportOccupancy(User pc, CUserSocket session) {
         synchronized (pc) {
             synchronized (objectFactory.slotLock(pc.getId())) {
-                final L1Map terrain = LocalWorldMap.publishedTerrain(pc);
+                final CMap terrain = LocalWorldMap.publishedTerrain(pc);
                 if (terrain == null || terrain != pc.getMap() || objectFactory.find(pc.getId()) != pc
                         || !session.isGameSessionReady() || !session.isCurrentCharacter(pc)
                         || pc.isDead() || pc.isGhost() || pc.isLogoutStarted()) return;
@@ -711,41 +711,41 @@ public final class CWorld {
         }
     }
 
-    private boolean relocateVisibleObject(CWorldObject object, int x, int y, L1Map destination, long expected) {
+    private boolean relocateVisibleObject(CWorldObject object, int x, int y, CMap destination, long expected) {
         if (object == null) return false;
         synchronized (object) {
             if (!relocateLocked(object, x, y, destination, expected)) return false;
         }
-        if (object instanceof L1PcInstance pc) pc.InvalidateWarehouseAccess();
+        if (object instanceof User pc) pc.InvalidateWarehouseAccess();
         return true;
     }
 
     /** Move with the ordinary old/new visibility notification after the structural locks are released. */
-    public boolean moveVisibleObject(CWorldObject object, int x, int y, L1Map destination) {
+    public boolean moveVisibleObject(CWorldObject object, int x, int y, CMap destination) {
         if (object == null) return false;
         final long previous, current;
-        final L1Map unchangedTerrain;
+        final CMap unchangedTerrain;
         synchronized (object) {
             previous = LocalWorldMap.publishedPosition(object);
             unchangedTerrain = LocalWorldMap.publishedTerrain(object) == destination ? destination : null;
             if (!relocateLocked(object, x, y, destination)) return false;
             current = LocalWorldMap.publishedPosition(object);
         }
-        if (object instanceof L1PcInstance pc) pc.CheckWarehouseRange();
+        if (object instanceof User pc) pc.CheckWarehouseRange();
         clusterGrid.reconcileMove(object, previous, current, unchangedTerrain);
         return true;
     }
 
-    private boolean relocateLocked(CWorldObject object, int x, int y, L1Map destination) {
+    private boolean relocateLocked(CWorldObject object, int x, int y, CMap destination) {
         return relocateLocked(object, x, y, destination, 0L);
     }
 
-    private boolean relocateLocked(CWorldObject object, int x, int y, L1Map destination, long expected) {
+    private boolean relocateLocked(CWorldObject object, int x, int y, CMap destination, long expected) {
         if (destination == null) return false;
         synchronized (objectFactory.slotLock(object.getId())) {
             if (!canRelocate(object, x, y, destination, expected)) return false;
             if (!mapObjects.move(object, destination.getId(), x, y)) return false;
-            if (object instanceof L1PcInstance pc) {
+            if (object instanceof User pc) {
                 final int oldMapId = pc.getMapId();
                 clusterGrid.movePcSilently(pc, x, y, destination);
                 playersOutsideCells.remove(pc);
@@ -759,12 +759,12 @@ public final class CWorld {
         }
     }
 
-    private boolean canRelocate(CWorldObject object, int x, int y, L1Map destination, long expected) {
+    private boolean canRelocate(CWorldObject object, int x, int y, CMap destination, long expected) {
         return destination != null
                 && (expected != 0 ? objectFactory.findByWorldIdentity(expected) : objectFactory.find(object.getId())) == object
                 && LocalWorldMap.publishedPosition(object) != LocalWorldMap.NO_POSITION
                 && LocalWorldMap.isSanePosition(destination.getId(), x, y)
-                && L1WorldMap.getInstance().findMap(destination.getId()) == destination;
+                && CWorldMap.getInstance().findMap(destination.getId()) == destination;
     }
 
     /**
@@ -773,8 +773,8 @@ public final class CWorld {
      * world move cannot leave the actor occupying its rejected destination.
      * The caller owns the PC action serializer and reserves the destination for an ordinary walk.
      */
-    public boolean commitPcWalk(L1PcInstance pc, CUserSocket session, int stamp, int teleportEpoch,
-            L1Map terrain, int sx, int sy, int nx, int ny, int heading, boolean playSupportHunting) {
+    public boolean commitPcWalk(User pc, CUserSocket session, int stamp, int teleportEpoch,
+            CMap terrain, int sx, int sy, int nx, int ny, int heading, boolean playSupportHunting) {
         if (pc == null || session == null || terrain == null || (heading & ~7) != 0
                 || Math.max(Math.abs(nx - sx), Math.abs(ny - sy)) != 1) return false;
         final long previous, current, steppedAtNanos;
@@ -817,7 +817,7 @@ public final class CWorld {
      * under the existing lock order; ordinary movement reconciles AOI outside.
      * No per-step context object or new queue is required.
      */
-    public boolean commitNpcWalk(L1NpcInstance npc, L1Map terrain, int sx, int sy, int nx, int ny) {
+    public boolean commitNpcWalk(CNPC npc, CMap terrain, int sx, int sy, int nx, int ny) {
         if (npc == null || terrain == null
                 || Math.max(Math.abs((long) nx - sx), Math.abs((long) ny - sy)) != 1L) return false;
         final int mapId = terrain.getId();
@@ -853,29 +853,29 @@ public final class CWorld {
     public void moveTo(CWorldObject object, int oldMap, int oldX, int oldY) {
         if (object == null) return;
         final long previous, current;
-        final L1Map unchangedTerrain;
+        final CMap unchangedTerrain;
         synchronized (object) {
             synchronized (objectFactory.slotLock(object.getId())) {
                 if (objectFactory.find(object.getId()) != object) return;
                 previous = LocalWorldMap.publishedPosition(object);
                 if (previous == LocalWorldMap.NO_POSITION) return;
-                final L1Map before = LocalWorldMap.publishedTerrain(object);
-                final L1Map destination = object.getMap();
+                final CMap before = LocalWorldMap.publishedTerrain(object);
+                final CMap destination = object.getMap();
                 unchangedTerrain = before == destination ? before : null;
-                if ((destination != before && L1WorldMap.getInstance().findMap(destination.getId()) != destination)
+                if ((destination != before && CWorldMap.getInstance().findMap(destination.getId()) != destination)
                         || !mapObjects.move(object, object.getMapId(), object.getX(), object.getY())) {
                     object.SetPos(LocalWorldMap.positionX(previous), LocalWorldMap.positionY(previous), before);
                     return;
                 }
                 if (object instanceof CDoor door) door.EnterWorld();
                 current = clusterGrid.relocateSilently(object);
-                if (object instanceof L1PcInstance pc) {
+                if (object instanceof User pc) {
                     playersOutsideCells.remove(pc);
                     AppCenterService.privateShopMoved(pc, oldMap);
                 }
             }
         }
-        if (object instanceof L1PcInstance pc) pc.CheckWarehouseRange();
+        if (object instanceof User pc) pc.CheckWarehouseRange();
         clusterGrid.reconcileMove(object, previous, current, unchangedTerrain);
     }
 
@@ -887,35 +887,35 @@ public final class CWorld {
         return allObjects;
     }
 
-    private L1IntRegistry<CWorldObject> visibleMap(int mapId, boolean create) {
+    private CIntRegistry<CWorldObject> visibleMap(int mapId, boolean create) {
         return mapObjects.registry(mapId, create);
     }
 
-    public boolean PickNpcDrop(L1Location origin, CInventory source, L1ItemInstance item,
-            L1PcInstance recipient) {
+    public boolean PickNpcDrop(CLocation origin, CInventory source, CItem item,
+            User recipient) {
         if (item == null) return false;
         if (PickItem(origin, source, item, item.getCount(), recipient)
                 != PICK_REJECTED) return true;
         return RecoverDropRemainder(origin, source, item);
     }
 
-    public boolean PutNpcDrop(L1Location origin, CInventory source, L1ItemInstance item) {
+    public boolean PutNpcDrop(CLocation origin, CInventory source, CItem item) {
         return PutItem(origin, source, item);
     }
 
-    public boolean RecoverNpcDrop(L1Location origin, CInventory source, L1ItemInstance item) {
+    public boolean RecoverNpcDrop(CLocation origin, CInventory source, CItem item) {
         return RecoverDropRemainder(origin, source, item);
     }
 
-    public L1GroundInventory getInventory(int x, int y, short map) {
+    public CGroundInventory getInventory(int x, int y, short map) {
         return getGroundInventory(x, y, map);
     }
 
-    public L1GroundInventory getInventory(L1Location loc) {
+    public CGroundInventory getInventory(CLocation loc) {
         return loc == null ? null : groundItems.tryGroundInventory(loc.getX(), loc.getY(), loc.getMap());
     }
 
-    public void attack(L1PcInstance attacker, L1Character target) {
+    public void attack(User attacker, CCreature target) {
         if (attacker == null || target == null) {
             return;
         }
@@ -924,8 +924,8 @@ public final class CWorld {
 
 
     public ArrayList<CWorldObject> getVisibleLineObjects(CWorldObject src, CWorldObject target) {
-        final L1Map map = target.getMap();
-        final L1IntRegistry<CWorldObject> visible = visibleMap((short) map.getId(), false);
+        final CMap map = target.getMap();
+        final CIntRegistry<CWorldObject> visible = visibleMap((short) map.getId(), false);
         if (visible == null || visible.isEmpty()) return null;
         final ArrayList<CWorldObject> result = clusterGrid.queryLine(map, src, target);
         sortByWorldId(result);
@@ -934,8 +934,8 @@ public final class CWorld {
 
     /** Borrow the same ordered line snapshot for a scoped skill query. */
     public List<CWorldObject> borrowVisibleLineObjects(CWorldObject source, CWorldObject target) {
-        final L1Map map = target.getMap();
-        final L1IntRegistry<CWorldObject> visible = visibleMap((short) map.getId(), false);
+        final CMap map = target.getMap();
+        final CIntRegistry<CWorldObject> visible = visibleMap((short) map.getId(), false);
         if (visible == null || visible.isEmpty()) return null;
         return sortBorrowedByWorldId(clusterGrid.borrowLine(map, source, target));
     }
@@ -945,8 +945,8 @@ public final class CWorld {
     }
 
     public ArrayList<CWorldObject> getVisibleBoxObjects(CWorldObject object, int heading, int width, int height) {
-        final L1Map map = object.getMap();
-        final L1IntRegistry<CWorldObject> visible = visibleMap((short) map.getId(), false);
+        final CMap map = object.getMap();
+        final CIntRegistry<CWorldObject> visible = visibleMap((short) map.getId(), false);
         if (visible == null || visible.isEmpty()) return null;
         final ArrayList<CWorldObject> result = clusterGrid.queryBox(map, object, heading, width, height);
         sortByWorldId(result);
@@ -955,22 +955,22 @@ public final class CWorld {
 
     /** Ordered directional snapshot. Release a non-null result with releaseVisibleObjects. */
     public List<CWorldObject> borrowVisibleBoxObjects(CWorldObject origin, int heading, int width, int height) {
-        final L1Map map = origin.getMap();
-        final L1IntRegistry<CWorldObject> visible = visibleMap((short) map.getId(), false);
+        final CMap map = origin.getMap();
+        final CIntRegistry<CWorldObject> visible = visibleMap((short) map.getId(), false);
         if (visible == null || visible.isEmpty()) return null;
         return sortBorrowedByWorldId(clusterGrid.borrowBox(map, origin, heading, width, height));
     }
 
-    public final Collection<L1PcInstance> getVisiblePlayers(int mapId) {
+    public final Collection<User> getVisiblePlayers(int mapId) {
         return mapObjects.players(mapId, null);
     }
 
-    public final Collection<L1PcInstance> getVisiblePlayers(L1Map map) {
+    public final Collection<User> getVisiblePlayers(CMap map) {
         if (map == null || map.isNull()) return Collections.emptyList();
         return mapObjects.players(map.getId(), map);
     }
 
-    boolean isOnlinePlayer(L1PcInstance pc) {
+    boolean isOnlinePlayer(User pc) {
         return users.contains(pc);
     }
 
@@ -983,7 +983,7 @@ public final class CWorld {
 
     private boolean hasLivingPlayerOutsideCells(int excludedId, int mapId, int x, int y) {
         if (playersOutsideCells.isEmpty()) return false;
-        for (L1PcInstance pc : playersOutsideCells) {
+        for (User pc : playersOutsideCells) {
             if (pc.getId() != excludedId && !pc.isDead() && pc.getMapId() == mapId
                     && pc.isSamePoint(x, y) && isOnlinePlayer(pc)) return true;
         }
@@ -991,25 +991,25 @@ public final class CWorld {
     }
 
     /** The same named sessions as getAllPlayers, scoped to one map, including unpublished actors. */
-    public List<L1PcInstance> getOnlinePlayersOnMap(int mapId) {
-        final List<L1PcInstance> players = mapObjects.players(mapId, null);
+    public List<User> getOnlinePlayersOnMap(int mapId) {
+        final List<User> players = mapObjects.players(mapId, null);
         players.removeIf(pc -> pc.getMapId() != mapId || !isOnlinePlayer(pc));
         if (!playersOutsideCells.isEmpty()) {
-            for (L1PcInstance pc : playersOutsideCells) {
+            for (User pc : playersOutsideCells) {
                 if (pc.getMapId() == mapId && isOnlinePlayer(pc) && !players.contains(pc)) players.add(pc);
             }
         }
         return players;
     }
 
-    public boolean hasOtherMapPlayer(L1Map terrain, L1PcInstance except) {
+    public boolean hasOtherMapPlayer(CMap terrain, User except) {
         return terrain != null && !terrain.isNull() && mapObjects.hasOtherPlayer(terrain, except);
     }
 
     /** Snapshot one terrain generation before running actor callbacks outside the registry. */
-    public List<CWorldObject> snapshotZoneOccupants(L1Map expected) {
+    public List<CWorldObject> snapshotZoneOccupants(CMap expected) {
         if (expected == null) throw new NullPointerException("expected");
-        final L1IntRegistry<CWorldObject> visible = visibleMap(expected.getId(), false);
+        final CIntRegistry<CWorldObject> visible = visibleMap(expected.getId(), false);
         if (visible == null || visible.isEmpty()) return Collections.emptyList();
         final ArrayList<CWorldObject> result = new ArrayList<>();
         for (CWorldObject object : visible.values()) {
@@ -1020,7 +1020,7 @@ public final class CWorld {
 
     private static final class VisibleScratch {
         @SuppressWarnings("unchecked")
-        ArrayList<L1PcInstance>[] lists = (ArrayList<L1PcInstance>[]) new ArrayList<?>[4];
+        ArrayList<User>[] lists = (ArrayList<User>[]) new ArrayList<?>[4];
         int[] retainedLimits = new int[lists.length];
         int depth;
     }
@@ -1033,27 +1033,27 @@ public final class CWorld {
      * Always pair with releaseVisiblePlayerFast() in finally. Nested
      * broadcasts use distinct lists, and each worker reuses its own lists.
      */
-    public List<L1PcInstance> borrowVisiblePlayerFast(CWorldObject object) {
+    public List<User> borrowVisiblePlayerFast(CWorldObject object) {
         return borrowVisiblePlayerFast(object, -1);
     }
 
-    public List<L1PcInstance> borrowVisiblePlayerFast(CWorldObject object, int radius) {
+    public List<User> borrowVisiblePlayerFast(CWorldObject object, int radius) {
         return borrowBroadcastPlayers(object, radius, false);
     }
 
     /** PC movement recipient lookup. Always release with releaseVisiblePlayerFast(). */
-    public List<L1PcInstance> borrowMoveBroadcastPlayers(CWorldObject object) {
+    public List<User> borrowMoveBroadcastPlayers(CWorldObject object) {
         return borrowBroadcastPlayers(object, -1, true);
     }
 
-    private List<L1PcInstance> borrowBroadcastPlayers(CWorldObject object, int radius, boolean movement) {
+    private List<User> borrowBroadcastPlayers(CWorldObject object, int radius, boolean movement) {
         final VisibleScratch scratch = VISIBLE_SCRATCH.get();
         final int depth = scratch.depth;
         if (depth == scratch.lists.length) {
             scratch.lists = Arrays.copyOf(scratch.lists, depth << 1);
             scratch.retainedLimits = Arrays.copyOf(scratch.retainedLimits, depth << 1);
         }
-        ArrayList<L1PcInstance> list = scratch.lists[depth];
+        ArrayList<User> list = scratch.lists[depth];
         if (list == null) {
             list = new ArrayList<>(16);
             scratch.lists[depth] = list;
@@ -1077,7 +1077,7 @@ public final class CWorld {
         }
     }
 
-    public void releaseVisiblePlayerFast(List<L1PcInstance> list) {
+    public void releaseVisiblePlayerFast(List<User> list) {
         final VisibleScratch scratch = VISIBLE_SCRATCH.get();
         final int depth = scratch.depth - 1;
         if (depth < 0 || scratch.lists[depth] != list) {
@@ -1091,7 +1091,7 @@ public final class CWorld {
         list.clear();
     }
 
-    public List<L1PcInstance> getVisiblePlayerFast(CWorldObject object) {
+    public List<User> getVisiblePlayerFast(CWorldObject object) {
         return clusterGrid.queryScreenPlayers(object);
     }
 
@@ -1177,7 +1177,7 @@ public final class CWorld {
         return result;
     }
 
-    public ArrayList<CWorldObject> getVisiblePoint(L1Location loc, int radius) {
+    public ArrayList<CWorldObject> getVisiblePoint(CLocation loc, int radius) {
         final ArrayList<CWorldObject> result = new ArrayList<>();
         clusterGrid.queryPoint(loc, radius, result);
         sortByWorldId(result);
@@ -1192,18 +1192,18 @@ public final class CWorld {
         return result;
     }
 
-    public ArrayList<L1PcInstance> getVisiblePlayer(CWorldObject object) {
+    public ArrayList<User> getVisiblePlayer(CWorldObject object) {
         return getVisiblePlayer(object, -1);
     }
 
-    public ArrayList<L1PcInstance> getVisiblePlayer(CWorldObject object, int radius) {
-        final ArrayList<L1PcInstance> result = new ArrayList<>();
+    public ArrayList<User> getVisiblePlayer(CWorldObject object, int radius) {
+        final ArrayList<User> result = new ArrayList<>();
         collectVisiblePlayers(object, radius, result);
         return result;
     }
 
     /** Replace the destination with players currently present in the visible cells. */
-    public void collectVisiblePlayers(CWorldObject object, int radius, List<L1PcInstance> result) {
+    public void collectVisiblePlayers(CWorldObject object, int radius, List<User> result) {
         clusterGrid.collectVisiblePlayers(object, radius, result);
     }
 
@@ -1216,15 +1216,15 @@ public final class CWorld {
         return getClusterGrid().hasNearbyPlayer(obj, -1);
     }
 
-    public ArrayList<L1PcInstance> getRecognizePlayer(CWorldObject object) {
+    public ArrayList<User> getRecognizePlayer(CWorldObject object) {
         return getVisiblePlayer(object, Config.PC_RECOGNIZE_RANGE);
     }
 
-    public L1PcInstance[] getAllPlayers3() {
-        return users.online().toArray(L1PcInstance[]::new);
+    public User[] getAllPlayers3() {
+        return users.online().toArray(User[]::new);
     }
 
-    public Collection<L1PcInstance> getAllPlayers() {
+    public Collection<User> getAllPlayers() {
         return users.online();
     }
 
@@ -1232,7 +1232,7 @@ public final class CWorld {
         return users.connectedCount();
     }
 
-    public Collection<L1PcInstance> getGameMasters() {
+    public Collection<User> getGameMasters() {
         return users.gms();
     }
 
@@ -1249,7 +1249,7 @@ public final class CWorld {
     }
 
     /** Character creation/loading can set names before the world exists. */
-    public static void playerKeysChanged(L1PcInstance pc) {
+    public static void playerKeysChanged(User pc) {
         CWorld world = _instance;
         if (world != null) {
             world.users.keysChanged(pc);
@@ -1257,7 +1257,7 @@ public final class CWorld {
         }
     }
 
-    public static void playerDirectoryStateChanged(L1PcInstance pc) {
+    public static void playerDirectoryStateChanged(User pc) {
         CWorld world = _instance;
         if (world != null) world.users.stateChanged(pc);
     }
@@ -1267,29 +1267,29 @@ public final class CWorld {
         if (world != null) world.users.socketDisconnected(socket);
     }
 
-    public static void playerTownChanged(L1PcInstance pc) {
+    public static void playerTownChanged(User pc) {
         CWorld world = _instance;
         if (world != null) world.users.townChanged(pc);
     }
 
-    public Collection<L1PcInstance> getTownResidents() {
+    public Collection<User> getTownResidents() {
         return users.residents();
     }
 
-    public boolean hasOtherPrivateShop(L1PcInstance pc) {
+    public boolean hasOtherPrivateShop(User pc) {
         return users.hasOtherPrivateShop(pc);
     }
 
-    public Stream<L1PcInstance> getAllPlayerStream(){
-        Collection<L1PcInstance> col = getAllPlayers();
+    public Stream<User> getAllPlayerStream(){
+        Collection<User> col = getAllPlayers();
         return col.size() > 1024 ? col.parallelStream() : col.stream();
     }
 
-    public Collection<L1NpcInstance> getAllNpc() {
+    public Collection<CNPC> getAllNpc() {
         return npcLookup.all;
     }
 
-    public L1PcInstance getPlayer(String name) {
+    public User getPlayer(String name) {
         return users.find(name);
     }
 
@@ -1302,7 +1302,7 @@ public final class CWorld {
     }
 
 
-    public Collection<L1CompanionInstance> getAllCompanions() {
+    public Collection<CCompanion> getAllCompanions() {
         return npcLookup.allCompanions;
     }
 
@@ -1310,7 +1310,7 @@ public final class CWorld {
         return npcLookup.containsCompanion(companion_id);
     }
 
-    public Collection<L1SummonInstance> getAllSummons() {
+    public Collection<CSummon> getAllSummons() {
         return npcLookup.allSummons;
     }
 
@@ -1320,11 +1320,11 @@ public final class CWorld {
 
     /** Serialize a login link against withdrawal and ID reuse. The caller
      * owns the summon monitor; notifications stay outside the ID stripe. */
-    public boolean LinkSummonedNpc(L1SummonInstance summon, long sid, java.util.function.BooleanSupplier link) {
+    public boolean LinkSummonedNpc(CSummon summon, long sid, java.util.function.BooleanSupplier link) {
         if (!Thread.holdsLock(summon)) throw new IllegalMonitorStateException();
         synchronized (objectFactory.slotLock(summon.getId())) {
             return objectFactory.findBySmartId(sid) == summon && summon.isPublishedIn(summon.getMap())
-                    && L1WorldMap.getInstance().findMap(summon.getMapId()) == summon.getMap()
+                    && CWorldMap.getInstance().findMap(summon.getMapId()) == summon.getMap()
                     && link.getAsBoolean();
         }
     }
@@ -1334,7 +1334,7 @@ public final class CWorld {
         return mapObjects.members(mapId);
     }
 
-    public final L1IntRegistry<CWorldObject> getVisibleObjects(int mapId) {
+    public final CIntRegistry<CWorldObject> getVisibleObjects(int mapId) {
         return mapObjects.legacyRegistry(mapId);
     }
 
@@ -1350,11 +1350,11 @@ public final class CWorld {
         return clanRegistry.wars();
     }
 
-    public void storeClan(L1Clan clan) {
+    public void storeClan(CPledge clan) {
         clanRegistry.store(clan);
     }
 
-    public void removeClan(L1Clan clan) {
+    public void removeClan(CPledge clan) {
         clanRegistry.remove(clan);
     }
 
@@ -1362,7 +1362,7 @@ public final class CWorld {
         clanRegistry.clear();
     }
 
-    public L1Clan findCastleOwner(int castleId) {
+    public CPledge findCastleOwner(int castleId) {
         return clanRegistry.findCastleOwner(castleId);
     }
 
@@ -1370,7 +1370,7 @@ public final class CWorld {
         return clanRegistry.hasDuplicateCastleOwners(castleId);
     }
 
-    public L1Clan findClan(String clanName) {
+    public CPledge findClan(String clanName) {
         return clanRegistry.find(clanName);
     }
 
@@ -1378,23 +1378,23 @@ public final class CWorld {
         return clanRegistry.hasDuplicateNames(clanName);
     }
 
-    public L1Clan getClan(int clanId) {
+    public CPledge getClan(int clanId) {
         return clanRegistry.get(clanId);
     }
 
-    public L1Clan findHouseOwner(int houseId) {
+    public CPledge findHouseOwner(int houseId) {
         return clanRegistry.findHouseOwner(houseId);
     }
 
-    public List<L1Clan> getAuctionClans(int houseId, int bidderId) {
+    public List<CPledge> getAuctionClans(int houseId, int bidderId) {
         return clanRegistry.auctionClans(houseId, bidderId);
     }
 
-    public Collection<L1Clan> getAllClans() {
+    public Collection<CPledge> getAllClans() {
         return clanRegistry.clans();
     }
 
-    public Collection<L1Clan> getActiveClanBlessings() {
+    public Collection<CPledge> getActiveClanBlessings() {
         return clanRegistry.activeBlessings();
     }
 
@@ -1428,28 +1428,28 @@ public final class CWorld {
     }
 
     // Legacy callers pass template IDs, not world object IDs.
-    public L1NpcInstance findNpc(int id) {
+    public CNPC findNpc(int id) {
         return findNpcByNpcId(id);
     }
 
-    public L1NpcInstance findNpcByNpcId(int npcId) {
+    public CNPC findNpcByNpcId(int npcId) {
         return npcLookup.find(npcId);
     }
 
-    public List<L1NpcInstance> getNpcsByTemplateId(int npcId) {
+    public List<CNPC> getNpcsByTemplateId(int npcId) {
         return npcLookup.findAll(npcId);
     }
 
-    public L1NpcInstance findNpc(String name) {
+    public CNPC findNpc(String name) {
         return npcLookup.find(name);
     }
 
-    public static void npcIdentityChanged(L1NpcInstance npc) {
+    public static void npcIdentityChanged(CNPC npc) {
         final CWorld world = _instance;
         if (world != null) world.npcLookup.changed(npc);
     }
 
-    public static void npcTemplateIdChanged(L1Npc prototype, int previousId) {
+    public static void npcTemplateIdChanged(CNPCClassConst prototype, int previousId) {
         final CWorld world = _instance;
         if (world == null) return;
         world.npcLookup.templateChanged(prototype, previousId);
@@ -1457,7 +1457,7 @@ public final class CWorld {
         final int currentId = prototype.get_npcId();
         if (table != null && (table.getTemplateGameTime(previousId) != null
                 || table.getTemplateGameTime(currentId) != null)) {
-            for (L1NpcInstance npc : world.getNpcsByTemplateId(currentId))
+            for (CNPC npc : world.getNpcsByTemplateId(currentId))
                 if (npc.getNpcTemplate() == prototype) npc.requestTimedChatRefresh();
         }
     }

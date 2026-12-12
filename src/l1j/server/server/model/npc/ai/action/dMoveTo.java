@@ -1,12 +1,12 @@
 package l1j.server.server.model.npc.ai.action;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.ai.core.PathNodeWorld;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.npc.ai.CNPCEvent;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.npc.ai.CNPCServer;
 
 public final class dMoveTo {
@@ -23,7 +23,7 @@ public final class dMoveTo {
 
     /** Native-like positional desire entry, installed on its fixed CIO owner. */
     public static boolean request(
-            final L1NpcInstance npc,
+            final CNPC npc,
             final int x,
             final int y) {
         if (isReturningHome(npc)) {
@@ -33,7 +33,7 @@ public final class dMoveTo {
     }
 
     private static boolean request(
-            final L1NpcInstance npc, final int x, final int y,
+            final CNPC npc, final int x, final int y,
             final int targetId) {
         if (npc == null
                 || !CNPCServer.getInstance().isOwnerThread(npc)
@@ -46,28 +46,28 @@ public final class dMoveTo {
         npc._scriptMoveTargetId = targetId;
         npc._scriptMoveStopDistance = 0;
         npc._pathFindFailCount = 0;
-        CMoveAction.invalidatePath(npc);
-        CCreatureController.submit(npc, CCreatureController.ACTION_MOVE_TO_POINT);
+        CNpcMoveAction.invalidatePath(npc);
+        CNpcController.submit(npc, CNpcController.ACTION_MOVE_TO_POINT);
         // The owner applies the action inline. A rejected shutdown/death
         // admission must not leave the return marker and immunity behind.
         if (targetId < 0 && isReturningHome(npc)
-                && CCreatureController.currentAction(npc)
-                        != CCreatureController.ACTION_MOVE_TO_POINT) {
-            CMoveAction.clearScriptMove(npc);
+                && CNpcController.currentAction(npc)
+                        != CNpcController.ACTION_MOVE_TO_POINT) {
+            CNpcMoveAction.clearScriptMove(npc);
             return false;
         }
         return true;
     }
 
     /** Reuse the existing positional payload; negative IDs are never object IDs. */
-    public static boolean isReturningHome(final L1NpcInstance npc) {
-        if (!(npc instanceof L1MonsterInstance)) return false;
+    public static boolean isReturningHome(final CNPC npc) {
+        if (!(npc instanceof CMonster)) return false;
         final int mode = npc._scriptMoveTargetId;
         return mode == RETURN_WALK || mode == RETURN_TELEPORT;
     }
 
-    public static boolean ReturnStartPoint(final L1NpcInstance npc) {
-        if (!(npc instanceof L1MonsterInstance)
+    public static boolean ReturnStartPoint(final CNPC npc) {
+        if (!(npc instanceof CMonster)
                 || !CNPCServer.getInstance().isOwnerThread(npc)
                 || !npc.aiEngineIsRunning() || npc.isDestroyed()
                 || npc.isDead() || npc.getCurrentHp() <= 0
@@ -85,7 +85,7 @@ public final class dMoveTo {
         if (radius <= 0 || npc.getLineDistance(x, y) <= radius) {
             return false;
         }
-        final L1Map map = npc.getMap();
+        final CMap map = npc.getMap();
         if (map == null) return false;
         if (!map.isInMap(x, y)) {
             npc.setHomeX(npc.getX());
@@ -102,10 +102,10 @@ public final class dMoveTo {
             // The damage CAS and the return admission use the same monitor.
             if (!CNPCServer.getInstance().isRunning() || !npc.aiEngineIsRunning()
                     || npc.isDestroyed() || npc.isDead() || npc.getCurrentHp() <= 0
-                    || npc.getHiddenStatus() != L1NpcInstance.HIDDEN_STATUS_NONE
+                    || npc.getHiddenStatus() != CNPC.HIDDEN_STATUS_NONE
                     || npc.getMap() != map || isReturningHome(npc)
                     || !validDestination(npc, x, y)) return false;
-            CCreatureController.think(npc);
+            CNpcController.think(npc);
             npc.allTargetClear();
             npc.npcChaseRetargetConsume();
             npc.setFirstAttack(false);
@@ -124,9 +124,9 @@ public final class dMoveTo {
     }
 
     /** Execute the stored DESIRE_MOVE_TO through the existing timer wheel. */
-    static byte onTick(final L1NpcInstance npc) {
+    static byte onTick(final CNPC npc) {
         if (npc == null || npc._scriptMoveMapId != npc.getMapId()) {
-            return CCreatureController.RESULT_INVALID;
+            return CNpcController.RESULT_INVALID;
         }
         final int x = SetMoving.unpackX(npc._scriptMoveGoalXY);
         final int y = SetMoving.unpackY(npc._scriptMoveGoalXY);
@@ -137,36 +137,36 @@ public final class dMoveTo {
         }
         if (npc._scriptMoveTargetId == RETURN_TELEPORT) {
             if (npc.isDestroyed() || npc.isDead() || npc.getCurrentHp() <= 0) {
-                return CCreatureController.RESULT_INVALID;
+                return CNpcController.RESULT_INVALID;
             }
             if (npc.getX() == x && npc.getY() == y) {
-                return CCreatureController.RESULT_DONE;
+                return CNpcController.RESULT_DONE;
             }
             if (teleportIfFree(npc, x, y)) {
                 npc._pathFindFailCount = 0;
-                return CCreatureController.RESULT_DONE;
+                return CNpcController.RESULT_DONE;
             }
             // Do not leave an untargetable NPC stranded at an occupied home.
             if (++npc._pathFindFailCount >= RETURN_RETRY_LIMIT) {
                 npc.setHomeX(npc.getX());
                 npc.setHomeY(npc.getY());
-                return CCreatureController.RESULT_INVALID;
+                return CNpcController.RESULT_INVALID;
             }
-            CCreatureController.sleep(npc, NEXT_MS);
-            return CCreatureController.RESULT_RUNNING;
+            CNpcController.sleep(npc, NEXT_MS);
+            return CNpcController.RESULT_RUNNING;
         }
         return dMoveTo(npc, x, y);
     }
 
     /** One owner tick, without allocating a Point/path object. */
     public static byte dMoveTo(
-            final L1NpcInstance npc,
+            final CNPC npc,
             final int x,
             final int y) {
         if (npc == null || npc.isDestroyed()
                 || npc.isDead() || npc.getCurrentHp() <= 0
                 || !validDestination(npc, x, y)) {
-            return CCreatureController.RESULT_INVALID;
+            return CNpcController.RESULT_INVALID;
         }
 
         final long dx = (long) x - npc.getX();
@@ -175,41 +175,41 @@ public final class dMoveTo {
 
         if (distanceSq == 0L) {
             npc._pathFindFailCount = 0;
-            return CCreatureController.RESULT_DONE;
+            return CNpcController.RESULT_DONE;
         }
         if (!npc.isMovable()) {
-            return CCreatureController.RESULT_INVALID;
+            return CNpcController.RESULT_INVALID;
         }
         if (!CCreatureSkillMod.CanMoveNpc(npc)) {
-            CCreatureController.sleep(npc, NEXT_MS);
-            return CCreatureController.RESULT_RUNNING;
+            CNpcController.sleep(npc, NEXT_MS);
+            return CNpcController.RESULT_RUNNING;
         }
 
         final boolean returning = isReturningHome(npc);
         if (!returning && distanceSq >= TELEPORT_DISTANCE_SQ) {
             if (teleportIfFree(npc, x, y)) {
-                CCreatureController.sleep(npc, TELEPORT_MS);
+                CNpcController.sleep(npc, TELEPORT_MS);
                 npc._pathFindFailCount = 0;
-                return CCreatureController.RESULT_RUNNING;
+                return CNpcController.RESULT_RUNNING;
             }
-            CCreatureController.sleep(npc, NEXT_MS);
-            return CCreatureController.RESULT_RUNNING;
+            CNpcController.sleep(npc, NEXT_MS);
+            return CNpcController.RESULT_RUNNING;
         }
 
-        final int dir = CMoveAction.direction(npc, x, y);
+        final int dir = CNpcMoveAction.direction(npc, x, y);
         if (dir >= 0 && dir < 8) {
-            if (CMoveAction.moveOneStep(npc, dir)) {
+            if (CNpcMoveAction.moveOneStep(npc, dir)) {
                 npc._pathFindFailCount = 0;
-                CCreatureController.sleep(npc, Math.max(NEXT_MS, npc.getSleepTime()));
-                return CCreatureController.RESULT_RUNNING;
+                CNpcController.sleep(npc, Math.max(NEXT_MS, npc.getSleepTime()));
+                return CNpcController.RESULT_RUNNING;
             }
             // Reservation lost between path probe and physical commit.
             if (returning && ++npc._pathFindFailCount > PATH_FAIL_TELEPORT) {
                 npc._scriptMoveTargetId = RETURN_TELEPORT;
                 npc._pathFindFailCount = 0;
             }
-            CCreatureController.sleep(npc, NEXT_MS);
-            return CCreatureController.RESULT_RUNNING;
+            CNpcController.sleep(npc, NEXT_MS);
+            return CNpcController.RESULT_RUNNING;
         }
 
         if (returning) {
@@ -218,33 +218,33 @@ public final class dMoveTo {
                 npc._scriptMoveTargetId = RETURN_TELEPORT;
                 npc._pathFindFailCount = 0;
             }
-            CCreatureController.sleep(npc, NEXT_MS);
-            return CCreatureController.RESULT_RUNNING;
+            CNpcController.sleep(npc, NEXT_MS);
+            return CNpcController.RESULT_RUNNING;
         }
 
-        if (dir == CMoveAction.DIR_HARD_BLOCK) {
+        if (dir == CNpcMoveAction.DIR_HARD_BLOCK) {
             if (++npc._pathFindFailCount > PATH_FAIL_TELEPORT) {
                 // L1 may teleport only into a genuinely free map cell.
                 if (teleportIfFree(npc, x, y)) {
                     npc._pathFindFailCount = 0;
-                    CCreatureController.sleep(npc, TELEPORT_MS);
-                    return CCreatureController.RESULT_RUNNING;
+                    CNpcController.sleep(npc, TELEPORT_MS);
+                    return CNpcController.RESULT_RUNNING;
                 }
                 // Never teleport onto a PC, NPC, door or occupied cell.
                 // Keep the desire alive and retry when occupancy changes.
                 npc._pathFindFailCount = PATH_FAIL_TELEPORT;
             }
-        } else if (dir == CMoveAction.DIR_INVALID) {
-            return CCreatureController.RESULT_INVALID;
+        } else if (dir == CNpcMoveAction.DIR_INVALID) {
+            return CNpcController.RESULT_INVALID;
         }
 
-        CCreatureController.sleep(npc, NEXT_MS);
-        return CCreatureController.RESULT_RUNNING;
+        CNpcController.sleep(npc, NEXT_MS);
+        return CNpcController.RESULT_RUNNING;
     }
 
     static boolean validDestination(
-            final L1NpcInstance npc, final int x, final int y) {
-        final L1Map map = npc != null ? npc.getMap() : null;
+            final CNPC npc, final int x, final int y) {
+        final CMap map = npc != null ? npc.getMap() : null;
         return map != null && map.isInMap(x, y) && map.isPassable(x, y);
     }
 
@@ -256,12 +256,12 @@ public final class dMoveTo {
     }
 
     private static boolean teleportIfFree(
-            final L1NpcInstance npc, final int x, final int y) {
+            final CNPC npc, final int x, final int y) {
         if (!validDestination(npc, x, y)
                 || !npc.TeleportToLocation(x, y, npc.getHeading(), 0)) {
             return false;
         }
-        CMoveAction.invalidatePath(npc);
+        CNpcMoveAction.invalidatePath(npc);
         return true;
     }
 

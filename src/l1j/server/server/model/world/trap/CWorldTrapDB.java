@@ -18,12 +18,12 @@ import java.util.logging.Logger;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.L1Location;
+import l1j.server.server.model.CLocation;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillDB;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.thread.CServerTimer;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.types.Point;
@@ -34,13 +34,13 @@ public class CWorldTrapDB {
 
     // Null values are armed traps or bases. Non-null values own a cooldown.
     private final IdentityHashMap<CWorldTrap, Respawn> traps = new IdentityHashMap<>();
-    private final IdentityHashMap<L1Map, Integer> trapCounts = new IdentityHashMap<>();
-    private volatile Set<L1Map> trapMaps = Set.of();
+    private final IdentityHashMap<CMap, Integer> trapCounts = new IdentityHashMap<>();
+    private volatile Set<CMap> trapMaps = Set.of();
     private volatile ArrayDeque<Respawn> rejected;
     private volatile boolean stopped;
     private TrapSet snapshot;
 
-    private record Placement(int id, int template, L1Map terrain, int x, int y,
+    private record Placement(int id, int template, CMap terrain, int x, int y,
             int radiusX, int radiusY, int count, int span) {}
 
     private record TrapSet(Map<Integer, CWorldTrapInfo> definitions, List<Placement> placements) {}
@@ -74,7 +74,7 @@ public class CWorldTrapDB {
                 final int id = rows.getInt("trapId");
                 if (!definitions.containsKey(id)) throw invalid("Missing definition for placement " + spawnId);
                 final int mapId = rows.getInt("mapId");
-                final L1Map terrain = L1WorldMap.getInstance().findMap(mapId);
+                final CMap terrain = CWorldMap.getInstance().findMap(mapId);
                 final int x = rows.getInt("locX"), y = rows.getInt("locY");
                 final int radiusX = rows.getInt("locRndX"), radiusY = rows.getInt("locRndY");
                 final int count = rows.getInt("count"), span = rows.getInt("span");
@@ -97,7 +97,7 @@ public class CWorldTrapDB {
         final CWorldTrapDB replacement = new CWorldTrapDB();
         try {
             for (Placement spawn : placements) {
-                final L1Location location = new L1Location(spawn.x(), spawn.y(), spawn.terrain());
+                final CLocation location = new CLocation(spawn.x(), spawn.y(), spawn.terrain());
                 final Point radius = new Point(spawn.radiusX(), spawn.radiusY());
                 for (int i = 0; i < spawn.count(); i++)
                     replacement.stage(new CWorldTrap(IdFactory.getInstance().nextId(), effects.get(spawn.template()),
@@ -133,37 +133,37 @@ public class CWorldTrapDB {
     private static CTrap createEffect(CWorldTrapInfo info) {
         if (info.id() <= 0 || info.gfxId() < 0) throw invalid("Invalid trap definition " + info.id());
         return switch (info.type()) {
-            case "CDamageTrap", "L1DamageTrap" -> new L1DamageTrap(checkedDice(info));
-            case "CHealingTrap", "L1HealingTrap" -> new L1HealingTrap(checkedDice(info));
-            case "CPetRaceTrap", "L1PetRaceTrap" -> new L1PetRaceTrap(checkedDice(info));
+            case "CDamageTrap", "L1DamageTrap" -> new CDamageTrap(checkedDice(info));
+            case "CHealingTrap", "L1HealingTrap" -> new CHealingTrap(checkedDice(info));
+            case "CPetRaceTrap", "L1PetRaceTrap" -> new CPetRaceTrap(checkedDice(info));
             case "CPoisonTrap", "L1PoisonTrap" -> {
                 if (!Set.of("d", "s", "p").contains(info.poisonType()) || info.poisonDelay() < 0
                         || info.poisonTime() < 0 || info.poisonDamage() < 0)
                     throw invalid("Invalid poison for trap " + info.id());
-                yield new L1PoisonTrap(info);
+                yield new CPoisonTrap(info);
             }
             case "CMonsterTrap", "L1MonsterTrap" -> {
                 if (info.monsterCount() <= 0 || CObjectDB.GetNPC(info.monsterNpcId()) == null)
                     throw invalid("Invalid NPC for trap " + info.id() + ": " + info.monsterNpcId());
-                yield new L1MonsterTrap(info);
+                yield new CMonsterTrap(info);
             }
             case "CSkillTrap", "L1SkillTrap" -> {
                 if (info.skillTimeSeconds() < 0 || CSkillDB.getInstance().getTemplate(info.skillId()) == null)
                     throw invalid("Invalid skill for trap " + info.id() + ": " + info.skillId());
-                yield new L1SkillTrap(info);
+                yield new CSkillTrap(info);
             }
             case "CTeleportTrap", "L1TeleportTrap" -> {
-                L1Map destination = L1WorldMap.getInstance().findMap(info.teleportMapId());
+                CMap destination = CWorldMap.getInstance().findMap(info.teleportMapId());
                 if (destination == null || destination.isNull()
                         || !destination.isInMap(info.teleportX(), info.teleportY()))
                     throw invalid("Invalid teleport destination for trap " + info.id());
-                yield new L1TeleportTrap(info);
+                yield new CTeleportTrap(info);
             }
             default -> throw invalid("Unknown type for trap " + info.id() + ": " + info.type());
         };
     }
 
-    public static synchronized void retireTerrain(L1Map terrain) {
+    public static synchronized void retireTerrain(CMap terrain) {
         CWorldTrapDB current = instance;
         if (current == null) return;
         final List<CWorldTrap> retired = new ArrayList<>();
@@ -262,9 +262,9 @@ public class CWorldTrapDB {
         }
     }
 
-    public void onPlayerMoved(L1PcInstance player) {
+    public void onPlayerMoved(User player) {
         if (stopped) return;
-        L1Map map = player.getMap();
+        CMap map = player.getMap();
         if (!trapMaps.contains(map)) return;
         int x = player.getX(), y = player.getY();
         CWorldTrap trap;
@@ -275,9 +275,9 @@ public class CWorldTrapDB {
         }
     }
 
-    public void OnDetected(L1PcInstance caster) {
+    public void OnDetected(User caster) {
         if (stopped) return;
-        L1Map map = caster.getMap();
+        CMap map = caster.getMap();
         if (!trapMaps.contains(map)) return;
         int x = caster.getX(), y = caster.getY();
         for (CWorldObject candidate : CWorld.getInstance().getVisibleObjects(caster)) {
@@ -286,7 +286,7 @@ public class CWorldTrapDB {
         }
     }
 
-    private boolean trigger(L1PcInstance player, CWorldTrap trap, L1Map map, int x, int y, boolean detection) {
+    private boolean trigger(User player, CWorldTrap trap, CMap map, int x, int y, boolean detection) {
         final Respawn cooldown;
         synchronized (this) {
             if (stopped || !trap.isEnable() || !traps.containsKey(trap) || traps.get(trap) != null
@@ -338,8 +338,8 @@ public class CWorldTrapDB {
         }
     }
 
-    private static boolean currentTerrain(L1Map map) {
-        return !map.isNull() && L1WorldMap.getInstance().findMap(map.getId()) == map;
+    private static boolean currentTerrain(CMap map) {
+        return !map.isNull() && CWorldMap.getInstance().findMap(map.getId()) == map;
     }
 
     private final class Respawn implements Runnable {

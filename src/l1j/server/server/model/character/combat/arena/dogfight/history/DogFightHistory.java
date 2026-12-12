@@ -14,10 +14,10 @@ import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.combat.arena.dogfight.game.DogFightGameManager;
 import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_DogFightBoard;
 import l1j.server.server.model.network.core.sc.packet.SC_DogFightBuyList;
 import l1j.server.server.model.network.core.sc.packet.SC_DogFightSellList;
@@ -25,7 +25,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_NoSell;
 import l1j.server.server.shared.KeyValuePair;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 public class DogFightHistory {
     private static final Logger _log = Logger.getLogger(DogFightHistory.class.getName());
@@ -131,16 +131,16 @@ public class DogFightHistory {
         if(tickets == null)
             return false;
         for(DogFightTicketInfo tInfo : tickets){
-            L1Item template = tInfo.get_template();
+            CItemConstInfo template = tInfo.get_template();
             if(template != null && template.getItemId() == item_id)
                 return true;
         }
         return false;
     }
 
-    public ArrayList<KeyValuePair<Integer, Integer>> find_sellable_tickets(L1PcInstance pc){
+    public ArrayList<KeyValuePair<Integer, Integer>> find_sellable_tickets(User pc){
         ArrayList<KeyValuePair<Integer, Integer>> pairs = new ArrayList<KeyValuePair<Integer, Integer>>();
-        for(L1ItemInstance item : pc.getInventory().getItems()){
+        for(CItem item : pc.getInventory().getItems()){
             int item_id = item.getItemId();
             if(!DogFightTicketIdManager.getInstance().is_ticket_item_id(item_id))
                 continue;
@@ -205,7 +205,7 @@ public class DogFightHistory {
         }
     }
 
-    public void on_show_ticket_ration_view(L1PcInstance pc, L1NpcInstance npc){
+    public void on_show_ticket_ration_view(User pc, CNPC npc){
         if(!is_run() || m_current_history_info == null){
             SC_NPCTalkReturn.send(pc, npc.getId(), "maeno3");
             return;
@@ -217,7 +217,7 @@ public class DogFightHistory {
         SC_DogFightBoard.send(pc, pc.isGm(), m_current_history_info.get_tickets_info());
     }
 
-    public void on_show_ticket_view(L1PcInstance pc, L1NpcInstance npc){
+    public void on_show_ticket_view(User pc, CNPC npc){
         final DogFightHistoryInfo round = m_current_history_info;
         if(!is_run() || round == null){
             SC_NPCTalkReturn.send(pc, npc.getId(), "maeno3");
@@ -235,7 +235,7 @@ public class DogFightHistory {
             client.publishNpcShopView(pc, view);
     }
 
-    public void on_show_sells_view(L1PcInstance pc, L1NpcInstance npc){
+    public void on_show_sells_view(User pc, CNPC npc){
         if(is_fight()){
             SC_NPCTalkReturn.send(pc, npc.getId(), "maeno3");
             return;
@@ -255,7 +255,7 @@ public class DogFightHistory {
         if (SC_DogFightSellList.send(pc, npc.getId(), pairs)) client.publishNpcShopView(pc, view);
     }
 
-    public void on_sell_ticket(L1PcInstance pc, int[] param1, long[] param2, int size, int npc_object_id){
+    public void on_sell_ticket(User pc, int[] param1, long[] param2, int size, int npc_object_id){
         if(is_fight()){
             SC_NPCTalkReturn.send(pc, npc_object_id, "maeno3");
             return;
@@ -280,7 +280,7 @@ public class DogFightHistory {
                 if(item_object_id <= 0 || item_count <= 0)
                     return;
 
-                L1ItemInstance item = pc.getInventory().GetByServerID(item_object_id);
+                CItem item = pc.getInventory().GetByServerID(item_object_id);
                 if(item == null || item.getItem() == null)
                     continue;
 
@@ -339,7 +339,7 @@ public class DogFightHistory {
         } finally {
             // ★루프 도중 예외가 나도 이미 삭제된 티켓만큼은 반드시 지급
             if(total_price > 0){
-                final L1ItemInstance payout = pc.getInventory().CreateOrAddItem(L1ItemId.ADENA,
+                final CItem payout = pc.getInventory().CreateOrAddItem(CItemId.ADENA,
                         (int)Math.min(total_price, Integer.MAX_VALUE));
                 if(payout != null && logCount > 0){
                     final CLogD log = CLogD.getInstance();
@@ -353,7 +353,7 @@ public class DogFightHistory {
         }
     }
 
-    public void on_buy_ticket(L1PcInstance pc, int[] param1, long[] param2, int size){
+    public void on_buy_ticket(User pc, int[] param1, long[] param2, int size){
         if(!check_state(pc))
             return;
 
@@ -403,7 +403,7 @@ public class DogFightHistory {
         }
 
         int final_price = (int)total_price;
-        if(!pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, final_price)){
+        if(!pc.getInventory().HaveItemByClassId(CItemId.ADENA, final_price)){
             pc.sendPackets("구입에 필요한 아데나가 부족합니다.");
             return;
         }
@@ -411,7 +411,7 @@ public class DogFightHistory {
         info.on_buy_ticket(pc, pairs, final_price);
     }
 
-    private boolean check_state(L1PcInstance pc){
+    private boolean check_state(User pc){
         if(!is_run() || m_current_history_info == null){
             pc.sendPackets("현재 티켓을 구매할 수 없습니다.");
             return false;

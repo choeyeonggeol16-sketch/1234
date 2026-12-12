@@ -1,9 +1,9 @@
 package l1j.server.server.model.item.function;
 
 
-import static l1j.server.server.model.character.skill.L1SkillId.EARTH_BIND;
-import static l1j.server.server.model.character.skill.L1SkillId.ICE_LANCE;
-import static l1j.server.server.model.character.skill.L1SkillId.SHOCK_STUN;
+import static l1j.server.server.model.character.skill.CSkillId.EARTH_BIND;
+import static l1j.server.server.model.character.skill.CSkillId.ICE_LANCE;
+import static l1j.server.server.model.character.skill.CSkillId.SHOCK_STUN;
 import static l1j.server.server.model.item.function.BossSummonWandItems.*;
 import static l1j.server.server.model.item.function.ChargedRewardBoxItems.*;
 import static l1j.server.server.model.item.function.CombatAbilityItems.*;
@@ -32,8 +32,8 @@ import static l1j.server.server.model.item.function.TransformationItems.*;
 import l1j.server.Config;
 import l1j.server.server.model.character.combat.arena.dogfight.instance.DogFightInstance;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
@@ -42,7 +42,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 
 public final class DogFightEnhancementItems {
     private DogFightEnhancementItems() {}
-	public static void 투견조작(L1PcInstance pc, int targetId, L1ItemInstance item) {
+	public static void 투견조작(User pc, int targetId, CItem item) {
 		SC_AttackPacket.send(pc.getNetConnection(), pc, 0, ActionCodes.ACTION_Wand);
 		SC_AttackPacket.broadcast(pc, 0, ActionCodes.ACTION_Wand);
 		CWorldObject target = CWorld.getInstance().findObject(targetId);

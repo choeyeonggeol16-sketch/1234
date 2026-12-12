@@ -6,11 +6,11 @@ import java.util.stream.IntStream;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.classinfo.EClassesType;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.cs.packet.CS_CharSelect;
 import l1j.server.server.model.network.core.sc.packet.SC_CharVisualUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_DelSkill;
@@ -19,9 +19,9 @@ import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.rank.loader.RankUserLoader;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_TOP_RANKER_NOTI;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.storage.mysql.CSkillAcquireStorage;
-import l1j.server.server.storage.cached.CItem;
+import l1j.server.server.storage.cached.CCachedItem;
 public final class ClassChange {
     private static final Logger LOG = Logger.getLogger(ClassChange.class.getName());
     private static final int[] RETIRED_SKILL_ITEMS = {
@@ -38,36 +38,36 @@ public final class ClassChange {
     
     // 아이콘 종료 패킷 송신 + 스킬 효과 삭제 대상
     private static final int[] skillsWithIcons = {
-            L1SkillId.램페이지, L1SkillId.래스트, L1SkillId.맥시멈, L1SkillId.게일샷,
-            L1SkillId.버서크, L1SkillId.할파스, L1SkillId.포스스턴, L1SkillId.레이징포스,
-            L1SkillId.기간틱, L1SkillId.엠파이어오버로드, L1SkillId.샤이닝아머, L1SkillId.마제스티,
-            L1SkillId.네메시스, L1SkillId.가드피어, L1SkillId.가드피어호러, L1SkillId.버닝,
-            L1SkillId.이베이젼, L1SkillId.솔리드캐리지, L1SkillId.프라이드, L1SkillId.일루션리치,
-            L1SkillId.일루션골렘, L1SkillId.비욘드
+            CSkillId.램페이지, CSkillId.래스트, CSkillId.맥시멈, CSkillId.게일샷,
+            CSkillId.버서크, CSkillId.할파스, CSkillId.포스스턴, CSkillId.레이징포스,
+            CSkillId.기간틱, CSkillId.엠파이어오버로드, CSkillId.샤이닝아머, CSkillId.마제스티,
+            CSkillId.네메시스, CSkillId.가드피어, CSkillId.가드피어호러, CSkillId.버닝,
+            CSkillId.이베이젼, CSkillId.솔리드캐리지, CSkillId.프라이드, CSkillId.일루션리치,
+            CSkillId.일루션골렘, CSkillId.비욘드
         };
     
     // 스킬 효과만 삭제 대상 (아이콘 처리 없음)
     private static final int[] skillsOnly = {
-            L1SkillId.어드밴스, L1SkillId.에볼루션,
-            L1SkillId.카배마스터, L1SkillId.프라임, L1SkillId.포텐셜, 
-            L1SkillId.세인트, L1SkillId.리덕션베테랑
+            CSkillId.어드밴스, CSkillId.에볼루션,
+            CSkillId.카배마스터, CSkillId.프라임, CSkillId.포텐셜,
+            CSkillId.세인트, CSkillId.리덕션베테랑
         };
 
     private static final int[] restoredClassBuffs = {
-            L1SkillId.GIGANTIC, L1SkillId.PRIDE, L1SkillId.IllUSION_LICH, L1SkillId.IllUSION_DIAMONDGOLEM,
-            L1SkillId.SOLID_CARRIAGE, L1SkillId.DRESS_EVASION, L1SkillId.BURNING_SPIRIT,
-            L1SkillId.SHINING_ARMOR, L1SkillId.MAJESTY
+            CSkillId.GIGANTIC, CSkillId.PRIDE, CSkillId.IllUSION_LICH, CSkillId.IllUSION_DIAMONDGOLEM,
+            CSkillId.SOLID_CARRIAGE, CSkillId.DRESS_EVASION, CSkillId.BURNING_SPIRIT,
+            CSkillId.SHINING_ARMOR, CSkillId.MAJESTY
         };
 
     
     private static final int[] RETIRED_EFFECTS = IntStream.concat(Arrays.stream(skillsWithIcons),
             IntStream.concat(Arrays.stream(skillsOnly), IntStream.concat(Arrays.stream(restoredClassBuffs),
-                    IntStream.of(L1SkillId.에테리얼, L1SkillId.SHAPE_CHANGE, L1SkillId.POLY_RING_MASTER)))).toArray();
+                    IntStream.of(CSkillId.에테리얼, CSkillId.SHAPE_CHANGE, CSkillId.POLY_RING_MASTER)))).toArray();
 
     // 클래스 이름
     private static final String[] CLASS_NAMES = { "군주", "기사", "요정", "마법사", "다크엘프", "용기사", "환술사", "전사" };
 
-    public static void usePotion(L1PcInstance pc, L1ItemInstance item) {
+    public static void usePotion(User pc, CItem item) {
         int targetType = item.getItemId() - 51093;
         if (targetType < 0 || targetType >= CLASS_NAMES.length) return;
         
@@ -94,10 +94,10 @@ public final class ClassChange {
         int oldType = pc.getType();
         int newGfx = (pc.get_sex() == 0 ? MALE_CLASSES : FEMALE_CLASSES)[targetType];
         int returnStat = pc.getExp();
-        try (L1InventoryTransaction tx = L1InventoryTransaction.beginCharacterStat(pc)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.beginCharacterStat(pc)) {
             if (!tx.debit(item, 1)) return;
             for (int itemId : RETIRED_SKILL_ITEMS) {
-                L1ItemInstance retired = pc.getInventory().GetFirstItemByClassID(itemId);
+                CItem retired = pc.getInventory().GetFirstItemByClassID(itemId);
                 if (retired != null && retired.getCount() > 0 && !tx.debit(retired, retired.getCount()))
                     throw new IllegalStateException("Cannot retire class skill item " + itemId);
             }
@@ -105,7 +105,7 @@ public final class ClassChange {
             tx.sql(con -> {
                 CSkillAcquireStorage.changeClass(con, pc.getId(), oldType, targetType, newGfx, returnStat);
                 CSkillAcquireStorage.deletePermanentEffects(con, pc.getId(), RETIRED_EFFECTS);
-                CItem.clearEquippedForClassChange(con, pc.getId());
+                CCachedItem.clearEquippedForClassChange(con, pc.getId());
             });
             tx.onFailure(() -> SC_SystemMessage.send(pc, "클래스 변경을 저장하지 못했습니다."));
             tx.commitAfterInventoryRelease(() -> {
@@ -136,7 +136,7 @@ public final class ClassChange {
         }
     }
 
-    private static void deleteSkillsAndResetStats(L1PcInstance pc, int previousClass) {
+    private static void deleteSkillsAndResetStats(User pc, int previousClass) {
         clearNewSkills(pc);
         resetStats(pc, previousClass);
 
@@ -146,7 +146,7 @@ public final class ClassChange {
         pc.clearSlotChange();
     }
 
-    private static void finishClassChange(L1PcInstance pc, int newGfx) {
+    private static void finishClassChange(User pc, int newGfx) {
         pc.setCurrentSprite(newGfx);
 
         // 랭킹 시스템 업데이트
@@ -158,11 +158,11 @@ public final class ClassChange {
         pc.sendShape(pc.getClassId());
     }
 
-    private static void handleRestart(final L1PcInstance pc) {
+    private static void handleRestart(final User pc) {
         CS_CharSelect.requestRestartAfter(pc, 500L);
     }
     
-    private static void clearNewSkills(L1PcInstance pc) {
+    private static void clearNewSkills(User pc) {
         for (int skillId : skillsWithIcons) {
             if (pc.hasSkillEffect(skillId)) {
                 SC_InventoryIcon.icoEnd(pc, skillId);
@@ -180,24 +180,24 @@ public final class ClassChange {
             pc.removeSkillEffect(skillId);
         }
 
-        if (pc.hasSkillEffect(L1SkillId.에테리얼)) {
-            SC_InventoryIcon.icoEnd(pc, L1SkillId.에테리얼);
-            pc.removeSkillEffect(L1SkillId.에테리얼);
+        if (pc.hasSkillEffect(CSkillId.에테리얼)) {
+            SC_InventoryIcon.icoEnd(pc, CSkillId.에테리얼);
+            pc.removeSkillEffect(CSkillId.에테리얼);
         }
     }
 
     
-    private static void resetStats(L1PcInstance pc, int previousClass) {
+    private static void resetStats(User pc, int previousClass) {
         try {
-        	L1SkillUse.cast(
+            CSkillUse.cast(
         			pc,
-        			L1SkillId.CANCELLATION,
+                    CSkillId.CANCELLATION,
         			pc.getId(),
         			pc.getX(),
         			pc.getY(),
         			null,
         			0,
-        			L1SkillUse.TYPE_LOGIN);
+                    CSkillUse.TYPE_LOGIN);
 
             pc.getEquipment().removeForClassChange(previousClass);
 

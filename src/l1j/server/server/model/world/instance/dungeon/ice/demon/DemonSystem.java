@@ -1,6 +1,6 @@
 package l1j.server.server.model.world.instance.dungeon.ice.demon;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.instance.dungeon.ice.CIceCaveDungeon;
 
 public final class DemonSystem {
@@ -12,7 +12,7 @@ public final class DemonSystem {
         return INSTANCE;
     }
 
-    public void startDemon(L1PcInstance pc) {
+    public void startDemon(User pc) {
         CIceCaveDungeon.Type.DEMON.start(pc);
     }
 }

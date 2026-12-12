@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -11,7 +11,7 @@ final class FishingUseRules {
     private FishingUseRules() {}
     private static final int WEIGHT_LIMIT_100 = 82;
 
-    static boolean checkInventory(L1PcInstance pc) {
+    static boolean checkInventory(User pc) {
         try {
             if (pc.getInventory().getWeight100() > WEIGHT_LIMIT_100) {
                 SC_SystemMessage.send(pc, "무게가 너무 무거워서 낚시를 할 수 없습니다.");
@@ -38,7 +38,7 @@ final class FishingUseRules {
     }
 
     static int getOriginalTile(int mapId, int x, int y) {
-        return L1WorldMap.getInstance()
+        return CWorldMap.getInstance()
                 .getMap((short) mapId)
                 .getOriginalTile(x, y);
     }

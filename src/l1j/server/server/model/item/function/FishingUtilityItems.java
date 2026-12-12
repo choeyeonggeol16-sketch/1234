@@ -6,10 +6,10 @@ import static l1j.server.server.model.item.function.PotionEffects.useFruit;
 import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
@@ -20,8 +20,8 @@ final class FishingUtilityItems {
     private FishingUtilityItems() {}
 
     static ItemActionResult handleStartFishing(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
+        User pc = use.player();
+        CItem item = use.item();
         int itemId = use.itemId();
         int itemObjectId = use.itemObjectId();
         int fishingX = use.fishingX();
@@ -35,9 +35,9 @@ final class FishingUtilityItems {
     }
 
     static ItemActionResult handleUpgradeFishingReel(ItemActionContext use) {
-        L1PcInstance pc = use.player();
-        L1ItemInstance item = use.item();
-        L1ItemInstance targetItem = use.targetItem();
+        User pc = use.player();
+        CItem item = use.item();
+        CItem targetItem = use.targetItem();
         {
             if (!isOwnedScrollTarget(pc, item, targetItem)) return ItemActionResult.STOP;
             final int reelTargetId = targetItem.getItemId();
@@ -51,8 +51,8 @@ final class FishingUtilityItems {
                     return ItemActionResult.STOP;
                 }
                 final int newCharge = Math.min(10000, charge + 100);
-                try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                        User.CheckAndSetPendingUseETCItem(pc,
+                try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                        CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
                     if (!tx.debit(item, 1)) return ItemActionResult.STOP;
                     tx.changeChargeCount(targetItem, newCharge);

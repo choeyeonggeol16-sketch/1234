@@ -13,11 +13,11 @@ import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.datatables.MapsTable;
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ShowCmd;
@@ -93,16 +93,16 @@ public final class CUserKillDeathInfo {
 		return Calendar.getInstance(TimeZone.getTimeZone(Config.TIME_ZONE));
 	}
 
-	public void onInit(L1PcInstance owner) {
+	public void onInit(User owner) {
 		CUserKillDeathDB.getInstance().resetByGm(this);
 		SC_SystemMessage.send(owner, _kdaMessages[KDAM_INIT]);
 	}
 
-	public void onProtection(L1PcInstance pc){
+	public void onProtection(User pc){
 		SC_SystemMessage.send(pc, _kdaMessages[KDAM_INIT]);
 	}
 	
-	public void onKill(L1PcInstance killer, L1PcInstance victim){
+	public void onKill(User killer, User victim){
 		if(killer.getZoneType() != 0)
 			return;
 		
@@ -121,7 +121,7 @@ public final class CUserKillDeathInfo {
 		}
 
 		if(killer.getClanid() != 0){
-			L1Clan clan = killer.getClan();
+			CPledge clan = killer.getClan();
 			if(clan != null){
 				final var session = killer.getNetConnection();
 				ClanTable.changeWarPoint(clan, 1, committed -> {
@@ -160,7 +160,7 @@ public final class CUserKillDeathInfo {
 		}
 	}
 
-	private void 킬데스기록(L1PcInstance killer, L1PcInstance victim){
+	private void 킬데스기록(User killer, User victim){
 		SimpleDateFormat sdf = new SimpleDateFormat("MM-dd HH:mm:ss");
 		
 		Calendar Rtime = getRealTime();
@@ -185,7 +185,7 @@ public final class CUserKillDeathInfo {
 		}
 	}
 	//TODO 수배 시스템 아데나 돌려주는부분
-	private void onProvideHuntPrice(L1PcInstance killer, L1PcInstance victim){
+	private void onProvideHuntPrice(User killer, User victim){
 		
 	
 		
@@ -194,35 +194,35 @@ public final class CUserKillDeathInfo {
 		if (siegeBounty && AreaBasedRule.isInActiveSiege(killer)) return;
 
 		
-		if (victim.hasSkillEffect(L1SkillId.USER_WANTED)) {
+		if (victim.hasSkillEffect(CSkillId.USER_WANTED)) {
 			
-			 if (killer.hasSkillEffect(L1SkillId.USER_WANTED)) {
+			 if (killer.hasSkillEffect(CSkillId.USER_WANTED)) {
 				 if (aa <= Config.수배2단확률) {
-					 killer.removeSkillEffect(L1SkillId.USER_WANTED);
-					 killer.setSkillEffect(L1SkillId.USER_WANTED1, -1);
+					 killer.removeSkillEffect(CSkillId.USER_WANTED);
+					 killer.setSkillEffect(CSkillId.USER_WANTED1, -1);
 					 killer.doWanted(false);
 					 killer.doWanted1(true);
 					
 					
 				 }
 			 }
-			killer.getInventory().CreateOrAddItem(L1ItemId.ADENA, Config.수배금액);
-			victim.removeSkillEffect(L1SkillId.USER_WANTED);
+			killer.getInventory().CreateOrAddItem(CItemId.ADENA, Config.수배금액);
+			victim.removeSkillEffect(CSkillId.USER_WANTED);
 			victim.doWanted(false);
-			SC_InventoryIcon.icoEnd(victim, L1SkillId.수배);
+			SC_InventoryIcon.icoEnd(victim, CSkillId.수배);
 			SC_SystemMessage.broadcast("\\f>[" + killer.getName() + "]님이  ["
 					+ victim.getName() + "]님의 \\aA수배금(" + Config.수배금액 / 10000 + "만) \\f>획득!");
 		} 
-		if (victim.hasSkillEffect(L1SkillId.USER_WANTED1)) {
-			killer.getInventory().CreateOrAddItem(L1ItemId.ADENA, Config.수배금액);
-			victim.removeSkillEffect(L1SkillId.USER_WANTED1);
+		if (victim.hasSkillEffect(CSkillId.USER_WANTED1)) {
+			killer.getInventory().CreateOrAddItem(CItemId.ADENA, Config.수배금액);
+			victim.removeSkillEffect(CSkillId.USER_WANTED1);
 			victim.doWanted1(false);
-			SC_InventoryIcon.icoEnd(victim, L1SkillId.수배1);
+			SC_InventoryIcon.icoEnd(victim, CSkillId.수배1);
 			SC_SystemMessage.broadcast((siegeBounty ? "\\f>[" : "\\f3[") + killer.getName() + "]님이  ["
 					+ victim.getName() + "]님의 \\aA수배금(" + Config.수배금액 / 10000 + (siegeBounty ? "만) \\f>획득!" : "만) \\f3획득!"));
 		}
 	}
-	public void notifyKill(L1PcInstance killer, L1PcInstance victim){
+	public void notifyKill(User killer, User victim){
 		String locName = MapsTable.getInstance().getMapName(victim.getMapId());
 		//ServerBasePacket[] pcks = new ServerBasePacket[]{//\\da
 			//new SC_ChatPacket(String.format("\\aG%s 님이 %s 님을 죽였습니다.", killer.getName(), victim.getName()), Opcodes.S_MESSAGE),
@@ -232,35 +232,35 @@ public final class CUserKillDeathInfo {
 		//};
 		//CWorld.getInstance().broadcastPacketToAll(pcks, true);
 			/*
-			if (killer.hasSkillEffect(L1SkillId.킬1)) {
-				killer.removeSkillEffect(L1SkillId.킬1);
-				killer.setSkillEffect(L1SkillId.킬2,20*1000);
+			if (killer.hasSkillEffect(CSkillId.킬1)) {
+				killer.removeSkillEffect(CSkillId.킬1);
+				killer.setSkillEffect(CSkillId.킬2,20*1000);
 				CWorld.getInstance().broadcastPacketToAll(S_IconMessage.getGmMessage(killer.getName()+"님이 더블킬중 입니다."));
-			} else if (killer.hasSkillEffect(L1SkillId.킬2)) {
-				killer.removeSkillEffect(L1SkillId.킬2);
-				killer.setSkillEffect(L1SkillId.킬3,20*1000);
+			} else if (killer.hasSkillEffect(CSkillId.킬2)) {
+				killer.removeSkillEffect(CSkillId.킬2);
+				killer.setSkillEffect(CSkillId.킬3,20*1000);
 				CWorld.getInstance().broadcastPacketToAll(S_IconMessage.getGmMessage(killer.getName()+"님이 트리플킬중 입니다."));
-			} else if (killer.hasSkillEffect(L1SkillId.킬3)) {
-				killer.removeSkillEffect(L1SkillId.킬3);
-				killer.setSkillEffect(L1SkillId.킬4,20*1000);
+			} else if (killer.hasSkillEffect(CSkillId.킬3)) {
+				killer.removeSkillEffect(CSkillId.킬3);
+				killer.setSkillEffect(CSkillId.킬4,20*1000);
 				CWorld.getInstance().broadcastPacketToAll(S_IconMessage.getGmMessage(killer.getName()+"님이 쿼드라킬중 입니다."));
-			} else if (killer.hasSkillEffect(L1SkillId.킬4)) {
-				killer.removeSkillEffect(L1SkillId.킬4);
-				killer.setSkillEffect(L1SkillId.킬5,20*1000);
+			} else if (killer.hasSkillEffect(CSkillId.킬4)) {
+				killer.removeSkillEffect(CSkillId.킬4);
+				killer.setSkillEffect(CSkillId.킬5,20*1000);
 				CWorld.getInstance().broadcastPacketToAll(S_IconMessage.getGmMessage(killer.getName()+"님이 학살중 입니다."));
 			} else {
-				killer.setSkillEffect(L1SkillId.킬1,20*1000);
+				killer.setSkillEffect(CSkillId.킬1,20*1000);
 			}		
 			*/
 	}
-	public void notifyKillForGotten(L1PcInstance killer, L1PcInstance victim){
+	public void notifyKillForGotten(User killer, User victim){
         final int cid = victim.getClanid();
         final byte[] plain = SC_ShowCmd.encode(killer.getName());
         final byte[] victimBytes = SC_ShowCmd.encode(victim.getName());
         try(var plainShared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                      SC_ShowCmd.nativePkWriter(plain,victimBytes),Integer.MIN_VALUE,Integer.MAX_VALUE)){
         if (cid == 0) {
-            for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
+            for (User pc : CWorld.getInstance().getAllPlayers()) {
                 if (pc != null) l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(plainShared,pc);
             }
             return;
@@ -268,7 +268,7 @@ public final class CUserKillDeathInfo {
         final byte[] colored = SC_ShowCmd.encode(String.format("\\aG%s", killer.getName()));
         try(var coloredShared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
                    SC_ShowCmd.nativePkWriter(colored,victimBytes),Integer.MIN_VALUE,Integer.MAX_VALUE)){
-        for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
+        for (User pc : CWorld.getInstance().getAllPlayers()) {
             if (pc == null) continue;
             l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(pc.getClanid()==cid?coloredShared:plainShared,pc);
         }
@@ -276,7 +276,7 @@ public final class CUserKillDeathInfo {
     
 }}
 
-	private void setLawful(L1PcInstance killer, L1PcInstance victim){
+	private void setLawful(User killer, User victim){
 		int kLaw = killer.getLawful();
 		int vLaw = victim.getLawful(); 
 		if(vLaw >= 0 && !victim.IsGuilty()){
@@ -294,7 +294,7 @@ public final class CUserKillDeathInfo {
 			victim.SetGuilty(false);
 	}
 	
-	public static int calculate_lawful(L1PcInstance killer){ //라우풀 변화량 Neige
+	public static int calculate_lawful(User killer){ //라우풀 변화량 Neige
 		int nLaw = 0;
 		if(killer.getLevel() < 50)
 			nLaw = -1 * (int) ((Math.pow(killer.getLevel(), 2) * 4));

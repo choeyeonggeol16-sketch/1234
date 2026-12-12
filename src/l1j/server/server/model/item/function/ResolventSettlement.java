@@ -1,13 +1,13 @@
 package l1j.server.server.model.item.function;
 
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.item.NpcReissuedItemPolicy;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1EtcItem;
+import l1j.server.server.templates.CEtcItem;
 
 
 /** Domain-specific item handler; original transaction ordering preserved. */
@@ -15,7 +15,7 @@ final class ResolventSettlement {
     private ResolventSettlement() {}
 
     static void settleResolvent(
-            L1PcInstance pc, L1ItemInstance target, L1ItemInstance solvent,
+            User pc, CItem target, CItem solvent,
             int crystalId, int mainCount, int bonusCount, boolean evaporated) {
         if (mainCount < 0 || bonusCount < 0
                 || (long) mainCount + bonusCount > Integer.MAX_VALUE) {
@@ -23,7 +23,7 @@ final class ResolventSettlement {
             return;
         }
         final String targetName = target.getName();
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, solvent.getId())) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc, solvent.getId())) {
             if (NpcReissuedItemPolicy.isProtected(target.getItemId())
                     || !tx.debit(target, 1) || !tx.debit(solvent, 1)) {
                 SC_ServerMessage.send(pc, 1161);
@@ -32,8 +32,8 @@ final class ResolventSettlement {
             // The ordinary dispatcher used to touch the delay timestamp
             // after consuming a stackable solvent. Keep that durable, but
             // never update a removed one-count solvent.
-            if (solvent.getCount() > 1 && solvent.getItem() instanceof L1EtcItem
-                    && ((L1EtcItem) solvent.getItem()).get_delayEffect() > 0) {
+            if (solvent.getCount() > 1 && solvent.getItem() instanceof CEtcItem
+                    && ((CEtcItem) solvent.getItem()).get_delayEffect() > 0) {
                 final long used = System.currentTimeMillis();
                 tx.change(solvent, image -> image.SetLastUsedMillis(used));
             }
@@ -43,7 +43,7 @@ final class ResolventSettlement {
                 SC_SystemMessage.send(pc, "용해 결과를 소지할 수 없습니다.");
                 return;
             }
-            final L1ItemInstance crystal = mainCount == 0 ? null : tx.grant(crystalId, mainCount);
+            final CItem crystal = mainCount == 0 ? null : tx.grant(crystalId, mainCount);
             if (mainCount != 0 && crystal == null) {
                 SC_SystemMessage.send(pc, "용해 결과를 소지할 수 없습니다.");
                 return;

@@ -1,11 +1,11 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 
 public final class SC_ItemName {
     private SC_ItemName() {}
@@ -29,11 +29,11 @@ public final class SC_ItemName {
         }
     }
 
-    public static boolean send(L1PcInstance pc, int itemId, String name) {
+    public static boolean send(User pc, int itemId, String name) {
         return pc != null && send(pc.getNetConnection(), itemId, name);
     }
 
-    public static boolean send(L1PcInstance pc, L1ItemInstance item) {
+    public static boolean send(User pc, CItem item) {
         if (pc == null) return false;
         return send(pc.getNetConnection(), item == null ? 0 : item.getId(),
                 item == null ? null : item.getViewName());

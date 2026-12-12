@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast.NativeWireWriter;
@@ -53,7 +53,7 @@ public final class SC_ClanAttention {
     }
 
     
-    public static boolean sendMent(L1PcInstance pc, boolean on, String name) {
+    public static boolean sendMent(User pc, boolean on, String name) {
         final CUserSocket connection = pc == null ? null : pc.getNetConnection();
         if (connection == null || !connection.isConnected() || !connection.isClientConnected()) return false;
         final byte[] text = ProtoBroadcastFields.encode(name);
@@ -75,7 +75,7 @@ public final class SC_ClanAttention {
         }
     }
 
-    public static boolean sendList(L1PcInstance pc, int count, List<String> source) {
+    public static boolean sendList(User pc, int count, List<String> source) {
         final CUserSocket connection = pc == null ? null : pc.getNetConnection();
         if (connection == null || !connection.isConnected() || !connection.isClientConnected()) return false;
         final String[] names = snapshotNames(source);

@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import l1j.server.server.model.monsterbook.MonsterBookRewardDB;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoReader;
 
@@ -119,7 +119,7 @@ public final class CS_COMPLETED_ACHIEVEMENT_REWARD_REQ {
         // 캐릭터
         // =========================================================
 
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
 
         if (pc == null) {
             return;

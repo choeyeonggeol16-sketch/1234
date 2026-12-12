@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.companion.CompanionSettings;
 import l1j.server.server.model.character.companion.instance.CompanionUpdateFlag;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -34,10 +34,10 @@ public final class CS_COMPANION_STAT_INCREASE_REQ {
 
         // ── 처리 (구 readFrom 로직 이식) ──
         try {
-            L1PcInstance pc = client.getActiveChar();
+            User pc = client.getActiveChar();
             if (pc == null) return;
 
-            L1CompanionInstance companion = pc.get_companion();
+            CCompanion companion = pc.get_companion();
             if (companion == null) return;
 
             if (companion.isDead()) {
@@ -77,7 +77,7 @@ public final class CS_COMPANION_STAT_INCREASE_REQ {
         }
     }
 
-    private static boolean valid_max_stat(L1PcInstance pc, L1CompanionInstance companion, int totalStat, int baseStat, int addedStat, String section) {
+    private static boolean valid_max_stat(User pc, CCompanion companion, int totalStat, int baseStat, int addedStat, String section) {
         int sumStat = totalStat + addedStat;
         if (sumStat > CompanionSettings.MAX_STAT) {
             SC_COMPANION_STATUS_NOTI.send(pc, companion, CompanionUpdateFlag.UPDATE_STATS);
@@ -100,7 +100,7 @@ public final class CS_COMPANION_STAT_INCREASE_REQ {
         return true;
     }
 
-    private static boolean valid_min_stat(L1PcInstance pc, L1CompanionInstance companion, int addedStat, String section) {
+    private static boolean valid_min_stat(User pc, CCompanion companion, int addedStat, String section) {
         if (addedStat < 0) {
             SC_COMPANION_STATUS_NOTI.send(pc, companion, CompanionUpdateFlag.UPDATE_STATS);
             pc.sendPackets("잘못된 스탯입니다.");

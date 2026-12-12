@@ -1,13 +1,13 @@
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1MonsterInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.ai.core.PathFinder;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.npc.ai.AstarProvider;
 import l1j.server.server.model.npc.ai.CDesirePQ;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 
 public final class CMoveToTargetRelativeAction {
     private static final long OPEN_LANE_CLAIM_MAX_MS = 6_000L;
@@ -20,41 +20,41 @@ public final class CMoveToTargetRelativeAction {
     }
 
     public static void set(
-            final L1NpcInstance creature,
-            final L1Character target,
+            final CNPC creature,
+            final CCreature target,
             final byte pendingAction) {
         if (creature == null || target == null
                 || target.getId() == 0
                 || creature.getTarget() != target
                 || target.getMapId() != creature.getMapId()) {
             if (creature != null) {
-                CCreatureController.rethinkNow(creature);
+                CNpcController.rethinkNow(creature);
             }
             return;
         }
 
-        if (CCreatureController.currentAction(creature)
-                    == CCreatureController.ACTION_MOVE_TO_TARGET_RELATIVE
+        if (CNpcController.currentAction(creature)
+                    == CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE
                 && creature._relativeTargetId == target.getId()
                 && creature._relativeMapId == creature.getMapId()) {
-            CCreatureController.pendingAction(creature, pendingAction);
+            CNpcController.pendingAction(creature, pendingAction);
             return;
         }
 
-        CCreatureController.set(creature,
-                CCreatureController.ACTION_MOVE_TO_TARGET_RELATIVE,
+        CNpcController.set(creature,
+                CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE,
                 pendingAction);
         // Preserve existing chase movement/collision initialization.
-        CMoveToTargetAction.onStart(creature);
+        CNpcMoveToTargetAction.onStart(creature);
         creature._relativeTargetId = target.getId();
         creature._relativeMapId = creature.getMapId();
     }
 
     public static void tick(
-            final L1NpcInstance creature,
-            final L1Character target) {
-        if (creature == null || CCreatureController.currentAction(creature)
-                != CCreatureController.ACTION_MOVE_TO_TARGET_RELATIVE) {
+            final CNPC creature,
+            final CCreature target) {
+        if (creature == null || CNpcController.currentAction(creature)
+                != CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE) {
             return;
         }
 
@@ -63,24 +63,24 @@ public final class CMoveToTargetRelativeAction {
                 || target.getId() != creature._relativeTargetId
                 || creature.getMapId() != creature._relativeMapId
                 || target.getMapId() != creature._relativeMapId) {
-            CCreatureController.rethinkNow(creature);
+            CNpcController.rethinkNow(creature);
             return;
         }
 
-        final byte result = CMoveToTargetAction.onTick(
+        final byte result = CNpcMoveToTargetAction.onTick(
                 creature, target, true,
-                CCreatureController.ACTION_MOVE_TO_TARGET_RELATIVE);
-        if (result != CCreatureController.RESULT_RUNNING
+                CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE);
+        if (result != CNpcController.RESULT_RUNNING
                 && creature.npcActionGeneration() == generation
-                && CCreatureController.currentAction(creature)
-                    == CCreatureController.ACTION_MOVE_TO_TARGET_RELATIVE
+                && CNpcController.currentAction(creature)
+                    == CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE
                 && creature.getTarget() == target
                 && creature._relativeTargetId == target.getId()
                 && creature._relativeMapId == creature.getMapId()
                 && creature._relativeMapId == target.getMapId()) {
-            CMoveToTargetAction.onEnd(
+            CNpcMoveToTargetAction.onEnd(
                     creature, target, result,
-                    CCreatureController.ACTION_MOVE_TO_TARGET_RELATIVE);
+                    CNpcController.ACTION_MOVE_TO_TARGET_RELATIVE);
         }
     }
 
@@ -107,8 +107,8 @@ public final class CMoveToTargetRelativeAction {
      * test only; dynamic ownership is decided by one atomic reservation.
      */
     static boolean GetMeleeAttackPosition(
-            final L1MonsterInstance monster,
-            final L1Character target) {
+            final CMonster monster,
+            final CCreature target) {
 
         if (monster.getMap() == null) {
             return false;
@@ -148,8 +148,8 @@ public final class CMoveToTargetRelativeAction {
         // workspace. Expand only if the local window cannot reach any of them.
         final PathFinder pathFinder = AstarProvider.get();
         pathFinder.scanBodyRouteToMeleeRing(monster, tx, ty, openSlotMask);
-        final boolean recovering = CCreatureController.currentAction(monster)
-                == CCreatureController.ACTION_MOVE_AROUND_NATIVE
+        final boolean recovering = CNpcController.currentAction(monster)
+                == CNpcController.ACTION_MOVE_AROUND_NATIVE
                 && monster._desireBlockedAttackTargetId == target.getId();
         final int generation = monster.npcActionGeneration();
 
@@ -247,7 +247,7 @@ public final class CMoveToTargetRelativeAction {
             if (oldPacked != 0
                     && (oldPacked != newPacked
                         || monster._desireResumeAttackTerrain != terrain)) {
-                CMoveToTargetAction.clearReservedAttackSlot(monster);
+                CNpcMoveToTargetAction.clearReservedAttackSlot(monster);
             }
             monster._desireResumeAttackTerrain = terrain;
             monster._desireResumeAttackBlockedRetries = 0;
@@ -267,7 +267,7 @@ public final class CMoveToTargetRelativeAction {
                 if (monster._desireResumeAttackTargetId == target.getId()
                         && monster._desireResumeAttackPos
                                 == (((bestX & 0xffff) << 16) | (bestY & 0xffff))) {
-                    CMoveToTargetAction.clearReservedAttackSlot(monster);
+                    CNpcMoveToTargetAction.clearReservedAttackSlot(monster);
                 } else {
                     COLLISION.cancelNpcMove(terrain, bestX, bestY, monster.getId());
                 }
@@ -282,10 +282,10 @@ public final class CMoveToTargetRelativeAction {
         return false;
     }
 
-    private static boolean sameRecovery(final L1MonsterInstance monster,
-            final L1Character target, final int generation, final int x, final int y) {
+    private static boolean sameRecovery(final CMonster monster,
+            final CCreature target, final int generation, final int x, final int y) {
         return monster.npcActionGeneration() == generation
-                && CCreatureController.currentAction(monster) == CCreatureController.ACTION_MOVE_AROUND_NATIVE
+                && CNpcController.currentAction(monster) == CNpcController.ACTION_MOVE_AROUND_NATIVE
                 && monster._desireBlockedAttackTargetId == target.getId()
                 && monster.getTarget() == target && monster.getX() == x && monster.getY() == y;
     }
@@ -293,14 +293,14 @@ public final class CMoveToTargetRelativeAction {
     // An open slot is awarded by reachable path distance, not timer order.
     // No other NPC's Action/PQ is modified; use only live AOI candidates and
     // this owner's existing reusable PathFinder workspace.
-    private static boolean hasCloserWaitingMonster(final L1MonsterInstance monster,
-            final L1Character target, final int slotX, final int slotY,
+    private static boolean hasCloserWaitingMonster(final CMonster monster,
+            final CCreature target, final int slotX, final int slotY,
             final int ownDistance, final PathFinder pathFinder, final long nowMs) {
         final var grid = l1j.server.server.model.CWorld.getInstance().getClusterGrid();
         final var nearby = grid.borrowNearby(target, Math.min(40, ownDistance + 1));
         try {
             for (int i = 0, n = nearby.size(); i < n; i++) {
-                if (!(nearby.get(i) instanceof L1MonsterInstance other) || other == monster
+                if (!(nearby.get(i) instanceof CMonster other) || other == monster
                         || !waitingForSlot(other, monster, target, slotX, slotY, nowMs)) continue;
                 final int ox = other.getX(), oy = other.getY();
                 final int lower = Math.max(Math.abs(ox - slotX), Math.abs(oy - slotY));
@@ -318,12 +318,12 @@ public final class CMoveToTargetRelativeAction {
         }
     }
 
-    private static boolean waitingForSlot(final L1MonsterInstance other,
-            final L1MonsterInstance monster, final L1Character target,
+    private static boolean waitingForSlot(final CMonster other,
+            final CMonster monster, final CCreature target,
             final int slotX, final int slotY, final long nowMs) {
-        final byte action = CCreatureController.currentAction(other);
-        return (action == CCreatureController.ACTION_MOVE_AROUND_NATIVE
-                    || action == CCreatureController.ACTION_THINK)
+        final byte action = CNpcController.currentAction(other);
+        return (action == CNpcController.ACTION_MOVE_AROUND_NATIVE
+                    || action == CNpcController.ACTION_THINK)
                 && other._desireBlockedAttackTargetId == target.getId()
                 && other.getTarget() == target && other.getMap() == monster.getMap()
                 && other.aiEngineIsRunning()
@@ -331,7 +331,7 @@ public final class CMoveToTargetRelativeAction {
                 && other.isMovable() && other.isActionable() && !other.isRest()
                 && !other.isParalyzed() && !CCreatureSkillMod.IsAsleep(other) && other.getParalysisTime() <= 0
                 && CCreatureSkillMod.CanMoveNpc(other) && !other.isCastingSkill()
-                && other.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_NONE
+                && other.getHiddenStatus() == CNPC.HIDDEN_STATUS_NONE
                 && !CCreatureSkillMod.IsFrozen(other)
                 && (!target.isInvisble() || other.getNpcTemplate().is_agrocoi())
                 && !other.isAttackPosition(target, Math.max(1, other.getAttackRange()))
@@ -374,7 +374,7 @@ public final class CMoveToTargetRelativeAction {
     }
 
     private static boolean isUsableMeleeSlot(
-            final L1Character target,
+            final CCreature target,
             final int x,
             final int y) {
 
@@ -385,7 +385,7 @@ public final class CMoveToTargetRelativeAction {
                 && target.getMap().isRayTraceable(x, y, target.getX(), target.getY());
     }
 
-    public static void clear(final L1NpcInstance creature) {
+    public static void clear(final CNPC creature) {
         if (creature == null) {
             return;
         }
@@ -393,8 +393,8 @@ public final class CMoveToTargetRelativeAction {
         creature._relativeMapId = -1;
     }
 
-    static void rejectMeleeAttackPosition(final L1NpcInstance npc,
-            final L1Character target, final int x, final int y,
+    static void rejectMeleeAttackPosition(final CNPC npc,
+            final CCreature target, final int x, final int y,
             final long untilMs) {
         if (npc == null || target == null || npc.getId() == 0) return;
         final int bit = meleePositionBit(target.getX(), target.getY(), x, y);
@@ -421,8 +421,8 @@ public final class CMoveToTargetRelativeAction {
         npc._actionMoveNoProgress = 0;
     }
 
-    static boolean rejectedMeleeAttackPosition(final L1NpcInstance npc,
-            final L1Character target, final int x, final int y,
+    static boolean rejectedMeleeAttackPosition(final CNPC npc,
+            final CCreature target, final int x, final int y,
             final long nowMs) {
         if (npc == null || target == null || npc.getId() == 0) return false;
         final int bit = meleePositionBit(target.getX(), target.getY(), x, y);

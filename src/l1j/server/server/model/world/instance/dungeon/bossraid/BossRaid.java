@@ -7,9 +7,9 @@ import l1j.server.Config;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.world.cleanup.MapCleaner;
@@ -18,7 +18,7 @@ import l1j.server.server.model.world.instance.CInstanceEvents;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.dungeon.ice.CIceCaveSpawn;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.utils.L1SpawnUtil;
+import l1j.server.server.utils.CSpawnUtil;
 
 public final class BossRaid {
     private static final Logger LOG = Logger.getLogger(BossRaid.class.getName());
@@ -44,7 +44,7 @@ public final class BossRaid {
         final int bossId = monsters[GameRandom.nextInt(monsters.length)];
         if (CObjectDB.GetNPC(bossId) == null)
             throw new IllegalStateException("Missing boss raid NPC template " + bossId);
-        L1SpawnUtil.spawn2(32801, 32797, (short) mapId, bossId, 0, 0, 0);
+        CSpawnUtil.spawn2(32801, 32797, (short) mapId, bossId, 0, 0, 0);
 
         final CWorld world = CWorld.getInstance();
         for (int time = LIMIT_SECONDS - 1; time > 0 && !CInstanceEvents.isStopping();) {
@@ -61,13 +61,13 @@ public final class BossRaid {
 
     void finish() {
         final CWorld world = CWorld.getInstance();
-        final L1Map map = zone.map();
+        final CMap map = zone.map();
         for (CWorldObject object : world.snapshotZoneOccupants(map)) {
             if (object.getMap() != map) continue;
             try {
-                if (object instanceof L1PcInstance pc) {
+                if (object instanceof User pc) {
                     pc.TeleportToLocation(33436, 32807, 4, 5, 169, false, false);
-                } else if (object instanceof L1NpcInstance npc && !CInstantZoneManager.isPlayerCompanion(npc)) {
+                } else if (object instanceof CNPC npc && !CInstantZoneManager.isPlayerCompanion(npc)) {
                     npc.deleteMe();
                 }
             } catch (RuntimeException failure) {

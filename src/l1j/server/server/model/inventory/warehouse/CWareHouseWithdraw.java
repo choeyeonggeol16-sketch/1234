@@ -1,11 +1,11 @@
 package l1j.server.server.model.inventory.warehouse;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.ItemTime;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_ClanWareHouseHistory;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -19,14 +19,14 @@ public final class CWareHouseWithdraw {
     private CWareHouseWithdraw() {}
 
     static int FeeItem(int kind) {
-        return kind == 3 || kind == 5 ? L1ItemId.ADENA : kind == 9 ? 40494 : 0;
+        return kind == 3 || kind == 5 ? CItemId.ADENA : kind == 9 ? 40494 : 0;
     }
 
     static int FeeEach(int kind) {
         return kind == 3 || kind == 5 ? 30 : kind == 9 ? 2 : 0;
     }
 
-    static boolean CheckFee(L1PcInstance pc, int kind, int size, int feeItem, int feeEach) {
+    static boolean CheckFee(User pc, int kind, int size, int feeItem, int feeEach) {
         final int minimumFee = feeEach * size + (kind == 3 ? 1 : 0);
         if (minimumFee != 0 && pc.getInventory().GetItemAmount(feeItem) < minimumFee) {
             SC_SystemMessage.send(pc, kind == 9 ? "창고 출금 수수료 아이템이 부족합니다." : "아데나가 부족합니다.");
@@ -35,14 +35,14 @@ public final class CWareHouseWithdraw {
         return true;
     }
 
-    static void Request(L1PcInstance pc, int kind, Warehouse warehouse, int feeItem, int feeEach,
-            L1ItemInstance item, int count, ItemTime deadline) {
+    static void Request(User pc, int kind, Warehouse warehouse, int feeItem, int feeEach,
+            CItem item, int count, ItemTime deadline) {
         final var inventory = pc.getInventory();
         if (inventory.CheckAddable(item, count) != CInventory.OK) {
             SC_ServerMessage.send(pc, 270);
             return;
         }
-        L1ItemInstance admitted = deadline == null ? warehouse.tradeItem(item, count, inventory, feeItem, feeEach, null)
+        CItem admitted = deadline == null ? warehouse.tradeItem(item, count, inventory, feeItem, feeEach, null)
                 : warehouse.tradeSupplementaryItemWithDeadline(item, count, inventory, deadline, null);
         if (admitted == null) {
             if (kind == 9) SC_ServerMessage.send(pc, 337, "$767");
@@ -50,14 +50,14 @@ public final class CWareHouseWithdraw {
         }
     }
 
-    static void Request(L1PcInstance pc, Warehouse warehouse, int[] ids, int[] counts,
+    static void Request(User pc, Warehouse warehouse, int[] ids, int[] counts,
             int feeItem, int feeEach, ItemTime[] deadlines) {
         if (!pc.getInventory().tradeWarehouseWithdrawalBatchWithDeadlines(ids, counts, warehouse,
                 feeItem, feeEach, deadlines, null))
             SC_SystemMessage.send(pc, "창고 아이템을 한 번에 찾을 수 없습니다. 무게와 소지 칸을 확인해 주세요.");
     }
 
-    static ItemTime SupplementaryDeadline(L1ItemInstance item, long now) {
+    static ItemTime SupplementaryDeadline(CItem item, long now) {
         int minutes = switch (item.getItemId()) {
             case 3000214 -> 8640;
             case 3000213, 758, 759, 760, 761 -> 4320;
@@ -73,7 +73,7 @@ public final class CWareHouseWithdraw {
                 || s.equalsIgnoreCase("retrieve-elven") || s.equalsIgnoreCase("retrieve-aib")
                 || s.equalsIgnoreCase("retrieve-char") || s.equalsIgnoreCase("retrieve-pledge");
     }
-    public static void SendList(L1PcInstance pc, int objid, String s) {
+    public static void SendList(User pc, int objid, String s) {
         String htmlid = null;
         if (s.equalsIgnoreCase("history")) {
 				if (pc.getClanid() > 0)
@@ -119,7 +119,7 @@ public final class CWareHouseWithdraw {
 						SC_SystemMessage.send(pc, "혈맹창고를 사용하려면 혈맹이 있어야 합니다.");
 						return;
 					}
-					if (pc.getClanRank() == L1Clan.수련) {
+					if (pc.getClanRank() == CPledge.수련) {
 						SC_ServerMessage.send(pc, 728);
 						return;
 					}

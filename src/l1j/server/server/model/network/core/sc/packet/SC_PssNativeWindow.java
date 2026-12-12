@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -19,24 +19,24 @@ public final class SC_PssNativeWindow {
 
     private SC_PssNativeWindow() { }
 
-    private static boolean owns(CUserSocket client, L1PcInstance expected, int stamp) {
+    private static boolean owns(CUserSocket client, User expected, int stamp) {
         return client.ownsReadyGameSession() && client.isClientConnected()
                 && client.getActiveChar() == expected && expected.getNetConnection() == client
                 && expected.getSessionStamp() == stamp;
     }
 
-    public static boolean send(CUserSocket client, L1PcInstance expected) {
+    public static boolean send(CUserSocket client, User expected) {
         return send(client, expected, null, 0, 0, 0);
     }
 
-    public static boolean huntTargetState(CUserSocket client, L1PcInstance expected,
+    public static boolean huntTargetState(CUserSocket client, User expected,
             ClientAutomationSession session, int targetId, int mapId, int state) {
         if (session == null || !session.clientDriven() || targetId <= 0 || (mapId & ~0xffff) != 0
                 || state < TARGET_AVAILABLE || state > TARGET_RETRY) return false;
         return send(client, expected, session, targetId, mapId, state);
     }
 
-    private static boolean send(CUserSocket client, L1PcInstance expected,
+    private static boolean send(CUserSocket client, User expected,
             ClientAutomationSession session, int targetId, int mapId, int state) {
         if (client == null || expected == null) return false;
         final int stamp = expected.getSessionStamp();

@@ -1,11 +1,11 @@
 package l1j.server.server.model.npc.ai.action;
 
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 
 public final class dFlee {
     static final int DEFAULT_DISTANCE_TILES = 15;
@@ -20,46 +20,46 @@ public final class dFlee {
     }
 
     public static byte dFlee(
-            final L1NpcInstance creature,
-            final L1Character target) {
+            final CNPC creature,
+            final CCreature target) {
         if (creature == null || target == null || !validActor(creature)) {
-            return CCreatureController.RESULT_INVALID;
+            return CNpcController.RESULT_INVALID;
         }
         if (!validTarget(creature, target)) {
-            return CCreatureController.RESULT_DONE;
+            return CNpcController.RESULT_DONE;
         }
         final int distance = creature.getTileLineDistance(target);
         if (reachedDistance(distance, DEFAULT_DISTANCE_TILES, false)) {
-            return CCreatureController.RESULT_DONE;
+            return CNpcController.RESULT_DONE;
         }
         return moveAway(creature, target);
     }
 
     public static byte dFleeEx(
-            final L1NpcInstance creature,
+            final CNPC creature,
             final int targetObjectId,
             final int fleeDistanceTiles) {
         if (creature == null || targetObjectId <= 0) {
-            return CCreatureController.RESULT_INVALID;
+            return CNpcController.RESULT_INVALID;
         }
         final CWorldObject object = CWorld.getInstance().findObject(targetObjectId);
         return dFleeEx(creature,
-                object instanceof L1Character ? (L1Character) object : null,
+                object instanceof CCreature ? (CCreature) object : null,
                 fleeDistanceTiles);
     }
 
     /** Direct target form for already-resolved CIO action targets. */
     public static byte dFleeEx(
-            final L1NpcInstance creature,
-            final L1Character target,
+            final CNPC creature,
+            final CCreature target,
             final int fleeDistanceTiles) {
         if (creature == null || target == null
                 || !validActor(creature) || !validTarget(creature, target)) {
-            return CCreatureController.RESULT_INVALID;
+            return CNpcController.RESULT_INVALID;
         }
         final int distance = creature.getTileLineDistance(target);
         if (reachedDistance(distance, fleeDistanceTiles, true)) {
-            return CCreatureController.RESULT_DONE;
+            return CNpcController.RESULT_DONE;
         }
         return moveAway(creature, target);
     }
@@ -72,34 +72,34 @@ public final class dFlee {
         return extended ? distance > fleeDistance : distance >= fleeDistance;
     }
 
-    private static boolean validActor(final L1NpcInstance creature) {
+    private static boolean validActor(final CNPC creature) {
         return !creature.isDead() && creature.getCurrentHp() > 0;
     }
 
     private static boolean validTarget(
-            final L1NpcInstance creature, final L1Character target) {
+            final CNPC creature, final CCreature target) {
         return !target.isDead() && target.getCurrentHp() > 0
                 && target.getMapId() == creature.getMapId();
     }
 
     private static byte moveAway(
-            final L1NpcInstance creature,
-            final L1Character target) {
+            final CNPC creature,
+            final CCreature target) {
         if (!creature.isMovable()) {
-            CCreatureController.sleep(creature, RETRY_MS);
-            return CCreatureController.RESULT_RUNNING;
+            CNpcController.sleep(creature, RETRY_MS);
+            return CNpcController.RESULT_RUNNING;
         }
         final int heading = chooseEscapeHeading(creature, target);
-        if (heading >= 0 && CMoveAction.moveOneStep(creature, heading)) {
-            CCreatureController.sleep(creature,
+        if (heading >= 0 && CNpcMoveAction.moveOneStep(creature, heading)) {
+            CNpcController.sleep(creature,
                     Math.max(RETRY_MS, creature.getSleepTime()));
         } else {
             // A reservation can be taken after the side-effect-free probe.
             // One direction commit attempt per owner tick, as in native
             // SendMovePacket(); no repeated commit attempts after a collision.
-            CCreatureController.sleep(creature, RETRY_MS);
+            CNpcController.sleep(creature, RETRY_MS);
         }
-        return CCreatureController.RESULT_RUNNING;
+        return CNpcController.RESULT_RUNNING;
     }
 
     /**
@@ -107,12 +107,12 @@ public final class dFlee {
      * occupancy/reservation map. There is no move or allocation here.
      */
     static int chooseEscapeHeading(
-            final L1NpcInstance creature,
-            final L1Character target) {
+            final CNPC creature,
+            final CCreature target) {
         if (creature == null || target == null) {
             return -1;
         }
-        final L1Map map = creature.getMap();
+        final CMap map = creature.getMap();
         if (map == null) return -1;
 
         final int away = creature.getX() == target.getX()

@@ -7,42 +7,42 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 import java.util.logging.Logger;
 
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 public final class EnchantedBagTransactions {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private EnchantedBagTransactions() {}
 
-    public static void UseDurableEnchantedBag(L1PcInstance pc, L1ItemInstance input,
+    public static void UseDurableEnchantedBag(User pc, CItem input,
             int rewardId, int enchantLevel) {
         if (pc == null || input == null
                 || pc.getInventory().GetByServerID(input.getId()) != input
                 || (input.getItemId() != 3000126 && input.getItemId() != 3000127)
                 || (input.getItemId() == 3000126 ? rewardId != 900021 : rewardId != 900020)
                 || enchantLevel != 3) return;
-        l1j.server.server.templates.L1Item definition = CObjectDB.LoadItem().getTemplate(rewardId);
+        l1j.server.server.templates.CItemConstInfo definition = CObjectDB.LoadItem().getTemplate(rewardId);
         if (definition == null) return;
         // A detached image is required: createItem() publishes to CWorld and
         // is invalid for a receipt-backed NEW grant.
-        L1ItemInstance reward = new L1ItemInstance(definition, 1);
+        CItem reward = new CItem(definition, 1);
         // grant() snapshots via Warehouse.transferCopy(), which requires a
         // positive ID, but this ID must not already exist in the world.
         reward.setId(IdFactory.getInstance().nextId());
         reward.setBless(definition.getBless());
         reward.setEnchantLevel(enchantLevel);
         reward.setIdentified(true);
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                User.CheckAndSetPendingUseETCItem(pc,
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                         CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(input, 1)) return;
-            L1ItemInstance prepared = tx.grant(reward);
+            CItem prepared = tx.grant(reward);
             if (prepared == null) {
                 SC_ServerMessage.send(pc, 82);
                 return;

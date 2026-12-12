@@ -1,8 +1,8 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.L1ChatParty;
+import l1j.server.server.model.CChatParty;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_Party;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -17,7 +17,7 @@ public final class CS_ChatParty {
             return;
         }
 
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
 
         if (pc == null || pc.isGhost()) {
             return;
@@ -30,7 +30,7 @@ public final class CS_ChatParty {
 
             case 1:
                 if (pc.isInChatParty()) {
-                    final L1ChatParty party = pc.getChatParty();
+                    final CChatParty party = pc.getChatParty();
 
                     if (party != null) {
                         party.leaveMember(pc);
@@ -49,7 +49,7 @@ public final class CS_ChatParty {
         }
     }
 
-    private static void handleKick(L1PcInstance pc, String name) {
+    private static void handleKick(User pc, String name) {
 
         if (name == null || name.isEmpty()) {
             return;
@@ -60,7 +60,7 @@ public final class CS_ChatParty {
             return;
         }
 
-        final L1ChatParty chatParty = pc.getChatParty();
+        final CChatParty chatParty = pc.getChatParty();
 
         if (chatParty == null) {
             return;
@@ -71,7 +71,7 @@ public final class CS_ChatParty {
             return;
         }
 
-        final L1PcInstance target = CWorld.getInstance().getPlayer(name);
+        final User target = CWorld.getInstance().getPlayer(name);
 
         if (target == null) {
             SC_ServerMessage.send(pc, 109, name);
@@ -89,10 +89,10 @@ public final class CS_ChatParty {
         }
     }
 
-    private static void sendPartyInfo(L1PcInstance pc) {
+    private static void sendPartyInfo(User pc) {
 
-        final L1ChatParty chatParty = pc.getChatParty();
-        final L1PcInstance leader = chatParty == null ? null : chatParty.getLeader();
+        final CChatParty chatParty = pc.getChatParty();
+        final User leader = chatParty == null ? null : chatParty.getLeader();
 
         if (leader != null) {
             SC_Party.sendHypertext(pc, "party", pc.getId(),

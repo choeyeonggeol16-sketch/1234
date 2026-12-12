@@ -2,7 +2,7 @@ package l1j.server.server.model.character.survey;
 
 import java.util.concurrent.ConcurrentHashMap;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.thread.CServerTimer;
 
@@ -22,7 +22,7 @@ public class SurveySystemLoader {
 		return _surveys.containsKey(num);
 	}
 	
-	public boolean submitSurvey(L1PcInstance pc, int num, boolean isYes){
+	public boolean submitSurvey(User pc, int num, boolean isYes){
 		InterfaceSurvey survey = _surveys.get(num);
 		if(survey != null){
 			survey.survey(pc, num, isYes);
@@ -31,7 +31,7 @@ public class SurveySystemLoader {
 		return false;
 	}
 	
-	public boolean registerSurvey(L1PcInstance receiver, String message, int num, InterfaceSurvey survey, long remainMillis){
+	public boolean registerSurvey(User receiver, String message, int num, InterfaceSurvey survey, long remainMillis){
 		if (_surveys.putIfAbsent(num, survey) != null) return false;
 		final Runnable expire = () -> _surveys.remove(num, survey);
 		try {

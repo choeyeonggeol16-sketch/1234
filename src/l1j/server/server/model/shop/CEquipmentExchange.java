@@ -6,9 +6,9 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.logd.CLogD;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_PremiumShopSellList;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -24,9 +24,9 @@ public final class CEquipmentExchange {
     private static final int FIRST_SHOP = 88001;
     private static final int TYPES = 20;
 
-    public record Selection(int shopId, L1ItemInstance ticket, L1ItemInstance source) {}
+    public record Selection(int shopId, CItem ticket, CItem source) {}
 
-    public static void open(L1PcInstance pc, L1ItemInstance ticket, L1ItemInstance source) {
+    public static void open(User pc, CItem ticket, CItem source) {
         final CUserSocket session = pc.getNetConnection();
         if (ticket == null || session == null || !session.ownsReadyGameSession() || session.getActiveChar() != pc
                 || pc.isItemTransferBusy() || pc.getTradeID() != 0) return;
@@ -42,7 +42,7 @@ public final class CEquipmentExchange {
         }
     }
 
-    private static boolean owned(L1PcInstance pc, L1ItemInstance item) {
+    private static boolean owned(User pc, CItem item) {
         return item != null && item.getCount() > 0 && !item.isEquipped()
                 && pc.getInventory().GetByServerID(item.getId()) == item;
     }
@@ -80,13 +80,13 @@ public final class CEquipmentExchange {
         return false;
     }
 
-    public static boolean isOpen(L1PcInstance pc) {
+    public static boolean isOpen(User pc) {
         final CUserSocket session = pc.getNetConnection();
         final NpcShopView view = session == null ? null : session.getNpcShopView();
         return view != null && view.equipmentExchange() != null && view.currentFor(session, pc);
     }
 
-    public static boolean handleResult(CUserSocket session, L1PcInstance pc, int objectId, int resultType,
+    public static boolean handleResult(CUserSocket session, User pc, int objectId, int resultType,
             int count, int row, long amount) {
         final NpcShopView view = session.getNpcShopView();
         if (view == null || view.equipmentExchange() == null || view.resultId() != objectId) return false;
@@ -108,9 +108,9 @@ public final class CEquipmentExchange {
             reject(session, pc, view, "교환할 수 없는 선택입니다.");
             return true;
         }
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc,
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(pc,
                 CacheD.accountOrderKey("equipment-exchange:", pc.getId()))) {
-            final L1ItemInstance source = selection.source();
+            final CItem source = selection.source();
             if (session.getNpcShopView() != view || !view.currentFor(session, pc)
                     || view.currentShop() != shop || !owned(pc, source) || !owned(pc, selection.ticket())
                     || source.HasEndTime()
@@ -119,7 +119,7 @@ public final class CEquipmentExchange {
                 reject(session, pc, view, "교환에 필요한 원본 장비 또는 변경권을 사용할 수 없습니다.");
                 return true;
             }
-            final L1ItemInstance reward = CObjectDB.LoadItem().createItem(offer.getItem().getItemId());
+            final CItem reward = CObjectDB.LoadItem().createItem(offer.getItem().getItemId());
             if (reward == null) {
                 reject(session, pc, view, "교환 결과 아이템을 만들 수 없습니다.");
                 return true;
@@ -152,7 +152,7 @@ public final class CEquipmentExchange {
         return true;
     }
 
-    private static void reject(CUserSocket session, L1PcInstance pc, NpcShopView view, String message) {
+    private static void reject(CUserSocket session, User pc, NpcShopView view, String message) {
         if (session.takeNpcShopView(view) && session.isCurrentCharacter(pc)) SC_SystemMessage.send(pc, message);
     }
 }

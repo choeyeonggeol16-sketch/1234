@@ -1,16 +1,16 @@
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_BARLOG;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CURSE_YAHEE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_BARLOG;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CURSE_YAHEE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FREEZE;
 import static l1j.server.server.model.item.function.TravelUseTables.*;
 
 import l1j.server.server.model.CSetting;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Location;
-import l1j.server.server.model.L1TownLocation;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CLocation;
+import l1j.server.server.model.CTownLocation;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
@@ -22,12 +22,12 @@ import l1j.server.server.utils.CommonUtil;
 final class IslandReturnScrollUse {
     private IslandReturnScrollUse() {}
 
-    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId) {
+    static void use(CUserSocket client, User pc, CItem itemInstance, int itemId) {
         switch (itemId) {
 		case 3000147:// 테베대항전
             final int tebeX = 32769 + CommonUtil.random(-5, 5);
             final int tebeY = 32832 + CommonUtil.random(-5, 5);
-			TeleportItemPayment.use(pc, l1iteminstance, tebeX, tebeY, 782, pc.getAutoHunt(), () -> {
+			TeleportItemPayment.use(pc, itemInstance, tebeX, tebeY, 782, pc.getAutoHunt(), () -> {
 				SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "\\aA[알림]: \\aG[주의] 강력한 힘을 가지고 있는 몬스터가 있습니다.");
 				CreatureItemActions.cancelAbsoluteBarrier(pc); // 아브소르트바리아의 해제
 			});
@@ -35,7 +35,7 @@ final class IslandReturnScrollUse {
 
 		case 202099: {// 클라우디아 마을
 			final CSetting settings = CSetting.getInstance();
-			final long point = L1TownLocation.getTownRestartPoint(L1TownLocation.TOWNID_claudia);
+			final long point = CTownLocation.getTownRestartPoint(CTownLocation.TOWNID_claudia);
 			pc.TeleportToLocation(settings.GetRestartX(point), settings.GetRestartY(point),
 					settings.GetRestartMap(point), pc.getHeading(), 169, true, pc.getAutoHunt());
 		}
@@ -44,19 +44,19 @@ final class IslandReturnScrollUse {
 		case 3000229:
 		case 875640424:
 		case 875640415:
-			useIslandReturn(pc, l1iteminstance, itemId);
+			useIslandReturn(pc, itemInstance, itemId);
 			break;
 
 		case 3000413: {// 강제 귀환 주문서 (잊섬->기란)
-			if (pc.hasSkillEffect(L1SkillId.쉐도우제약)) {
+			if (pc.hasSkillEffect(CSkillId.쉐도우제약)) {
 				SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 				return;
 			}
-			if (pc.hasSkillEffect(L1SkillId.버닝샷)) {
+			if (pc.hasSkillEffect(CSkillId.버닝샷)) {
 				SC_SystemMessage.send(pc, "\\fY버닝샷중에는 이동 및 귀환이 불가합니다.");
 				return;
 			}
-			if (pc.hasSkillEffect(L1SkillId.DESPERADO)) {
+			if (pc.hasSkillEffect(CSkillId.DESPERADO)) {
 				return;
 			}
 			if (pc.getMapId() >= 1708 && pc.getMapId() <= 1709) {
@@ -68,15 +68,15 @@ final class IslandReturnScrollUse {
 			int[] x = LOST_RETURN_X;
 			int[] y = LOST_RETURN_Y;
 			int type = GameRandom.nextInt(x.length);
-			L1Location base = new L1Location(x[type], y[type], 4);
-			L1Location random = L1Location.randomLocation(base, 0, 3, true);
-			TeleportItemPayment.use(pc, l1iteminstance, random.getX(), random.getY(), random.getMapId(),
+			CLocation base = new CLocation(x[type], y[type], 4);
+			CLocation random = CLocation.randomLocation(base, 0, 3, true);
+			TeleportItemPayment.use(pc, itemInstance, random.getX(), random.getY(), random.getMapId(),
 					pc.getAutoHunt(), null);
 		}
 		break;
 
 		case 240100:// 저주해진 텔레포트 스크롤(오리지날 아이템)
-			TeleportItemPayment.use(pc, l1iteminstance, pc.getX(), pc.getY(), pc.getMapId(),
+			TeleportItemPayment.use(pc, itemInstance, pc.getX(), pc.getY(), pc.getMapId(),
 					pc.getAutoHunt(), pc::cancelAbsoluteBarrier);
 			break;
 
@@ -84,14 +84,14 @@ final class IslandReturnScrollUse {
         }
     }
 
-    private static void useIslandReturn(L1PcInstance pc, L1ItemInstance item, int itemId) {
+    private static void useIslandReturn(User pc, CItem item, int itemId) {
         final boolean lost = itemId == 3000229;
-        if (pc.hasSkillEffect(L1SkillId.쉐도우제약)) {
+        if (pc.hasSkillEffect(CSkillId.쉐도우제약)) {
         	SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
         	return;
         }
 
-        if (pc.hasSkillEffect(L1SkillId.DESPERADO)) {
+        if (pc.hasSkillEffect(CSkillId.DESPERADO)) {
         	return;
         }
         if (!(pc.getMapId() >= (lost ? 1708 : 440) && pc.getMapId() <= (lost ? 1709 : 441))) {
@@ -102,8 +102,8 @@ final class IslandReturnScrollUse {
         final int[] x = lost ? LOST_ISLAND_X : inner ? PIRATE_INNER_XY : PIRATE_RETURN_X;
         final int[] y = lost ? LOST_ISLAND_Y : inner ? PIRATE_INNER_XY : PIRATE_RETURN_Y;
         final int index = GameRandom.nextInt(x.length);
-        final L1Location base = new L1Location(x[index], y[index], lost ? 1710 : inner ? 441 : 440);
-        final L1Location random = L1Location.randomLocation(base, 0, 3, true);
+        final CLocation base = new CLocation(x[index], y[index], lost ? 1710 : inner ? 441 : 440);
+        final CLocation random = CLocation.randomLocation(base, 0, 3, true);
         TeleportItemPayment.use(pc, item, random.getX(), random.getY(), random.getMapId(), pc.getAutoHunt(), null);
     }
 }

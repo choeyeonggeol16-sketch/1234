@@ -45,9 +45,9 @@ import l1j.server.server.authd.CAccountContainer;
 import l1j.server.server.GameServer;
 import l1j.server.server.logd.CLogD;
 import l1j.server.server.datatables.IpTable;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.utils.SystemUtil;
 
@@ -774,13 +774,13 @@ public class chocco extends JFrame {
 			String value = (String) JOptionPane.showInputDialog(this, "이벤트를 시작하시겠습니까?", " Server Message", JOptionPane.QUESTION_MESSAGE, null, smallList, smallList[0]);
 			if (value != null) {
 				if (value.equals("올버프")) {
-					for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
+					for (User pc : CWorld.getInstance().getAllPlayers()) {
 						if (pc == null) {
 							continue;
 						}
 
 						for (int skillId : ALL_BUFF_SKILLS) {
-							L1SkillUse.cast(
+							CSkillUse.cast(
 									pc,
 									skillId,
 									pc.getId(),
@@ -788,7 +788,7 @@ public class chocco extends JFrame {
 									pc.getY(),
 									null,
 									0,
-									L1SkillUse.TYPE_GMBUFF);
+									CSkillUse.TYPE_GMBUFF);
 						}
 					}
 				} else if (value.equals("전체채금")) {
@@ -847,7 +847,7 @@ public class chocco extends JFrame {
 						appendLog(txtTrade, "[******]  :  " + message);
 						CWorld.getInstance().broadcastServerMessage("[******] " + message);
 					} else {
-						L1PcInstance pc = CWorld.getInstance().getPlayer(name.getText().trim());
+						User pc = CWorld.getInstance().getPlayer(name.getText().trim());
 						if (pc != null) {
 							appendLog(txtWhisper, "[******] -> [" + name.getText() + "]  :  " + message);
 							SC_SystemMessage.send(pc, "[******] -> " + message);
@@ -878,7 +878,7 @@ public class chocco extends JFrame {
 
 	private void menu1ActionPerformed(java.awt.event.ActionEvent evt) {
 		if (serverstart && userlist.getSelectedItem() != null) {
-			L1PcInstance players = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
+			User players = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
 			if (players != null) {
 				GameServer.disconnectChar(userlist.getSelectedItem());
 				JOptionPane.showMessageDialog(this, players.getName() + "를 강제추방 하였습니다.", "Server Message", JOptionPane.INFORMATION_MESSAGE);
@@ -891,7 +891,7 @@ public class chocco extends JFrame {
 
 	private void menu2ActionPerformed(java.awt.event.ActionEvent evt) {
 		if (serverstart && userlist.getSelectedItem() != null) {
-			L1PcInstance pc = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
+			User pc = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
 			if (pc != null && pc.getNetConnection() != null) {
 				IpTable.getInstance().banIp(pc.getNetConnection().getIp());
 				GameServer.disconnectChar(pc);
@@ -903,7 +903,7 @@ public class chocco extends JFrame {
 
 	private void menu3ActionPerformed(java.awt.event.ActionEvent evt) {
 		if (serverstart && !inf && userlist.getSelectedItem() != null) {
-			L1PcInstance pc = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
+			User pc = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
 			if (pc != null) new infomation(pc);
 		}
 	}
@@ -926,14 +926,14 @@ public class chocco extends JFrame {
 
 	private void menu7ActionPerformed(java.awt.event.ActionEvent evt) {
 		if (serverstart && userlist.getSelectedItem() != null) {
-			L1PcInstance pc = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
+			User pc = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
 			if (pc != null) name.setText(pc.getName());
 		}
 	}
 
 	private void menu6ActionPerformed(java.awt.event.ActionEvent evt) {
 		if (serverstart && !inf && userlist.getSelectedItem() != null) {
-			L1PcInstance pc = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
+			User pc = CWorld.getInstance().getPlayer(userlist.getSelectedItem());
 			if (pc != null) new Give(pc);
 		}
 	}

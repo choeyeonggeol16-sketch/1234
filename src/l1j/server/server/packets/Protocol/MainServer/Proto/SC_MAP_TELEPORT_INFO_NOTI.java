@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -71,7 +71,7 @@ public final class SC_MAP_TELEPORT_INFO_NOTI extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _objId, int _mapCount, String[] _action, int[] _price) {
+    public static boolean sendFields(User recipient, int _objId, int _mapCount, String[] _action, int[] _price) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _objId, _mapCount, _action, _price);
     }
 
@@ -110,13 +110,13 @@ public final class SC_MAP_TELEPORT_INFO_NOTI extends ProtoPacket {
         return sendCtor(protoRecipient, objId, action, price, mapCount);
     }
 
-    public static boolean sendCreate(L1PcInstance protoRecipient, int objId, String[] action, int[] price, int mapCount) {
+    public static boolean sendCreate(User protoRecipient, int objId, String[] action, int[] price, int mapCount) {
         return sendCreate(protoRecipient == null ? null : protoRecipient.getNetConnection(), objId, action, price, mapCount);
     }
     public static boolean sendConstructed(
             CUserSocket protoRecipient, int objId, String[] action, int[] price, int mapCount) { return sendCtor(protoRecipient, objId, action, price, mapCount); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int objId, String[] action, int[] price, int mapCount) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), objId, action, price, mapCount); }
+            User protoRecipient, int objId, String[] action, int[] price, int mapCount) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), objId, action, price, mapCount); }
 
 }

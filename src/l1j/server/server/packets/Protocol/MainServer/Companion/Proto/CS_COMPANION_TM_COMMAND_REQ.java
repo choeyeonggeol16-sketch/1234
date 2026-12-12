@@ -1,8 +1,8 @@
 package l1j.server.server.packets.Protocol.MainServer.Companion.Proto;
 
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.companion.basic.joke.CompanionJokeInfo;
@@ -48,17 +48,17 @@ public final class CS_COMPANION_TM_COMMAND_REQ {
 
         // ── 처리 (구 readFrom 로직 이식) ──
         try {
-            L1PcInstance master = client.getActiveChar();
+            User master = client.getActiveChar();
             if (master == null) return;
 
-            L1CompanionInstance companion = master.get_companion();
+            CCompanion companion = master.get_companion();
             if (companion == null) return;
 
             switch (command) {
             case TM_Attack: {
                 CWorldObject obj = CWorld.getInstance().findObject(targetId);
-                if (obj != null && obj instanceof L1Character)
-                    companion.set_target((L1Character) obj);
+                if (obj != null && obj instanceof CCreature)
+                    companion.set_target((CCreature) obj);
                 break;
             }
             case TM_PullBack:

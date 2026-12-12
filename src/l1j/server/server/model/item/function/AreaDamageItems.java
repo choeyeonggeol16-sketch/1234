@@ -4,11 +4,11 @@ import l1j.server.server.ActionCodes;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.world.door.CDoor;
-import l1j.server.server.model.Instance.L1MonsterInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1TowerInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CTower;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
 
@@ -16,7 +16,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_UseAttackSkill;
 public final class AreaDamageItems {
     private AreaDamageItems() { }
 
-    public static void use(L1PcInstance pc, L1ItemInstance input, int targetId, int itemId) {
+    public static void use(User pc, CItem input, int targetId, int itemId) {
         if (pc == null || input == null || input.getItemId() != itemId) return;
         final int map = pc.getMapId();
         switch (itemId) {
@@ -61,11 +61,11 @@ public final class AreaDamageItems {
                 final int damage = itemId == 30055 ? 250 : itemId == 3000425 ? 50 : 100;
                 final int effect = itemId == 30055 ? 762 : itemId == 3000425 ? 5789 : 16060;
                 for (CWorldObject object : CWorld.getInstance().getVisiblePoint(target, 4)) {
-                    if (object instanceof L1MonsterInstance monster) {
+                    if (object instanceof CMonster monster) {
                         monster.receiveDamageWithMotion(pc, damage);
                     } else if (itemId == 30055
-                            && (object instanceof CDoor || object instanceof L1TowerInstance)) {
-                        ((L1NpcInstance) object).receiveDamage(pc, damage);
+                            && (object instanceof CDoor || object instanceof CTower)) {
+                        ((CNPC) object).receiveDamage(pc, damage);
                     }
                 }
                 try {

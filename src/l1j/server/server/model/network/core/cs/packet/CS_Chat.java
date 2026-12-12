@@ -4,8 +4,8 @@ import l1j.server.Config;
 import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.UserCommands;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1ExcludingList;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CExcludingList;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -23,7 +23,7 @@ public final class CS_Chat {
             return;
         }
 
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
         if (pc == null) {
             return;
         }
@@ -59,7 +59,7 @@ public final class CS_Chat {
         return end == length || Character.isWhitespace(text.charAt(end));
     }
 
-    private static void handleWorldChat(L1PcInstance pc, String chatText) {
+    private static void handleWorldChat(User pc, String chatText) {
         if (!pc.isGm() && pc.getLevel() < Config.GLOBAL_CHAT_LEVEL) {
             SC_ServerMessage.send(pc, 195, String.valueOf(Config.GLOBAL_CHAT_LEVEL));
             return;
@@ -94,7 +94,7 @@ public final class CS_Chat {
         }
     }
 
-    private static void broadcastToWorld(L1PcInstance sender, String chatText) {
+    private static void broadcastToWorld(User sender, String chatText) {
         final SC_NewChat.ChatData cp = SC_NewChat.prepare(sender, 4, 12, chatText, "");
         final SC_NewChat.ChatData cp2 = SC_NewChat.prepare(sender, 4, 3, chatText, "");
         final String senderName = sender.getName();
@@ -109,10 +109,10 @@ public final class CS_Chat {
                      firstWriter, Integer.MIN_VALUE, Integer.MAX_VALUE);
              var second = new CAsyncSendConstBuffer(
                      secondWriter, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-            for (L1PcInstance listener : CWorld.getInstance().getAllPlayers()) {
+            for (User listener : CWorld.getInstance().getAllPlayers()) {
                 if (listener == null) continue;
 
-                if (!listener.IsInBlockList(L1ExcludingList.CHAT, sender.getId(), senderName)) {
+                if (!listener.IsInBlockList(CExcludingList.CHAT, sender.getId(), senderName)) {
                     // Keep the original recipient-major FIFO order: first 12, then 3.
                     CSharedBroadcast.sendRecipientBestEffort(first, listener);
                     CSharedBroadcast.sendRecipientBestEffort(second, listener);

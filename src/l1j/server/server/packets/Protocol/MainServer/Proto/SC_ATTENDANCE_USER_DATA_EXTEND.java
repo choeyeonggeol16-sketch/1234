@@ -13,7 +13,7 @@ import l1j.server.server.model.Attendance.AttendanceLoadManager;
 import l1j.server.server.model.Attendance.AttendanceEpoch;
 import l1j.server.server.model.Attendance.AttendanceRewardClaims;
 import l1j.server.server.model.Attendance.AttendanceScheduler;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceGroupType;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Attend.AttendanceUserFlag;
@@ -37,7 +37,7 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
 
     // ────────────── 전송 ──────────────
 
-    public static void send(L1PcInstance pc) {
+    public static void send(User pc) {
         if (pc == null || AttendanceLoadManager.isResetting()) return;
         final SC_ATTENDANCE_USER_DATA_EXTEND data = pc.getAttendanceData();
         if (data != null) {
@@ -324,7 +324,7 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
         }
     }
 
-    public static void applyLoginSnapshot(L1PcInstance pc, LoginSnapshot snapshot) {
+    public static void applyLoginSnapshot(User pc, LoginSnapshot snapshot) {
         if (snapshot == null || pc == null || !AttendanceLoadManager.accepts(snapshot.generation)) return;
         final SC_ATTENDANCE_USER_DATA_EXTEND userData = decodeSnapshot(snapshot.data);
         final long savedDay = snapshot.dayMillis();
@@ -365,7 +365,7 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
     private boolean initialSnapshotPending;
     private boolean elapsedSnapshotPending;
 
-    public synchronized void applyElapsedTime(L1PcInstance pc, int normalSeconds, int cafeSeconds) {
+    public synchronized void applyElapsedTime(User pc, int normalSeconds, int cafeSeconds) {
         if (pc.getAttendanceData() != this || _groups == null) return;
         for (UserAttendanceDataGroup group : _groups) {
             if (group == null) continue;
@@ -375,7 +375,7 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
         publishElapsedSnapshot(pc);
     }
 
-    public synchronized void advanceElapsedDay(L1PcInstance pc, long day) {
+    public synchronized void advanceElapsedDay(User pc, long day) {
         if (pc.getAttendanceData() != this || _groups == null) return;
         if (day > attendanceDay) {
             attendanceDay = day;
@@ -391,7 +391,7 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
         initialSnapshotPending = false;
     }
 
-    private void publishElapsedSnapshot(L1PcInstance pc) {
+    private void publishElapsedSnapshot(User pc) {
         queuePendingInitialSnapshot(pc.getAccountName());
         if (!elapsedSnapshotPending) return;
         final byte[] snapshot = bodyBytes();
@@ -554,7 +554,7 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, ArrayList<UserAttendanceDataGroup> _groups, AttendanceUserFlag _userFlag, ArrayList<AttendanceGroupType> _active_group) {
+    public static boolean sendFields(User recipient, ArrayList<UserAttendanceDataGroup> _groups, AttendanceUserFlag _userFlag, ArrayList<AttendanceGroupType> _active_group) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _groups, _userFlag, _active_group);
     }
 
@@ -588,11 +588,11 @@ public class SC_ATTENDANCE_USER_DATA_EXTEND extends ProtoPacket {
         return sendCtor(protoRecipient);
     }
 
-    public static boolean sendNewInstance(L1PcInstance protoRecipient) {
+    public static boolean sendNewInstance(User protoRecipient) {
         return sendNewInstance(protoRecipient == null ? null : protoRecipient.getNetConnection());
     }
     public static boolean sendConstructed(CUserSocket protoRecipient) { return sendCtor(protoRecipient); }
 
-    public static boolean sendConstructed(L1PcInstance protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
+    public static boolean sendConstructed(User protoRecipient) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection()); }
 
 }

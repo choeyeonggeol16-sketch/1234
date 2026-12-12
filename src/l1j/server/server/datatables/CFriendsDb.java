@@ -13,7 +13,7 @@ import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.CFriends;
 import l1j.server.server.model.CFriends.FriendSnapshot;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.CUserDb;
 
@@ -27,7 +27,7 @@ public class CFriendsDb {
     private CFriendsDb() {}
 
     /** Called under the cache monitor, never executes SQL. */
-    private CFriends acquire(L1PcInstance pc) {
+    private CFriends acquire(User pc) {
         if (pc == null || pc.isLogoutStarted()) return null;
         final int id = pc.getId();
         final long epoch = pc.getCacheDSessionEpoch();
@@ -111,7 +111,7 @@ public class CFriendsDb {
 
     public static final int SUCCESS = 0, DUPLICATE = 1, FAILED = 2;
 
-    public void EstablishFriendship(L1PcInstance pc, int objId, String name, IntConsumer completion) {
+    public void EstablishFriendship(User pc, int objId, String name, IntConsumer completion) {
         if (pc == null || objId <= 0 || pc.getId() == objId || name == null || name.isEmpty()) {
             complete(completion, FAILED);
             return;
@@ -155,7 +155,7 @@ public class CFriendsDb {
         return SUCCESS;
     }
 
-    public void BreakFriendship(L1PcInstance pc, String buddyName, IntConsumer completion) {
+    public void BreakFriendship(User pc, String buddyName, IntConsumer completion) {
         if (pc == null || buddyName == null || buddyName.isEmpty()) {
             complete(completion, FAILED);
             return;
@@ -222,7 +222,7 @@ public class CFriendsDb {
 
     /** Take a stable snapshot. Warm queries do not enqueue a DB job; cold or
      * pending queries enter the same owner FIFO as add/delete operations. */
-    public void MakeFriendList(L1PcInstance pc, Consumer<FriendSnapshot> response, Runnable failed) {
+    public void MakeFriendList(User pc, Consumer<FriendSnapshot> response, Runnable failed) {
         FriendSnapshot snapshot = null;
         synchronized (this) {
             final CFriends buddy = acquire(pc);

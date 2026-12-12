@@ -6,8 +6,8 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.logging.Logger;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -20,7 +20,7 @@ public final class ElixirStatTransactions {
     private static final Logger ITEM_USE2_LOG = CreatureItemActions.ITEM_USE2_LOG;
     private ElixirStatTransactions() {}
 
-    public static void UseElixirAtomic(L1PcInstance pc, L1ItemInstance item) {
+    public static void UseElixirAtomic(User pc, CItem item) {
         if (pc == null || item == null || pc.getReturnStat() != 0 || pc.getInventory().GetByServerID(item.getId()) != item)
             return;
         final int type = item.getItemId() - 40033;
@@ -47,8 +47,8 @@ public final class ElixirStatTransactions {
                 SC_SystemMessage.send(pc, "다른 저장 처리가 끝난 뒤 다시 시도해 주세요.");
                 return;
             }
-            try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                    l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, item.getId())) {
+            try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                    l1j.server.server.model.inventory.CInventoryTransaction.begin(pc, item.getId())) {
                 if (pc.getReturnStat() != 0 || pc.getLevel() != level
                         || pc.getElixirStats() != beforeCount || stat.value(pc) != beforeStat
                         || !tx.debit(item, 1)) return;
@@ -96,7 +96,7 @@ public final class ElixirStatTransactions {
                     + " WHERE objid=? AND " + column + "=? AND ElixirStatus=? AND level=? AND COALESCE(ReturnStat,0)=0";
         }
 
-        int value(L1PcInstance pc) {
+        int value(User pc) {
             return switch (this) {
                 case STR -> pc.GetStatStr();
                 case CON -> pc.GetStatCon();
@@ -107,7 +107,7 @@ public final class ElixirStatTransactions {
             };
         }
 
-        void set(L1PcInstance pc, int value) {
+        void set(User pc, int value) {
             switch (this) {
                 case STR -> pc.SetStatStr(value);
                 case CON -> pc.SetStatCon(value);
@@ -139,7 +139,7 @@ public final class ElixirStatTransactions {
 
     /** Publish all SQL-backed fields before acknowledging the inventory receipt.
      * Character snapshots take the same lock and carry the published revision to CacheD. */
-    static void applyCommittedStat(L1PcInstance pc, Stat stat, int beforeStat, int beforeCount) {
+    static void applyCommittedStat(User pc, Stat stat, int beforeStat, int beforeCount) {
         pc.lockUserState();
         try {
             if (stat.value(pc) != beforeStat || pc.getElixirStats() != beforeCount)

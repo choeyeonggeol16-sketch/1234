@@ -3,12 +3,12 @@ package l1j.server.server.model.network.core.cs.packet;
 import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.item.Card.command.NeigeCard;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.item.Card.command.CCardCollectSystem;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.npc.action.ActionControlHandler;
 
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
@@ -24,13 +24,13 @@ final class NpcLocalCommands {
     private NpcLocalCommands() {}
 
 	/** Target-independent commands keep precedence over NPC lookup. */
-	static boolean dispatchLocalCommand(L1PcInstance pc, String s) {
+	static boolean dispatchLocalCommand(User pc, String s) {
 		if (s.equalsIgnoreCase("deadTrans") || s.equalsIgnoreCase("pvpSet") || s.equalsIgnoreCase("ShowHPMPRecovery")
 				|| s.equalsIgnoreCase("showDisableEffectIcon") || s.equalsIgnoreCase("showDungeonTimeLimit")) {
 			return true;
 		}
 
-		if (NeigeCard.dispatch(pc, s)) return true;
+		if (CCardCollectSystem.dispatch(pc, s)) return true;
 		// Retired legacy auto commands: do not pass them to NPC actions.
             if (s.startsWith("ps_potion_") || s.startsWith("ps_autobuff_")
                     || (s.startsWith("ps_") && NpcPlayerMenuHandler.isAsciiNumber(s, 3))) return true;
@@ -44,29 +44,29 @@ final class NpcLocalCommands {
 	}
 
     static void poly(CUserSocket clientthread, int polyId) {
-		L1PcInstance pc = clientthread.getActiveChar();
+		User pc = clientthread.getActiveChar();
 
 		if (pc == null) return;
-		if (pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, 100)) {
-            CTransform.TransformWithCost(pc, polyId, 1800, TransformType.NPC, false, L1ItemId.ADENA, 100, null);
+		if (pc.getInventory().HaveItemByClassId(CItemId.ADENA, 100)) {
+            CTransform.TransformWithCost(pc, polyId, 1800, TransformType.NPC, false, CItemId.ADENA, 100, null);
 		} else {
 			SC_ServerMessage.send(pc, 337, "$4");
 		}
 	}
 
     static void polyByKeplisha(CUserSocket clientthread, int polyId) {
-		L1PcInstance pc = clientthread.getActiveChar();
+		User pc = clientthread.getActiveChar();
 
 		if (pc == null) return;
-		if (pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, 100)) {
-            CTransform.TransformWithCost(pc, polyId, 1800, TransformType.KEPLISHA, false, L1ItemId.ADENA, 100, null);
+		if (pc.getInventory().HaveItemByClassId(CItemId.ADENA, 100)) {
+            CTransform.TransformWithCost(pc, polyId, 1800, TransformType.KEPLISHA, false, CItemId.ADENA, 100, null);
 		} else {
 			SC_ServerMessage.send(pc, 337, "$4");
 		}
 	}
 
     /** NPC 9291: elemental attribute menu; no temporary request state. */
-    static void elementalAttribute(L1PcInstance pc, int objid, String s, String initialPage) {
+    static void elementalAttribute(User pc, int objid, String s, String initialPage) {
         int element = 0;
         int icon = 0;
         int sound = 0;
@@ -138,13 +138,13 @@ final class NpcLocalCommands {
         if (htmlid != null) SC_NPCTalkReturn.send(pc, objid, htmlid, htmldata);
     }
 
-    private static int elementalResetCost(L1PcInstance pc) {
+    private static int elementalResetCost(User pc) {
         return 500000 * Math.max(1, pc.getElfAttrInitCount());
     }
 
-    private static void clearElementalProtection(L1PcInstance pc) {
-        if (pc.hasSkillEffect(L1SkillId.ELEMENTAL_PROTECTION)) {
-            pc.removeSkillEffect(L1SkillId.ELEMENTAL_PROTECTION);
+    private static void clearElementalProtection(User pc) {
+        if (pc.hasSkillEffect(CSkillId.ELEMENTAL_PROTECTION)) {
+            pc.removeSkillEffect(CSkillId.ELEMENTAL_PROTECTION);
         }
         pc.setElfAttr(0);
     }
@@ -160,13 +160,13 @@ final class NpcLocalCommands {
     }
 
     /** False preserves the original no-HTML early exit at level 83+. */
-    static boolean beginnerMorph(L1PcInstance pc, int polyId) {
+    static boolean beginnerMorph(User pc, int polyId) {
         if (pc.getLevel() > 82) {
             pc.sendPackets("레벨83 이상인 용사에게는 해줄수가 없소!");
             return false;
         }
-        if (pc.getInventory().HaveItemByClassId(L1ItemId.ADENA, 100)) {
-            CTransform.TransformWithCost(pc, polyId, 1800, TransformType.NPC, false, L1ItemId.ADENA, 100, null);
+        if (pc.getInventory().HaveItemByClassId(CItemId.ADENA, 100)) {
+            CTransform.TransformWithCost(pc, polyId, 1800, TransformType.NPC, false, CItemId.ADENA, 100, null);
         } else {
             SC_ServerMessage.send(pc, 189);
         }

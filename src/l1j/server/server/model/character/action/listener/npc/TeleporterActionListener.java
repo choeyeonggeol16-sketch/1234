@@ -7,17 +7,17 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.action.listener.ActionListener;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.world.event.CFieldCycle;
 import l1j.server.server.model.item.function.TeleportItemPayment;
-import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.map.CWorldMap;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.arrangement.ArrangeParseeFactory;
 import l1j.server.server.shared.arrangement.ArrangeParser;
 import l1j.server.server.shared.geometry.GamePoint;
-import l1j.server.server.templates.L1Item;
+import l1j.server.server.templates.CItemConstInfo;
 
 public class TeleporterActionListener extends NpcActionListener{
 	public static TeleporterActionListener newInstance(NpcActionListener listener, ResultSet rs) throws SQLException {
@@ -51,7 +51,7 @@ public class TeleporterActionListener extends NpcActionListener{
 	private int _teleport_y;
 	private short[] _teleport_map_id;
 	private int _range;
-    private record LandingPoints(L1Map map, java.util.List<GamePoint> positions) {}
+    private record LandingPoints(CMap map, java.util.List<GamePoint> positions) {}
     private volatile LandingPoints landingPoints;
     private CFieldCycle fieldCycle;
 
@@ -62,16 +62,16 @@ public class TeleporterActionListener extends NpcActionListener{
     public boolean is_opened() { return fieldCycle == null ? super.is_opened() : fieldCycle.IsOpen(); }
 
     @Override
-    protected String consumeAndAct(L1PcInstance pc, int itemId, int amount) {
+    protected String consumeAndAct(User pc, int itemId, int amount) {
         if (fieldCycle == null) return super.consumeAndAct(pc, itemId, amount);
         if (!TeleportItemPayment.hasPortalCost(pc, itemId, amount)) return result_short_item(pc);
         return enterField(pc, itemId, amount);
     }
 
-    private String enterField(L1PcInstance pc, int itemId, int amount) {
+    private String enterField(User pc, int itemId, int amount) {
         final Object token = fieldCycle.OpenToken();
         if (!fieldCycle.Accepts(token)) return result_un_opened(pc);
-        final L1Map map = L1WorldMap.getInstance().findMap(get_teleport_map_id()[0]);
+        final CMap map = CWorldMap.getInstance().findMap(get_teleport_map_id()[0]);
         if (map == null) return result_un_opened(pc);
         final var points = passablePoints(map);
         if (points.isEmpty()) return result_un_opened(pc);
@@ -188,32 +188,32 @@ public class TeleporterActionListener extends NpcActionListener{
 	}
 	
 	@Override
-	public String result_un_opened(L1PcInstance pc){
+	public String result_un_opened(User pc){
 		pc.sendPackets(String.format("%s 은(는) 현재 오픈 중이지 않습니다.", get_destination_name()));
 		return super.result_un_opened(pc);
 	}
 	
 	@Override
-	public String result_short_level(L1PcInstance pc){
+	public String result_short_level(User pc){
 		pc.sendPackets(String.format("%s 은(는) %d레벨 부터 입장이 가능합니다.", get_destination_name(), get_need_level())); 
 		return super.result_short_level(pc);
 	}
 	
 	@Override
-	public String result_no_buff(L1PcInstance pc){
+	public String result_no_buff(User pc){
 		pc.sendPackets("입장 조건을 충족하지 않습니다.");
 		return super.result_no_buff(pc);
 	}
 	
 	@Override
-	public String result_no_pc_buff(L1PcInstance pc){
+	public String result_no_pc_buff(User pc){
 		pc.sendPackets("PC방 이용권을 사용중에만 사용 가능한 행동입니다.");
 		return super.result_no_pc_buff(pc);
 	}
 	
 	@Override
-	public String result_short_item(L1PcInstance pc){
-		L1Item item = CObjectDB.GetItem(get_need_item_id());
+	public String result_short_item(User pc){
+		CItemConstInfo item = CObjectDB.GetItem(get_need_item_id());
 		int needAmount = get_need_item_amount();
 		if(needAmount > 0)
 			pc.sendPackets(String.format("%s %d 이(가) 부족합니다.", item.getName(), get_need_item_amount()));
@@ -223,9 +223,9 @@ public class TeleporterActionListener extends NpcActionListener{
 	}
 	
 	@Override
-	public String result_success(L1PcInstance pc){
+	public String result_success(User pc){
 		if (fieldCycle != null) return enterField(pc, 0, 0);
-        final var points = passablePoints(L1WorldMap.getInstance().getMap(get_teleport_map_id()[0]));
+        final var points = passablePoints(CWorldMap.getInstance().getMap(get_teleport_map_id()[0]));
         if (points.isEmpty()) return result_un_opened(pc);
         GamePoint pt = points.get(GameRandom.next(points.size()));
 		pc.TeleportToLocation(pt.x, pt.y, pt.mapId, pc.getHeading(), 169, true, false);
@@ -243,10 +243,10 @@ public class TeleporterActionListener extends NpcActionListener{
 	}
 	
     public void makePassableMap() {
-        passablePoints(L1WorldMap.getInstance().getMap(get_teleport_map_id()[0]));
+        passablePoints(CWorldMap.getInstance().getMap(get_teleport_map_id()[0]));
     }
 
-    private java.util.List<GamePoint> passablePoints(L1Map map) {
+    private java.util.List<GamePoint> passablePoints(CMap map) {
         final LandingPoints existing = landingPoints;
         if (existing != null && existing.map() == map) return existing.positions();
         final int range = Math.max(0, get_range());
@@ -266,14 +266,14 @@ public class TeleporterActionListener extends NpcActionListener{
         return ready;
     }
 
-	public boolean simple_teleport(L1PcInstance pc){
-        final var points = passablePoints(L1WorldMap.getInstance().getMap(get_teleport_map_id()[0]));
+	public boolean simple_teleport(User pc){
+        final var points = passablePoints(CWorldMap.getInstance().getMap(get_teleport_map_id()[0]));
         if (points.isEmpty()) return false;
         GamePoint pt = points.get(GameRandom.next(points.size()));
 		pc.TeleportToLocation(pt.x, pt.y, pt.mapId, pc.getHeading(), 169, true, false);
 		return true;
 		/*
-		L1Map map = L1WorldMap.getInstance().getMap(get_teleport_map_id()[0]);
+		CMap map = CWorldMap.getInstance().getMap(get_teleport_map_id()[0]);
 		int try_count = 0;
 		int r = get_range();
 		int cx = 0;

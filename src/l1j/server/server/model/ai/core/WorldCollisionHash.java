@@ -1,10 +1,10 @@
 package l1j.server.server.model.ai.core;
 
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CCreature;
+import l1j.server.server.model.map.CMap;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancy;
 import l1j.server.server.model.character.TileOccupancy.TileOccupancyNpc;
 
@@ -40,7 +40,7 @@ public final class WorldCollisionHash {
     }
 
     /** Called after a terrain generation is unpublished and before its ID is freed. */
-    public void retireMap(L1Map terrain) {
+    public void retireMap(CMap terrain) {
         pc.retireMap(terrain);
         npc.retireMap(terrain);
     }
@@ -53,7 +53,7 @@ public final class WorldCollisionHash {
      *
      * No path-search cost is produced here. Dynamic collision is a movement
      * constraint: a tile is either currently enterable or it is not. The real
-     * reservation is still acquired by L1NpcInstance immediately before the
+     * reservation is still acquired by CNPC immediately before the
      * move is committed, so this method is side-effect free.
      */
     public int testStep(short mapId, int x, int y, int moverId) {
@@ -676,7 +676,7 @@ public final class WorldCollisionHash {
         return pc.canMoveTo(mapId, x, y, actorId, ttlMs);
     }
 
-    public void cancelPcMove(L1Map terrain, int x, int y, int actorId) {
+    public void cancelPcMove(CMap terrain, int x, int y, int actorId) {
         pc.cancelMove(terrain, x, y, actorId);
     }
 
@@ -710,16 +710,16 @@ public final class WorldCollisionHash {
             return;
         }
 
-        if (object instanceof L1PcInstance) {
-            final L1PcInstance actor = (L1PcInstance) object;
+        if (object instanceof User) {
+            final User actor = (User) object;
             if (!actor.isPlaySupportHuntingOnMap(actor.getMapId())) {
                 pc.tryOccupyNow(actor.getMap(), actor.getX(), actor.getY(), actor.getId());
             }
             return;
         }
 
-        if (object instanceof L1NpcInstance) {
-            final L1NpcInstance actor = (L1NpcInstance) object;
+        if (object instanceof CNPC) {
+            final CNPC actor = (CNPC) object;
             if (actor.shouldUseNpcOccupancy()) {
                 npc.tryOccupyNow(
                         actor.getMap(),
@@ -730,10 +730,10 @@ public final class WorldCollisionHash {
         }
     }
 
-    public boolean claimTeleportTile(L1Character actor, L1Map terrain, int x, int y) {
-        if (actor instanceof L1PcInstance)
+    public boolean claimTeleportTile(CCreature actor, CMap terrain, int x, int y) {
+        if (actor instanceof User)
             return pc.tryOccupyNow(terrain, x, y, actor.getId());
-        if (actor instanceof L1NpcInstance follower && follower.shouldUseNpcOccupancy())
+        if (actor instanceof CNPC follower && follower.shouldUseNpcOccupancy())
             return npc.tryOccupyNow(terrain, x, y, actor.getId());
         return true;
     }
@@ -743,19 +743,19 @@ public final class WorldCollisionHash {
         if (object != null) leaveCreature(object, object.getMap(), object.getX(), object.getY());
     }
 
-    public void leaveCreature(CWorldObject object, L1Map terrain, int x, int y) {
-        if (object instanceof L1PcInstance) {
+    public void leaveCreature(CWorldObject object, CMap terrain, int x, int y) {
+        if (object instanceof User) {
             pc.releaseNow(terrain, x, y, object.getId());
-        } else if (object instanceof L1NpcInstance actor && actor.shouldUseNpcOccupancy()) {
+        } else if (object instanceof CNPC actor && actor.shouldUseNpcOccupancy()) {
             npc.releaseNow(terrain, x, y, object.getId());
         }
     }
 
     /** CWorld can retire an actor after its public location has already changed. */
     public void leaveCreature(CWorldObject object, int mapId, int x, int y) {
-        if (object instanceof L1PcInstance) {
+        if (object instanceof User) {
             pc.releaseNow((short) mapId, x, y, object.getId());
-        } else if (object instanceof L1NpcInstance actor && actor.shouldUseNpcOccupancy()) {
+        } else if (object instanceof CNPC actor && actor.shouldUseNpcOccupancy()) {
             npc.releaseNow((short) mapId, x, y, object.getId());
         }
     }
@@ -771,7 +771,7 @@ public final class WorldCollisionHash {
 
     /**
      * NPC/reservation obstruction along a segment, excluding the final tile.
-     * This remains useful for LOS/chase checks in L1NpcInstance.
+     * This remains useful for LOS/chase checks in CNPC.
      */
     public boolean isNpcPathBlocked(short mapId, int selfId,
                                     int x0, int y0, int x1, int y1) {
@@ -818,11 +818,11 @@ public final class WorldCollisionHash {
         npc.releaseNow(mapId, x, y, actorId);
     }
 
-    public boolean reserveNpcMove(L1Map terrain, int x, int y, int actorId, long ttlMs) {
+    public boolean reserveNpcMove(CMap terrain, int x, int y, int actorId, long ttlMs) {
         return npc.canMoveTo(terrain, x, y, actorId, ttlMs);
     }
 
-    public void cancelNpcMove(L1Map terrain, int x, int y, int actorId) {
+    public void cancelNpcMove(CMap terrain, int x, int y, int actorId) {
         npc.cancelMove(terrain, x, y, actorId);
     }
 

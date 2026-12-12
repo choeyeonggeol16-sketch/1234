@@ -1,7 +1,7 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.shop.NpcShopView;
 import l1j.server.server.model.shop.CEquipmentExchange;
 import l1j.server.server.IdFactory;
@@ -11,17 +11,17 @@ import java.util.List;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.shop.ShopTable;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1TaxCalculator;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CTaxCalculator;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.shop.CBuySell;
-import l1j.server.server.templates.L1Item;
-import l1j.server.server.templates.L1ShopItem;
+import l1j.server.server.templates.CItemConstInfo;
+import l1j.server.server.templates.CShopItem;
 
 public final class SC_PremiumShopSellList {
     private static final Charset MS949 = Charset.forName("MS949");
@@ -29,11 +29,11 @@ public final class SC_PremiumShopSellList {
 
     private SC_PremiumShopSellList() {}
 
-    public static boolean send(L1PcInstance pc, int npcId) {
+    public static boolean send(User pc, int npcId) {
         return pc != null && send(pc.getNetConnection(), npcId, 0);
     }
 
-    public static boolean send(L1PcInstance pc, int npcId, int objId) {
+    public static boolean send(User pc, int npcId, int objId) {
         return pc != null && send(pc.getNetConnection(), npcId, objId);
     }
 
@@ -55,26 +55,26 @@ public final class SC_PremiumShopSellList {
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final CBuySell shop = ShopTable.getInstance().get(npcId);
-        List<L1ShopItem> list = null;
+        List<CShopItem> list = null;
         if (shop != null) {
             try { list = shop.getSellingItems(); } catch (Exception ignored) {}
         }
         final int limit = list == null ? 0 : list.size();
-        final L1ShopItem[] offers = new L1ShopItem[limit];
+        final CShopItem[] offers = new CShopItem[limit];
         final int[] values = new int[limit << 2];
         final byte[][] encodedNames = new byte[limit][];
         final byte[][] statuses = new byte[limit][];
         int count = 0;
         final int tailSize = premiumShopTailSize(npcId);
         long capacity = CIOConfig.HEADER_SIZE + 7L;
-        final L1PcInstance pc = connection.getActiveChar();
-        final L1TaxCalculator taxes = new L1TaxCalculator(shop == null ? 0 : shop.getNpcId());
+        final User pc = connection.getActiveChar();
+        final CTaxCalculator taxes = new CTaxCalculator(shop == null ? 0 : shop.getNpcId());
         for (int i = 0; i < limit; ++i) {
-            final L1ShopItem shopItem = list.get(i);
+            final CShopItem shopItem = list.get(i);
             if (!shop.canOffer(shopItem, pc)) continue;
             final int price = shop.checkoutPrice(shopItem, taxes);
             if (price < 0) continue;
-            final L1Item item = shopItem.getItem();
+            final CItemConstInfo item = shopItem.getItem();
             final String name;
             if (shopItem.getPackCount() > 1) {
                 name = item.getName() + " (" + shopItem.getPackCount() + ")";
@@ -86,9 +86,9 @@ public final class SC_PremiumShopSellList {
                 name = item.getName();
             }
             byte[] status = null;
-            final L1Item template = CObjectDB.GetItem(item.getItemId());
+            final CItemConstInfo template = CObjectDB.GetItem(item.getItemId());
             if (template != null) {
-                final L1ItemInstance dummy = new L1ItemInstance();
+                final CItem dummy = new CItem();
                 dummy.setItem(template);
                 dummy.setEnchantLevel(shopItem.getEnchant());
                 status = CItemAssemblerSendToCLNT.AssembleShopStatus(dummy);
@@ -114,7 +114,7 @@ public final class SC_PremiumShopSellList {
             view = NpcShopView.equipmentExchange(connection, pc, objId, shop, offers, exchange);
             if (!view.currentFor(connection, pc)) return false;
         } else {
-            view = pc != null && shop != null && CWorld.getInstance().findObject(objId) instanceof L1NpcInstance npc
+            view = pc != null && shop != null && CWorld.getInstance().findObject(objId) instanceof CNPC npc
                     ? NpcShopView.purchase(connection, pc, npc, objId, shop, offers) : null;
         }
         final CIOFrame frame = connection.beginDirectFrame((int) capacity);

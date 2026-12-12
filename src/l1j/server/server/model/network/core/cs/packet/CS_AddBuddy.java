@@ -2,21 +2,21 @@ package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.server.datatables.CFriendsDb;
 import l1j.server.server.storage.CUserDb;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1CharName;
+import l1j.server.server.templates.CCharName;
 
 public final class CS_AddBuddy {
     private CS_AddBuddy() {}
 
     public static void handle(CUserSocket client, String charName) {
         if (client == null || charName == null || charName.isEmpty()) return;
-        final L1PcInstance pc = client.getActiveChar();
+        final User pc = client.getActiveChar();
         if (pc == null || pc.isLogoutStarted() || pc.isGhost() || charName.equalsIgnoreCase(pc.getName())) return;
         final long epoch = pc.getCacheDSessionEpoch();
-        final L1CharName character = CUserDb.getInstance().GetCharName(charName);
+        final CCharName character = CUserDb.getInstance().GetCharName(charName);
         if (character == null) {
             // Preserve the previous case-insensitive duplicate result.
             CFriendsDb.getInstance().MakeFriendList(pc, friends -> {
@@ -35,7 +35,7 @@ public final class CS_AddBuddy {
             else if (result == CFriendsDb.FAILED) SC_SystemMessage.send(pc, "친구 등록에 실패했습니다.");
         });
     }
-    private static boolean current(CUserSocket client, L1PcInstance pc, long epoch) {
+    private static boolean current(CUserSocket client, User pc, long epoch) {
         return client.isCurrentCharacter(pc) && !pc.isLogoutStarted() && pc.getCacheDSessionEpoch() == epoch;
     }
 }

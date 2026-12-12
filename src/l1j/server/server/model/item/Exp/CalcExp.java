@@ -7,10 +7,10 @@ import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.HateInfoList;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.Instance.CCompanion;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.character.companion.CompanionSettings;
 import l1j.server.server.model.item.drop.CContributeData;
 
@@ -21,18 +21,18 @@ public final class CalcExp {
 
     private CalcExp() {}
 
-    public static void AddExp(L1PcInstance pc, int exp, int lawful) {
+    public static void AddExp(User pc, int exp, int lawful) {
         if (Config.STANDBY_SERVER || exp <= 0 || !CParty.CanGetExpSp(pc)) return;
         pc.addLawful((int) ((long) lawful * (long) Config.RATE_LAWFUL) * -1);
         final int earned = ExpGainCalculator.calcAddExpAndApplySideEffects(pc, exp);
         if (earned <= 0) return;
-        final L1CompanionInstance companion = pc.get_companion();
+        final CCompanion companion = pc.get_companion();
         if (companion != null) companion.update_exp((int) (earned * CompanionSettings.EXP_BY_MASTER_EXP));
         pc.ExpInc(earned, true);
     }
 
     /** 클라우디아 경험치 지급용 */
-    public static void AddExp(L1PcInstance pc, int exp) {
+    public static void AddExp(User pc, int exp) {
         if (pc == null || Config.STANDBY_SERVER || pc.isDead() || exp <= 0) return;
         final int maxLevel = Config.LIMITLEVEL;
         if (pc.getLevel() > maxLevel) return;
@@ -45,10 +45,10 @@ public final class CalcExp {
         }
     }
 
-    public static void calcExp(L1PcInstance killerPc, int targetId, HateInfoList.Snapshot snapshot, int baseExp) {
+    public static void calcExp(User killerPc, int targetId, HateInfoList.Snapshot snapshot, int baseExp) {
         if (killerPc == null || baseExp <= 0 || snapshot == null || snapshot.GetCount() == 0) return;
-        if (!(CWorld.getInstance().findObject(targetId) instanceof L1NpcInstance npc)
-                || npc instanceof L1SummonInstance) return;
+        if (!(CWorld.getInstance().findObject(targetId) instanceof CNPC npc)
+                || npc instanceof CSummon) return;
 
         if (killerPc.getLevel() < 10) {
             if (!CParty.CanGetExpSp(killerPc)) return;
@@ -77,10 +77,10 @@ public final class CalcExp {
         private boolean busy;
         private int count;
         private long totalHate, totalLawfulHate;
-        private L1PcInstance[] owners = new L1PcInstance[INITIAL];
+        private User[] owners = new User[INITIAL];
         private long[] direct = new long[INITIAL], summons = new long[INITIAL], credited = new long[INITIAL];
         private int[] index = new int[INITIAL * 2];
-        private L1PcInstance[] members = new L1PcInstance[INITIAL];
+        private User[] members = new User[INITIAL];
         private long[] levelSquares = new long[INITIAL];
         private int[] contributions = new int[INITIAL];
 
@@ -96,7 +96,7 @@ public final class CalcExp {
         private void Reserve(int size) {
             if (size <= owners.length) return;
             int capacity = Integer.highestOneBit(size - 1) << 1;
-            owners = new L1PcInstance[capacity];
+            owners = new User[capacity];
             direct = new long[capacity];
             summons = new long[capacity];
             credited = new long[capacity];
@@ -105,7 +105,7 @@ public final class CalcExp {
 
         // Identity comparison keeps a replacement session separate from an old combat entry.
         // Zero is an empty bucket, positive indices point to the first occurrence in snapshot order.
-        private int GetContributor(L1PcInstance owner) {
+        private int GetContributor(User owner) {
             final int mask = index.length - 1;
             int slot = (owner.getId() * 0x9e3779b9) >>> Integer.numberOfLeadingZeros(mask);
             while (index[slot] != 0) {
@@ -129,7 +129,7 @@ public final class CalcExp {
                 final var owner = CContributeData.GetUserOrMaster(actor);
                 // Companion combat has always been credited to its master. Ordinary summons
                 // contribute to the pool but do not grant their share to the owner.
-                if (actor instanceof L1CompanionInstance && owner != null) {
+                if (actor instanceof CCompanion && owner != null) {
                     if (!CParty.CanGetExpSp(owner)) continue;
                 } else if (actor.isDead() || (owner != null && !CParty.CanGetExpSp(owner))) {
                     continue;
@@ -137,7 +137,7 @@ public final class CalcExp {
                 totalHate += hate;
                 if (owner == null) continue;
                 final int slot = GetContributor(owner);
-                if (actor instanceof L1SummonInstance summon) {
+                if (actor instanceof CSummon summon) {
                     summons[slot] += hate;
                     if (summon.getNpcTemplate() != null && summon.getNpcTemplate().get_npcId() == CREDITED_SUMMON)
                         credited[slot] += hate;
@@ -148,7 +148,7 @@ public final class CalcExp {
             }
         }
 
-        private void Distribute(L1PcInstance killer, L1NpcInstance npc, HateInfoList.Snapshot snapshot, int exp) {
+        private void Distribute(User killer, CNPC npc, HateInfoList.Snapshot snapshot, int exp) {
             GetContributeInfos(snapshot);
             if (totalHate <= 0) return;
             if (CParty.CanGetExpSp(killer)) killer.addContribution(npc.getLevel() / 10);
@@ -158,7 +158,7 @@ public final class CalcExp {
                 final CParty.Roster roster = party.GetAllMember();
                 final int size = roster.GetMemberCount();
                 if (members.length < size) {
-                    members = new L1PcInstance[size];
+                    members = new User[size];
                     levelSquares = new long[size];
                     contributions = new int[size];
                 }
@@ -178,13 +178,13 @@ public final class CalcExp {
             AddExp(owners[i], Share(exp, weight, totalHate), Share(lawful, direct[i], totalLawfulHate));
         }
 
-        private void ArrangePartyContribute(L1PcInstance viewer, CParty party, CParty.Roster roster,
+        private void ArrangePartyContribute(User viewer, CParty party, CParty.Roster roster,
                 int eligible, int exp, int lawful) {
             long levels = 0;
             double bonus = 0.0;
             double crownBonus = 0.0;
             for (int slot = 0; slot < eligible; slot++) {
-                L1PcInstance member = members[slot];
+                User member = members[slot];
                 long level = member.getLevel();
                 levelSquares[slot] = level * level;
                 levels += levelSquares[slot];

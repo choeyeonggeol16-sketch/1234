@@ -1,20 +1,20 @@
 package l1j.server.server.model.character.skill.core;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.animation.CSpriteTiming;
 import l1j.server.server.model.character.animation.loader.CSpriteTimingTable;
-import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.templates.L1Skills;
+import l1j.server.server.model.character.skill.CSkillUse;
+import l1j.server.server.templates.CSkillData;
 
 public enum SkillDelayPolicy {
     INSTANCE;
 
-    public void applyAfterCast(L1SkillUse su) {
+    public void applyAfterCast(CSkillUse su) {
         if (su == null || su.exSkill() == null) return;
 
-        final L1PcInstance pc = su.hdPlayer();
+        final User pc = su.hdPlayer();
         if (pc == null) return;
 
         final int gateMs = calcGateMs(pc, su.exSkill());
@@ -26,8 +26,8 @@ public enum SkillDelayPolicy {
     private static final long SPELL_MIN_GATE_MS = 100L;
 
     public static int calcGateMs(
-            L1PcInstance pc,
-            L1Skills skill) {
+            User pc,
+            CSkillData skill) {
 
         if (pc == null || skill == null) {
             return (int) SPELL_MIN_GATE_MS;

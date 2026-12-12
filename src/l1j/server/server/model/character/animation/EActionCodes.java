@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.animation;
 
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.character.animation.intervaldecorator.ActionIntervalDecorator;
 import l1j.server.server.model.character.animation.intervaldecorator.ActionIntervalDecoratorFactory;
 
@@ -125,10 +125,10 @@ public enum EActionCodes {
 	
 	private int 	actId;
 	private double 	defaultAmount;
-	private ActionIntervalDecorator<L1Character> chaDecorator;
-	private ActionIntervalDecorator<? super L1PcInstance> pcDecorator;
+	private ActionIntervalDecorator<CCreature> chaDecorator;
+	private ActionIntervalDecorator<? super User> pcDecorator;
 	private int action_type;
-	EActionCodes(int actId, double defaultAmount, ActionIntervalDecorator<L1Character> chaDecorator, ActionIntervalDecorator<? super L1PcInstance> pcDecorator, int action_type){
+	EActionCodes(int actId, double defaultAmount, ActionIntervalDecorator<CCreature> chaDecorator, ActionIntervalDecorator<? super User> pcDecorator, int action_type){
 		this.actId = actId;
 		this.defaultAmount = defaultAmount;
 		this.chaDecorator = chaDecorator;
@@ -159,11 +159,11 @@ public enum EActionCodes {
 		return defaultAmount;
 	}
 	
-	public double decoration(L1Character c, double interval){
+	public double decoration(CCreature c, double interval){
 		return chaDecorator.decoration(c, interval);
 	}
 	
-	public double decorationForPc(L1PcInstance pc, double interval){
+	public double decorationForPc(User pc, double interval){
 		return pcDecorator.decoration(pc, interval);
 	}
 }

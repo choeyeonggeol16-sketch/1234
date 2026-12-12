@@ -8,7 +8,7 @@ import java.util.Arrays;
 import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 
 /** One immutable settings snapshot per reload; checks allocate nothing. */
 public final class PssConfig {
@@ -22,7 +22,7 @@ public final class PssConfig {
         public String resetTimeText() {
             return "%02d:%02d".formatted(resetMinuteOfDay / 60, resetMinuteOfDay % 60);
         }
-        public boolean permits(L1PcInstance pc) {
+        public boolean permits(User pc) {
             if (pc == null || dailySeconds <= 0 || (gmOnly && !pc.isGm())) return false;
             int level = pc.getLevel();
             return level >= minLevel && level <= maxLevel

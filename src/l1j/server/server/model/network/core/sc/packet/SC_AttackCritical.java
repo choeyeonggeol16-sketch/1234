@@ -3,8 +3,8 @@ package l1j.server.server.model.network.core.sc.packet;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.config.CIOConfig;
@@ -27,12 +27,12 @@ public final class SC_AttackCritical {
 
 	// ----------------------------------------------------------------
 	// mode 1
-	// S_AttackCritical(L1PcInstance pc, int objid, int type, boolean doubleWeapon)
+	// S_AttackCritical(User pc, int objid, int type, boolean doubleWeapon)
 	// ----------------------------------------------------------------
 
 	public static boolean send(
 			CUserSocket client,
-			L1PcInstance pc,
+			User pc,
 			int targetId,
 			int type,
 			boolean doubleWeapon) {
@@ -52,7 +52,7 @@ public final class SC_AttackCritical {
 	}
 
 	public static void broadcast(
-			L1PcInstance pc,
+			User pc,
 			int targetId,
 			int type,
 			boolean doubleWeapon) {
@@ -72,8 +72,8 @@ public final class SC_AttackCritical {
 	}
 
 	public static void broadcast(
-			L1Character anchor,
-			L1PcInstance pc,
+			CCreature anchor,
+			User pc,
 			int targetId,
 			int type,
 			boolean doubleWeapon) {
@@ -93,7 +93,7 @@ public final class SC_AttackCritical {
 	}
 
 	public static boolean sendAndBroadcast(
-			L1PcInstance pc,
+			User pc,
 			int targetId,
 			int type,
 			boolean doubleWeapon) {
@@ -129,13 +129,13 @@ public final class SC_AttackCritical {
 
 	// ----------------------------------------------------------------
 	// mode 2
-	// S_AttackCritical(L1Character cha, int targetobj, int x, int y,
+	// S_AttackCritical(CCreature cha, int targetobj, int x, int y,
 	//                  int type, boolean isHit)
 	// ----------------------------------------------------------------
 
 	public static boolean send(
 			CUserSocket client,
-			L1Character cha,
+			CCreature cha,
 			int targetId,
 			int x,
 			int y,
@@ -168,7 +168,7 @@ public final class SC_AttackCritical {
 	}
 
 	public static void broadcast(
-			L1Character cha,
+			CCreature cha,
 			int targetId,
 			int x,
 			int y,
@@ -190,8 +190,8 @@ public final class SC_AttackCritical {
 	}
 
 	public static void broadcast(
-			L1Character anchor,
-			L1Character cha,
+			CCreature anchor,
+			CCreature cha,
 			int targetId,
 			int x,
 			int y,
@@ -226,7 +226,7 @@ public final class SC_AttackCritical {
 	}
 
 	public static boolean sendAndBroadcast(
-			L1PcInstance pc,
+			User pc,
 			int targetId,
 			int x,
 			int y,
@@ -296,7 +296,7 @@ public final class SC_AttackCritical {
 	}
 
     /** Keep the chosen critical graphics separate from the target's damage animation. */
-    public static void sendAndBroadcastSwing(L1PcInstance pc, int targetId, int type, boolean doubleWeapon) {
+    public static void sendAndBroadcastSwing(User pc, int targetId, int type, boolean doubleWeapon) {
         final int attackerId = pc.getId(), heading = pc.getHeading();
         final int gfx = resolveMode1Gfx(type, doubleWeapon);
         sendMode1(pc.getNetConnection(), attackerId, targetId, heading, gfx, true);
@@ -304,7 +304,7 @@ public final class SC_AttackCritical {
     }
 
 	private static void broadcastMode1(
-			L1Character anchor,
+			CCreature anchor,
 			int attackerId,
 			int targetId,
 			int heading,
@@ -312,14 +312,14 @@ public final class SC_AttackCritical {
         broadcastMode1(anchor, attackerId, targetId, heading, gfxId, false);
     }
 
-    private static void broadcastMode1(L1Character anchor, int attackerId, int targetId, int heading,
+    private static void broadcastMode1(CCreature anchor, int attackerId, int targetId, int heading,
             int gfxId, boolean swingOnly) {
         CSharedBroadcast.sendExtended(anchor, CSharedBroadcast.FORMAT_CRITICAL1, Opcodes.S_ATTACK,
                 attackerId, targetId, heading, gfxId, swingOnly ? 1 : 0, 0, 0, 0, 0, 0, 0, true);
     }
 
 	private static void broadcastMode2(
-			L1Character anchor,
+			CCreature anchor,
 			int attackerId,
 			int targetId,
 			int heading,

@@ -1,6 +1,6 @@
 package l1j.server.server.datatables;
 
-import static l1j.server.server.model.character.skill.L1SkillId.*;
+import static l1j.server.server.model.character.skill.CSkillId.*;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -15,7 +15,7 @@ import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.SkillEffectContainer.ActiveSnapshot;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.storage.CacheD;
 
 public class CharBuffTable {
@@ -114,7 +114,7 @@ public class CharBuffTable {
         }
     }
 
-    static int[] GetInfectedSkillsToDBSave(L1PcInstance pc) {
+    static int[] GetInfectedSkillsToDBSave(User pc) {
         return orderBuffRows(pc.snapshotSkillEffects(SAVE_ORDER::containsKey, SHAPE_CHANGE, POLY_RING_MASTER));
     }
 
@@ -149,7 +149,7 @@ public class CharBuffTable {
         return rows;
     }
 
-	public static void DeleteBuff(L1PcInstance pc) {
+	public static void DeleteBuff(User pc) {
 		String sql = "DELETE FROM character_buff WHERE char_obj_id = ?";
 		try (Connection con = DatabaseFactory.getInstance().getConnection();
 			 PreparedStatement pstm = con.prepareStatement(sql)) {
@@ -160,7 +160,7 @@ public class CharBuffTable {
 		}
 	}
 	
-    public static void SaveBuff(L1PcInstance pc) {
+    public static void SaveBuff(User pc) {
         if (pc == null) return;
         final int charId = pc.getId();
         // Reserve the session's persistence position before reading effects.

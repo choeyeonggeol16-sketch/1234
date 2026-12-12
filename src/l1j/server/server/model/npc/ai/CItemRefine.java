@@ -1,8 +1,8 @@
 package l1j.server.server.model.npc.ai;
 
 import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
 
 public final class CItemRefine {
     private CItemRefine() {}
@@ -18,7 +18,7 @@ public final class CItemRefine {
     private static final int[] RECIPE_81069 = {40542, 1, 0, 1, 40032, 1};
     private static final int[] RECIPE_45166 = {40726, 1, 0, 1, 40725, 1};
 
-    public static void RefineItem(final L1NpcInstance npc) {
+    public static void RefineItem(final CNPC npc) {
         if (npc.getExp() == 0) return;
         final int[] recipes = switch (npc.getNpcTemplate().get_npcId()) {
             case 45032 -> RECIPE_45032;
@@ -36,7 +36,7 @@ public final class CItemRefine {
         }
     }
 
-    private static void Refine(final L1NpcInstance npc, final CInventory inventory,
+    private static void Refine(final CNPC npc, final CInventory inventory,
             final int[] recipes, final int offset, final int end) {
         final int resultId = recipes[offset];
         if (inventory.HaveItemAmount(resultId)) return;
@@ -46,7 +46,7 @@ public final class CItemRefine {
         for (int i = offset + 4; i < end; i += 2) {
             inventory.DeleteItemInInventory(recipes[i], recipes[i + 1]);
         }
-        final L1ItemInstance item = inventory.CreateOrAddItem(resultId, recipes[offset + 1]);
+        final CItem item = inventory.CreateOrAddItem(resultId, recipes[offset + 1]);
         if (recipes[offset + 2] != 0 && item != null && npc.getNpcTemplate().get_digestitem() > 0) {
             npc.setDigestItem(item);
         }

@@ -10,13 +10,13 @@ import java.util.TimeZone;
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.datatables.MapUserTeleportTable;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CPledgeJoinSystem;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.item.tam.TamFruitUseService;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -109,7 +109,7 @@ public final class CS_ActionUi {
 
         try {
 
-            final L1PcInstance pc =
+            final User pc =
                     client.getActiveChar();
 
             if (pc == null
@@ -126,7 +126,7 @@ public final class CS_ActionUi {
 
             case NEWSHOP:
 
-                User.OnPrivateStorePacket(
+                CUserPacketHandler.OnPrivateStorePacket(
                         client,
                         p1,
                         o0 instanceof ShopPayload
@@ -234,7 +234,7 @@ public final class CS_ActionUi {
     }
 
     private static void handleEnvironmentSetting(
-            L1PcInstance pc) {
+            User pc) {
 
         Calendar rTime =
                 getRealTime();
@@ -272,7 +272,7 @@ public final class CS_ActionUi {
 
 
     private static void handleBlessedTeleport(
-            L1PcInstance pc,
+            User pc,
             byte[] bytes) {
 
         try {
@@ -342,7 +342,7 @@ public final class CS_ActionUi {
     }
 
     private static void handleSkyGardenTeleport(
-            L1PcInstance pc) {
+            User pc) {
 
         if (!pc.PC방_버프) {
 
@@ -381,7 +381,7 @@ public final class CS_ActionUi {
         }
 
         if (pc.hasSkillEffect(
-                L1SkillId.DESPERADO)) {
+                CSkillId.DESPERADO)) {
 
             return;
         }
@@ -407,7 +407,7 @@ public final class CS_ActionUi {
     }
 
     private static void handleClanJoin(
-            L1PcInstance pc,
+            User pc,
             int nameLength,
             byte[] nameBytes,
             String passwordHex) {
@@ -427,7 +427,7 @@ public final class CS_ActionUi {
 
             if (pc.getClanid() != 0) {
 
-                final L1Clan oldClan =
+                final CPledge oldClan =
                         pc.getClan();
 
                 if (oldClan == null || oldClan.getLeaderId()
@@ -455,7 +455,7 @@ public final class CS_ActionUi {
                             nameLength,
                             MS949);
 
-            final L1Clan clan =
+            final CPledge clan =
                     CWorld
                             .getInstance()
                             .findClan(
@@ -485,7 +485,7 @@ public final class CS_ActionUi {
     }
 
     private static void handlePartyFlag(
-            L1PcInstance pc,
+            User pc,
             byte[] bytes) {
 
         if (bytes == null) {
@@ -503,14 +503,14 @@ public final class CS_ActionUi {
     }
 
     private static void handleTamCancel(
-            L1PcInstance pc,
+            User pc,
             String encoded) {
 
         TamFruitUseService.cancelReservation(pc, encoded);
     }
 
     private static void handleSocialAction(
-            L1PcInstance pc,
+            User pc,
             int actionType,
             int code) {
         final byte[] encoded=SC_SOCIAL_ACTION_NOTI.encodeFields(
@@ -520,7 +520,7 @@ public final class CS_ActionUi {
     }
 
     private static void handleCastleWarProclaim(
-            L1PcInstance pc,
+            User pc,
             int castleId) {
 
         try {
@@ -549,7 +549,7 @@ public final class CS_ActionUi {
     }
 
     private static void pcBuffPremiumTime(
-            L1PcInstance pc) {
+            User pc) {
 
         if (pc.PC방_버프삭제중) {
 

@@ -1,6 +1,6 @@
 package l1j.server.server.model.world.instance.dungeon.ice.queen;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.instance.dungeon.ice.CIceCaveDungeon;
 
 public final class QueenSystem {
@@ -12,7 +12,7 @@ public final class QueenSystem {
         return INSTANCE;
     }
 
-    public void startQueen(L1PcInstance pc) {
+    public void startQueen(User pc) {
         CIceCaveDungeon.Type.QUEEN.start(pc);
     }
 }

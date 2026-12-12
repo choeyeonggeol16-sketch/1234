@@ -2,17 +2,17 @@ package l1j.server.server.model.item.function;
 
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_MITHRIL_POWDER;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_WATER;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HOLY_WATER_OF_EVA;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_MITHRIL_POWDER;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HOLY_WATER_OF_EVA;
 import l1j.server.Config;
 import l1j.server.server.datatables.ClanTable;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_Board;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
@@ -26,7 +26,7 @@ final class EventUtilityConsumables {
 
     private EventUtilityConsumables() {}
 
-    private static void notifyEvaWater(L1PcInstance pc) {
+    private static void notifyEvaWater(User pc) {
         try {
             SC_SkillSound.send(pc, pc.getId(), 190);
         } catch (RuntimeException failure) {
@@ -43,7 +43,7 @@ final class EventUtilityConsumables {
             LOG.log(java.util.logging.Level.WARNING, "Eva holy water notice failed", failure);
         }
     }
-    static void use(L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId, L1ItemInstance l1iteminstance1) {
+    static void use(User pc, CItem itemInstance, int itemId, CItem otherItemInstance) {
         switch (itemId) {
 
 		case 810011:
@@ -82,7 +82,7 @@ final class EventUtilityConsumables {
 				SC_ServerMessage.send(pc, 79); // \f1 아무것도 일어나지 않았습니다.
 				return;
 			}
-			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
+			ItemReceiptOperations.UseDurableConsume(pc, itemInstance, () -> {
 				pc.setSkillEffect(STATUS_HOLY_WATER_OF_EVA, 900 * 1000);
 				notifyEvaWater(pc);
 			});

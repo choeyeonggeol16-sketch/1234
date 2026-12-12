@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import java.util.logging.Logger;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -11,9 +11,9 @@ import java.sql.SQLException;
 import java.util.logging.Level;
 import l1j.server.Config;
 import l1j.server.server.utils.CommonUtil;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 /** Domain-specific item handler; original transaction ordering preserved. */
@@ -22,12 +22,12 @@ final class DurablePassiveLearningTransaction {
 
     private static final Logger _log = Logger.getLogger(SpecialConsumableRouter.class.getName());
 
-    static void useDurablePassive(L1PcInstance pc, L1ItemInstance input,
+    static void useDurablePassive(User pc, CItem input,
             int skillId, int replacedSkillId, Runnable afterCommitted) {
         if (pc == null || input == null || pc.getInventory().GetByServerID(input.getId()) != input
                 || pc.hasSkillEffect(skillId)) return;
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                User.CheckAndSetPendingUseETCItem(pc,
+        try (l1j.server.server.model.inventory.CInventoryTransaction tx =
+                CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                         l1j.server.server.storage.CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(input, 1)) return;
             final int owner = pc.getId();

@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 /**
@@ -18,7 +18,7 @@ public final class SC_EVENT_COUNTDOWN_NOTI_PACKET extends ProtoPacket {
     }
 
     /** server send() 이관  */
-    public static void send(L1PcInstance pc, int remainSeconds, String desc){
+    public static void send(User pc, int remainSeconds, String desc){
         SC_EVENT_COUNTDOWN_NOTI_PACKET.sendCreate(pc, remainSeconds, desc);
     }
 
@@ -52,7 +52,7 @@ public final class SC_EVENT_COUNTDOWN_NOTI_PACKET extends ProtoPacket {
             if (_eventDesc != null) w.bytes(2, _eventDesc);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _remainTime, byte[] _eventDesc) {
+    public static boolean sendFields(User recipient, int _remainTime, byte[] _eventDesc) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _remainTime, _eventDesc);
     }
 
@@ -95,13 +95,13 @@ public final class SC_EVENT_COUNTDOWN_NOTI_PACKET extends ProtoPacket {
                 return sendCtor(protoRecipient, remainSeconds, descBytes);
     }
 
-    public static boolean sendCreate(L1PcInstance protoRecipient, int remainSeconds, String desc) {
+    public static boolean sendCreate(User protoRecipient, int remainSeconds, String desc) {
         return sendCreate(protoRecipient == null ? null : protoRecipient.getNetConnection(), remainSeconds, desc);
     }
     public static boolean sendConstructed(
             CUserSocket protoRecipient, int remainTime, byte[] eventDesc) { return sendCtor(protoRecipient, remainTime, eventDesc); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int remainTime, byte[] eventDesc) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), remainTime, eventDesc); }
+            User protoRecipient, int remainTime, byte[] eventDesc) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), remainTime, eventDesc); }
 
 }

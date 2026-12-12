@@ -1,13 +1,13 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.network.core.cs.packet.CDB;
-import l1j.server.server.model.network.core.cs.packet.User;
+import l1j.server.server.model.network.core.cs.packet.CUserPacketHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.inventory.CInventoryTransaction;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.item.CItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
@@ -18,7 +18,7 @@ final class ClassPackageRewardReceipt {
     private ClassPackageRewardReceipt() {}
     private static final Logger LOG = Logger.getLogger("l1j.server.server.model.item.function.EconomyRewardItems");
 
-    public static void useClassPackage(L1PcInstance pc, L1ItemInstance packageItem) {
+    public static void useClassPackage(User pc, CItem packageItem) {
         if (pc == null || packageItem == null || packageItem.getItemId() != 77799
                 || pc.getInventory().GetByServerID(packageItem.getId()) != packageItem) return;
         final int type = pc.getType();
@@ -37,7 +37,7 @@ final class ClassPackageRewardReceipt {
             pc.sendPackets("사용이 불가능한 클래스 입니다.");
             return;
         }
-        try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc,
+        try (CInventoryTransaction tx = CUserPacketHandler.CheckAndSetPendingUseETCItem(pc,
                 CacheD.accountOrderKey("item-use:", pc.getId()))) {
             if (!tx.debit(packageItem, 1)) return;
             // Exactly the old package: class item, four materials, two 600202, one 600204.

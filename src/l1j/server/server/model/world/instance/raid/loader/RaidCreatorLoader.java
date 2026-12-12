@@ -4,9 +4,9 @@ import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.HashMap;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1CastleLocation;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCastleLocation;
 import l1j.server.server.model.world.instance.raid.creator.RaidCreator;
 
 /** 레이드를 시작 RaidCreator 객체를 로드하고 로드하고 관리하는 클래스 **/
@@ -50,10 +50,10 @@ public class RaidCreatorLoader {
 	
 
 	
-	public boolean createRaid(L1PcInstance pc, L1ItemInstance item){
+	public boolean createRaid(User pc, CItem item){
 		RaidCreator creator = _creatorMaps.get(item.getItemId());
 		if(creator != null){
-			int castle_id1 = L1CastleLocation.getCastleIdByArea(pc);
+			int castle_id1 = CCastleLocation.getCastleIdByArea(pc);
 			if (castle_id1 != 0) {
 				pc.sendPackets("공성지역은 소환이 불가능합니다.");
 				return true;

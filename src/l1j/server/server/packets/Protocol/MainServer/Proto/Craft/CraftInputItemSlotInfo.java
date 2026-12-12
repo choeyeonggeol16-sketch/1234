@@ -2,7 +2,7 @@ package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
 import java.util.LinkedList;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.inventory.CInventory;
 
 /**
@@ -17,7 +17,7 @@ public class CraftInputItemSlotInfo {
     private int _elemental_enchant_type;
     private int _elemental_enchant_value;
     private int _bless;
-    private L1ItemInstance consumedItem;
+    private CItem consumedItem;
 
     private LinkedList<TemporaryRemovedItemInstance> _temporaryRemovedItems;
     private int _temporaryRemovedCount;
@@ -45,7 +45,7 @@ public class CraftInputItemSlotInfo {
     }
 
     /** 인벤 아이템이 이 슬롯의 요구사항과 일치하는지 — server 원본 그대로 */
-    public boolean isInput(L1ItemInstance item){
+    public boolean isInput(CItem item){
         if(_item_name_id != item.getItem().getItemDescId())
             return false;
 
@@ -57,11 +57,11 @@ public class CraftInputItemSlotInfo {
             return false;
 
         if(_elemental_enchant_type >= 1 && _elemental_enchant_type <= 4)
-            return L1ItemInstance.equalsElement(item, _elemental_enchant_type, _elemental_enchant_value);
+            return CItem.equalsElement(item, _elemental_enchant_type, _elemental_enchant_value);
         return true;
     }
 
-    public void addTemporaryRemovedItems(L1ItemInstance item, int count){
+    public void addTemporaryRemovedItems(CItem item, int count){
         if(_temporaryRemovedItems == null)
             _temporaryRemovedItems = new LinkedList<TemporaryRemovedItemInstance>();
         _temporaryRemovedItems.add(new TemporaryRemovedItemInstance(item, count));
@@ -96,7 +96,7 @@ public class CraftInputItemSlotInfo {
 
     boolean validAttributes() {
         return _elemental_enchant_type == 0 && _elemental_enchant_value == 0
-                || L1ItemInstance.calculateElementalEnchant(_elemental_enchant_type, _elemental_enchant_value) != 0;
+                || CItem.calculateElementalEnchant(_elemental_enchant_type, _elemental_enchant_value) != 0;
     }
 
     /** Match submitted selection fields without altering them while trying alternatives. */
@@ -116,16 +116,16 @@ public class CraftInputItemSlotInfo {
 
     public void resetConsumedItem() { consumedItem = null; }
 
-    public void recordConsumption(L1ItemInstance item) {
+    public void recordConsumption(CItem item) {
         if (consumedItem == null) consumedItem = item;
     }
 
-    public L1ItemInstance consumedItem() { return consumedItem; }
+    public CItem consumedItem() { return consumedItem; }
 
     public static class TemporaryRemovedItemInstance {
-        public final L1ItemInstance item;
+        public final CItem item;
         public final int count;
-        public TemporaryRemovedItemInstance(L1ItemInstance item, int count){
+        public TemporaryRemovedItemInstance(CItem item, int count){
             this.item = item;
             this.count = count;
         }

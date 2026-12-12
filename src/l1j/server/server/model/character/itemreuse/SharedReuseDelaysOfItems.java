@@ -2,8 +2,8 @@ package l1j.server.server.model.character.itemreuse;
 
 import java.util.Arrays;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.templates.L1EtcItem;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.templates.CEtcItem;
 
 /** Session-local reuse deadlines keyed by a PC's shared item delay group. */
 public final class SharedReuseDelaysOfItems {
@@ -14,8 +14,8 @@ public final class SharedReuseDelaysOfItems {
     private int size;
 
     /** Record reuse after the existing owner has completed the item use. */
-    public void UseDelayShareItem(L1ItemInstance item) {
-        if (item != null && item.getItem() instanceof L1EtcItem etc && etc.getType2() == 0) {
+    public void UseDelayShareItem(CItem item) {
+        if (item != null && item.getItem() instanceof CEtcItem etc && etc.getType2() == 0) {
             final int group = etc.get_delayid();
             final int delayMillis = etc.get_delaytime();
             if (group > 0 && delayMillis > 0) UseDelayShareItem(group, delayMillis);

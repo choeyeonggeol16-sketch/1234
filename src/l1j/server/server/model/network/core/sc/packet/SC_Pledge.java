@@ -3,8 +3,8 @@ package l1j.server.server.model.network.core.sc.packet;
 import java.nio.ByteBuffer;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -42,7 +42,7 @@ public final class SC_Pledge {
         public int size() { return count; }
     }
 
-    public static boolean sendAnnounce(L1PcInstance pc, L1Clan clan) {
+    public static boolean sendAnnounce(User pc, CPledge clan) {
         if (pc == null) return false;
         final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;
@@ -80,7 +80,7 @@ public final class SC_Pledge {
         }
     }
 
-    public static boolean sendMembers(L1PcInstance pc, int pages, int page, Members members, int start, int end) {
+    public static boolean sendMembers(User pc, int pages, int page, Members members, int start, int end) {
         final CUserSocket client = pc == null ? null : pc.getNetConnection();
         if (client == null || !client.isClientConnected() || end - start > 255) return false;
         long capacity = 10L;
@@ -118,7 +118,7 @@ public final class SC_Pledge {
         }
     }
 
-    public static boolean sendWriteNotes(L1PcInstance pc, String name, String notes) {
+    public static boolean sendWriteNotes(User pc, String name, String notes) {
         if (pc == null) return false;
         final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;
@@ -148,7 +148,7 @@ public final class SC_Pledge {
      * method for asynchronous, recipient-timed updates (e.g. CS_Craft).
      */
     public static CSharedBroadcast.NativeWireWriter
-            nativeBlessWriter(L1Clan clan, int bless) {
+            nativeBlessWriter(CPledge clan, int bless) {
         final long blessCount = clan == null ? 0L : clan.getBlessCount();
         final int[] times = clan == null ? new int[4] : clan.getBuffTime();
         return out -> {
@@ -202,7 +202,7 @@ public final class SC_Pledge {
         out.put((byte) n);
     }
 
-    public static boolean sendBless(L1PcInstance pc, L1Clan clan, int bless) {
+    public static boolean sendBless(User pc, CPledge clan, int bless) {
         if (pc == null) return false;
         final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;

@@ -1,9 +1,9 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
@@ -26,7 +26,7 @@ final class ItemLearningRule {
             this.playerClass=playerClass; this.minimumLevel=minimumLevel;
         }
 
-        boolean allows(L1PcInstance pc) {
+        boolean allows(User pc) {
             if (playerClass>=0 && pc.getType()!=playerClass) return false;
             if (this==GALE_85 && !pc.HaveSkill(174)) return false;
             if (minimumLevel<0) return true;
@@ -47,8 +47,8 @@ final class ItemLearningRule {
         DISINTEGRATE(77, true, true, "디스인티그레이트를 습득한 후 네메시스를 습득할 수 있습니다."),
         IMMUNE(68, true, true, "이뮨 투 함을 습득한 후 세인트를 습득할 수 있습니다."),
         REDUCTION_ARMOR(88, true, true, "리덕션 아머를 배운 후 습득가능합니다."),
-        NO_DESTROY_HORROR(L1SkillId.가드피어호러, false, false, "상위 단계 디스트로이 패시브가 적용 중입니다."),
-        DESTROY_FEAR(L1SkillId.가드피어, false, true, "디스트로이:피어를 습득한 후에 배울 수 있습니다.");
+        NO_DESTROY_HORROR(CSkillId.가드피어호러, false, false, "상위 단계 디스트로이 패시브가 적용 중입니다."),
+        DESTROY_FEAR(CSkillId.가드피어, false, true, "디스트로이:피어를 습득한 후에 배울 수 있습니다.");
 
         private final int skill;
         private final boolean persisted, required;
@@ -58,7 +58,7 @@ final class ItemLearningRule {
             this.skill=skill; this.persisted=persisted; this.required=required; this.failure=failure;
         }
 
-        boolean allows(L1PcInstance pc) {
+        boolean allows(User pc) {
             if (this==NONE) return true;
             boolean known=persisted ? pc.HaveSkill(skill) : pc.hasSkillEffect(skill);
             if (known==required) return true;
@@ -93,7 +93,7 @@ final class ItemLearningRule {
                 duplicateFirst, requiresAction, alreadyKnown, unavailable);
     }
 
-    boolean canLearn(L1PcInstance pc) {
+    boolean canLearn(User pc) {
         // Some original items report class/level failure before checking ownership.
         if (!duplicateFirst && !gate.allows(pc)) return unavailable(pc);
         if (passive ? pc.hasSkillEffect(target) : pc.getInventory().HaveItemByClassId(target)) {
@@ -105,7 +105,7 @@ final class ItemLearningRule {
         return !requiresAction || CCreatureSkillMod.CanUseItem(pc);
     }
 
-    private boolean unavailable(L1PcInstance pc) {
+    private boolean unavailable(User pc) {
         pc.sendPackets(unavailable);
         return false;
     }
@@ -118,17 +118,17 @@ final class ItemLearningRule {
         return gate.requiredLevel();
     }
 
-    void learn(L1PcInstance pc, L1ItemInstance item, Runnable effect) {
+    void learn(User pc, CItem item, Runnable effect) {
         if (passive) DurablePassiveLearningTransaction.useDurablePassive(pc, item, target, replacedSkill, effect);
         else ItemReceiptOperations.UseDurableExchange(pc, item, target, effect);
     }
 
-    static void finishPassive(L1PcInstance pc, int skill) {
+    static void finishPassive(User pc, int skill) {
         pc.setSkillEffect(skill, -1);
         playLearnSound(pc);
     }
 
-    static void playLearnSound(L1PcInstance pc) {
+    static void playLearnSound(User pc) {
         SC_SkillSound.send(pc, pc.getId(), 224);
         SC_SkillSound.broadcast(pc, pc.getId(), 224);
     }

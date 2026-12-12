@@ -1,21 +1,21 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import l1j.server.server.model.L1Racing;
+import l1j.server.server.model.CRacing;
 
 public final class SC_GameList {
 
     private SC_GameList() {}
 
     public static boolean send(CUserSocket client, int rank) {
-        return send(client, rank, L1Racing.getInstance().toArray(0));
+        return send(client, rank, CRacing.getInstance().toArray(0));
     }
 
-    public static boolean send(CUserSocket client, int rank, L1PcInstance[] racers) {
+    public static boolean send(CUserSocket client, int rank, User[] racers) {
         if (client == null || !client.isConnected()) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
@@ -44,7 +44,7 @@ public final class SC_GameList {
         }
     }
 
-    public static boolean send(L1PcInstance pc, int rank) {
+    public static boolean send(User pc, int rank) {
         return pc != null && send(pc.getNetConnection(), rank);
     }
 

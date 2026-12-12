@@ -2,7 +2,7 @@ package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
@@ -15,9 +15,9 @@ public final class SC_SPECIAL_RESISTANCE_NOTI extends ProtoPacket {
 
     private static final eKind[] KINDS = eKind.values();
 
-    private final L1PcInstance _pc;
+    private final User _pc;
 
-    public SC_SPECIAL_RESISTANCE_NOTI(L1PcInstance pc) {
+    public SC_SPECIAL_RESISTANCE_NOTI(User pc) {
         _pc = pc;
     }
 
@@ -42,7 +42,7 @@ public final class SC_SPECIAL_RESISTANCE_NOTI extends ProtoPacket {
 
 
     /** Direct serialization with primitive presence bits; no message instance. */
-    public static void writeFields(ProtoWriter w, L1PcInstance _pc) {
+    public static void writeFields(ProtoWriter w, User _pc) {
         for (eKind e : KINDS) {
                 final int v = _pc.GetSpecialResistance(e);
                 final eKind k = e;
@@ -55,11 +55,11 @@ public final class SC_SPECIAL_RESISTANCE_NOTI extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, L1PcInstance _pc) {
+    public static boolean sendFields(User recipient, User _pc) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _pc);
     }
 
-    public static boolean sendFields(CUserSocket recipient, L1PcInstance _pc) {
+    public static boolean sendFields(CUserSocket recipient, User _pc) {
         final ProtoWriter writer = Proto.begin(recipient, ProtoMsg.SC_SPECIAL_RESISTANCE_NOTI, 1024);
         if (writer == null) return false;
         try {
@@ -70,22 +70,22 @@ public final class SC_SPECIAL_RESISTANCE_NOTI extends ProtoPacket {
         }
     }
 
-    public static byte[] encodeFields(L1PcInstance _pc) {
+    public static byte[] encodeFields(User _pc) {
         final ProtoWriter writer = ProtoWriter.tl();
         writeFields(writer, _pc);
         return writer.finishWithTrailer(ProtoMsg.SC_SPECIAL_RESISTANCE_NOTI);
     }
 
-    private static boolean sendCtor(CUserSocket protoRecipient, L1PcInstance pc) {
-        L1PcInstance proto63_pc = null;
+    private static boolean sendCtor(CUserSocket protoRecipient, User pc) {
+        User proto63_pc = null;
 
             proto63_pc = pc;
 
         return sendFields(protoRecipient, proto63_pc);
     }
-    public static boolean sendConstructed(CUserSocket protoRecipient, L1PcInstance pc) { return sendCtor(protoRecipient, pc); }
+    public static boolean sendConstructed(CUserSocket protoRecipient, User pc) { return sendCtor(protoRecipient, pc); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, L1PcInstance pc) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), pc); }
+            User protoRecipient, User pc) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), pc); }
 
 }

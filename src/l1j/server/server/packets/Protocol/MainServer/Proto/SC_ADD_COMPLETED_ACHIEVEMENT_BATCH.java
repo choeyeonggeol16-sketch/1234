@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import java.util.ArrayList;
 import java.util.List;
@@ -91,7 +91,7 @@ public final class SC_ADD_COMPLETED_ACHIEVEMENT_BATCH extends ProtoPacket {
             }
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _totalPages, int _currentPage, List<Achievement> _achievements) {
+    public static boolean sendFields(User recipient, int _totalPages, int _currentPage, List<Achievement> _achievements) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _totalPages, _currentPage, _achievements);
     }
 
@@ -126,6 +126,6 @@ public final class SC_ADD_COMPLETED_ACHIEVEMENT_BATCH extends ProtoPacket {
             CUserSocket protoRecipient, int totalPages, int currentPage) { return sendCtor(protoRecipient, totalPages, currentPage); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int totalPages, int currentPage) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), totalPages, currentPage); }
+            User protoRecipient, int totalPages, int currentPage) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), totalPages, currentPage); }
 
 }

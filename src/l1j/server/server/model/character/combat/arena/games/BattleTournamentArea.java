@@ -6,10 +6,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.Instance.L1MonsterInstance;
+import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.combat.arena.loader.CombatLoadManager;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_DisplayEffect;
 import l1j.server.server.model.network.core.sc.packet.SC_EffectLocation;
@@ -22,7 +22,7 @@ import l1j.server.server.shared.builder.MonsterSpawnBuilder;
 import l1j.server.server.shared.geometry.GameRectangle;
 import l1j.server.server.shared.listener.IGenericListener;
 import l1j.server.server.shared.listener.MonsterDeathHandler;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 
 public class BattleTournamentArea implements MonsterDeathHandler{
 	public static BattleTournamentArea newInstance(){
@@ -32,7 +32,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 	private int _team_id;
 	private int _round_id;
 	private int _map_id;
-	private L1Map _terrain;
+	private CMap _terrain;
 	private volatile BattleTournamentObserver _observer;
 	private GameRectangle _area;
 	private DropItemBuilder _key_builder;
@@ -79,7 +79,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 		return _round_id;
 	}
 	
-	BattleTournamentArea set_terrain(L1Map terrain, BattleTournamentObserver observer) {
+	BattleTournamentArea set_terrain(CMap terrain, BattleTournamentObserver observer) {
 		_terrain = terrain;
 		_map_id = terrain.getId();
 		_observer = observer;
@@ -195,7 +195,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 
 	private boolean spawnMonster() {
 		return runOwned(() -> {
-			final L1MonsterInstance monster = _sbuilder.build(
+			final CMonster monster = _sbuilder.build(
 					_area.left, _area.top, _area.right, _area.bottom, (short) _map_id, this);
 			SC_EffectLocation.broadcast(monster, monster.getX(), monster.getY(), 2236);
 			return true;
@@ -254,14 +254,14 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 	
 	public void do_boss_spawn(){
 		runOwned(() -> {
-			final L1Npc npc = _boss_sbuilder == null ? null : _boss_sbuilder.getNpc();
+			final CNPCClassConst npc = _boss_sbuilder == null ? null : _boss_sbuilder.getNpc();
 			if (npc == null) return false;
 			CInstanceEvents.start(() -> runBossCountdown(npc));
 			return true;
 		});
 	}
 
-	private void runBossCountdown(L1Npc npc) {
+	private void runBossCountdown(CNPCClassConst npc) {
 		try {
 			for (int remaining = CombatLoadManager.COMBAT_BT_BOSS_SPAWN_SECOND; remaining >= 1; remaining--) {
 				final int seconds = remaining;
@@ -291,7 +291,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 		});
 	}
 
-	private boolean onBossDeath(L1MonsterInstance monster) {
+	private boolean onBossDeath(CMonster monster) {
 		return runOwned(() -> {
 			if (monster._destroyed || monster.getMap() != _terrain) return false;
 			CInstanceEvents.start(() -> finishBossDeath(monster));
@@ -299,7 +299,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 		});
 	}
 
-	private boolean finishBossDeath(L1MonsterInstance monster) {
+	private boolean finishBossDeath(CMonster monster) {
 		return runOwned(() -> {
 			if (monster._destroyed || monster.getMap() != _terrain) return false;
 			try {
@@ -317,7 +317,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 	}
 
 	@Override
-	public boolean onDeathNotify(L1MonsterInstance monster) {
+	public boolean onDeathNotify(CMonster monster) {
 		return runOwned(() -> {
 			if (monster._destroyed || monster.getMap() != _terrain) return false;
 			deleteMonster(monster);
@@ -342,7 +342,7 @@ public class BattleTournamentArea implements MonsterDeathHandler{
 		});
 	}
 
-	private static void deleteMonster(L1MonsterInstance monster) {
+	private static void deleteMonster(CMonster monster) {
 		SC_EffectLocation.broadcast(monster, monster.getX(), monster.getY(), 2236);
 		monster.setDeathProcessing(true);
 		monster.allTargetClear();

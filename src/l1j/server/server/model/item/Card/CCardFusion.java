@@ -5,7 +5,7 @@ import java.util.List;
 
 import l1j.server.Config;
 import l1j.server.server.Account;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
@@ -148,12 +148,12 @@ public enum CCardFusion {
         acc.setInfo_card_d(0);
     }
 
-    public void open(L1PcInstance pc) {
+    public void open(User pc) {
         if (pc == null || pc.getAccount() == null) return;
         render(pc, pc.getAccount(), false, null);
     }
 
-    public void cancel(L1PcInstance pc, int slot) {
+    public void cancel(User pc, int slot) {
         Account acc = pc.getAccount();
         switch (slot) {
             case 1 -> acc.setInfo_card_a(0);
@@ -165,7 +165,7 @@ public enum CCardFusion {
         showSelection(pc);
     }
 
-    public boolean select(L1PcInstance pc, int id) {
+    public boolean select(User pc, int id) {
         // Legend 124..134 have count text and manual selection only, with no menu icon.
         if (id < first || id > (this == LEGEND ? 134 : first + cards.length - 1)) return false;
         Account acc = pc.getAccount();
@@ -180,7 +180,7 @@ public enum CCardFusion {
         return true;
     }
 
-    public void autoSelect(L1PcInstance pc) {
+    public void autoSelect(User pc) {
         if (pc == null || pc.getAccount() == null || pc.isItemTransferBusy()) return;
         Account acc = pc.getAccount();
         int[] eligible = new int[cards.length];
@@ -204,16 +204,16 @@ public enum CCardFusion {
         showSelection(pc);
     }
 
-    private void showSelection(L1PcInstance pc) {
+    private void showSelection(User pc) {
         if (pc == null || pc.isDead() || pc.getAccount() == null) return;
         render(pc, pc.getAccount(), true, null);
     }
 
-    void showResult(L1PcInstance pc, Face result) {
+    void showResult(User pc, Face result) {
         render(pc, pc.getAccount(), false, result);
     }
 
-    private void render(L1PcInstance pc, Account acc, boolean selecting, Face result) {
+    private void render(User pc, Account acc, boolean selecting, Face result) {
         int sex = this == MYTH ? pc.get_sex() : 0;
         var args = new ArrayList<String>(this == LEGEND ? 62 : this == HERO ? 78 : 28);
         args.add(result == null ? EMPTY : result.on());
@@ -257,7 +257,7 @@ public enum CCardFusion {
         }
     }
 
-    public void showCollection(L1PcInstance pc) {
+    public void showCollection(User pc) {
         if (pc == null || this == MYTH && pc.isDead() || pc.getAccount() == null) return;
         Account acc = pc.getAccount();
         int sex = this == MYTH ? pc.get_sex() : 0;
@@ -275,7 +275,7 @@ public enum CCardFusion {
         SC_NPCTalkReturn.sendList(pc, pc.getId(), page, args);
     }
 
-    public void showFiltered(L1PcInstance pc, Filter filter, String page) {
+    public void showFiltered(User pc, Filter filter, String page) {
         if (pc == null || pc.isDead() || pc.getAccount() == null) return;
         Account acc = pc.getAccount();
         var args = new ArrayList<String>(cards.length);
@@ -289,7 +289,7 @@ public enum CCardFusion {
         SC_NPCTalkReturn.sendList(pc, pc.getId(), page, args);
     }
 
-    public static void showMythList(L1PcInstance pc) {
+    public static void showMythList(User pc) {
         if (pc == null || pc.isDead() || pc.getAccount() == null) return;
         Account acc = pc.getAccount();
         int sex = pc.get_sex();
@@ -305,7 +305,7 @@ public enum CCardFusion {
         SC_NPCTalkReturn.sendList(pc, pc.getId(), "2007santa5", args);
     }
 
-    public static void showUnique(L1PcInstance pc, boolean detailed) {
+    public static void showUnique(User pc, boolean detailed) {
         if (pc == null || pc.isDead() || pc.getAccount() == null) return;
         int count = pc.getAccount().getInfo_kir_poly();
         var args = new ArrayList<String>(detailed ? 2 : 1);

@@ -1,9 +1,9 @@
 package l1j.server.server.model.network.core.cs.packet;
 
 import l1j.server.Config;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
@@ -25,7 +25,7 @@ public final class CS_War {
             return;
         }
 
-        final L1PcInstance player = client.getActiveChar();
+        final User player = client.getActiveChar();
 
         if (player == null || player.isGhost()) {
             return;
@@ -48,7 +48,7 @@ public final class CS_War {
     // TYPE 0 : 선포
     // =========================================================
 
-    private static void handleProclaim(L1PcInstance player, String targetClanName) {
+    private static void handleProclaim(User player, String targetClanName) {
 
         final CCastleSiegeManager warBusiness = CCastleSiegeManager.getInstance();
 
@@ -56,7 +56,7 @@ public final class CS_War {
          * 붉은 기사단은 현재 위치의 공성전에 선포.
          */
         if (targetClanName != null && RED_KNIGHT.equalsIgnoreCase(targetClanName)) {
-            final int castleId = L1CastleLocation.getCastleIdByArea(player);
+            final int castleId = CCastleLocation.getCastleIdByArea(player);
 
             if (castleId == 0) {
                 player.sendPackets("공성전이 진행 중이지 않습니다.");
@@ -86,7 +86,7 @@ public final class CS_War {
             return;
         }
 
-        final L1Clan targetClan = world.findClan(targetClanName);
+        final CPledge targetClan = world.findClan(targetClanName);
 
         if (targetClan != null) {
             warBusiness.proclaim(player, targetClan.getCastleId());
@@ -104,7 +104,7 @@ public final class CS_War {
     // TYPE != 0
     // =========================================================
 
-    private static void handleWarRequest(L1PcInstance player, int type, String targetClanName) {
+    private static void handleWarRequest(User player, int type, String targetClanName) {
 
         final CWorld world = CWorld.getInstance();
         final int redKnightClanId = player.getRedKnightClanId();
@@ -116,7 +116,7 @@ public final class CS_War {
          * 붉은 기사단 대리 혈맹.
          */
         if (redKnightClanId != 0) {
-            final L1Clan redClan = world.getClan(redKnightClanId);
+            final CPledge redClan = world.getClan(redKnightClanId);
 
             if (redClan == null) {
                 SC_SystemMessage.send(player, "대상 혈맹이 발견되지 않았습니다.");
@@ -141,7 +141,7 @@ public final class CS_War {
             return;
         }
 
-        final L1Clan clan = world.getClan(playerClanId);
+        final CPledge clan = world.getClan(playerClanId);
 
         if (clan == null) {
             SC_SystemMessage.send(player, "대상 혈맹이 발견되지 않았습니다.");
@@ -161,7 +161,7 @@ public final class CS_War {
             return;
         }
 
-        final L1Clan enemyClan = world.findClan(targetClanName);
+        final CPledge enemyClan = world.findClan(targetClanName);
 
         if (enemyClan == null) {
             SC_SystemMessage.send(player, "대상 혈맹이 발견되지 않았습니다.");
@@ -235,7 +235,7 @@ public final class CS_War {
                 return;
             }
 
-            final L1PcInstance enemyLeader = world.getPlayer(enemyClan.getLeaderName());
+            final User enemyLeader = world.getPlayer(enemyClan.getLeaderName());
 
             if (enemyLeader == null) {
                 SC_ServerMessage.send(player, 218, enemyClanName);

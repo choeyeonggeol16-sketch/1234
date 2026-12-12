@@ -7,8 +7,8 @@ import java.sql.SQLException;
 import java.util.Arrays;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.storage.CacheD;
 
@@ -61,17 +61,17 @@ public class CQuestSystem {
 	public static final int QUEST_HAMO = 80;
 
     private static final long[] EMPTY_QUESTS = new long[0];
-    private final L1PcInstance _owner;
+    private final User _owner;
     // Sorted packed rows: signed quest ID (high word), full int state (low word).
     // null means not loaded. The backing array and count use the same monitor.
     private long[] questRows;
     private int questCount;
 
-    public CQuestSystem(L1PcInstance owner) {
+    public CQuestSystem(User owner) {
         _owner = owner;
     }
 
-    public final L1PcInstance get_owner() {
+    public final User get_owner() {
         return _owner;
     }
 
@@ -170,7 +170,7 @@ public class CQuestSystem {
     }
 
     /** Shared SQL staging for quest-only and quest/item receipts. No I/O on the CIO owner. */
-    public static void StageQuestStep(L1InventoryTransaction tx, int characterId,
+    public static void StageQuestStep(CInventoryTransaction tx, int characterId,
             int questId, int expectedStep, int nextStep, int resetQuestId) {
         if (questId <= 0 || resetQuestId < 0 || resetQuestId == questId)
             throw new IllegalArgumentException("Invalid quest transition");
@@ -219,7 +219,7 @@ public class CQuestSystem {
     public record ScriptStep(int questId, int expectedStep, int nextStep) {}
 
     /** Locks the primary row and scripted prerequisites in quest ID order. */
-    public static void StageScriptSteps(L1InventoryTransaction tx, int characterId,
+    public static void StageScriptSteps(CInventoryTransaction tx, int characterId,
             int questId, int expectedStep, int nextStep, ScriptStep[] prerequisites) {
         if (prerequisites.length == 0) {
             StageQuestStep(tx, characterId, questId, expectedStep, nextStep, 0);
@@ -294,7 +294,7 @@ public class CQuestSystem {
         if (questId <= 0 || !MatchesLoadedStep(questId, expectedStep)) return false;
         final int characterId = _owner.getId();
         final int resourceKey = CacheD.accountOrderKey("quest:", characterId);
-        try (L1InventoryTransaction tx = L1InventoryTransaction.begin(_owner, resourceKey)) {
+        try (CInventoryTransaction tx = CInventoryTransaction.begin(_owner, resourceKey)) {
             if (!MatchesLoadedStep(questId, expectedStep)) return false;
             if (prerequisites == null || prerequisites.length == 0) {
                 StageQuestStep(tx, characterId, questId, expectedStep, nextStep, 0);

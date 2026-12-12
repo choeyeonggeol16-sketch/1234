@@ -6,40 +6,40 @@ import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
-import static l1j.server.server.model.character.skill.L1SkillId.CURSE_BLIND;
-import static l1j.server.server.model.character.skill.L1SkillId.DANCING_BLADES;
-import static l1j.server.server.model.character.skill.L1SkillId.DARKNESS;
-import static l1j.server.server.model.character.skill.L1SkillId.DECAY_POTION;
-import static l1j.server.server.model.character.skill.L1SkillId.EXP_POTION;
-import static l1j.server.server.model.character.skill.L1SkillId.FOCUS_WAVE;
-import static l1j.server.server.model.character.skill.L1SkillId.GREATER_HASTE;
-import static l1j.server.server.model.character.skill.L1SkillId.HASTE;
-import static l1j.server.server.model.character.skill.L1SkillId.HOLY_WALK;
-import static l1j.server.server.model.character.skill.L1SkillId.HURRICANE;
-import static l1j.server.server.model.character.skill.L1SkillId.LINDBIOR_SPIRIT_EFFECT;
-import static l1j.server.server.model.character.skill.L1SkillId.MOVING_ACCELERATION;
-import static l1j.server.server.model.character.skill.L1SkillId.SAND_STORM;
-import static l1j.server.server.model.character.skill.L1SkillId.SLOW;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_BLUE_POTION;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_BLUE_POTION2;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_BRAVE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL2;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL3;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL4;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL5;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL6;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_ELFBRAVE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FLOATING_EYE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FRUIT;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_HASTE;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_UNDERWATER_BREATH;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_WISDOM_POTION;
+import static l1j.server.server.model.character.skill.CSkillId.CURSE_BLIND;
+import static l1j.server.server.model.character.skill.CSkillId.DANCING_BLADES;
+import static l1j.server.server.model.character.skill.CSkillId.DARKNESS;
+import static l1j.server.server.model.character.skill.CSkillId.DECAY_POTION;
+import static l1j.server.server.model.character.skill.CSkillId.EXP_POTION;
+import static l1j.server.server.model.character.skill.CSkillId.FOCUS_WAVE;
+import static l1j.server.server.model.character.skill.CSkillId.GREATER_HASTE;
+import static l1j.server.server.model.character.skill.CSkillId.HASTE;
+import static l1j.server.server.model.character.skill.CSkillId.HOLY_WALK;
+import static l1j.server.server.model.character.skill.CSkillId.HURRICANE;
+import static l1j.server.server.model.character.skill.CSkillId.LINDBIOR_SPIRIT_EFFECT;
+import static l1j.server.server.model.character.skill.CSkillId.MOVING_ACCELERATION;
+import static l1j.server.server.model.character.skill.CSkillId.SAND_STORM;
+import static l1j.server.server.model.character.skill.CSkillId.SLOW;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_BLUE_POTION;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_BLUE_POTION2;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_BRAVE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL2;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL3;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL4;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL5;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL6;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_ELFBRAVE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FLOATING_EYE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_FRUIT;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_HASTE;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_UNDERWATER_BREATH;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_WISDOM_POTION;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.item.L1ItemId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.item.CItemId;
 
 
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
@@ -101,13 +101,13 @@ final class ProtectivePotionEffects {
 		return Math.min(3600, Math.max(0, remaining) + time);
 	}
 
-	static boolean canUseBreath(L1PcInstance pc, int itemId) {
+	static boolean canUseBreath(User pc, int itemId) {
 		final int remaining = pc.getSkillEffectTimeSec(STATUS_UNDERWATER_BREATH);
 		final int time = breathDuration(itemId, remaining);
-		return time > 0 && (time > remaining || pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER));
+		return time > 0 && (time > remaining || pc.hasSkillEffect(CSkillId.ABSOLUTE_BARRIER));
 	}
 
-	public static void useBlessOfEva(L1PcInstance pc, int item_id) {
+	public static void useBlessOfEva(User pc, int item_id) {
 		if (pc.hasSkillEffect(71) == true) { // 디케이포션 상태
 			sendMessage(pc, 698); // \f1마력에 의해 아무것도 마실 수가
 			// 없습니다.
@@ -124,7 +124,7 @@ final class ProtectivePotionEffects {
 		broadcastSound(pc, pc.getId(), 190);
 	}
 
-	public static void useBlindPotion(L1PcInstance pc) {
+	public static void useBlindPotion(User pc) {
 		if (pc.hasSkillEffect(DECAY_POTION)) {
 			sendMessage(pc, 698); // \f1마력에 의해 아무것도 마실 수가
 			// 없습니다.
@@ -148,7 +148,7 @@ final class ProtectivePotionEffects {
 			sendBlind(pc, 1);
 		}
 		pc.setSkillEffect(CURSE_BLIND, time * 1000);
-		if (!before_floatingEye && pc.hasSkillEffect(L1SkillId.STATUS_FLOATING_EYE)) {
+		if (!before_floatingEye && pc.hasSkillEffect(CSkillId.STATUS_FLOATING_EYE)) {
 			try {
                 pc.showFloatingEyeToInvis();
             } catch (RuntimeException failure) {
@@ -160,23 +160,23 @@ final class ProtectivePotionEffects {
     private static void noticeFailure(String packet, RuntimeException failure) {
         LOG.log(java.util.logging.Level.WARNING, "Protection potion " + packet + " delivery failed", failure);
     }
-    private static void sendMessage(L1PcInstance pc, int message) {
+    private static void sendMessage(User pc, int message) {
         try { SC_ServerMessage.send(pc, message); }
         catch (RuntimeException e) { noticeFailure("message", e); }
     }
-    private static void sendBreathIcon(L1PcInstance pc, int id, int time) {
+    private static void sendBreathIcon(User pc, int id, int time) {
         try { SC_SkillIconBlessOfEva.send(pc, id, time); }
         catch (RuntimeException e) { noticeFailure("breath icon", e); }
     }
-    private static void sendSound(L1PcInstance pc, int id, int sound) {
+    private static void sendSound(User pc, int id, int sound) {
         try { SC_SkillSound.send(pc, id, sound); }
         catch (RuntimeException e) { noticeFailure("sound", e); }
     }
-    private static void broadcastSound(L1PcInstance pc, int id, int sound) {
+    private static void broadcastSound(User pc, int id, int sound) {
         try { SC_SkillSound.broadcast(pc, id, sound); }
         catch (RuntimeException e) { noticeFailure("sound broadcast", e); }
     }
-    private static void sendBlind(L1PcInstance pc, int mode) {
+    private static void sendBlind(User pc, int mode) {
         try { SC_CurseBlind.send(pc, mode); }
         catch (RuntimeException e) { noticeFailure("blind", e); }
     }

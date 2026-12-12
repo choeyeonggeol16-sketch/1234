@@ -1,14 +1,14 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_UNDERWATER_BREATH;
-import l1j.server.server.model.L1Clan;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_UNDERWATER_BREATH;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.character.skill.L1SkillUse;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.character.skill.CSkillUse;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -20,8 +20,8 @@ final class NpcBuffCommands {
     private static final int[] CLAN_BUFF_SKILLS = { 14, 26, 42, 54, 48, 79, 160, 206, 211, 216, 158, 168 };
     private static final int[] BASIC_BUFF_SKILLS = { 26, 42, 48, 158 };
 
-	static String birthday(L1PcInstance pc, String s, String htmlid, CWorldObject obj) {
-				L1NpcInstance npc = (L1NpcInstance) obj;
+	static String birthday(User pc, String s, String htmlid, CWorldObject obj) {
+				CNPC npc = (CNPC) obj;
 				if (pc.isInvisble()) {
 					SC_NpcChatPacket.sendNpc(pc, npc, "투명 상태에서 받을 수 없습니다.", 0);
 					return htmlid;
@@ -31,8 +31,8 @@ final class NpcBuffCommands {
 				}
 				if (s.equalsIgnoreCase("b")) {
 					if (pc.getInventory().DeleteItemInInventory(3000048, 1)) {
-						L1SkillUse.cast(pc, L1SkillId.COMA_B, pc.getId(), pc.getX(), pc.getY(), null, 0,
-								L1SkillUse.TYPE_SPELLSC);
+						CSkillUse.cast(pc, CSkillId.COMA_B, pc.getId(), pc.getX(), pc.getY(), null, 0,
+								CSkillUse.TYPE_SPELLSC);
 						
 						htmlid = "birthday4";
 					} else {
@@ -43,7 +43,7 @@ final class NpcBuffCommands {
 		return htmlid;
 	}
 
-	static String lawfulBook(L1PcInstance pc, String s, String htmlid) {
+	static String lawfulBook(User pc, String s, String htmlid) {
 				int lawful;
 				byte count = 0;
 				lawful = 0;
@@ -79,12 +79,12 @@ final class NpcBuffCommands {
 		return htmlid;
 	}
 
-	static String dragonHunter(L1PcInstance pc, String s, String htmlid) {
+	static String dragonHunter(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("a")) {
 					if (pc.getInventory().HaveItemByClassId(40308, 300000)
                             && pc.getInventory().DeleteItemInInventory(40308, 300000)) {
-						L1SkillUse.cast(pc, L1SkillId.DRAGON_HUNTER_BLESS, pc.getId(), pc.getX(), pc.getY(), null, 0,
-								L1SkillUse.TYPE_GMBUFF);
+						CSkillUse.cast(pc, CSkillId.DRAGON_HUNTER_BLESS, pc.getId(), pc.getX(), pc.getY(), null, 0,
+								CSkillUse.TYPE_GMBUFF);
 						SC_SkillSound.broadcast(pc, pc.getId(), 3944);
 						SC_SkillSound.send(pc, pc.getId(), 3944);
 						SC_SkillSound.broadcast(pc, pc.getId(), 9009);
@@ -99,7 +99,7 @@ final class NpcBuffCommands {
 		return htmlid;
 	}
 
-	static String miso(L1PcInstance pc, String s, String htmlid) {
+	static String miso(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("a")) {
 					if (pc.getInventory().HaveItemByClassId(40308, 1000)
                             && pc.getInventory().DeleteItemInInventory(40308, 1000)) {
@@ -111,65 +111,65 @@ final class NpcBuffCommands {
 						pc.setBuffnoch(1);
 
 						try {
-							L1SkillUse.cast(
+							CSkillUse.cast(
 									pc,
-									L1SkillId.PHYSICAL_ENCHANT_STR,
+									CSkillId.PHYSICAL_ENCHANT_STR,
 									targetId,
 									targetX,
 									targetY,
 									null,
 									0,
-									L1SkillUse.TYPE_GMBUFF);
+									CSkillUse.TYPE_GMBUFF);
 
-							L1SkillUse.cast(
+							CSkillUse.cast(
 									pc,
-									L1SkillId.PHYSICAL_ENCHANT_DEX,
+									CSkillId.PHYSICAL_ENCHANT_DEX,
 									targetId,
 									targetX,
 									targetY,
 									null,
 									0,
-									L1SkillUse.TYPE_GMBUFF);
+									CSkillUse.TYPE_GMBUFF);
 
-							L1SkillUse.cast(
+							CSkillUse.cast(
 									pc,
-									L1SkillId.BLESS_WEAPON,
+									CSkillId.BLESS_WEAPON,
 									targetId,
 									targetX,
 									targetY,
 									null,
 									0,
-									L1SkillUse.TYPE_GMBUFF);
+									CSkillUse.TYPE_GMBUFF);
 
-							L1SkillUse.cast(
+							CSkillUse.cast(
 									pc,
-									L1SkillId.miso1,
+									CSkillId.miso1,
 									targetId,
 									targetX,
 									targetY,
 									null,
 									0,
-									L1SkillUse.TYPE_GMBUFF);
+									CSkillUse.TYPE_GMBUFF);
 
-							L1SkillUse.cast(
+							CSkillUse.cast(
 									pc,
-									L1SkillId.miso2,
+									CSkillId.miso2,
 									targetId,
 									targetX,
 									targetY,
 									null,
 									0,
-									L1SkillUse.TYPE_GMBUFF);
+									CSkillUse.TYPE_GMBUFF);
 
-							L1SkillUse.cast(
+							CSkillUse.cast(
 									pc,
-									L1SkillId.miso3,
+									CSkillId.miso3,
 									targetId,
 									targetX,
 									targetY,
 									null,
 									0,
-									L1SkillUse.TYPE_GMBUFF);
+									CSkillUse.TYPE_GMBUFF);
 
 						} finally {
 							pc.setBuffnoch(0);
@@ -182,7 +182,7 @@ final class NpcBuffCommands {
 		return htmlid;
 	}
 
-	static String merisha(L1PcInstance pc, String s, String htmlid) {
+	static String merisha(User pc, String s, String htmlid) {
 				long time = System.currentTimeMillis();
 				int useTime = 10 * 60 * 1000;
 
@@ -198,7 +198,7 @@ final class NpcBuffCommands {
 				if (s.equals("0")) { // 마법을 받는다.
 					pc.setBuffnoch(1);
 					
-					L1SkillUse.cast(
+					CSkillUse.cast(
 							pc,
 							4048,
 							pc.getId(),
@@ -206,7 +206,7 @@ final class NpcBuffCommands {
 							pc.getY(),
 							null,
 							0,
-							L1SkillUse.TYPE_GMBUFF);
+							CSkillUse.TYPE_GMBUFF);
 					
 					htmlid = "merisha2";
 					pc.curePoison();
@@ -215,10 +215,10 @@ final class NpcBuffCommands {
 		return htmlid;
 	}
 
-	static String clanBuff(L1PcInstance pc, String s, String htmlid) {
-				if ((pc.getClanRank() != L1Clan.수련) && (pc.getClanRank() != L1Clan.수호)
-						&& (pc.getClanRank() != L1Clan.일반) && (pc.getClanRank() != L1Clan.군주)
-						&& (pc.getClanRank() != L1Clan.정예)) {
+	static String clanBuff(User pc, String s, String htmlid) {
+				if ((pc.getClanRank() != CPledge.수련) && (pc.getClanRank() != CPledge.수호)
+						&& (pc.getClanRank() != CPledge.일반) && (pc.getClanRank() != CPledge.군주)
+						&& (pc.getClanRank() != CPledge.정예)) {
 					SC_SystemMessage.send(pc, "해당 성혈원만 받을수 있습니다. ");
 					return htmlid;
 				}
@@ -232,8 +232,8 @@ final class NpcBuffCommands {
 				pc.setBuffnoch(1);
 				for (int i = 0; i < allBuffSkill.length; i++) {
 					
-					L1SkillUse.cast(pc, allBuffSkill[i], pc.getId(), pc.getX(), pc.getY(), null, 0,
-							L1SkillUse.TYPE_GMBUFF);
+					CSkillUse.cast(pc, allBuffSkill[i], pc.getId(), pc.getX(), pc.getY(), null, 0,
+							CSkillUse.TYPE_GMBUFF);
 					
 					SC_SkillSound.send(pc, pc.getId(), 830);
 					pc.curePoison();
@@ -242,7 +242,7 @@ final class NpcBuffCommands {
 		return htmlid;
 	}
 
-	static String basicBuff(L1PcInstance pc, String s, String htmlid) {
+	static String basicBuff(User pc, String s, String htmlid) {
 				long time = System.currentTimeMillis();
 				int useTime = 20 * 60 * 1000;// 20분뒤
 				if (pc.getBuffTime() + (useTime) > time) {
@@ -256,8 +256,8 @@ final class NpcBuffCommands {
 					pc.setBuffnoch(1);
 					for (int i = 0; i < allBuffSkill.length; i++) {
 						
-						L1SkillUse.cast(pc, allBuffSkill[i], pc.getId(), pc.getX(), pc.getY(), null, 0,
-								L1SkillUse.TYPE_GMBUFF);
+						CSkillUse.cast(pc, allBuffSkill[i], pc.getId(), pc.getX(), pc.getY(), null, 0,
+								CSkillUse.TYPE_GMBUFF);
 						
 			
 					}
@@ -268,40 +268,40 @@ final class NpcBuffCommands {
 		return htmlid;
 	}
 
-	static String gunter(L1PcInstance pc, String s, String htmlid) {
+	static String gunter(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("a")) {
-					L1SkillUse.cast(pc, L1SkillId.BUFF_GUNTER, pc.getId(), pc.getX(), pc.getY(), null,
-							0, L1SkillUse.TYPE_SPELLSC);
+					CSkillUse.cast(pc, CSkillId.BUFF_GUNTER, pc.getId(), pc.getX(), pc.getY(), null,
+							0, CSkillUse.TYPE_SPELLSC);
 					
 				}
 				// 크레이
 		return htmlid;
 	}
 
-	static String cray(L1PcInstance pc, String s, String htmlid) {
+	static String cray(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("a")) {
-					L1SkillUse.cast(pc, L1SkillId.BUFF_CRAY, pc.getId(), pc.getX(), pc.getY(), null, 0,
-							L1SkillUse.TYPE_SPELLSC);
+					CSkillUse.cast(pc, CSkillId.BUFF_CRAY, pc.getId(), pc.getX(), pc.getY(), null, 0,
+							CSkillUse.TYPE_SPELLSC);
 					htmlid = "grayknight2";
 				}
 		return htmlid;
 	}
 
-	static String vala(L1PcInstance pc, String s, String htmlid) {
+	static String vala(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("a")) {
-					L1SkillUse.cast(pc, L1SkillId.BUFF_Vala, pc.getId(), pc.getX(), pc.getY(), null, 0,
-							L1SkillUse.TYPE_SPELLSC);
+					CSkillUse.cast(pc, CSkillId.BUFF_Vala, pc.getId(), pc.getX(), pc.getY(), null, 0,
+							CSkillUse.TYPE_SPELLSC);
 					htmlid = "vdeath2";
 				}
 				// 저주받은 무녀 사엘 (입구 npc)
 		return htmlid;
 	}
 
-	static String sael(L1PcInstance pc, String s, String htmlid) {
+	static String sael(User pc, String s, String htmlid) {
 				if (s.equals("a")) {
 					
-					L1SkillUse.cast(pc, L1SkillId.BUFF_SAEL, pc.getId(), pc.getX(), pc.getY(), null, 0,
-							L1SkillUse.TYPE_SPELLSC);
+					CSkillUse.cast(pc, CSkillId.BUFF_SAEL, pc.getId(), pc.getX(), pc.getY(), null, 0,
+							CSkillUse.TYPE_SPELLSC);
 					
 					if (!pc.hasSkillEffect(STATUS_UNDERWATER_BREATH)) {
 						pc.setSkillEffect(STATUS_UNDERWATER_BREATH, 1800 * 1000);
@@ -312,14 +312,14 @@ final class NpcBuffCommands {
 		return htmlid;
 	}
 
-	static String hunterBless(L1PcInstance pc, String s, String htmlid) {
+	static String hunterBless(User pc, String s, String htmlid) {
 				if (s.equalsIgnoreCase("giveto")) {
 					if (pc.getInventory().HaveItemByClassId(40308, 200000)
                             && pc.getInventory().DeleteItemInInventory(40308, 200000)) {
 					
 						
-						L1SkillUse.cast(pc, L1SkillId.HUNTER_BLESS, pc.getId(), pc.getX(), pc.getY(), null, 0,
-								L1SkillUse.TYPE_GMBUFF);
+						CSkillUse.cast(pc, CSkillId.HUNTER_BLESS, pc.getId(), pc.getX(), pc.getY(), null, 0,
+								CSkillUse.TYPE_GMBUFF);
 						
 						
 						SC_SkillSound.broadcast(pc, pc.getId(), 9009);
@@ -334,8 +334,8 @@ final class NpcBuffCommands {
 	}
 
 
-    static void paidEquipmentBuff(L1PcInstance pc, boolean weapon) {
-        final L1ItemInstance equipped = weapon ? pc.getWeapon() : pc.getInventory().getItemEquipped(2, 2);
+    static void paidEquipmentBuff(User pc, boolean weapon) {
+        final CItem equipped = weapon ? pc.getWeapon() : pc.getInventory().getItemEquipped(2, 2);
         if (weapon && equipped == null) {
             SC_ServerMessage.send(pc, 79);
             return;
@@ -354,16 +354,16 @@ final class NpcBuffCommands {
             SC_SystemMessage.send(pc, "아데나가 부족합니다.");
             return;
         }
-        L1SkillUse.cast(pc, weapon ? L1SkillId.ENCHANT_WEAPON : L1SkillId.BLESSED_ARMOR,
-                equipped.getId(), 0, 0, null, 0, L1SkillUse.TYPE_SPELLSC);
+        CSkillUse.cast(pc, weapon ? CSkillId.ENCHANT_WEAPON : CSkillId.BLESSED_ARMOR,
+                equipped.getId(), 0, 0, null, 0, CSkillUse.TYPE_SPELLSC);
     }
 
-    private static final int[] FEATHER_SKILLS = {L1SkillId.FEATHER_BUFF_A,L1SkillId.FEATHER_BUFF_B,
-            L1SkillId.FEATHER_BUFF_C,L1SkillId.FEATHER_BUFF_D};
+    private static final int[] FEATHER_SKILLS = {CSkillId.FEATHER_BUFF_A,CSkillId.FEATHER_BUFF_B,
+            CSkillId.FEATHER_BUFF_C,CSkillId.FEATHER_BUFF_D};
 
     private static final int[][] FEATHER_REMOVE_ORDER = {{1,2,3},{0,2,3},{1,0,3},{1,2,0}};
 
-    static String featherBuff(L1PcInstance pc) {
+    static String featherBuff(User pc) {
         for (int i=0; i<FEATHER_SKILLS.length; i++) {
             final int token=410057+i;
             if (!pc.getInventory().HaveItemByClassId(token,1)) continue;
@@ -371,7 +371,7 @@ final class NpcBuffCommands {
             for (int j : FEATHER_REMOVE_ORDER[i]) {
                 if (pc.hasSkillEffect(FEATHER_SKILLS[j])) pc.removeSkillEffect(FEATHER_SKILLS[j]);
             }
-            L1SkillUse.cast(pc,FEATHER_SKILLS[i],pc.getId(),pc.getX(),pc.getY(),null,0,L1SkillUse.TYPE_GMBUFF);
+            CSkillUse.cast(pc,FEATHER_SKILLS[i],pc.getId(),pc.getX(),pc.getY(),null,0,CSkillUse.TYPE_GMBUFF);
             SC_SkillSound.broadcast(pc,pc.getId(),7947+i);
             return "";
         }

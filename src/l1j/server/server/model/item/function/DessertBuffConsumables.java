@@ -5,9 +5,9 @@ import l1j.server.server.model.network.core.sc.packet.SC_OwnCharAttrDef;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 
@@ -19,7 +19,7 @@ final class DessertBuffConsumables {
 
     // All gameplay effects are applied before this optional presentation path.
     // Keep each packet independent; losing one packet cannot mask the others.
-    private static void notifyDessert(L1PcInstance pc, int itemId) {
+    private static void notifyDessert(User pc, int itemId) {
         if (itemId == 31120) {
             try {
                 SC_SPMR.send(pc);
@@ -62,25 +62,25 @@ final class DessertBuffConsumables {
             LOG.log(java.util.logging.Level.WARNING, "Dessert sound broadcast failed", failure);
         }
     }
-    static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance l1iteminstance, int itemId, L1ItemInstance l1iteminstance1) {
+    static void use(CUserSocket client, User pc, CItem itemInstance, int itemId, CItem otherItemInstance) {
         switch (itemId) {
 		case 31118: {
-			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
+			ItemReceiptOperations.UseDurableConsume(pc, itemInstance, () -> {
 				// Remove all mutually exclusive ice effects, including stale overlaps.
 				IceBuffItem.clearIceBuff(pc);
-				pc.setSkillEffect(L1SkillId.완력빙수, 900000);
-				pc.applySkillModifierFromOwner(L1SkillId.완력빙수, 0);
+				pc.setSkillEffect(CSkillId.완력빙수, 900000);
+				pc.applySkillModifierFromOwner(CSkillId.완력빙수, 0);
 				notifyDessert(pc, 31118);
 			});
 			break;
 		}
 
 		case 31119: {
-			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
+			ItemReceiptOperations.UseDurableConsume(pc, itemInstance, () -> {
 				// Remove all mutually exclusive ice effects, including stale overlaps.
 				IceBuffItem.clearIceBuff(pc);
-				pc.setSkillEffect(L1SkillId.민첩빙수, 900000);
-				pc.applySkillModifierFromOwner(L1SkillId.민첩빙수, 0);
+				pc.setSkillEffect(CSkillId.민첩빙수, 900000);
+				pc.applySkillModifierFromOwner(CSkillId.민첩빙수, 0);
 				notifyDessert(pc, 31119);
 
 			});
@@ -88,11 +88,11 @@ final class DessertBuffConsumables {
 		}
 
 		case 31120: {
-			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
+			ItemReceiptOperations.UseDurableConsume(pc, itemInstance, () -> {
 				// Remove all mutually exclusive ice effects, including stale overlaps.
 				IceBuffItem.clearIceBuff(pc);
-				pc.setSkillEffect(L1SkillId.지식빙수, 900000);
-				pc.applySkillModifierFromOwner(L1SkillId.지식빙수, (3L << 32) | 1);
+				pc.setSkillEffect(CSkillId.지식빙수, 900000);
+				pc.applySkillModifierFromOwner(CSkillId.지식빙수, (3L << 32) | 1);
 				notifyDessert(pc, 31120);
 			});
 			break;

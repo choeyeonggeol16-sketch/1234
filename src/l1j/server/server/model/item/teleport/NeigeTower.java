@@ -1,7 +1,7 @@
 package l1j.server.server.model.item.teleport;
 
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -27,7 +27,7 @@ public class NeigeTower{
 	
 
 
-	public static void Create(L1PcInstance pc) {
+	public static void Create(User pc) {
 	
 		int num = 830022;
 		int cnt = 0;

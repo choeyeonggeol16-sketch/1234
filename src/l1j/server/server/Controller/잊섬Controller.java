@@ -11,7 +11,7 @@ import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.world.event.CEvent;
 import l1j.server.server.model.world.event.CEventManager;
 
@@ -24,7 +24,7 @@ public class 잊섬Controller extends Thread {
     private static final DateTimeFormatter DISPLAY = DateTimeFormatter.ofPattern("MM-dd HH:mm");
     private static final 잊섬Controller _instance = new 잊섬Controller();
 
-    private final List<L1PcInstance> list = new ArrayList<>();
+    private final List<User> list = new ArrayList<>();
     public volatile boolean isGmOpen;
     public volatile long openTime;
     private volatile long closesAt;
@@ -93,24 +93,24 @@ public class 잊섬Controller extends Thread {
         synchronized (list) { list.clear(); }
     }
 
-    public void add_list(L1PcInstance pc) {
+    public void add_list(User pc) {
         synchronized (list) {
             if (pc != null && !list.contains(pc)) list.add(pc);
         }
     }
 
-    public void removeList(L1PcInstance pc) {
+    public void removeList(User pc) {
         synchronized (list) { list.remove(pc); }
     }
 
     public void end_pc_map() {
-        final L1PcInstance[] pending;
+        final User[] pending;
         synchronized (list) {
             if (list.isEmpty()) return;
-            pending = list.toArray(L1PcInstance[]::new);
+            pending = list.toArray(User[]::new);
             list.clear();
         }
-        for (L1PcInstance pc : pending) {
+        for (User pc : pending) {
             if (pc.isDead() || pc.isLogoutStarted() || pc.getOnlineStatus() == 0) continue;
             try {
                 if (pc.getMapId() >= 1708 && pc.getMapId() <= 1712)

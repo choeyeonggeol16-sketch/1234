@@ -10,14 +10,14 @@ import java.util.Collection;
 import l1j.server.Config;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.FurnitureSpawnTable;
-import l1j.server.server.model.world.residence.L1HouseLocation;
+import l1j.server.server.model.world.residence.CHouseLocation;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1FurnitureInstance;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SupportInstance;
+import l1j.server.server.model.Instance.CFurniture;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.Instance.CSupport;
 
 
 
@@ -25,7 +25,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 import l1j.server.server.types.Point;
 
 
@@ -65,7 +65,7 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 public final class TowerTeleportAmulets {
     private TowerTeleportAmulets() {}
 
-	public static void useToiTeleportAmulet(L1PcInstance pc, int itemId, L1ItemInstance item) {
+	public static void useToiTeleportAmulet(User pc, int itemId, CItem item) {
 		boolean isTeleport = false;
 		/** 오만부적 귀환지역제외한 아무곳이나 사용되게 **/
 		if (itemId >= 40289 && itemId <= 40297) {

@@ -1,6 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 /**
@@ -21,7 +21,7 @@ public final class SC_CRAFT_BATCH_ACK extends ProtoPacket {
     }
 
     /** 편의 전송 */
-    public static void send(L1PcInstance pc, int eResult, int batchTransactionId) {
+    public static void send(User pc, int eResult, int batchTransactionId) {
         if (pc == null) return;
         SC_CRAFT_BATCH_ACK.sendConstructed(pc, eResult, batchTransactionId);
     }
@@ -44,7 +44,7 @@ public final class SC_CRAFT_BATCH_ACK extends ProtoPacket {
             w.int32(2, _batchTransactionId);
     }
 
-    public static boolean sendFields(L1PcInstance recipient, int _eResult, int _batchTransactionId) {
+    public static boolean sendFields(User recipient, int _eResult, int _batchTransactionId) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _eResult, _batchTransactionId);
     }
 
@@ -78,6 +78,6 @@ public final class SC_CRAFT_BATCH_ACK extends ProtoPacket {
             CUserSocket protoRecipient, int eResult, int batchTransactionId) { return sendCtor(protoRecipient, eResult, batchTransactionId); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, int eResult, int batchTransactionId) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), eResult, batchTransactionId); }
+            User protoRecipient, int eResult, int batchTransactionId) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), eResult, batchTransactionId); }
 
 }

@@ -1,7 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
@@ -42,7 +42,7 @@ public final class SC_SIEGE_ZONE_UPDATE_NOT extends ProtoPacket {
         w.int32(1, _kind.toInt());
     }
 
-    public static boolean sendFields(L1PcInstance recipient, SiegeZoneKind _kind) {
+    public static boolean sendFields(User recipient, SiegeZoneKind _kind) {
         return sendFields(recipient == null ? null : recipient.getNetConnection(), _kind);
     }
 
@@ -73,6 +73,6 @@ public final class SC_SIEGE_ZONE_UPDATE_NOT extends ProtoPacket {
     public static boolean sendConstructed(CUserSocket protoRecipient, SiegeZoneKind kind) { return sendCtor(protoRecipient, kind); }
 
     public static boolean sendConstructed(
-            L1PcInstance protoRecipient, SiegeZoneKind kind) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), kind); }
+            User protoRecipient, SiegeZoneKind kind) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), kind); }
 
 }

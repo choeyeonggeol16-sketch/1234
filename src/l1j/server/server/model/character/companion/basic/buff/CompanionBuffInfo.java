@@ -4,7 +4,7 @@ import java.sql.SQLException;
 import java.util.HashMap;
 
 import l1j.server.server.model.item.CDefinitionScript;
-import l1j.server.server.model.Instance.L1CompanionInstance;
+import l1j.server.server.model.Instance.CCompanion;
 import l1j.server.server.utils.GameUtils;
 
 public class CompanionBuffInfo {
@@ -33,7 +33,7 @@ public class CompanionBuffInfo {
 		return null;
 	}
 	
-	public static double get_exp_bonus_percent(L1CompanionInstance companion){
+	public static double get_exp_bonus_percent(CCompanion companion){
 		double total_exp = 0D;
 		for(CompanionBuffInfo bInfo : m_buffs.values()){
 			double exp = bInfo.get_exp_added_percent();
@@ -45,7 +45,7 @@ public class CompanionBuffInfo {
 		}
 		return total_exp;
 	}
-	public static double get_friend_ship_bonus_percent(L1CompanionInstance companion){
+	public static double get_friend_ship_bonus_percent(CCompanion companion){
 		double total_friend_ship = 0D;
 		for(CompanionBuffInfo bInfo : m_buffs.values()){
 			double friend_ship = bInfo.get_friend_ship_guage_percent();
@@ -57,7 +57,7 @@ public class CompanionBuffInfo {
 		}
 		return total_friend_ship;
 	}
-	public static int get_pvp_melee_offense_bonus(L1CompanionInstance companion){
+	public static int get_pvp_melee_offense_bonus(CCompanion companion){
 		int total_pvp_melee_offense = 0;
 		for(CompanionBuffInfo bInfo : m_buffs.values()){
 			double pvp_melee_offense = bInfo.get_pvp_offense();
@@ -69,7 +69,7 @@ public class CompanionBuffInfo {
 		}
 		return total_pvp_melee_offense;
 	}
-	public static int get_pvp_melee_defense_bonus(L1CompanionInstance companion){
+	public static int get_pvp_melee_defense_bonus(CCompanion companion){
 		int total_pvp_melee_defense = 0;
 		for(CompanionBuffInfo bInfo : m_buffs.values()){
 			int pvp_melee_defense = bInfo.get_pvp_defense();

@@ -2,8 +2,8 @@ package l1j.server.server.model.world.instance.raid.boss.skill;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.shared.GameRandom;
 
@@ -14,7 +14,7 @@ public class ValakasNormal extends RaidBossSkill{
     }
 
     @Override
-    public void action(L1NpcInstance own, ArrayList<L1PcInstance> pcs) {
+    public void action(CNPC own, ArrayList<User> pcs) {
         if(own == null || pcs == null || pcs.size() <= 0 || own.isParalyzed())
             return;
 
@@ -34,7 +34,7 @@ public class ValakasNormal extends RaidBossSkill{
     }
 
     @Override
-    public void actionNoDelay(L1NpcInstance own, ArrayList<L1PcInstance> pcs) {
+    public void actionNoDelay(CNPC own, ArrayList<User> pcs) {
         if(own == null || pcs == null || pcs.size() <= 0)
             return;
 
@@ -51,8 +51,8 @@ public class ValakasNormal extends RaidBossSkill{
         }
     }
 
-    private void strike(L1NpcInstance own, ArrayList<L1PcInstance> pcs, int size) throws Exception {
-        L1PcInstance pc = null;
+    private void strike(CNPC own, ArrayList<User> pcs, int size) throws Exception {
+        User pc = null;
         if(_actid >= 0)
             SC_DoActionGFX.broadcast(own, getSafeActId());
 
@@ -83,7 +83,7 @@ public class ValakasNormal extends RaidBossSkill{
         sleepAction(own, _actid);
     }
 
-    private void processAction(L1NpcInstance own, L1PcInstance pc){
+    private void processAction(CNPC own, User pc){
         // [TEST] S_OnlyEffect 임시 주석 처리 - 3.8 미지원 effectId 크래시 원인 확인용
         /*if(_effectId > 0){
             S_OnlyEffect oe = new S_OnlyEffect(pc.getId(), _effectId);

@@ -9,9 +9,9 @@ import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.world.instance.CInstanceWork;
 import l1j.server.server.datatables.ExpTable;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1Character;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
@@ -19,9 +19,9 @@ import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.L1Npc;
+import l1j.server.server.templates.CNPCClassConst;
 import l1j.server.server.utils.GameUtils;
-public class DogFightInstance extends L1NpcInstance{
+public class DogFightInstance extends CNPC{
 	private static final long serialVersionUID = 1L;
 
 	public static DogFightInstance newInstance(
@@ -105,7 +105,7 @@ public class DogFightInstance extends L1NpcInstance{
 	}
 	public DogFightInstance set_class_info(CompanionClassInfo cInfo){
 		m_class_info = cInfo;
-        L1Npc npc = CObjectDB.LoadNPC().getTemplate(cInfo.get_npc_id());
+        CNPCClassConst npc = CObjectDB.LoadNPC().getTemplate(cInfo.get_npc_id());
 		if(npc == null)
 			throw new IllegalArgumentException(String.format("DogFightInstance::set_class_info()... found companion npc template...class name %s, npc id : %d ", cInfo.get_class_name(), cInfo.get_npc_id()));
 		CopyFrom(npc);
@@ -194,7 +194,7 @@ public class DogFightInstance extends L1NpcInstance{
 	public DogFightTriggerInfo get_trigger(){
 		return m_trigger;
 	}
-	public void set_target(L1Character target){
+	public void set_target(CCreature target){
 		if(target == null)
 			return;
 		
@@ -225,7 +225,7 @@ public class DogFightInstance extends L1NpcInstance{
 	}
 	public void do_store_object(){
 		CWorld.getInstance().storeAndEnterWorld(this);
-		for (L1PcInstance pc : CWorld.getInstance().getRecognizePlayer(this)) {
+		for (User pc : CWorld.getInstance().getRecognizePlayer(this)) {
 			onPerceive(pc);
 		}
 	}
@@ -255,7 +255,7 @@ public class DogFightInstance extends L1NpcInstance{
 	}
 	
 	@Override
-	public void onPerceive(L1PcInstance perceivedFrom){
+	public void onPerceive(User perceivedFrom){
 		if(m_is_non_update)
 			return;
 		
@@ -275,7 +275,7 @@ public class DogFightInstance extends L1NpcInstance{
 	}
 	
 	@Override
-	public void receiveDamage(L1Character attacker, int damage){
+	public void receiveDamage(CCreature attacker, int damage){
 		if(!(attacker instanceof DogFightInstance))
 			return;
 		
@@ -296,7 +296,7 @@ public class DogFightInstance extends L1NpcInstance{
 	}
 	
 	@Override
-	public void onAction(L1PcInstance player){
+	public void onAction(User player){
 	}
 	@Override
 	public boolean checkCondition(){

@@ -1,10 +1,10 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1NpcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.Instance.CNPC;
+import l1j.server.server.model.Instance.CSummon;
 import l1j.server.server.model.network.buffer.Assemble;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
@@ -13,11 +13,11 @@ public final class SC_PetMenuPacket {
 
     private SC_PetMenuPacket() {}
 
-    public static boolean send(L1PcInstance pc, L1NpcInstance npc, int expPercent) {
+    public static boolean send(User pc, CNPC npc, int expPercent) {
         return pc != null && send(pc.getNetConnection(), npc, expPercent);
     }
 
-    public static boolean sendTwice(L1PcInstance pc, L1NpcInstance npc, int expPercent) {
+    public static boolean sendTwice(User pc, CNPC npc, int expPercent) {
         if (pc == null) return false;
         final CUserSocket client = pc.getNetConnection();
         final boolean first = send(client, npc, expPercent);
@@ -25,13 +25,13 @@ public final class SC_PetMenuPacket {
         return first && second;
     }
 
-    public static boolean send(CUserSocket client, L1NpcInstance npc, int expPercent) {
+    public static boolean send(CUserSocket client, CNPC npc, int expPercent) {
         if (client == null || !client.isConnected() || npc == null) return false;
         if (npc.getNpcTemplate() != null && npc.getNpcTemplate().get_npcId() == 7420207) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
 
-        if (!(npc instanceof L1SummonInstance summon)) return false;
+        if (!(npc instanceof CSummon summon)) return false;
         final String htmlId = "moncom";
         final String status = resolveSummonStatusString(summon.get_currentPetStatus());
         final String hp = Integer.toString(npc.getCurrentHp());

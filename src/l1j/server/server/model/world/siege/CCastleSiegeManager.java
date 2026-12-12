@@ -12,14 +12,14 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.Instance.L1CrownInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.L1Clan;
+import l1j.server.server.model.Instance.CCrown;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.CCastleLocation;
+import l1j.server.server.model.CPledge;
 import l1j.server.server.model.gametime.CDateTime;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.gametime.CTimeListener;
-import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.inventory.CInventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SIEGE_INJURY_TIME_NOIT;
@@ -64,14 +64,14 @@ public final class CCastleSiegeManager implements CTimeListener {
         return d;
     }
 
-    public static boolean isNearActiveGuardianTower(L1PcInstance pc) {
-        int castleId = L1CastleLocation.getCastleIdByArea(pc);
+    public static boolean isNearActiveGuardianTower(User pc) {
+        int castleId = CCastleLocation.getCastleIdByArea(pc);
         CCastle war = castleId == 0 ? null : getInstance().get(castleId);
         return war != null && war.IsUnderSiege() && war.hasGuardianTowerNear(pc);
     }
 
-    public static void updateSiegeZone(L1PcInstance pc) {
-        int castleId = L1CastleLocation.getCastleIdByArea(pc);
+    public static void updateSiegeZone(User pc) {
+        int castleId = CCastleLocation.getCastleIdByArea(pc);
         CCastle war = castleId == 0 ? null : getInstance().get(castleId);
         int previous = pc.siegeZoneWarId;
         int current = war != null && war.IsUnderSiege() ? war.getId() : 0;
@@ -86,7 +86,7 @@ public final class CCastleSiegeManager implements CTimeListener {
         if (current == 0) return;
         Proto.sendRaw(pc, zoneBegin());
 
-        L1Clan clan = pc.getClan();
+        CPledge clan = pc.getClan();
         var kind = SC_SIEGE_INJURY_TIME_NOIT.SiegeKind.ATTACK;
         String pledgeName = null;
         if (clan != null && clan.getCurrentWar() == war) {
@@ -136,7 +136,7 @@ public final class CCastleSiegeManager implements CTimeListener {
                 for (CCastle siege : _castleWars.values()) siege.dispose();
                 Map<Integer, CCastle> replacement = new HashMap<>(entries.size());
                 for (CastleSiegeTable.Entry entry : entries) {
-                    L1Clan defense = clans.findCastleClan(entry.castleId());
+                    CPledge defense = clans.findCastleClan(entry.castleId());
                     replacement.put(entry.castleId(), WarFactory.createCastleSiege(defense, entry));
                 }
                 _castleWars = replacement;
@@ -152,7 +152,7 @@ public final class CCastleSiegeManager implements CTimeListener {
 
     public static final int TREASURY_ORDER_KEY = CacheD.accountOrderKey("$castle-treasury-global");
 
-    public synchronized boolean requestCapture(CCastle siege, L1Clan winner, L1CrownInstance crown) {
+    public synchronized boolean requestCapture(CCastle siege, CPledge winner, CCrown crown) {
         if (disposed || reloading || manualAssignmentPending || get(siege.getCastleId()) != siege) return false;
         final CCastle.Capture capture = siege.reserveCapture(winner, crown);
         if (capture == null) return false;
@@ -187,7 +187,7 @@ public final class CCastleSiegeManager implements CTimeListener {
         return false;
     }
 
-    public synchronized boolean assignCastle(L1Clan clan, int destination, Runnable success, Runnable failure) {
+    public synchronized boolean assignCastle(CPledge clan, int destination, Runnable success, Runnable failure) {
         if (disposed || reloading || manualAssignmentPending || destination < 0 || (destination != 0 && get(destination) == null)
                 || _castleWars.values().stream().anyMatch(CCastle::capturePending)) return false;
         final CWorld world = CWorld.getInstance();
@@ -235,7 +235,7 @@ public final class CCastleSiegeManager implements CTimeListener {
     private synchronized void finishManualAssignment() { manualAssignmentPending = false; }
 
     /** Stage treasury arithmetic on the inventory receipt's connection. */
-    public Runnable stageTreasury(L1InventoryTransaction tx, int castleId, int delta) {
+    public Runnable stageTreasury(CInventoryTransaction tx, int castleId, int delta) {
         final CCastle war = get(castleId);
         if (war == null) throw new IllegalStateException("Castle missing");
         final int before = war.getPublicMoney();
@@ -309,8 +309,8 @@ public final class CCastleSiegeManager implements CTimeListener {
         return _castleWars.get(castleId);
     }
 
-    public void proclaim(L1PcInstance pc, int castleId){
-        L1Clan clan = pc.getClan();
+    public void proclaim(User pc, int castleId){
+        CPledge clan = pc.getClan();
         if(clan == null){
             pc.sendPackets(272);
             return;
@@ -345,13 +345,13 @@ public final class CCastleSiegeManager implements CTimeListener {
         siege.proclaim(pc);
     }
 
-    public void viewNowCastleWarState(L1PcInstance pc){
+    public void viewNowCastleWarState(User pc){
         boolean isFirst = true;
         for(CCastle war : _castleWars.values()){
             if(!war.IsUnderSiege())
                 continue;
 
-            final L1Clan defenseClan = war.getDefenseClan();
+            final CPledge defenseClan = war.getDefenseClan();
             if (defenseClan == null) {
                 _log.warning("[CCastle] 진행 중 공성의 방어클랜이 null! castle: "
                         + war.getCastleName());

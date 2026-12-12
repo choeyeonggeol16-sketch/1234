@@ -4,9 +4,9 @@ import java.util.ArrayList;
 
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightTicketInfo;
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -14,7 +14,7 @@ import l1j.server.server.model.network.core.connection.CUserSocket;
 public final class SC_DogFightBuyList {
     private SC_DogFightBuyList() {}
 
-    public static boolean send(L1PcInstance pc, int objectId, ArrayList<DogFightTicketInfo> tickets, int price) {
+    public static boolean send(User pc, int objectId, ArrayList<DogFightTicketInfo> tickets, int price) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
@@ -26,7 +26,7 @@ public final class SC_DogFightBuyList {
         long capacity = 2L + 1 + 4 + 2 + 2;
         for (int i = 0; i < count; ++i) {
             final DogFightTicketInfo info = tickets.get(i);
-            final L1ItemInstance dummy = new L1ItemInstance();
+            final CItem dummy = new CItem();
             dummy.setItem(info.get_template());
             final byte[] bytes = CItemAssemblerSendToCLNT.AssembleShopStatus(dummy);
             status[i] = bytes;

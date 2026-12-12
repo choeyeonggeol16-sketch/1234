@@ -1,13 +1,13 @@
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL2;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL3;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL4;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL5;
-import static l1j.server.server.model.character.skill.L1SkillId.STATUS_CASHSCROLL6;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL2;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL3;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL4;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL5;
+import static l1j.server.server.model.character.skill.CSkillId.STATUS_CASHSCROLL6;
 
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.CSkillEffectActivation;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -50,7 +50,7 @@ public final class CashScrollPotionEffects {
         };
     }
 
-    public static void useCashScroll(L1PcInstance pc, int itemId) {
+    public static void useCashScroll(User pc, int itemId) {
         final Scroll scroll = forItem(itemId);
         if (scroll == null) return;
         for (Scroll previous : SCROLLS) {

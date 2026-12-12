@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.logging.Logger;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
@@ -37,18 +37,18 @@ public final class SC_Board {
         _bugRaceNodes = race;
     }
 
-    public static boolean sendArticles(L1PcInstance pc, int objectId, int before, List<ArticleHeader> posts) {
+    public static boolean sendArticles(User pc, int objectId, int before, List<ArticleHeader> posts) {
         return new SC_Board(1, objectId, before, posts, List.of()).send(pc.getNetConnection());
     }
 
-    public static boolean sendRace(L1PcInstance pc, int objectId, LaneState[] lanes) {
+    public static boolean sendRace(User pc, int objectId, LaneState[] lanes) {
         final var rows = new ArrayList<BugRaceNode>(lanes.length);
         for (var lane : lanes)
             rows.add(new BugRaceNode(lane.name(), lane.condition(), Double.toString(lane.winRate()) + "%"));
         return new SC_Board(2, objectId, 0, List.of(), rows).send(pc.getNetConnection());
     }
 
-    public static boolean sendSpecial(L1PcInstance pc, int objectId, int mode) {
+    public static boolean sendSpecial(User pc, int objectId, int mode) {
         return new SC_Board(mode, objectId, 0, List.of(), List.of()).send(pc.getNetConnection());
     }
 

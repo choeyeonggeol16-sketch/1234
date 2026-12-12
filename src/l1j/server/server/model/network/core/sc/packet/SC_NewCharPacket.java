@@ -9,11 +9,11 @@ import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 public final class SC_NewCharPacket {
     private SC_NewCharPacket() {}
 
-    public static boolean send(L1PcInstance receiver, L1PcInstance pc) {
+    public static boolean send(User receiver, User pc) {
         return receiver != null && send(receiver.getNetConnection(), pc);
     }
 
-    public static boolean send(CUserSocket client, L1PcInstance pc) {
+    public static boolean send(CUserSocket client, User pc) {
         if (client == null || !client.isConnected() || pc == null ) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;

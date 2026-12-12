@@ -1,10 +1,10 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.map.L1Map;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.skill.CSkillId;
+import l1j.server.server.model.map.CMap;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -16,14 +16,14 @@ final class TeleportItemRules {
 
     private TeleportItemRules() {}
 
-    static boolean preCheckTeleportState(L1PcInstance pc) {
+    static boolean preCheckTeleportState(User pc) {
         try {
 
-    		if (pc.hasSkillEffect(L1SkillId.쉐도우제약)) {
+            if (pc.hasSkillEffect(CSkillId.쉐도우제약)) {
             pc.RejectTeleportRequest();
     			return false;
     		}
-    		if (pc.hasSkillEffect(L1SkillId.버닝샷)) {
+            if (pc.hasSkillEffect(CSkillId.버닝샷)) {
     			SC_SystemMessage.send(pc, "\\fY버닝샷중에는 이동 및 귀환이 불가합니다.");
             pc.RejectTeleportRequest();
     			return false;
@@ -34,16 +34,16 @@ final class TeleportItemRules {
         return true;
     }
 
-    static boolean isValidBookmark(L1PcInstance pc, int x, int y, short mapId) {
+    static boolean isValidBookmark(User pc, int x, int y, short mapId) {
         return pc.getUserBookmark().CanUseBookmark(pc, x, y, mapId);
     }
 
-    static boolean canRandomTeleportHere(L1PcInstance pc) {
+    static boolean canRandomTeleportHere(User pc) {
         final int mapId = pc.getMapId();
         final int towerBase = AreaBasedRule.randomTeleportTowerBase(mapId);
         if (towerBase != 0) {
-            final L1ItemInstance need = pc.getInventory().GetFirstItemByClassID(TOWER_KEYS[mapId - towerBase]);
-            final L1ItemInstance alt = pc.getInventory().GetFirstItemByClassID(towerBase == 101 ? 560028 : 4100135);
+            final CItem need = pc.getInventory().GetFirstItemByClassID(TOWER_KEYS[mapId - towerBase]);
+            final CItem alt = pc.getInventory().GetFirstItemByClassID(towerBase == 101 ? 560028 : 4100135);
             if (need != null || alt != null) return true;
             SC_ServerMessage.send(pc, 276);
             pc.RejectTeleportRequest();
@@ -57,7 +57,7 @@ final class TeleportItemRules {
             return false;
         }
 
-        L1Map map = pc.getMap();
+        CMap map = pc.getMap();
         if (AreaBasedRule.canRandomTeleportByMap(pc, map)
                 || (pc.getInventory().HaveItemByClassId(900111) && map.isRuler())) {
             return true;
