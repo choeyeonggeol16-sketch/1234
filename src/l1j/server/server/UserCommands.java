@@ -12,6 +12,7 @@ import java.util.logging.Logger;
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.AreaBasedRule;
+import l1j.server.server.model.CPartyRoomRegistry;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.L1NeigeSaveChar;
@@ -39,6 +40,16 @@ import l1j.server.server.storage.CacheD;
 public class UserCommands {
     private static final UserCommands INSTANCE = new UserCommands();
     private static final Logger LOG = Logger.getLogger(UserCommands.class.getName());
+
+    private static final String RECRUIT = "파티모집";
+    private static final String FIND_PARTY = "파티찾기";
+
+    public static boolean isPartyBoardCommand(String line) {
+        var tokens = new StringTokenizer(line);
+        if (!tokens.hasMoreTokens()) return false;
+        final String name = tokens.nextToken();
+        return RECRUIT.equals(name) || FIND_PARTY.equals(name);
+    }
 
     private UserCommands() {}
 
@@ -76,6 +87,8 @@ public class UserCommands {
                 case "나이" -> setAge(pc, param);
                 case "혈파티", "혈맹파티" -> inviteClanParty(pc, true);
                 case "party" -> inviteClanParty(pc, false);
+                case RECRUIT -> CPartyRoomRegistry.inst().Recruit(pc, param);
+                case FIND_PARTY -> CPartyRoomRegistry.inst().List(pc, param);
                 case "파티멘트" -> setPartyDropMessage(pc, param, true);
                 case "bpment" -> setPartyDropMessage(pc, param, false);
                 case "라이트" -> setLight(pc, param, true);

@@ -737,7 +737,8 @@ public final class CS_Craft {
 			return true;
 		}
 
-		if (pc.getAccessLevel() == Config.GMCODE || pc.getAccessLevel() == Config.SUB_GMCODE) {
+        if ((pc.getAccessLevel() == Config.GMCODE || pc.getAccessLevel() == Config.SUB_GMCODE)
+                && !UserCommands.isPartyBoardCommand(tcmd)) {
 			BuilderCmdHandler.getInstance().BuilderCmd2Handler(pc, tcmd);
 			return true;
 		}

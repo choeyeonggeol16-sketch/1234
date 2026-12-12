@@ -1677,6 +1677,8 @@ public class L1PcInstance extends L1Character {
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
+        try { l1j.server.server.model.CPartyRoomRegistry.inst().Unregister(this); }
+        catch (RuntimeException failure) { _log.log(Level.WARNING, "Party notice cleanup failed", failure); }
 		// 파티를 빠진다
 		try {
 			final CParty party = getParty();
