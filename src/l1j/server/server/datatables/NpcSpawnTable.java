@@ -24,7 +24,6 @@ import l1j.server.server.templates.L1Npc;
 public class NpcSpawnTable {
 
 	private static final Logger _log = Logger.getLogger(NpcSpawnTable.class.getName());
-    private static final String MERCHANT_IMPL = "L1Merchant";
 
     private static final class Holder {
         private static final NpcSpawnTable INSTANCE = new NpcSpawnTable();
@@ -93,7 +92,8 @@ public class NpcSpawnTable {
                     _log.warning("mob data for id:" + npcId + " missing in npc table");
                     continue;
                 }
-                final boolean merchant = MERCHANT_IMPL.equalsIgnoreCase(template.getImpl());
+                final String impl = template.getImpl();
+                final boolean merchant = "CShopKeeper".equalsIgnoreCase(impl) || "L1Merchant".equalsIgnoreCase(impl);
                 if (merchantsOnly && !merchant) continue;
                 if ((!Config.ALT_FISHEVENT || Config.하이네낚시 == 1)
                         && ((npcId >= 73341 && npcId <= 73348) || npcId == 1010555 || npcId == 1010556))

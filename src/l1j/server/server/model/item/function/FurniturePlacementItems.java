@@ -5,7 +5,6 @@ package l1j.server.server.model.item.function;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
-import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.Collection;
 import l1j.server.Config;
@@ -139,11 +138,7 @@ public final class FurniturePlacementItems {
 				L1Npc l1npc = CObjectDB.GetNPC(npcId);
 				if (l1npc != null) {
 					try {
-						String s = l1npc.getImpl();
-						Constructor<?> constructor = Class.forName("l1j.server.server.model.Instance." + s + "Instance")
-								.getConstructors()[0];
-						Object aobj[] = { l1npc };
-						furniture = (L1FurnitureInstance) constructor.newInstance(aobj);
+						furniture = (L1FurnitureInstance) CObjectDB.DirectNPCConstructor(l1npc).get();
 						furniture.setId(IdFactory.getInstance().nextId());
 						furniture.setMap(pc.getMapId());
 						if (pc.getHeading() == 0) {

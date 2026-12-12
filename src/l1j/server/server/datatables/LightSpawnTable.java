@@ -2,7 +2,6 @@ package l1j.server.server.datatables;
 
 import l1j.server.server.model.item.CDefinitionScript;
 
-import java.lang.reflect.Constructor;
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -40,12 +39,7 @@ public class LightSpawnTable {
 				L1Npc l1npc = CObjectDB.GetNPC(npcId);
 				if (l1npc != null) {
 					try {
-						String s = l1npc.getImpl();
-						Class<?> clazz = Class.forName("l1j.server.server.model.Instance." + s + "Instance");
-						Constructor<?> constructor = clazz.getConstructors()[0];
-						Object[] parameters = { l1npc };
-						
-						L1FieldObjectInstance field = (L1FieldObjectInstance) constructor.newInstance(parameters);
+						L1FieldObjectInstance field = (L1FieldObjectInstance) CObjectDB.DirectNPCConstructor(l1npc).get();
 						field.setId(IdFactory.getInstance().nextId());
 						field.setX(rs.getInt("locx"));
 						field.setY(rs.getInt("locy"));

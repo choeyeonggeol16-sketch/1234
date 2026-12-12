@@ -300,86 +300,102 @@ public final class CObjectDB {
     // spawn path uses only the primitive discriminator, including clones.
     private static final int NPC_UNSET = 0;
     private static final int NPC_CONTEXT_REQUIRED = -1;
-    private static final int NPC_L1MONSTER = 1;
-    private static final int NPC_L1MERCHANT = 2;
-    private static final int NPC_L1NPC = 3;
-    private static final int NPC_L1TELEPORTER = 4;
-    private static final int NPC_L1HOUSEKEEPER = 5;
-    private static final int NPC_L1FIELDOBJECT = 6;
-    private static final int NPC_L1GUARD = 7;
-    private static final int NPC_L1EFFECT = 8;
-    private static final int NPC_L1NPCSHOP = 9;
-    private static final int NPC_L1DWARF = 10;
-    private static final int NPC_L1CASTLEGUARD = 11;
-    private static final int NPC_L1PEOPLE = 12;
-    private static final int NPC_L1DOOR = 13;
-    private static final int NPC_L1BOARD = 14;
-    private static final int NPC_L1FURNITURE = 15;
-    private static final int NPC_L1SIGNBOARD = 16;
-    private static final int NPC_L1SCARECROW = 17;
-    private static final int NPC_L1TOWER = 18;
-    private static final int NPC_L1QUEST = 19;
-    private static final int NPC_L1CATA = 20;
-    private static final int NPC_L1GUARDIAN = 21;
-    private static final int NPC_L1RAIDPORTAL = 22;
-    private static final int NPC_L1RAIDDOOR = 23;
-    private static final int NPC_L1CROWN = 24;
-    private static final int NPC_L1AUCTIONBOARD = 25;
-    private static final int NPC_L1REQUEST = 27;
-    private static final int NPC_L1NPCCASHSHOP = 28;
-    private static final int NPC_L1MOBTRAP = 29;
+    private static final int NPC_MONSTER = 1;
+    private static final int NPC_SHOPKEEPER = 2;
+    private static final int NPC_BASE = 3;
+    private static final int NPC_TELEPORTER = 4;
+    private static final int NPC_HOUSEKEEPER = 5;
+    private static final int NPC_FIELDOBJECT = 6;
+    private static final int NPC_GUARD = 7;
+    private static final int NPC_EFFECT = 8;
+    private static final int NPC_MERCHANT = 9;
+    private static final int NPC_DWARF = 10;
+    private static final int NPC_CASTLEGUARD = 11;
+    private static final int NPC_PEOPLE = 12;
+    private static final int NPC_DOOR = 13;
+    private static final int NPC_BOARD = 14;
+    private static final int NPC_FURNITURE = 15;
+    private static final int NPC_SIGNBOARD = 16;
+    private static final int NPC_SCARECROW = 17;
+    private static final int NPC_TOWER = 18;
+    private static final int NPC_QUEST = 19;
+    private static final int NPC_CATA = 20;
+    private static final int NPC_GUARDIAN = 21;
+    private static final int NPC_RAIDPORTAL = 22;
+    private static final int NPC_RAIDDOOR = 23;
+    private static final int NPC_CROWN = 24;
+    private static final int NPC_AUCTIONBOARD = 25;
+    private static final int NPC_REQUEST = 27;
+    private static final int NPC_NPCCASHSHOP = 28;
+    private static final int NPC_MOBTRAP = 29;
     private static final int NPC_MESSENGER = 30;
     private static final int NPC_DOPPELGANGER = 31;
 
     public static int ResolveNPCType(String impl) {
         if (impl == null) return NPC_UNSET;
-        // Legacy pet prototypes must not silently become monsters through the fallback.
-        if ("L1Pet".equals(impl) || "L1PetInstance".equals(impl)) return NPC_CONTEXT_REQUIRED;
         return switch (impl) {
-            case "L1Monster", "L1MonsterInstance" -> NPC_L1MONSTER;
+            case "CMonster", "L1Monster", "L1MonsterInstance" -> NPC_MONSTER;
             case "CDoppelganger", "L1Doppelganger", "L1DoppelgangerInstance" -> NPC_DOPPELGANGER;
-            case "L1Merchant", "L1MerchantInstance" -> NPC_L1MERCHANT;
-            case "L1Npc", "L1NpcInstance" -> NPC_L1NPC;
-            case "L1Teleporter", "L1TeleporterInstance", "CTeleporter" -> NPC_L1TELEPORTER;
-            case "L1Housekeeper", "L1HousekeeperInstance" -> NPC_L1HOUSEKEEPER;
-            case "L1FieldObject", "L1FieldObjectInstance" -> NPC_L1FIELDOBJECT;
-            case "L1Guard", "L1GuardInstance" -> NPC_L1GUARD;
-            case "L1Effect", "L1EffectInstance" -> NPC_L1EFFECT;
-            case "L1NpcShop", "L1NpcShopInstance", "CMerchant" -> NPC_L1NPCSHOP;
-            case "L1Dwarf", "L1DwarfInstance" -> NPC_L1DWARF;
-            case "L1CastleGuard", "L1CastleGuardInstance" -> NPC_L1CASTLEGUARD;
-            case "L1People", "L1PeopleInstance" -> NPC_L1PEOPLE;
-            case "L1Door", "L1DoorInstance", "CDoor" -> NPC_L1DOOR;
-            case "L1Board", "L1BoardInstance" -> NPC_L1BOARD;
-            case "L1Furniture", "L1FurnitureInstance" -> NPC_L1FURNITURE;
-            case "L1Signboard", "L1SignboardInstance" -> NPC_L1SIGNBOARD;
-            case "L1Scarecrow", "L1ScarecrowInstance" -> NPC_L1SCARECROW;
-            case "L1Tower", "L1TowerInstance" -> NPC_L1TOWER;
-            case "L1Quest", "L1QuestInstance" -> NPC_L1QUEST;
-            case "L1Cata", "L1CataInstance" -> NPC_L1CATA;
-            case "L1Guardian", "L1GuardianInstance" -> NPC_L1GUARDIAN;
-            case "L1RaidPortal", "L1RaidPortalInstance" -> NPC_L1RAIDPORTAL;
-            case "L1RaidDoor", "L1RaidDoorInstance", "CRaidDoor" -> NPC_L1RAIDDOOR;
-            case "L1Crown", "L1CrownInstance" -> NPC_L1CROWN;
-            case "L1AuctionBoard", "L1AuctionBoardInstance" -> NPC_L1AUCTIONBOARD;
-            // Skip retired tower templates still present in older NPC catalogs.
-            case "L1TowerFromLfc", "L1TowerFromLfcInstance" -> NPC_CONTEXT_REQUIRED;
-            case "L1Request", "L1RequestInstance" -> NPC_L1REQUEST;
-            case "L1NpcCashShop", "L1NpcCashShopInstance" -> NPC_L1NPCCASHSHOP;
-            case "L1MobTrap", "L1MobTrapInstance" -> NPC_L1MOBTRAP;
-            case "Messenger", "MessengerInstance" -> NPC_MESSENGER;
-            case "L1Doll", "L1DollInstance", "L1Support", "L1SupportInstance", "L1Summon", "L1SummonInstance", "L1Companion", "L1CompanionInstance", "L1Follower", "L1FollowerInstance", "L1ClanJoin", "L1ClanJoinInstance", "L1Manager", "L1ManagerInstance", "L1Trap", "L1TrapInstance", "L1Pc", "L1PcInstance", "L1Item", "L1ItemInstance" -> NPC_CONTEXT_REQUIRED;
-            // Missing classes in the 2026-11-05 DB: preserve the old
-            // ClassNotFoundException -> monster fallback, not guessed aliases.
-            case "L1EventTower", "L1EventTowerInstance", "MJL1Tower", "MJL1TowerInstance", "MJMessenger", "MJMessengerInstance", "L1EventCrown", "L1EventCrownInstance", "L1EventTower1", "L1EventTower1Instance", "L1EventCrown1", "L1EventCrown1Instance", "L1MJRaidPoison", "L1MJRaidPoisonInstance", "L1MagicScarecrow", "L1MagicScarecrowInstance" -> NPC_L1MONSTER;
-            default -> NPC_L1MONSTER;
+            case "CShopKeeper", "L1Merchant", "L1MerchantInstance" -> NPC_SHOPKEEPER;
+            case "CNPC", "L1Npc", "L1NpcInstance" -> NPC_BASE;
+            case "CTeleporter", "L1Teleporter", "L1TeleporterInstance" -> NPC_TELEPORTER;
+            case "CHousekeeper", "L1Housekeeper", "L1HousekeeperInstance" -> NPC_HOUSEKEEPER;
+            case "CFieldObject", "L1FieldObject", "L1FieldObjectInstance" -> NPC_FIELDOBJECT;
+            case "CGuard", "L1Guard", "L1GuardInstance" -> NPC_GUARD;
+            case "CEffect", "L1Effect", "L1EffectInstance" -> NPC_EFFECT;
+            case "CMerchant", "L1NpcShop", "L1NpcShopInstance" -> NPC_MERCHANT;
+            case "CDwarf", "L1Dwarf", "L1DwarfInstance" -> NPC_DWARF;
+            case "CCastleGuard", "L1CastleGuard", "L1CastleGuardInstance" -> NPC_CASTLEGUARD;
+            case "CPeople", "L1People", "L1PeopleInstance" -> NPC_PEOPLE;
+            case "CDoor", "L1Door", "L1DoorInstance" -> NPC_DOOR;
+            case "CBoard", "L1Board", "L1BoardInstance" -> NPC_BOARD;
+            case "CFurniture", "L1Furniture", "L1FurnitureInstance" -> NPC_FURNITURE;
+            case "CSignboard", "L1Signboard", "L1SignboardInstance" -> NPC_SIGNBOARD;
+            case "CScarecrow", "L1Scarecrow", "L1ScarecrowInstance" -> NPC_SCARECROW;
+            case "CTower", "L1Tower", "L1TowerInstance" -> NPC_TOWER;
+            case "CQuest", "L1Quest", "L1QuestInstance" -> NPC_QUEST;
+            case "CCata", "L1Cata", "L1CataInstance" -> NPC_CATA;
+            case "CGuardian", "L1Guardian", "L1GuardianInstance" -> NPC_GUARDIAN;
+            case "CRaidPortal", "L1RaidPortal", "L1RaidPortalInstance" -> NPC_RAIDPORTAL;
+            case "CRaidDoor", "L1RaidDoor", "L1RaidDoorInstance" -> NPC_RAIDDOOR;
+            case "CCrown", "L1Crown", "L1CrownInstance" -> NPC_CROWN;
+            case "CAuctionBoard", "L1AuctionBoard", "L1AuctionBoardInstance" -> NPC_AUCTIONBOARD;
+            case "CRequest", "L1Request", "L1RequestInstance" -> NPC_REQUEST;
+            case "CNpcCashShop", "L1NpcCashShop", "L1NpcCashShopInstance" -> NPC_NPCCASHSHOP;
+            case "CMobTrap", "L1MobTrap", "L1MobTrapInstance" -> NPC_MOBTRAP;
+            case "CMessenger", "Messenger", "MessengerInstance" -> NPC_MESSENGER;
+            // These prototypes need a separate owner or are retired.
+            case "CPet", "L1Pet", "L1PetInstance",
+                 "CTowerFromLfc", "L1TowerFromLfc", "L1TowerFromLfcInstance",
+                 "CMagicDoll", "L1Doll", "L1DollInstance",
+                 "CSupport", "L1Support", "L1SupportInstance",
+                 "CSummon", "L1Summon", "L1SummonInstance",
+                 "CCompanion", "L1Companion", "L1CompanionInstance",
+                 "CFollower", "L1Follower", "L1FollowerInstance",
+                 "CClanJoin", "L1ClanJoin", "L1ClanJoinInstance",
+                 "CManager", "L1Manager", "L1ManagerInstance",
+                 "CTrap", "L1Trap", "L1TrapInstance",
+                 "User", "L1Pc", "L1PcInstance",
+                 "CItem", "L1Item", "L1ItemInstance" -> NPC_CONTEXT_REQUIRED;
+            // Unimplemented event templates and unknown legacy names retain the monster fallback.
+            default -> NPC_MONSTER;
         };
+    }
+
+    public static boolean IsWarehouseNPC(L1Npc template) {
+        final String impl = template.getImpl();
+        return "CDwarf".equalsIgnoreCase(impl) || "L1Dwarf".equalsIgnoreCase(impl);
+    }
+
+    public static boolean IsMonsterPrototype(L1Npc template) {
+        final String impl = template.getImpl();
+        return "CMonster".equals(impl) || "L1Monster".equals(impl);
     }
 
     public static boolean CreatesMonster(L1Npc template) {
         if (template == null) return false;
         final int type = template.getCreationType();
-        return type == NPC_L1MONSTER || type == NPC_DOPPELGANGER;
+        return type == NPC_MONSTER || type == NPC_DOPPELGANGER;
     }
 
     public static L1NpcInstance CreateNPC(int classId) {
@@ -389,44 +405,7 @@ public final class CObjectDB {
     public static L1NpcInstance CreateNPC(L1Npc template) {
         if (template == null) return null;
         try {
-            return switch (template.getCreationType()) {
-                case NPC_L1MONSTER -> createMonster(template);
-                case NPC_DOPPELGANGER -> new CDoppelganger(template);
-                case NPC_L1MERCHANT -> new L1MerchantInstance(template);
-                case NPC_L1NPC -> new L1NpcInstance(template);
-                case NPC_L1TELEPORTER -> new CTeleporter(template);
-                case NPC_L1HOUSEKEEPER -> new L1HousekeeperInstance(template);
-                case NPC_L1FIELDOBJECT -> new L1FieldObjectInstance(template);
-                case NPC_L1GUARD -> new L1GuardInstance(template);
-                case NPC_L1EFFECT -> new L1EffectInstance(template);
-                case NPC_L1NPCSHOP -> new CMerchant(template);
-                case NPC_L1DWARF -> new L1DwarfInstance(template);
-                case NPC_L1CASTLEGUARD -> new L1CastleGuardInstance(template);
-                case NPC_L1PEOPLE -> new L1PeopleInstance(template);
-                case NPC_L1DOOR -> new CDoor(template);
-                case NPC_L1BOARD -> new L1BoardInstance(template);
-                case NPC_L1FURNITURE -> new L1FurnitureInstance(template);
-                case NPC_L1SIGNBOARD -> new L1SignboardInstance(template);
-                case NPC_L1SCARECROW -> new L1ScarecrowInstance(template);
-                case NPC_L1TOWER -> new L1TowerInstance(template);
-                case NPC_L1QUEST -> new L1QuestInstance(template);
-                case NPC_L1CATA -> new L1CataInstance(template);
-                case NPC_L1GUARDIAN -> new L1GuardianInstance(template);
-                case NPC_L1RAIDPORTAL -> new L1RaidPortalInstance(template);
-                case NPC_L1RAIDDOOR -> new CRaidDoor(template);
-                case NPC_L1CROWN -> new L1CrownInstance(template);
-                case NPC_L1AUCTIONBOARD -> new L1AuctionBoardInstance(template);
-                case NPC_L1REQUEST -> new L1RequestInstance(template);
-                case NPC_L1NPCCASHSHOP -> new L1NpcCashShopInstance(template);
-                case NPC_L1MOBTRAP -> new L1MobTrapInstance(template);
-                case NPC_MESSENGER -> new MessengerInstance(template);
-                case NPC_CONTEXT_REQUIRED, NPC_UNSET -> {
-                    LOG.log(Level.WARNING, "CreateNPC requires a specialized creation path: npcId="
-                            + template.get_npcId() + ", impl=" + template.getImpl());
-                    yield null;
-                }
-                default -> throw new IllegalStateException("Invalid NPC creation type: " + template.getCreationType());
-            };
+            return constructNPC(template, template.getCreationType(), true);
         } catch (VirtualMachineError | ThreadDeath fatal) {
             throw fatal;
         } catch (Throwable failure) {
@@ -435,9 +414,67 @@ public final class CObjectDB {
         }
     }
 
+    /**
+     * Resolve the former single-argument display and wand constructors before
+     * any item debit. A direct spawn does not apply the AI-specific monster
+     * substitutions or turn unknown names into spawnable monsters.
+     */
+    public static java.util.function.Supplier<L1NpcInstance> DirectNPCConstructor(L1Npc template) {
+        final int type = template.getCreationType();
+        final String impl = template.getImpl();
+        if (impl == null || impl.endsWith("Instance") || switch (type) {
+            case NPC_MONSTER -> !IsMonsterPrototype(template);
+            case NPC_UNSET, NPC_CONTEXT_REQUIRED, NPC_DOPPELGANGER, NPC_TELEPORTER,
+                    NPC_MERCHANT, NPC_DOOR, NPC_RAIDDOOR -> true;
+            default -> false;
+        }) throw new IllegalArgumentException("No direct NPC constructor for " + impl);
+        return () -> constructNPC(template, type, false);
+    }
+
+    private static L1NpcInstance constructNPC(L1Npc template, int type, boolean specialized) {
+        return switch (type) {
+            case NPC_MONSTER -> specialized ? createMonster(template) : new L1MonsterInstance(template);
+            case NPC_DOPPELGANGER -> new CDoppelganger(template);
+            case NPC_SHOPKEEPER -> new L1MerchantInstance(template);
+            case NPC_BASE -> new L1NpcInstance(template);
+            case NPC_TELEPORTER -> new CTeleporter(template);
+            case NPC_HOUSEKEEPER -> new L1HousekeeperInstance(template);
+            case NPC_FIELDOBJECT -> new L1FieldObjectInstance(template);
+            case NPC_GUARD -> new L1GuardInstance(template);
+            case NPC_EFFECT -> new L1EffectInstance(template);
+            case NPC_MERCHANT -> new CMerchant(template);
+            case NPC_DWARF -> new L1DwarfInstance(template);
+            case NPC_CASTLEGUARD -> new L1CastleGuardInstance(template);
+            case NPC_PEOPLE -> new L1PeopleInstance(template);
+            case NPC_DOOR -> new CDoor(template);
+            case NPC_BOARD -> new L1BoardInstance(template);
+            case NPC_FURNITURE -> new L1FurnitureInstance(template);
+            case NPC_SIGNBOARD -> new L1SignboardInstance(template);
+            case NPC_SCARECROW -> new L1ScarecrowInstance(template);
+            case NPC_TOWER -> new L1TowerInstance(template);
+            case NPC_QUEST -> new L1QuestInstance(template);
+            case NPC_CATA -> new L1CataInstance(template);
+            case NPC_GUARDIAN -> new L1GuardianInstance(template);
+            case NPC_RAIDPORTAL -> new L1RaidPortalInstance(template);
+            case NPC_RAIDDOOR -> new CRaidDoor(template);
+            case NPC_CROWN -> new L1CrownInstance(template);
+            case NPC_AUCTIONBOARD -> new L1AuctionBoardInstance(template);
+            case NPC_REQUEST -> new L1RequestInstance(template);
+            case NPC_NPCCASHSHOP -> new L1NpcCashShopInstance(template);
+            case NPC_MOBTRAP -> new L1MobTrapInstance(template);
+            case NPC_MESSENGER -> new MessengerInstance(template);
+            case NPC_CONTEXT_REQUIRED, NPC_UNSET -> {
+                LOG.log(Level.WARNING, "CreateNPC requires a specialized creation path: npcId="
+                        + template.get_npcId() + ", impl=" + template.getImpl());
+                yield null;
+            }
+            default -> throw new IllegalStateException("Invalid NPC creation type: " + template.getCreationType());
+        };
+    }
+
     private static L1MonsterInstance createMonster(L1Npc template) {
         if (template.is_doppel()
-                && ("L1Monster".equals(template.getImpl()) || "L1MonsterInstance".equals(template.getImpl()))) {
+                && (IsMonsterPrototype(template) || "L1MonsterInstance".equals(template.getImpl()))) {
             return new CDoppelganger(template);
         }
         if (CTripleArrowArcher.supports(template.get_npcId())) {

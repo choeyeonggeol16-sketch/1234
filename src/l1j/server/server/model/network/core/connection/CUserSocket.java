@@ -16,6 +16,7 @@ import l1j.server.server.Opcodes;
 import l1j.server.server.authd.CAccountContainer;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.warehouse.ClanWarehouse;
 import l1j.server.server.model.inventory.warehouse.WarehouseManager;
@@ -3128,7 +3129,7 @@ public final class CUserSocket extends CSocket {
     }
 
     private static boolean IsWarehouseNpc(L1NpcInstance npc) {
-        return !npc.isDead() && "L1Dwarf".equalsIgnoreCase(npc.getNpcTemplate().getImpl());
+        return !npc.isDead() && CObjectDB.IsWarehouseNPC(npc.getNpcTemplate());
     }
 
     private static boolean IsInWarehouseRange(L1PcInstance pc, L1NpcInstance npc) {

@@ -1,86 +1,86 @@
 # 한글 항목	번호	비고	종류	그래픽 번호	탐지 가능 여부	기본값	주사위	주사위 개수	독 유형	독 적용 간격	독 지속 시간	독 대미지	소환 몬스터 번호	소환 몬스터 수량	이동 X 좌표	이동 Y 좌표	이동 맵 번호	스킬 번호	스킬 지속 시간(초)
 @columns	id	note	type	gfxId	isDetectionable	base	dice	diceCount	poisonType	poisonDelay	poisonTime	poisonDamage	monsterNpcId	monsterCount	teleportX	teleportY	teleportMapId	skillId	skillTimeSeconds
 @keys	id
-1	트라바사미	L1DamageTrap	1065	1	10	10	1	-	0	0	0	0	0	0	0	0	0	0
-2	힐	L1HealingTrap	1074	0	10	10	1	-	0	0	0	0	0	0	0	0	0	0
-3	데미지독	L1PoisonTrap	1066	1	0	0	0	d	0	5000	10	0	0	0	0	0	0	0
-4	침묵독	L1PoisonTrap	1066	1	0	0	0	s	0	0	10	0	0	0	0	0	0	0
-5	마비독	L1PoisonTrap	1066	1	0	0	0	p	5000	5000	0	0	0	0	0	0	0	0
-6	날씨	L1DamageTrap	1085	1	10	10	1	-	0	0	0	0	0	0	0	0	0	0
-7	바늘(옆)	L1DamageTrap	1070	1	10	10	1	-	0	0	0	0	0	0	0	0	0	0
-8	TOI4F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45348	2	0	0	0	0	0
-9	TOI8F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45407	2	0	0	0	0	0
-10	TOI14F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45394	2	0	0	0	0	0
-11	TOI18F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45406	2	0	0	0	0	0
-12	TOI24F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45384	2	0	0	0	0	0
-13	TOI28F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45471	2	0	0	0	0	0
-14	TOI34F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45403	2	0	0	0	0	0
-15	TOI38F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45455	2	0	0	0	0	0
-16	TOI44F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45514	2	0	0	0	0	0
-17	TOI48F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45522	2	0	0	0	0	0
-18	TOI54F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45524	2	0	0	0	0	0
-19	TOI64F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45528	2	0	0	0	0	0
-20	TOI74F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45503	2	0	0	0	0	0
-21	TOI78F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45532	2	0	0	0	0	0
-22	TOI84F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45586	2	0	0	0	0	0
-23	TOI94F monster	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45621	2	0	0	0	0	0
-24	IT4F 아이안고렘	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45372	2	0	0	0	0	0
-25	IT4F 미믹크	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45141	2	0	0	0	0	0
-26	IT4F 리빙 아모	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45322	2	0	0	0	0	0
-27	IT5F 아이안고렘	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45372	3	0	0	0	0	0
-28	IT5F 미믹크	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45141	3	0	0	0	0	0
-29	IT5F 리빙 아모	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45322	3	0	0	0	0	0
-30	IT6F 실루엣	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45162	3	0	0	0	0	0
-31	IT6F 데스	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45221	3	0	0	0	0	0
-32	IT7F 실루엣	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45162	4	0	0	0	0	0
-33	IT7F 데스	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45221	4	0	0	0	0	0
-34	IT8F 아이안고렘	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45372	5	0	0	0	0	0
-35	IT8F 실루엣	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45162	5	0	0	0	0	0
-36	IT8F 데스	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45221	5	0	0	0	0	0
-37	IT8F 리빙 아모	L1MonsterTrap	0	0	0	0	0	-	0	0	0	45322	5	0	0	0	0	0
-38	흐랑코 미로 러버 뼈 솔저	L1MonsterTrap	0	0	0	0	0	-	0	0	0	46057	4	0	0	0	0	0
-39	흐랑코 미로 라바본아챠	L1MonsterTrap	0	0	0	0	0	-	0	0	0	46058	4	0	0	0	0	0
-40	흐랑코 미로 러버 얼간이	L1MonsterTrap	0	0	0	0	0	-	0	0	0	46059	4	0	0	0	0	0
-41	흐랑코 미로 러버 뼈 나이프	L1MonsterTrap	0	0	0	0	0	-	0	0	0	46056	4	0	0	0	0	0
-42	흐랑코 미로 스타트 지점	L1TeleportTrap	0	0	0	0	0	-	0	0	0	0	4	32679	32742	482	0	0
-43	디에고가 닫힌 뇌스타트 지점	L1TeleportTrap	0	0	0	0	0	n	0	0	0	0	0	32736	32800	483	0	0
-44	도깨비 저택 파라라이즈	L1SkillTrap	0	0	0	0	0	-	0	0	0	0	0	0	0	0	33	0
-45	도깨비 저택 블라인드	L1SkillTrap	0	0	0	0	0	-	0	0	0	0	0	0	0	0	20	5
-46	도깨비 저택 슬로우	L1SkillTrap	0	0	0	0	0	-	0	0	0	0	0	0	0	0	29	5
-47	도깨비 저택 헤이 파업	L1SkillTrap	0	0	0	0	0	-	0	0	0	0	0	0	0	0	43	5
-48	도깨비 저택 텔레포트	L1TeleportTrap	0	0	0	0	0	-	0	0	0	0	0	32730	32829	5140	0	0
-49	도깨비 저택 텔레포트	L1TeleportTrap	0	0	0	0	0	-	0	0	0	0	0	32749	32813	5140	0	0
-50	도깨비 저택 텔레포트	L1TeleportTrap	0	0	0	0	0	-	0	0	0	0	0	32747	32867	5140	0	0
-51	도깨비 저택 텔레포트	L1TeleportTrap	0	0	0	0	0	-	0	0	0	0	0	32785	32819	5140	0	0
-52	도깨비 저택 텔레포트	L1TeleportTrap	0	0	0	0	0	-	0	0	0	0	0	32797	32869	5140	0	0
-53	원형트랩1	L1PetRaceTrap	6674	0	0	0	0	i	0	0	0	0	0	0	0	0	0	0
-54	원형트랩2	L1PetRaceTrap	0	0	0	0	0	j	0	0	0	0	0	0	0	0	0	0
-55	사각트랩1	L1PetRaceTrap	6675	0	0	0	0	g	0	0	0	0	0	0	0	0	0	0
-56	사각트랩2	L1PetRaceTrap	0	0	0	0	0	h	0	0	0	0	0	0	0	0	0	0
-57	펫결승	L1PetRaceTrap	0	0	0	0	0	f	0	0	0	0	0	0	0	0	0	0
-58	바퀴인식	L1PetRaceTrap	0	0	0	0	0	b	0	0	0	0	0	0	0	0	0	0
-59	바퀴인식1	L1PetRaceTrap	0	0	0	0	0	a	0	0	0	0	0	0	0	0	0	0
-60	바퀴인식2	L1PetRaceTrap	0	0	0	0	0	c	0	0	0	0	0	0	0	0	0	0
-61	상아탑 돌골렘 트랩	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900058	1	0	0	0	0	0
-62	상아탑 아이언골렘 트랩	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900060	1	0	0	0	0	0
-63	상아탑 젤라틴 큐브	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900061	1	0	0	0	0	0
-64	상아탑 리빙 아머(소)	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900062	1	0	0	0	0	0
-65	상아탑 리빙 아머(대)	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900063	1	0	0	0	0	0
-66	상아탑 댄싱 소드	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900064	1	0	0	0	0	0
-67	상아탑 볼라이트닝	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900065	1	0	0	0	0	0
-68	상아탑 장로	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900066	1	0	0	0	0	0
-69	상아탑 라미아	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900068	1	0	0	0	0	0
-70	상아탑 흑장로	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900069	1	0	0	0	0	0
-71	상아탑 키메라	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900067	1	0	0	0	0	0
-72	상아탑 흑마법사	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900070	1	0	0	0	0	0
-73	상아탑 데스	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900071	1	0	0	0	0	0
-74	상아탑 실루엣	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900072	1	0	0	0	0	0
-75	상아탑 유령	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900073	1	0	0	0	0	0
-76	상아탑 타락한 영혼	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900074	1	0	0	0	0	0
-77	상아탑 베레스의 분신	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900075	1	0	0	0	0	0
-78	상아탑 하딘의 분신	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900076	1	0	0	0	0	0
-79	상아탑 발록의 추종자	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900077	1	0	0	0	0	0
-80	상아탑 바포메트의 분신	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900078	1	0	0	0	0	0
-81	상아탑 레서데몬	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900079	1	0	0	0	0	0
-82	상아탑 가고일	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900081	1	0	0	0	0	0
-83	상아탑 파사즈	L1MonsterTrap	0	0	0	0	0	-	0	0	0	900080	1	0	0	0	0	0
+1	트라바사미	CDamageTrap	1065	1	10	10	1	-	0	0	0	0	0	0	0	0	0	0
+2	힐	CHealingTrap	1074	0	10	10	1	-	0	0	0	0	0	0	0	0	0	0
+3	데미지독	CPoisonTrap	1066	1	0	0	0	d	0	5000	10	0	0	0	0	0	0	0
+4	침묵독	CPoisonTrap	1066	1	0	0	0	s	0	0	10	0	0	0	0	0	0	0
+5	마비독	CPoisonTrap	1066	1	0	0	0	p	5000	5000	0	0	0	0	0	0	0	0
+6	날씨	CDamageTrap	1085	1	10	10	1	-	0	0	0	0	0	0	0	0	0	0
+7	바늘(옆)	CDamageTrap	1070	1	10	10	1	-	0	0	0	0	0	0	0	0	0	0
+8	TOI4F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45348	2	0	0	0	0	0
+9	TOI8F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45407	2	0	0	0	0	0
+10	TOI14F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45394	2	0	0	0	0	0
+11	TOI18F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45406	2	0	0	0	0	0
+12	TOI24F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45384	2	0	0	0	0	0
+13	TOI28F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45471	2	0	0	0	0	0
+14	TOI34F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45403	2	0	0	0	0	0
+15	TOI38F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45455	2	0	0	0	0	0
+16	TOI44F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45514	2	0	0	0	0	0
+17	TOI48F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45522	2	0	0	0	0	0
+18	TOI54F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45524	2	0	0	0	0	0
+19	TOI64F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45528	2	0	0	0	0	0
+20	TOI74F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45503	2	0	0	0	0	0
+21	TOI78F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45532	2	0	0	0	0	0
+22	TOI84F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45586	2	0	0	0	0	0
+23	TOI94F monster	CMonsterTrap	0	0	0	0	0	-	0	0	0	45621	2	0	0	0	0	0
+24	IT4F 아이안고렘	CMonsterTrap	0	0	0	0	0	-	0	0	0	45372	2	0	0	0	0	0
+25	IT4F 미믹크	CMonsterTrap	0	0	0	0	0	-	0	0	0	45141	2	0	0	0	0	0
+26	IT4F 리빙 아모	CMonsterTrap	0	0	0	0	0	-	0	0	0	45322	2	0	0	0	0	0
+27	IT5F 아이안고렘	CMonsterTrap	0	0	0	0	0	-	0	0	0	45372	3	0	0	0	0	0
+28	IT5F 미믹크	CMonsterTrap	0	0	0	0	0	-	0	0	0	45141	3	0	0	0	0	0
+29	IT5F 리빙 아모	CMonsterTrap	0	0	0	0	0	-	0	0	0	45322	3	0	0	0	0	0
+30	IT6F 실루엣	CMonsterTrap	0	0	0	0	0	-	0	0	0	45162	3	0	0	0	0	0
+31	IT6F 데스	CMonsterTrap	0	0	0	0	0	-	0	0	0	45221	3	0	0	0	0	0
+32	IT7F 실루엣	CMonsterTrap	0	0	0	0	0	-	0	0	0	45162	4	0	0	0	0	0
+33	IT7F 데스	CMonsterTrap	0	0	0	0	0	-	0	0	0	45221	4	0	0	0	0	0
+34	IT8F 아이안고렘	CMonsterTrap	0	0	0	0	0	-	0	0	0	45372	5	0	0	0	0	0
+35	IT8F 실루엣	CMonsterTrap	0	0	0	0	0	-	0	0	0	45162	5	0	0	0	0	0
+36	IT8F 데스	CMonsterTrap	0	0	0	0	0	-	0	0	0	45221	5	0	0	0	0	0
+37	IT8F 리빙 아모	CMonsterTrap	0	0	0	0	0	-	0	0	0	45322	5	0	0	0	0	0
+38	흐랑코 미로 러버 뼈 솔저	CMonsterTrap	0	0	0	0	0	-	0	0	0	46057	4	0	0	0	0	0
+39	흐랑코 미로 라바본아챠	CMonsterTrap	0	0	0	0	0	-	0	0	0	46058	4	0	0	0	0	0
+40	흐랑코 미로 러버 얼간이	CMonsterTrap	0	0	0	0	0	-	0	0	0	46059	4	0	0	0	0	0
+41	흐랑코 미로 러버 뼈 나이프	CMonsterTrap	0	0	0	0	0	-	0	0	0	46056	4	0	0	0	0	0
+42	흐랑코 미로 스타트 지점	CTeleportTrap	0	0	0	0	0	-	0	0	0	0	4	32679	32742	482	0	0
+43	디에고가 닫힌 뇌스타트 지점	CTeleportTrap	0	0	0	0	0	n	0	0	0	0	0	32736	32800	483	0	0
+44	도깨비 저택 파라라이즈	CSkillTrap	0	0	0	0	0	-	0	0	0	0	0	0	0	0	33	0
+45	도깨비 저택 블라인드	CSkillTrap	0	0	0	0	0	-	0	0	0	0	0	0	0	0	20	5
+46	도깨비 저택 슬로우	CSkillTrap	0	0	0	0	0	-	0	0	0	0	0	0	0	0	29	5
+47	도깨비 저택 헤이 파업	CSkillTrap	0	0	0	0	0	-	0	0	0	0	0	0	0	0	43	5
+48	도깨비 저택 텔레포트	CTeleportTrap	0	0	0	0	0	-	0	0	0	0	0	32730	32829	5140	0	0
+49	도깨비 저택 텔레포트	CTeleportTrap	0	0	0	0	0	-	0	0	0	0	0	32749	32813	5140	0	0
+50	도깨비 저택 텔레포트	CTeleportTrap	0	0	0	0	0	-	0	0	0	0	0	32747	32867	5140	0	0
+51	도깨비 저택 텔레포트	CTeleportTrap	0	0	0	0	0	-	0	0	0	0	0	32785	32819	5140	0	0
+52	도깨비 저택 텔레포트	CTeleportTrap	0	0	0	0	0	-	0	0	0	0	0	32797	32869	5140	0	0
+53	원형트랩1	CPetRaceTrap	6674	0	0	0	0	i	0	0	0	0	0	0	0	0	0	0
+54	원형트랩2	CPetRaceTrap	0	0	0	0	0	j	0	0	0	0	0	0	0	0	0	0
+55	사각트랩1	CPetRaceTrap	6675	0	0	0	0	g	0	0	0	0	0	0	0	0	0	0
+56	사각트랩2	CPetRaceTrap	0	0	0	0	0	h	0	0	0	0	0	0	0	0	0	0
+57	펫결승	CPetRaceTrap	0	0	0	0	0	f	0	0	0	0	0	0	0	0	0	0
+58	바퀴인식	CPetRaceTrap	0	0	0	0	0	b	0	0	0	0	0	0	0	0	0	0
+59	바퀴인식1	CPetRaceTrap	0	0	0	0	0	a	0	0	0	0	0	0	0	0	0	0
+60	바퀴인식2	CPetRaceTrap	0	0	0	0	0	c	0	0	0	0	0	0	0	0	0	0
+61	상아탑 돌골렘 트랩	CMonsterTrap	0	0	0	0	0	-	0	0	0	900058	1	0	0	0	0	0
+62	상아탑 아이언골렘 트랩	CMonsterTrap	0	0	0	0	0	-	0	0	0	900060	1	0	0	0	0	0
+63	상아탑 젤라틴 큐브	CMonsterTrap	0	0	0	0	0	-	0	0	0	900061	1	0	0	0	0	0
+64	상아탑 리빙 아머(소)	CMonsterTrap	0	0	0	0	0	-	0	0	0	900062	1	0	0	0	0	0
+65	상아탑 리빙 아머(대)	CMonsterTrap	0	0	0	0	0	-	0	0	0	900063	1	0	0	0	0	0
+66	상아탑 댄싱 소드	CMonsterTrap	0	0	0	0	0	-	0	0	0	900064	1	0	0	0	0	0
+67	상아탑 볼라이트닝	CMonsterTrap	0	0	0	0	0	-	0	0	0	900065	1	0	0	0	0	0
+68	상아탑 장로	CMonsterTrap	0	0	0	0	0	-	0	0	0	900066	1	0	0	0	0	0
+69	상아탑 라미아	CMonsterTrap	0	0	0	0	0	-	0	0	0	900068	1	0	0	0	0	0
+70	상아탑 흑장로	CMonsterTrap	0	0	0	0	0	-	0	0	0	900069	1	0	0	0	0	0
+71	상아탑 키메라	CMonsterTrap	0	0	0	0	0	-	0	0	0	900067	1	0	0	0	0	0
+72	상아탑 흑마법사	CMonsterTrap	0	0	0	0	0	-	0	0	0	900070	1	0	0	0	0	0
+73	상아탑 데스	CMonsterTrap	0	0	0	0	0	-	0	0	0	900071	1	0	0	0	0	0
+74	상아탑 실루엣	CMonsterTrap	0	0	0	0	0	-	0	0	0	900072	1	0	0	0	0	0
+75	상아탑 유령	CMonsterTrap	0	0	0	0	0	-	0	0	0	900073	1	0	0	0	0	0
+76	상아탑 타락한 영혼	CMonsterTrap	0	0	0	0	0	-	0	0	0	900074	1	0	0	0	0	0
+77	상아탑 베레스의 분신	CMonsterTrap	0	0	0	0	0	-	0	0	0	900075	1	0	0	0	0	0
+78	상아탑 하딘의 분신	CMonsterTrap	0	0	0	0	0	-	0	0	0	900076	1	0	0	0	0	0
+79	상아탑 발록의 추종자	CMonsterTrap	0	0	0	0	0	-	0	0	0	900077	1	0	0	0	0	0
+80	상아탑 바포메트의 분신	CMonsterTrap	0	0	0	0	0	-	0	0	0	900078	1	0	0	0	0	0
+81	상아탑 레서데몬	CMonsterTrap	0	0	0	0	0	-	0	0	0	900079	1	0	0	0	0	0
+82	상아탑 가고일	CMonsterTrap	0	0	0	0	0	-	0	0	0	900081	1	0	0	0	0	0
+83	상아탑 파사즈	CMonsterTrap	0	0	0	0	0	-	0	0	0	900080	1	0	0	0	0	0

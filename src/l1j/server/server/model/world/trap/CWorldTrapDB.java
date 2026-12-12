@@ -125,34 +125,34 @@ public class CWorldTrapDB {
         return new IllegalArgumentException(reason);
     }
 
+    private static CWorldTrapInfo checkedDice(CWorldTrapInfo info) {
+        if (info.dice() < 0 || info.diceCount() < 0) throw invalid("Invalid dice for trap " + info.id());
+        return info;
+    }
+
     private static CTrap createEffect(CWorldTrapInfo info) {
         if (info.id() <= 0 || info.gfxId() < 0) throw invalid("Invalid trap definition " + info.id());
         return switch (info.type()) {
-            case "L1DamageTrap", "L1HealingTrap", "L1PetRaceTrap" -> {
-                if (info.dice() < 0 || info.diceCount() < 0) throw invalid("Invalid dice for trap " + info.id());
-                yield switch (info.type()) {
-                    case "L1DamageTrap" -> new L1DamageTrap(info);
-                    case "L1HealingTrap" -> new L1HealingTrap(info);
-                    default -> new L1PetRaceTrap(info);
-                };
-            }
-            case "L1PoisonTrap" -> {
+            case "CDamageTrap", "L1DamageTrap" -> new L1DamageTrap(checkedDice(info));
+            case "CHealingTrap", "L1HealingTrap" -> new L1HealingTrap(checkedDice(info));
+            case "CPetRaceTrap", "L1PetRaceTrap" -> new L1PetRaceTrap(checkedDice(info));
+            case "CPoisonTrap", "L1PoisonTrap" -> {
                 if (!Set.of("d", "s", "p").contains(info.poisonType()) || info.poisonDelay() < 0
                         || info.poisonTime() < 0 || info.poisonDamage() < 0)
                     throw invalid("Invalid poison for trap " + info.id());
                 yield new L1PoisonTrap(info);
             }
-            case "L1MonsterTrap" -> {
+            case "CMonsterTrap", "L1MonsterTrap" -> {
                 if (info.monsterCount() <= 0 || CObjectDB.GetNPC(info.monsterNpcId()) == null)
                     throw invalid("Invalid NPC for trap " + info.id() + ": " + info.monsterNpcId());
                 yield new L1MonsterTrap(info);
             }
-            case "L1SkillTrap" -> {
+            case "CSkillTrap", "L1SkillTrap" -> {
                 if (info.skillTimeSeconds() < 0 || CSkillDB.getInstance().getTemplate(info.skillId()) == null)
                     throw invalid("Invalid skill for trap " + info.id() + ": " + info.skillId());
                 yield new L1SkillTrap(info);
             }
-            case "L1TeleportTrap" -> {
+            case "CTeleportTrap", "L1TeleportTrap" -> {
                 L1Map destination = L1WorldMap.getInstance().findMap(info.teleportMapId());
                 if (destination == null || destination.isNull()
                         || !destination.isInMap(info.teleportX(), info.teleportY()))

@@ -15,10 +15,6 @@ import l1j.server.server.templates.L1Npc;
 
 public final class CS_GiveItem {
 
-    private static final String[] RECEIVABLE_IMPLS = {
-        "L1Npc", "L1Monster", "L1Guardian", "L1Teleporter", "L1TeleporterInstance", "CTeleporter", "L1Guard"
-    };
-
     private CS_GiveItem() {
     }
 
@@ -188,13 +184,12 @@ public final class CS_GiveItem {
     }
 
     private static boolean isNpcItemReceivable(L1Npc npc) {
-        for (String impl : RECEIVABLE_IMPLS) {
-            if (npc.getImpl().equals(impl)) {
-                return true;
-            }
-        }
-
-        return false;
+        // Creation fallback alone does not grant an NPC permission to receive items.
+        return switch (npc.getImpl()) {
+            case "CNPC", "L1Npc", "CMonster", "L1Monster", "CGuardian", "L1Guardian",
+                 "CTeleporter", "L1Teleporter", "L1TeleporterInstance", "CGuard", "L1Guard" -> true;
+            default -> false;
+        };
     }
 
 }

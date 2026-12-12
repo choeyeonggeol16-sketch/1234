@@ -31,7 +31,7 @@ import static l1j.server.server.model.item.function.TowerCharmCraftingItems.*;
 import static l1j.server.server.model.item.function.TowerTeleportAmulets.*;
 import static l1j.server.server.model.item.function.TransformationItems.*;
 
-import java.lang.reflect.Constructor;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 
 import l1j.server.server.ActionCodes;
@@ -59,11 +59,10 @@ public final class NpcWandAndSpawnItems {
         // An invalid NPC implementation must not consume a wand charge.
         final L1Npc template = CObjectDB.GetNPC(targetId);
         if (template == null) return;
-        final Constructor<?> constructor;
+        final Supplier<L1NpcInstance> constructor;
         try {
-            constructor = Class.forName("l1j.server.server.model.Instance."
-                    + template.getImpl() + "Instance").getConstructors()[0];
-        } catch (ReflectiveOperationException | RuntimeException invalidTemplate) {
+            constructor = CObjectDB.DirectNPCConstructor(template);
+        } catch (RuntimeException invalidTemplate) {
             java.util.logging.Logger.getLogger(NpcWandAndSpawnItems.class.getName())
                     .log(java.util.logging.Level.WARNING, "NPC wand template is not instantiable", invalidTemplate);
             return;
@@ -92,7 +91,7 @@ public final class NpcWandAndSpawnItems {
             tx.onFailure(() -> SC_SystemMessage.send(pc, "소환 지팡이 저장에 실패했습니다."));
             CDB.RequestUseItem(pc, tx, () -> {
                 try {
-                    L1NpcInstance npc = (L1NpcInstance) constructor.newInstance(template);
+                    L1NpcInstance npc = constructor.get();
                     npc.setId(IdFactory.getInstance().nextId());
                     npc.setMap(pc.getMapId());
                     npc.setX(pc.getX());

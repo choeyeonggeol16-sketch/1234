@@ -132,7 +132,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 
 import l1j.server.server.model.world.trap.CWorldTrapDB;
-import java.lang.reflect.Constructor;
 import l1j.server.server.packets.Protocol.MainServer.Inventory.Proto.SC_WAREHOUSE_ITEM_LIST_NOTI;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 
@@ -4253,10 +4252,7 @@ for (L1PcInstance target : targets) {
 			for (int i = 0; i < count; i++) {
 				L1Npc l1npc = CObjectDB.GetNPC(45001);
 				if (l1npc != null) {
-					String s = l1npc.getImpl();
-					Constructor<?> constructor = Class.forName("l1j.server.server.model.Instance." + s + "Instance").getConstructors()[0];
-					Object aobj[] = { l1npc };
-					L1NpcInstance npc = (L1NpcInstance) constructor.newInstance(aobj);
+					L1NpcInstance npc = CObjectDB.DirectNPCConstructor(l1npc).get();
 					npc.setId(IdFactory.getInstance().nextId());
 					npc.setCurrentSprite(gfxid + i);
 					npc.setNameId("" + (gfxid + i) + "");
@@ -5204,8 +5200,8 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 				return;
 			}
 			if (type.equals("몹")) {
-				if (!template.getImpl().equals("L1Monster")) {
-					msg = "지정한 NPC는 L1Monster가 아닙니다. ";
+				if (!CObjectDB.IsMonsterPrototype(template)) {
+					msg = "지정한 NPC는 몬스터가 아닙니다. ";
 					return;
 				}
 				CNpcMakerDB.storeSpawn(pc, template);
@@ -6846,14 +6842,13 @@ for (L1PcInstance pc2 : players) {
 			int homeX = pc.getX(), homeY = pc.getY(), x = homeX, y = homeY;
 			int row = 10;
 			L1Npc template = CObjectDB.GetNPC(45001);
-			Constructor<?> constructor = Class.forName("l1j.server.server.model.Instance." + template.getImpl() + "Instance").getConstructors()[0];
-			Object[] arguments = {template};
+			final var constructor = CObjectDB.DirectNPCConstructor(template);
 			TLongArrayList entries = BuilderLoadImpact(first, last, attack);
 			for (int i = 0, count = entries.size(); i < count; i++) {
 				long entry = entries.get(i);
 				int sprite = (int) (entry >>> 32);
 				int action = (int) entry;
-				L1NpcInstance npc = (L1NpcInstance) constructor.newInstance(arguments);
+				L1NpcInstance npc = constructor.get();
 				npc.setId(IdFactory.getInstance().nextId());
 				npc.setCurrentSprite(sprite);
 				npc.setNameId(Integer.toString(sprite));

@@ -124,8 +124,8 @@ public final class CSuperPointManager {
             final var template = CObjectDB.GetNPC(b.npc);
             if (template == null || !template.isMovable()
                     || (!CObjectDB.CreatesMonster(template)
-                        && template.getCreationType() != CObjectDB.ResolveNPCType("L1Guard")
-                        && template.getCreationType() != CObjectDB.ResolveNPCType("L1CastleGuard")))
+                        && template.getCreationType() != CObjectDB.ResolveNPCType("CGuard")
+                        && template.getCreationType() != CObjectDB.ResolveNPCType("CCastleGuard")))
                 throw new IllegalArgumentException("unsupported or immobile NPC: " + b.npc);
             for (int i = 0; i < b.nodes.size(); i++) {
                 final var from = b.nodes.get(i);

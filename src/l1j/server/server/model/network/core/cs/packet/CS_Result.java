@@ -3,6 +3,7 @@ package l1j.server.server.model.network.core.cs.packet;
 import java.util.ArrayList;
 
 import l1j.server.server.model.CWorldObject;
+import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.inventory.warehouse.CWareHouseRequest;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -31,7 +32,7 @@ public final class CS_Result {
 
 		boolean isPrivateShop = false;
 
-		String npcImpl = "";
+		boolean warehouseNpc = false;
 
 		if (pc.getFindcharno() != 0) {
 			ArrayList<String> savechar = new ArrayList<String>();
@@ -67,7 +68,7 @@ public final class CS_Result {
                     || Math.abs((long) pc.getX() - findObject.getX()) > 12
                     || Math.abs((long) pc.getY() - findObject.getY()) > 12) {
                 if (resultType == 5 && size == 0 && findObject instanceof L1NpcInstance dwarf
-                        && dwarf.getNpcTemplate().getImpl().equalsIgnoreCase("L1Dwarf")) {
+                        && CObjectDB.IsWarehouseNPC(dwarf.getNpcTemplate())) {
                     client.CloseWarehouseView(pc, npcObjectId, resultType);
                     pc.sendPackets("창고와 거리가 멀어 아이템을 찾을 수 없습니다.");
                 } else {
@@ -77,7 +78,7 @@ public final class CS_Result {
             }
 
 			if (findObject instanceof L1NpcInstance targetNpc) {
-				npcImpl = targetNpc.getNpcTemplate().getImpl();
+				warehouseNpc = CObjectDB.IsWarehouseNPC(targetNpc.getNpcTemplate());
 				} else if (findObject instanceof L1PcInstance) {
 				L1PcInstance gm = (L1PcInstance) findObject;
 				if (gm == pc && pc.isGm() && resultType == 3) {
@@ -109,7 +110,7 @@ public final class CS_Result {
         }
 
         final boolean warehouse = (resultType == 20 && pc == findObject)
-                || (npcImpl.equalsIgnoreCase("L1Dwarf") && CWareHouseRequest.IsDwarfAction(resultType));
+                || (warehouseNpc && CWareHouseRequest.IsDwarfAction(resultType));
         // Warehouse result kinds are disjoint from ordinary shop/exchange kinds.
         // Route every selection count, including one, before legacy exchange flags.
         if (warehouse) {

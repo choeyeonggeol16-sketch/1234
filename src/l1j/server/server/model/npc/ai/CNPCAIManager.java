@@ -68,7 +68,7 @@ public final class CNPCAIManager {
                 if (action.aiClass() == AIClass.AncientGuardian && npcId != ANCIENT_GUARDIAN)
                     throw new IllegalArgumentException("Guardian state needs its original NPC");
                 final boolean merchant = action.aiClass() == AIClass.SandStorm || action.aiClass() == AIClass.FieldTrap;
-                final int expected = CObjectDB.ResolveNPCType(merchant ? "L1Merchant" : "L1Monster");
+                final int expected = CObjectDB.ResolveNPCType(merchant ? "CShopKeeper" : "CMonster");
                 if (template.getCreationType() != expected)
                     throw new IllegalArgumentException("Incompatible NPC type " + template.getImpl());
                 if (staged.FindClass(npcId) == null) staged.AddClass(npcId, action);
