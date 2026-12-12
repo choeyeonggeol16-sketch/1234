@@ -6,7 +6,6 @@ import l1j.server.server.IdFactory;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.CSkillId;
-import l1j.server.server.model.npc.ai.CNpcItemUse;
 import l1j.server.server.templates.CNPCClassConst;
 
 import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
@@ -336,21 +335,12 @@ public class CSupport extends CNPC {
 
 	@Override
 	public void onItemUse() {
-		if (!isActived()) {
-			// 100%의 확률로 헤이 파업 일부 사용
-			useItem(CNpcItemUse.USEITEM_HASTE, 100);
-		}
-		if (getCurrentHp() * 100 / getMaxHp() < 40) {
-			useItem(CNpcItemUse.USEITEM_HEAL, 100);
-		}
+		useSummonItems();
 	}
 
 	@Override
 	public void onGetItem(CItem item) {
-		if (getNpcTemplate().get_digestitem() > 0) {
-			setDigestItem(item);
-		}
-		CNpcItemUse.OnGetItem(this, item.getItem().getItemId());
+		receiveSummonItem(item);
 	}
 
 	public boolean isFastMovable() {

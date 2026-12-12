@@ -1,5 +1,7 @@
 package l1j.server.server.model.network.thread;
 
+import l1j.server.server.shared.CObjectHash;
+
 import l1j.server.server.shared.GameRandom;
 
 
@@ -2226,12 +2228,7 @@ public final class CIOThreadCallback {
 		}
 
 		private static long initialUserTimerDelay(int pcId) {
-			int x = pcId;
-			x ^= x >>> 16;
-			x *= 0x7feb352d;
-			x ^= x >>> 15;
-			x *= 0x846ca68b;
-			x ^= x >>> 16;
+			final int x = CObjectHash.mix32(pcId);
 
 			final int phase =
 					(int) ((x & 0x7fffffffL) % USER_TIMER_JITTER_MS);
@@ -2563,8 +2560,8 @@ public final class CIOThreadCallback {
 			keys[idx] = TOMBSTONE; vals[idx] = null; size--; tombstones++;
 			if (tombstones > (keys.length >> 2)) rehash(keys.length);
 		}
-		private int findIndex(int key) { int idx = mix(key) & capMask; while (true) { int k = keys[idx]; if (k == EMPTY) return -1; if (k == key) return idx; idx = (idx + 1) & capMask; } }
-		private int findSlotForInsert(int key) { int idx = mix(key) & capMask, firstTomb = -1; while (true) { int k = keys[idx]; if (k == key) return idx; if (k == EMPTY) return (firstTomb >= 0) ? firstTomb : idx; if (k == TOMBSTONE && firstTomb < 0) firstTomb = idx; idx = (idx + 1) & capMask; } }
+		private int findIndex(int key) { int idx = CObjectHash.mix32(key) & capMask; while (true) { int k = keys[idx]; if (k == EMPTY) return -1; if (k == key) return idx; idx = (idx + 1) & capMask; } }
+		private int findSlotForInsert(int key) { int idx = CObjectHash.mix32(key) & capMask, firstTomb = -1; while (true) { int k = keys[idx]; if (k == key) return idx; if (k == EMPTY) return (firstTomb >= 0) ? firstTomb : idx; if (k == TOMBSTONE && firstTomb < 0) firstTomb = idx; idx = (idx + 1) & capMask; } }
         void discardOnShutdown() {
             for (int i = 0; i < vals.length; i++) {
                 final CIOState st = vals[i];
@@ -2584,7 +2581,6 @@ public final class CIOThreadCallback {
         }
 
 		private void rehash(int newCap) { int c = 1; while (c < newCap) c <<= 1; int[] oldK = keys; CIOState[] oldV = vals; init(c); for (int i = 0; i < oldK.length; i++) { int k = oldK[i]; if (k == EMPTY || k == TOMBSTONE) continue; CIOState v = oldV[i]; int idx = findSlotForInsert(k); keys[idx] = k; vals[idx] = v; size++; } }
-		private static int mix(int x) { x ^= (x >>> 16); x *= 0x7feb352d; x ^= (x >>> 15); x *= 0x846ca68b; x ^= (x >>> 16); return x; }
 	}
 
 

@@ -86,7 +86,7 @@ public final class CNpcMoveToTargetWaitAction {
             return CNpcController.RESULT_RUNNING;
         }
         final int generation = creature.npcActionGeneration();
-        if (!valid(creature, target)
+        if (!CMoveToTargetActionBase.validTarget(creature, target)
                 || creature.getTarget() != target
                 || creature._waitTargetId != target.getId()) {
             return CNpcController.RESULT_INVALID;
@@ -192,17 +192,5 @@ public final class CNpcMoveToTargetWaitAction {
         creature._waitDistance = 0;
         creature._waitPendingAction =
                 CNpcController.ACTION_NONE;
-    }
-
-    private static boolean valid(
-            final CNPC creature,
-            final CCreature target) {
-
-        return creature != null
-                && target != null
-                && !target.isDead()
-                && target.getCurrentHp() > 0
-                && target.getMapId() == creature.getMapId()
-                && creature.canSeeCombatTarget(target);
     }
 }

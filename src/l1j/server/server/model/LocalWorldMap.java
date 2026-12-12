@@ -1,5 +1,7 @@
 package l1j.server.server.model;
 
+import l1j.server.server.shared.CObjectHash;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
@@ -262,13 +264,6 @@ public final class LocalWorldMap {
         private static final int DENSE_RELEASE = 96;
         private int[] _denseSlots;
 
-        private static int hashObjectId(int x) {
-            x ^= x >>> 16;
-            x *= 0x7feb352d;
-            x ^= x >>> 15;
-            x *= 0x846ca68b;
-            return x ^ (x >>> 16);
-        }
 
         private int findObjectSlot(int id) {
             final int[] dense = _denseSlots;
@@ -282,7 +277,7 @@ public final class LocalWorldMap {
             }
 
             final int mask = dense.length - 1;
-            int pos = hashObjectId(id) & mask;
+            int pos = CObjectHash.mix32(id) & mask;
             int entry;
             while ((entry = dense[pos]) != 0) {
                 final int index = entry - 1;
@@ -308,7 +303,7 @@ public final class LocalWorldMap {
 
         private static void insertDenseEntry(int[] dense, int entry, int id) {
             final int mask = dense.length - 1;
-            int pos = hashObjectId(id) & mask;
+            int pos = CObjectHash.mix32(id) & mask;
             while (dense[pos] != 0) {
                 pos = (pos + 1) & mask;
             }
@@ -318,7 +313,7 @@ public final class LocalWorldMap {
         private void removeDenseEntry(int id) {
             final int[] dense = _denseSlots;
             final int mask = dense.length - 1;
-            int pos = hashObjectId(id) & mask;
+            int pos = CObjectHash.mix32(id) & mask;
             while (dense[pos] != 0 && _objects[dense[pos] - 1].getId() != id) {
                 pos = (pos + 1) & mask;
             }
@@ -341,7 +336,7 @@ public final class LocalWorldMap {
         private void updateDenseSlot(int id, int updatedIndex) {
             final int[] dense = _denseSlots;
             final int mask = dense.length - 1;
-            int pos = hashObjectId(id) & mask;
+            int pos = CObjectHash.mix32(id) & mask;
             while (dense[pos] != 0) {
                 if (_objects[dense[pos] - 1].getId() == id) {
                     dense[pos] = updatedIndex + 1;

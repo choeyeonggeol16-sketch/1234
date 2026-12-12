@@ -1,5 +1,7 @@
 package l1j.server.server.model.character.skill.helper;
 
+import l1j.server.server.shared.CObjectHash;
+
 import static l1j.server.server.model.character.skill.CSkillId.*;
 
 import java.util.BitSet;
@@ -882,7 +884,7 @@ public final class SkillUseHelper {
 
 			if (size >= threshold) rehash(table.length << 1);
 
-			int idx = mix(k) & mask;
+			int idx = CObjectHash.mix32(k) & mask;
 			while (true) {
 				int cur = table[idx];
 				if (cur == 0) {
@@ -898,7 +900,7 @@ public final class SkillUseHelper {
 		boolean contains(int k) {
 			if (k == 0) return hasZero;
 
-			int idx = mix(k) & mask;
+			int idx = CObjectHash.mix32(k) & mask;
 			while (true) {
 				int cur = table[idx];
 				if (cur == 0) return false;
@@ -921,20 +923,12 @@ public final class SkillUseHelper {
 			for (int i = 0; i < old.length; i++) {
 				int v = old[i];
 				if (v == 0) continue;
-				int idx = mix(v) & mask;
+				int idx = CObjectHash.mix32(v) & mask;
 				while (table[idx] != 0) idx = (idx + 1) & mask;
 				table[idx] = v;
 				size++;
 			}
 		}
 
-		private static int mix(int x) {
-			x ^= (x >>> 16);
-			x *= 0x7feb352d;
-			x ^= (x >>> 15);
-			x *= 0x846ca68b;
-			x ^= (x >>> 16);
-			return x;
-		}
 	}
 }

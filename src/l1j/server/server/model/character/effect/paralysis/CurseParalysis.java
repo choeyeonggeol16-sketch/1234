@@ -85,14 +85,6 @@ public final class CurseParalysis extends CParalysis implements CIOThreadCallbac
         return target.getParalysis() == effect;
     }
 
-    private boolean staleTarget() {
-        if (target instanceof User pc) {
-            return pc.getSessionStamp() != sessionStamp
-                    || pc.getCreatureController() == null
-                    || pc.getCreatureController().actor() != pc;
-        }
-        return target instanceof CNPC npc && npc.isDestroyed();
-    }
 
     private void abandon() {
         stopped = true;
@@ -102,7 +94,7 @@ public final class CurseParalysis extends CParalysis implements CIOThreadCallbac
     @Override
     public void run() {
         if (isCancelled()) return;
-        if (staleTarget()) {
+        if (CCreature.isStaleEffectTarget(target, sessionStamp)) {
             abandon();
             return;
         }
@@ -124,7 +116,7 @@ public final class CurseParalysis extends CParalysis implements CIOThreadCallbac
 
     private void onOwner() {
         if (isCancelled()) return;
-        if (staleTarget()) {
+        if (CCreature.isStaleEffectTarget(target, sessionStamp)) {
             abandon();
             return;
         }

@@ -358,14 +358,7 @@ public class GameUtils {
 	}
 	
 	public static int checkReverseAroundPassable(User body, int d){
-		int h		= _headingLines[d];
-		if(!isVisibleObjects(body, h))
-			return h;
-		
-		h			= _headingLines[(d+2)%8];
-		if(!isVisibleObjects(body, h))
-			return h;
-		return -1;
+		return checkAroundPassable(body, d);
 	}
 	
 	public static int checkAroundWidePassable(User body, int d){

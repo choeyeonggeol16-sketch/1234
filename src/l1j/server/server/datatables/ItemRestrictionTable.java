@@ -3,6 +3,7 @@ package l1j.server.server.datatables;
 import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -68,6 +69,13 @@ final class ItemRestrictionTable {
         synchronized (itemIds) {
             return itemIds.toArray();
         }
+    }
+
+    ArrayList<Integer> copyIdList() {
+        final int[] ids = getIdList();
+        final ArrayList<Integer> result = new ArrayList<>(ids.length);
+        for (int id : ids) result.add(id);
+        return result;
     }
 
     boolean contains(int itemId) {

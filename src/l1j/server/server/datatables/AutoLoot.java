@@ -17,10 +17,7 @@ public class AutoLoot {
     public static void reload() { getInstance().restrictions.reload(); }
     public void reload1() { restrictions.reload(); }
     public ArrayList<Integer> getIdList() {
-        final int[] ids = restrictions.getIdList();
-        final ArrayList<Integer> result = new ArrayList<>(ids.length);
-        for (int id : ids) result.add(id);
-        return result;
+        return restrictions.copyIdList();
     }
     public boolean isAutoLoot(int itemId) { return restrictions.contains(itemId); }
 }

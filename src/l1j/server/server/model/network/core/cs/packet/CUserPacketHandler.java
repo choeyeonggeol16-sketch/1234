@@ -337,7 +337,7 @@ public final class CUserPacketHandler {
             return;
         }
 
-        final int sellCount = readH(data, cursor);
+        final int sellCount = PacketFields.readH(data, cursor);
         cursor += 2;
 
         if (sellCount > MAX_SHOP_ITEMS) {
@@ -355,9 +355,9 @@ public final class CUserPacketHandler {
         final ArrayList<DynamicShopItem> sells = sellCount == 0 ? null : new ArrayList<>(sellCount);
 
         for (int i = 0; i < sellCount; i++) {
-            final int objectId = readD(data, cursor);
-            final int price = readD(data, cursor + 4);
-            int count = readD(data, cursor + 8);
+            final int objectId = PacketFields.readD(data, cursor);
+            final int price = PacketFields.readD(data, cursor + 4);
+            int count = PacketFields.readD(data, cursor + 8);
 
             cursor += 12;
 
@@ -404,7 +404,7 @@ public final class CUserPacketHandler {
             return;
         }
 
-        final int buyCount = readH(data, cursor);
+        final int buyCount = PacketFields.readH(data, cursor);
         cursor += 2;
 
         if (buyCount > MAX_SHOP_ITEMS) {
@@ -420,9 +420,9 @@ public final class CUserPacketHandler {
 
         final ArrayList<DynamicShopItem> buys = buyCount == 0 ? null : new ArrayList<>(buyCount);
         for (int i = 0; i < buyCount; i++) {
-            final int objectId = readD(data, cursor);
-            final int price = readD(data, cursor + 4);
-            final int count = readD(data, cursor + 8);
+            final int objectId = PacketFields.readD(data, cursor);
+            final int price = PacketFields.readD(data, cursor + 4);
+            final int count = PacketFields.readD(data, cursor + 8);
             cursor += 12;
             if (!SetPrivateStoreBuyList(pc, sells, buys, objectId, price, count, false)) return;
         }
@@ -700,16 +700,7 @@ public final class CUserPacketHandler {
         return offset >= 0 && length >= 0 && offset <= data.length - length;
     }
 
-    private static int readH(byte[] data, int offset) {
-        return (data[offset] & 0xFF) | ((data[offset + 1] & 0xFF) << 8);
-    }
 
-    private static int readD(byte[] data, int offset) {
-        return (data[offset] & 0xFF)
-                | ((data[offset + 1] & 0xFF) << 8)
-                | ((data[offset + 2] & 0xFF) << 16)
-                | ((data[offset + 3] & 0xFF) << 24);
-    }
 
     // =========================================================
     // COMMON (공통 유틸리티)
@@ -734,5 +725,4 @@ public final class CUserPacketHandler {
                 ActionCodes.ACTION_Idle);
         SC_DoActionGFX.broadcast(pc, ActionCodes.ACTION_Idle);
     }
-
 }

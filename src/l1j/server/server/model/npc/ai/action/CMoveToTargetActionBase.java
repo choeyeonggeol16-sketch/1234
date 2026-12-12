@@ -15,4 +15,28 @@ final class CMoveToTargetActionBase {
                 ? Math.max(1, currentDistance - 1)
                 : ranged;
     }
+
+    static boolean validTarget(
+            final CNPC creature,
+            final CCreature target) {
+
+        return creature != null
+                && target != null
+                && !target.isDead()
+                && target.getCurrentHp() > 0
+                && target.getMapId() == creature.getMapId()
+                && creature.canSeeCombatTarget(target);
+    }
+
+    static boolean isUsableMeleeSlot(
+            final CCreature target,
+            final int x,
+            final int y) {
+
+        return target != null
+                && target.getMap() != null
+                && target.getMap().isPassable(x, y)
+                && target.glanceCheck(x, y)
+                && target.getMap().isRayTraceable(x, y, target.getX(), target.getY());
+    }
 }

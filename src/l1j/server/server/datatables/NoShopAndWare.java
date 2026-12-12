@@ -35,10 +35,7 @@ public class NoShopAndWare {
     public void deleteId(int itemId) { restrictions.deleteId(itemId); }
     public void reload() { restrictions.reload(); }
     public ArrayList<Integer> getIdList() {
-        final int[] ids = restrictions.getIdList();
-        final ArrayList<Integer> result = new ArrayList<>(ids.length);
-        for (int id : ids) result.add(id);
-        return result;
+        return restrictions.copyIdList();
     }
     public boolean isNoShopAndWare(int itemId) { return restrictions.contains(itemId); }
 }

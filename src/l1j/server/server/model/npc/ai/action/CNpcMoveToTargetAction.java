@@ -2,7 +2,6 @@ package l1j.server.server.model.npc.ai.action;
 
 import l1j.server.server.shared.GameRandom;
 
-
 import l1j.server.server.model.Instance.CCastleGuard;
 import l1j.server.server.model.Instance.CCompanion;
 import l1j.server.server.model.Instance.CGuard;
@@ -161,7 +160,7 @@ public final class CNpcMoveToTargetAction {
             }
         }
 
-        if (!validTarget(creature, target)) {
+        if (!CMoveToTargetActionBase.validTarget(creature, target)) {
             return CNpcController.RESULT_INVALID;
         }
 
@@ -591,7 +590,7 @@ public final class CNpcMoveToTargetAction {
             if (CNpcController.currentAction(creature)
                     == CNpcController.ACTION_ATTACK
                     && creature.getTarget() == target
-                    && validTarget(creature, target)
+                    && CMoveToTargetActionBase.validTarget(creature, target)
                     && creature.isAttackPosition(
                             target,
                             creature.getAttackRange())) {
@@ -603,7 +602,7 @@ public final class CNpcMoveToTargetAction {
         case CNpcController.RESULT_INVALID:
             clearBlocked(creature);
 
-            if (!validTarget(creature, target)) {
+            if (!CMoveToTargetActionBase.validTarget(creature, target)) {
                 creature.tagertClear();
             } else {
                 CNpcController.think(creature);
@@ -642,7 +641,7 @@ public final class CNpcMoveToTargetAction {
             final CNPC creature,
             final CCreature target) {
 
-        return !validTarget(creature, target)
+        return !CMoveToTargetActionBase.validTarget(creature, target)
                 || target != creature._target;
     }
 
@@ -725,7 +724,7 @@ public final class CNpcMoveToTargetAction {
         if (monster.npcActionGeneration() != generation || monster.getTarget() != target)
             return CNpcController.RESULT_RUNNING;
         if (monster.isDead() || monster.isDestroyed() || monster.getCurrentHp() <= 0
-                || !validTarget(monster, target)) return CNpcController.RESULT_INVALID;
+                || !CMoveToTargetActionBase.validTarget(monster, target)) return CNpcController.RESULT_INVALID;
         if (monster.isAttackPosition(target, monster.getAttackRange()))
             return stepped ? CNpcController.RESULT_RUNNING : CNpcController.RESULT_DONE;
         CDesirePQ.blockAttackForMoveAroundRing(monster, target);
@@ -772,7 +771,7 @@ public final class CNpcMoveToTargetAction {
                 || Math.max(
                         Math.abs(slotX - target.getX()),
                         Math.abs(slotY - target.getY())) != 1
-                || !isUsableMeleeSlot(target, slotX, slotY)) {
+                || !CMoveToTargetActionBase.isUsableMeleeSlot(target, slotX, slotY)) {
 
             clearReservedAttackSlot(monster);
             return reblockReservedChase(monster, target, actionGeneration, false);
@@ -820,7 +819,7 @@ public final class CNpcMoveToTargetAction {
             return reblockReservedChase(monster, target, actionGeneration, stepped);
         }
         if (monster.isDead() || monster.getCurrentHp() <= 0
-                || !validTarget(monster, target)
+                || !CMoveToTargetActionBase.validTarget(monster, target)
                 || monster.getTarget() != target
                 || monster._desireResumeAttackTargetPos
                         != (((target.getX() & 0xffff) << 16)
@@ -899,7 +898,7 @@ public final class CNpcMoveToTargetAction {
         final int x = (packed >>> 16) & 0xffff;
         final int y = packed & 0xffff;
         if (monster.isDead() || monster.getCurrentHp() <= 0
-                || target == null || !validTarget(monster, target)
+                || target == null || !CMoveToTargetActionBase.validTarget(monster, target)
                 || monster._desireResumeAttackTargetId != target.getId()
                 || monster._desireResumeAttackTargetPos
                         != (((target.getX() & 0xffff) << 16)
@@ -907,7 +906,7 @@ public final class CNpcMoveToTargetAction {
                 || monster._desireResumeAttackTerrain != monster.getMap()
                 || Math.max(Math.abs(x - target.getX()),
                             Math.abs(y - target.getY())) != 1
-                || !isUsableMeleeSlot(target, x, y)) {
+                || !CMoveToTargetActionBase.isUsableMeleeSlot(target, x, y)) {
             clearReservedAttackSlot(monster);
         }
     }
@@ -1012,7 +1011,7 @@ public final class CNpcMoveToTargetAction {
             final int x = tx + DX[heading];
             final int y = ty + DY[heading];
 
-            if (!isUsableMeleeSlot(
+            if (!CMoveToTargetActionBase.isUsableMeleeSlot(
                     target,
                     x,
                     y)) {
@@ -1031,18 +1030,6 @@ public final class CNpcMoveToTargetAction {
         }
 
         return true;
-    }
-
-    private static boolean isUsableMeleeSlot(
-            final CCreature target,
-            final int x,
-            final int y) {
-
-        return target != null
-                && target.getMap() != null
-                && target.getMap().isPassable(x, y)
-                && target.glanceCheck(x, y)
-                && target.getMap().isRayTraceable(x, y, target.getX(), target.getY());
     }
 
     private static boolean tryPetFamilyRetargetWhenBlocked(
@@ -1132,22 +1119,10 @@ public final class CNpcMoveToTargetAction {
                 || creature instanceof CCastleGuard;
     }
 
-    private static boolean validTarget(
-            final CNPC creature,
-            final CCreature target) {
-
-        return creature != null
-                && target != null
-                && !target.isDead()
-                && target.getCurrentHp() > 0
-                && target.getMapId() == creature.getMapId()
-                && creature.canSeeCombatTarget(target);
-    }
-
     public static boolean tryMoveToTargetTeleport(
             final CNPC npc,
             final CCreature target) {
-        if (!validTarget(npc, target) || npc.getTarget() != target
+        if (!CMoveToTargetActionBase.validTarget(npc, target) || npc.getTarget() != target
                 || !npc.getNpcTemplate().is_teleport()
                 || npc.getCurrentMp() < 10) {
             return false;
@@ -1167,7 +1142,7 @@ public final class CNpcMoveToTargetAction {
     }
 
     private static boolean TeleportToUser(CNPC npc, CCreature target) {
-        if (!validTarget(npc, target) || npc.getTarget() != target) return false;
+        if (!CMoveToTargetActionBase.validTarget(npc, target) || npc.getTarget() != target) return false;
         if (!npc.nearTeleport(target.getX(), target.getY())) return false;
         OnTeleport(npc);
         return true;
@@ -1177,5 +1152,4 @@ public final class CNpcMoveToTargetAction {
         clearBlocked(npc);
         SetMoving.clearActionMoveState(npc);
     }
-
 }

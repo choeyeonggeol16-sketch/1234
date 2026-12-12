@@ -1283,6 +1283,16 @@ public class CCreature extends CWorldObject {
 		return poison != null && POISON.compareAndSet(this, null, poison);
 	}
 
+	/** Reject delayed effects for an earlier player session or an NPC that has already left the world. */
+	public static boolean isStaleEffectTarget(CCreature target, int sessionStamp) {
+		if (target instanceof User pc) {
+			return pc.getSessionStamp() != sessionStamp
+					|| pc.getCreatureController() == null
+					|| pc.getCreatureController().actor() != pc;
+		}
+		return target instanceof CNPC npc && npc.isDestroyed();
+	}
+
 	/** A stale expiration must never remove a newer poison. */
 	public boolean clearPoisonIfSame(PoisonEffect poison) {
 		return poison != null && POISON.compareAndSet(this, poison, null);

@@ -1,6 +1,7 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 
 import java.io.IOException;
+import java.util.LinkedList;
 
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
@@ -29,6 +30,21 @@ public class CraftOutputItem {
     private int _inheritEnchantFrom;
     private int _inheritElementalEnchantFrom;
     private int _eventId;
+
+    static LinkedList<CraftOutputItem> append(LinkedList<CraftOutputItem> list, CraftOutputItem item) {
+        if (list == null) list = new LinkedList<>();
+        list.add(item);
+        return list;
+    }
+
+    static void writeItems(ProtoWriter writer, int field, LinkedList<CraftOutputItem> items) {
+        if (items == null) return;
+        for (CraftOutputItem item : items) {
+            writer.msg(field);
+            item.writeTo(writer);
+            writer.end();
+        }
+    }
 
     // getter/setter
     public int get_nameId(){ return _nameId; }

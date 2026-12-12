@@ -620,6 +620,22 @@ public class CNPC extends CCreature {
 
     public void onItemUse() {}
 
+    final void useSummonItems() {
+        if (!isActived()) {
+            useItem(CNpcItemUse.USEITEM_HASTE, 100);
+        }
+        if (getCurrentHp() * 100 / getMaxHp() < 40) {
+            useItem(CNpcItemUse.USEITEM_HEAL, 100);
+        }
+    }
+
+    final void receiveSummonItem(CItem item) {
+        if (getNpcTemplate().get_digestitem() > 0) {
+            setDigestItem(item);
+        }
+        CNpcItemUse.OnGetItem(this, item.getItem().getItemId());
+    }
+
  //   public void searchTarget() {}
 
     /** Scripted AI gate; companion/servant types retain their own override. */
@@ -1554,14 +1570,23 @@ public class CNPC extends CCreature {
 
     @Override
     public void onPerceive(User perceivedFrom) {
-        if (perceivedFrom == null) {
-            return;
-        }
-        if (SC_WorldPutObject.get(perceivedFrom.getNetConnection(), this)) {
+        perceiveAndWake(perceivedFrom, false);
+    }
+
+    final void showWorldObject(User perceivedFrom) {
+        if (perceivedFrom != null && SC_WorldPutObject.get(perceivedFrom.getNetConnection(), this)) {
             perceivedFrom.addKnownObject(this);
         }
+    }
+
+    final void perceiveAndWake(User perceivedFrom, boolean notifySight) {
+        if (perceivedFrom == null) return;
+        showWorldObject(perceivedFrom);
         onNpcAI();
         CNPCServer.getInstance().wake(this);
+        if (notifySight) {
+            NpcEventFactory.seeCreature(this, perceivedFrom);
+        }
     }
 
     @Override

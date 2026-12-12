@@ -2,7 +2,6 @@ package l1j.server.server.model.Instance;
 
 import java.util.ArrayList;
 
-import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 import l1j.server.server.model.shop.dynamic.DynamicShopStorage;
 import l1j.server.server.templates.CNPCClassConst;
@@ -21,10 +20,7 @@ public class CMerchant extends CNPC {
 
     @Override
     public void onPerceive(User perceivedFrom) {
-        if (perceivedFrom == null) return;
-        if (SC_WorldPutObject.get(perceivedFrom.getNetConnection(), this)) {
-            perceivedFrom.addKnownObject(this);
-        }
+        showWorldObject(perceivedFrom);
     }
 
     @Override

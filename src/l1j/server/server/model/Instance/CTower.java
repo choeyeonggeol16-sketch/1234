@@ -27,7 +27,6 @@ import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
-import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.world.siege.CCastle;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.templates.CNPCClassConst;
@@ -48,16 +47,7 @@ public class CTower extends CNPC {
 
 	@Override
 	public void onPerceive(User perceivedFrom) {
-		if (perceivedFrom == null)
-			return;
-
-		
-
-		if (SC_WorldPutObject.get(
-				perceivedFrom.getNetConnection(),
-				this)) {
-			perceivedFrom.addKnownObject(this);
-		}
+		showWorldObject(perceivedFrom);
 	}
 
 	@Override

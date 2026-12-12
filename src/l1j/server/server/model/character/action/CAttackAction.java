@@ -630,6 +630,10 @@ public final class CAttackAction extends CNewAction {
 
     /** An NPC which only animates a rejected attack, with no combat roll. */
     public static void swingOnly(User attacker, CNPC target) {
+        broadcastSwing(attacker, target);
+    }
+
+    private static void broadcastSwing(User attacker, CCreature target) {
         final AttackTargetDataType attack = BeginAttack(attacker, target);
         try {
             ActionBroadcastAttack(attack);
@@ -755,12 +759,7 @@ public final class CAttackAction extends CNewAction {
 
     /** Safe-zone swing visual; no hit roll, damage or commit. */
     public static void playSafeZoneAttack(User attacker, User target) {
-        final AttackTargetDataType attack = BeginAttack(attacker, target);
-        try {
-            ActionBroadcastAttack(attack);
-        } finally {
-            attack.EndAttack();
-        }
+        broadcastSwing(attacker, target);
     }
 
     /** PC attacking another PC, including magic/physical damage reactions. */

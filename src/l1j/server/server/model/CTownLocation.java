@@ -1,6 +1,8 @@
 
 package l1j.server.server.model;
 
+import l1j.server.server.shared.CObjectHash;
+
 import l1j.server.server.shared.GameRandom;
 
 
@@ -374,7 +376,7 @@ public class CTownLocation {
 	public static int getTownIdByNpcid(int npcid) {
 		if (npcid <= 0) return 0;
 
-		int idx = mix32(npcid) & NPC_HASH_MASK;
+		int idx = CObjectHash.mix32(npcid) & NPC_HASH_MASK;
 		for (;;) {
 			final int k = NPC_KEYS[idx];
 			if (k == 0) return 0;          // not found
@@ -385,7 +387,7 @@ public class CTownLocation {
 
 	// ===== 내부: 해시 삽입/믹서 =====
 	private static void putNpcTown(int npcid, int townId) {
-		int idx = mix32(npcid) & NPC_HASH_MASK;
+		int idx = CObjectHash.mix32(npcid) & NPC_HASH_MASK;
 		for (;;) {
 			final int k = NPC_KEYS[idx];
 			if (k == 0 || k == npcid) {
@@ -398,12 +400,4 @@ public class CTownLocation {
 	}
 
 	// 빠른 32-bit mixing 
-	private static int mix32(int x) {
-		x ^= (x >>> 16);
-		x *= 0x7feb352d;
-		x ^= (x >>> 15);
-		x *= 0x846ca68b;
-		x ^= (x >>> 16);
-		return x;
-	}
 }

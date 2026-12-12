@@ -24,7 +24,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.npc.ai.CNpcItemUse;
 import l1j.server.server.model.npc.ai.action.dPetDefault;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
 import l1j.server.server.shared.GameRandom;
@@ -555,20 +554,12 @@ public class CSummon extends CNPC {
 
 	@Override
 	public void onItemUse() {
-		if (!isActived()) {
-			useItem(CNpcItemUse.USEITEM_HASTE, 100);
-		}
-		if (getCurrentHp() * 100 / getMaxHp() < 40) {
-			useItem(CNpcItemUse.USEITEM_HEAL, 100);
-		}
+		useSummonItems();
 	}
 
 	@Override
 	public void onGetItem(CItem item) {
-		if (getNpcTemplate().get_digestitem() > 0) {
-			setDigestItem(item);
-		}
-		CNpcItemUse.OnGetItem(this, item.getItem().getItemId());
+		receiveSummonItem(item);
 	}
 
 	private int ActionType(String action) {

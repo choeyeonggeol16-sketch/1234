@@ -133,7 +133,7 @@ public final class CMoveToTargetRelativeAction {
         for (int h = 0; h < 8; h++) {
             final int x = tx + DX[h];
             final int y = ty + DY[h];
-            if (isUsableMeleeSlot(target, x, y)
+            if (CMoveToTargetActionBase.isUsableMeleeSlot(target, x, y)
                     && !CMoveToTargetRelativeAction.rejectedMeleeAttackPosition(
                             monster, target, x, y, nowMs)
                     && COLLISION.canEnter(mapId, x, y, monster.getId())) {
@@ -176,7 +176,7 @@ public final class CMoveToTargetRelativeAction {
                 if (distance <= 0
                         || distance > bestDistance
                         || (distance == bestDistance && turn >= bestTurn)
-                        || !isUsableMeleeSlot(target, x, y)
+                        || !CMoveToTargetActionBase.isUsableMeleeSlot(target, x, y)
                         || !COLLISION.canEnter(mapId, x, y, monster.getId())) {
                     continue;
                 }
@@ -233,7 +233,7 @@ public final class CMoveToTargetRelativeAction {
                     || target.getMap() != terrain || monster.getMap() != terrain
                     || target.getX() != tx || target.getY() != ty
                     || (recovering && !sameRecovery(monster, target, generation, mx, my))
-                    || !isUsableMeleeSlot(target, bestX, bestY)) {
+                    || !CMoveToTargetActionBase.isUsableMeleeSlot(target, bestX, bestY)) {
                 COLLISION.cancelNpcMove(terrain, bestX, bestY, monster.getId());
                 return false;
             }
@@ -371,18 +371,6 @@ public final class CMoveToTargetRelativeAction {
                 + (isClockwise == clockwiseFirst
                         ? 0
                         : 1);
-    }
-
-    private static boolean isUsableMeleeSlot(
-            final CCreature target,
-            final int x,
-            final int y) {
-
-        return target != null
-                && target.getMap() != null
-                && target.getMap().isPassable(x, y)
-                && target.glanceCheck(x, y)
-                && target.getMap().isRayTraceable(x, y, target.getX(), target.getY());
     }
 
     public static void clear(final CNPC creature) {

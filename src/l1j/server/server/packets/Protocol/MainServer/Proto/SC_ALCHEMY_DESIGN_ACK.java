@@ -327,101 +327,63 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 		}
 	}
 
-	public static class InputList {
-		private int _id;
-		private HashMap<Integer, Item> _item;
-		private boolean _hasId, _hasItem;
+	/** Both list types have the same binary layout, but only inputs expose lookup by name. */
+	private abstract static class ItemList {
+		private int id;
+		private boolean hasId;
+		private HashMap<Integer, Item> items;
 
-		private InputList(){}
+		public int get_id() { return id; }
+		public void set_id(int value) { hasId = true; id = value; }
+		public boolean has_id() { return hasId; }
+		public HashMap<Integer, Item> get_item() { return items; }
 
-		public int get_id(){ return _id; }
-		public void set_id(int val){ _hasId = true; _id = val; }
-		public boolean has_id(){ return _hasId; }
-
-		public HashMap<Integer, Item> get_item(){ return _item; }
-		public void add_item(Item val){
-			if(!_hasItem){
-				_item = new HashMap<Integer, Item>(8);
-				_hasItem = true;
-			}
-			_item.put(val.get_name_id(), val);
-		}
-		public Item get_item(int name_id){ return _item.get(name_id); }
-		public boolean isInInput(int descId){ return _item.containsKey(descId); }
-
-		static InputList fromBinary(ProtoInputStream input) throws IOException {
-			InputList list = new InputList();
-			while(!input.isAtEnd()){
-				int tag = input.readTag();
-				switch(tag){
-				default: return list;
-				case 0x00000008: list.set_id(input.readInt32()); break;
-				case 0x00000012:{
-					byte[] sub = input.readBytes();
-					list.add_item(Item.fromBinary(ProtoInputStream.newInstance(sub)));
-					break;
-				}
-				}
-			}
-			return list;
+		public void add_item(Item value) {
+			if (items == null) items = new HashMap<>(8);
+			items.put(value.get_name_id(), value);
 		}
 
-		public void writeTo(ProtoWriter w){
-			if (_hasId) w.int32(1, _id);
-			if (_hasItem)
-				for(Item val : _item.values()){
-					w.msg(2);
-					val.writeTo(w);
-					w.end();
+		final void readItems(ProtoInputStream input) throws IOException {
+			while (!input.isAtEnd()) {
+				switch (input.readTag()) {
+					case 0x08 -> set_id(input.readInt32());
+					case 0x12 -> add_item(Item.fromBinary(ProtoInputStream.newInstance(input.readBytes())));
+					default -> { return; }
 				}
+			}
+		}
+
+		public void writeTo(ProtoWriter w) {
+			if (hasId) w.int32(1, id);
+			if (items == null) return;
+			for (Item item : items.values()) {
+				w.msg(2);
+				item.writeTo(w);
+				w.end();
+			}
 		}
 	}
 
-	public static class OutputList {
-		private int _id;
-		private HashMap<Integer, Item> _item;
-		private boolean _hasId, _hasItem;
+	public static class InputList extends ItemList {
+		private InputList() {}
 
-		private OutputList(){}
+		public Item get_item(int nameId) { return get_item().get(nameId); }
+		public boolean isInInput(int descId) { return get_item().containsKey(descId); }
 
-		public int get_id(){ return _id; }
-		public void set_id(int val){ _hasId = true; _id = val; }
-		public boolean has_id(){ return _hasId; }
-
-		public HashMap<Integer, Item> get_item(){ return _item; }
-		public void add_item(Item val){
-			if(!_hasItem){
-				_item = new HashMap<Integer, Item>(8);
-				_hasItem = true;
-			}
-			_item.put(val.get_name_id(), val);
+		static InputList fromBinary(ProtoInputStream input) throws IOException {
+			InputList list = new InputList();
+			list.readItems(input);
+			return list;
 		}
+	}
+
+	public static class OutputList extends ItemList {
+		private OutputList() {}
 
 		static OutputList fromBinary(ProtoInputStream input) throws IOException {
 			OutputList list = new OutputList();
-			while(!input.isAtEnd()){
-				int tag = input.readTag();
-				switch(tag){
-				default: return list;
-				case 0x00000008: list.set_id(input.readInt32()); break;
-				case 0x00000012:{
-					byte[] sub = input.readBytes();
-					list.add_item(Item.fromBinary(ProtoInputStream.newInstance(sub)));
-					break;
-				}
-				}
-			}
+			list.readItems(input);
 			return list;
-		}
-
-		public void writeTo(ProtoWriter w){
-			if (_hasId) w.int32(1, _id);
-			if (_hasItem)
-				for(Item val : _item.values()){
-					w.msg(2);
-					val.writeTo(w);
-					w.end();
-				}
 		}
 	}
 

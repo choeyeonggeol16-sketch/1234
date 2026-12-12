@@ -39,13 +39,11 @@ public class CraftOutputSFList {
     public void set_nonProbCount(int v){ _nonProbCount = v; }
     public LinkedList<CraftOutputItem> get_outputProbItems(){ return _outputProbItems; }
     public void add_outputProbItem(CraftOutputItem v){
-        if(_outputProbItems == null) _outputProbItems = new LinkedList<CraftOutputItem>();
-        _outputProbItems.add(v);
+        _outputProbItems = CraftOutputItem.append(_outputProbItems, v);
     }
     public LinkedList<CraftOutputItem> get_outputItems(){ return _outputItems; }
     public void add_outputItem(CraftOutputItem v){
-        if(_outputItems == null) _outputItems = new LinkedList<CraftOutputItem>();
-        _outputItems.add(v);
+        _outputItems = CraftOutputItem.append(_outputItems, v);
     }
     public LinkedList<CraftEvent> get_events(){ return _events; }
     public void add_event(CraftEvent v){
@@ -109,12 +107,8 @@ public class CraftOutputSFList {
         w.end();
         w.int32(3, _probCount);
         w.int32(4, _nonProbCount);
-        if(_outputProbItems != null){
-            for(CraftOutputItem v : _outputProbItems){ w.msg(5); v.writeTo(w); w.end(); }
-        }
-        if(_outputItems != null){
-            for(CraftOutputItem v : _outputItems){ w.msg(6); v.writeTo(w); w.end(); }
-        }
+        CraftOutputItem.writeItems(w, 5, _outputProbItems);
+        CraftOutputItem.writeItems(w, 6, _outputItems);
         if(_events != null){
             for(CraftEvent v : _events){ w.msg(7); v.writeTo(w); w.end(); }
         }

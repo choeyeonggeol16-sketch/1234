@@ -171,10 +171,7 @@ public final class CS_Result {
 			return 0;
 		}
 
-		return (data[offset] & 0xFF)
-				| ((data[offset + 1] & 0xFF) << 8)
-				| ((data[offset + 2] & 0xFF) << 16)
-				| ((data[offset + 3] & 0xFF) << 24);
+		return PacketFields.readD(data, offset);
 	}
 
 	private static int readCH(byte[] data, int offset) {

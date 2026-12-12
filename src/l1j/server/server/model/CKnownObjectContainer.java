@@ -1,4 +1,6 @@
 package l1j.server.server.model;
+
+import l1j.server.server.shared.CObjectHash;
 import java.util.AbstractSet;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -114,13 +116,6 @@ public final class CKnownObjectContainer {
 private CKnownObjectContainer(boolean closed) {
     this.closed = closed;
 }
-private static int spread(int hash) {
-    hash ^= hash >>> 16;
-    hash *= 0x7feb352d;
-    hash ^= hash >>> 15;
-    hash *= 0x846ca68b;
-    return hash ^ (hash >>> 16);
-}
 private void init() {
     if (table == null) {
         hashes = new int[INITIAL_CAPACITY];
@@ -130,7 +125,7 @@ private void init() {
 private int locate(CWorldObject obj, int hash) {
     if (table == null) return -1;
     final int mask = table.length - 1;
-    int slot = spread(hash) & mask;
+    int slot = CObjectHash.mix32(hash) & mask;
     while (table[slot] != null) {
         if (hashes[slot] == hash && table[slot] == obj) return slot;
         slot = (slot + 1) & mask;
@@ -153,7 +148,7 @@ public synchronized boolean add(CWorldObject obj) {
     if (locate(obj, hash) >= 0) return false;
     if ((count + 1) * 3 >= table.length * 2) resize(table.length << 1);
     final int mask = table.length - 1;
-    int slot = spread(hash) & mask;
+    int slot = CObjectHash.mix32(hash) & mask;
     while (table[slot] != null) slot = (slot + 1) & mask;
     table[slot] = obj;
     hashes[slot] = hash;
@@ -206,7 +201,7 @@ private void resize(int capacity) {
         final CWorldObject obj = old[i];
         if (obj == null) continue;
         final int hash = oldHashes[i];
-        int slot = spread(hash) & mask;
+        int slot = CObjectHash.mix32(hash) & mask;
         while (table[slot] != null) slot = (slot + 1) & mask;
         table[slot] = obj;
         hashes[slot] = hash;
@@ -248,7 +243,7 @@ while (table[scan] != null) {
     table[scan] = null;
     hashes[scan] = 0;
     if (playerPositions != null) playerPositions[scan] = 0;
-    int destination = spread(hash) & mask;
+    int destination = CObjectHash.mix32(hash) & mask;
     while (table[destination] != null) destination = (destination + 1) & mask;
     table[destination] = moved;
     hashes[destination] = hash;

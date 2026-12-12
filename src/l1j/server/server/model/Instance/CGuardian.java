@@ -44,11 +44,7 @@ public class CGuardian extends CNPC {
 	 */
 	@Override
 	public void onPerceive(User perceivedFrom) {
-		super.onPerceive(perceivedFrom);
-
-		if (perceivedFrom != null) {
-			NpcEventFactory.seeCreature(this, perceivedFrom);
-		}
+		perceiveAndWake(perceivedFrom, true);
 	}
 
 	/**

@@ -82,10 +82,10 @@ public final class CS_DropItem {
         int offset = 0;
 
         for (int i = 0; i < length; i++) {
-            final int dropX = readH(entries, offset);
-            final int dropY = readH(entries, offset + 2);
-            final int dropObjectId = readD(entries, offset + 4);
-            final int dropCount = readD(entries, offset + 8);
+            final int dropX = PacketFields.readH(entries, offset);
+            final int dropY = PacketFields.readH(entries, offset + 2);
+            final int dropObjectId = PacketFields.readD(entries, offset + 4);
+            final int dropCount = PacketFields.readD(entries, offset + 8);
 
             offset += ENTRY_SIZE;
 
@@ -361,16 +361,4 @@ public final class CS_DropItem {
     // =========================================================
     // RAW WIRE
     // =========================================================
-
-    private static int readH(byte[] data, int offset) {
-        return (data[offset] & 0xFF)
-                | ((data[offset + 1] & 0xFF) << 8);
-    }
-
-    private static int readD(byte[] data, int offset) {
-        return (data[offset] & 0xFF)
-                | ((data[offset + 1] & 0xFF) << 8)
-                | ((data[offset + 2] & 0xFF) << 16)
-                | ((data[offset + 3] & 0xFF) << 24);
-    }
 }

@@ -87,19 +87,11 @@ public abstract class PoisonEffect implements CIOThreadCallback.WheelTask {
     protected long onTick() { return KEEP; }
     protected abstract void onCure();
 
-    private boolean staleTarget() {
-        if (target instanceof User pc) {
-            return pc.getSessionStamp() != sessionStamp
-                    || pc.getCreatureController() == null
-                    || pc.getCreatureController().actor() != pc;
-        }
-        return target instanceof CNPC npc && npc.isDestroyed();
-    }
 
     @Override
     public final void run() {
         if (isCancelled()) return;
-        if (staleTarget()) {
+        if (CCreature.isStaleEffectTarget(target, sessionStamp)) {
             stopped = true;
             target.clearPoisonIfSame(this);
             return;
@@ -125,7 +117,7 @@ public abstract class PoisonEffect implements CIOThreadCallback.WheelTask {
     /** Invoked by the existing character owner, or by an ownerless test object. */
     public final void onOwner() {
         if (stopped || target.getPoison() != this) return;
-        if (staleTarget()) {
+        if (CCreature.isStaleEffectTarget(target, sessionStamp)) {
             stopped = true;
             target.clearPoisonIfSame(this);
             return;

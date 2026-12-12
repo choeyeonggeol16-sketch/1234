@@ -511,13 +511,6 @@ public final class CBugRace extends CEvent {
 		}
 	}
 
-	private void 우승자멘트(String msg) {
-		for (int i = 0; i < _npc.length; ++i) {
-			if (_npc[i] != null) {
-				SC_NpcChatPacket.broadcastNpcFast(_npc[i], _npc[i], msg, 2);
-			}
-		}
-	}
 
 	private void doorAction(boolean open) {
 		final CWorld world = CWorld.getInstance();
@@ -589,7 +582,7 @@ public final class CBugRace extends CEvent {
             final String message = winnerMessage;
             winnerMessage = null;
             winnerAt = DONE;
-            if (message != null) notifyRace(() -> 우승자멘트(message));
+            if (message != null) notifyRace(() -> broadcastNpc(message));
         }
         if (now >= countdownAt) {
             final int remaining = countdown--;
