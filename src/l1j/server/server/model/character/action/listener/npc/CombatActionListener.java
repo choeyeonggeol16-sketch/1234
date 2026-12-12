@@ -14,11 +14,16 @@ import l1j.server.server.templates.L1Item;
 import l1j.server.server.model.world.event.CEventMatch;
 
 public class CombatActionListener extends NpcActionListener{
-	public static CombatActionListener newInstance(NpcActionListener listener, ResultSet rs) throws SQLException{
-		return newInstance(listener).set_g_type(CombatEGameType.from_kr_desc(rs.getString("combat_type")));
+	public static CombatActionListener newInstance(NpcActionListener listener, ResultSet rs) throws SQLException {
+	    return readDefinition(listener, CDefinitionScript.Row.jdbc(rs));
 	}
 
-    public static CombatActionListener newInstance(NpcActionListener listener, CDefinitionScript.Rows rs) throws SQLException{
+	public static CombatActionListener newInstance(NpcActionListener listener, CDefinitionScript.Rows rs) throws SQLException {
+	    return readDefinition(listener, rs);
+	}
+
+	private static CombatActionListener readDefinition(NpcActionListener listener,
+	        CDefinitionScript.Row rs) throws SQLException {
 		return newInstance(listener).set_g_type(CombatEGameType.from_kr_desc(rs.getString("combat_type")));
 	}
 	

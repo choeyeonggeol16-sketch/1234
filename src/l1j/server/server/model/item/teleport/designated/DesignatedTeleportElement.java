@@ -13,20 +13,15 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.shared.geometry.GamePoint;
 
 public class DesignatedTeleportElement{
-	public static DesignatedTeleportElement newInstance(ResultSet rs) throws SQLException{
-		return newInstance()
-				.set_item_id(rs.getInt("item_id"))
-				.set_use_count(rs.getInt("use_count"))
-				.set_x(rs.getInt("x"))
-				.set_y(rs.getInt("y"))
-				.set_map_id(rs.getInt("map_id"))
-				.set_area(rs.getInt("area"))
-				.set_validation(rs.getBoolean("validation"))
-				.set_min_level(rs.getInt("min_level"))
-				.set_max_level(rs.getInt("max_level"));
+	public static DesignatedTeleportElement newInstance(ResultSet rs) throws SQLException {
+	    return readDefinition(CDefinitionScript.Row.jdbc(rs));
 	}
 
-    public static DesignatedTeleportElement newInstance(CDefinitionScript.Rows rs) throws SQLException{
+	public static DesignatedTeleportElement newInstance(CDefinitionScript.Rows rs) throws SQLException {
+	    return readDefinition(rs);
+	}
+
+	private static DesignatedTeleportElement readDefinition(CDefinitionScript.Row rs) throws SQLException {
 		return newInstance()
 				.set_item_id(rs.getInt("item_id"))
 				.set_use_count(rs.getInt("use_count"))

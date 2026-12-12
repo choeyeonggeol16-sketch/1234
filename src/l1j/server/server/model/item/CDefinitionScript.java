@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.math.BigDecimal;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -252,8 +253,31 @@ public final class CDefinitionScript {
         return out.toString();
     }
 
+    /** Typed column access only. The loader retains ownership of the cursor. */
+    public interface Row {
+        int getInt(String column) throws SQLException;
+        long getLong(String column) throws SQLException;
+        short getShort(String column) throws SQLException;
+        double getDouble(String column) throws SQLException;
+        boolean getBoolean(String column) throws SQLException;
+        String getString(String column) throws SQLException;
+
+        static Row jdbc(ResultSet result) {
+            return new JdbcRow(result);
+        }
+    }
+
+    private record JdbcRow(ResultSet result) implements Row {
+        public int getInt(String column) throws SQLException { return result.getInt(column); }
+        public long getLong(String column) throws SQLException { return result.getLong(column); }
+        public short getShort(String column) throws SQLException { return result.getShort(column); }
+        public double getDouble(String column) throws SQLException { return result.getDouble(column); }
+        public boolean getBoolean(String column) throws SQLException { return result.getBoolean(column); }
+        public String getString(String column) throws SQLException { return result.getString(column); }
+    }
+
     /** A short-lived cursor, not a JDBC adapter. The caller retains its native data structure. */
-    public static final class Rows implements AutoCloseable {
+    public static final class Rows implements AutoCloseable, Row {
         private final String source;
         private final Map<String, Integer> columns;
         private final int width;

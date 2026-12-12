@@ -6,17 +6,15 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 
 public class PassiveInfo {
-	public static PassiveInfo newInstance(ResultSet rs) throws SQLException{
-		return newInstance()
-			.setSpellBookId(rs.getInt("skill_book_id"))
-			.setPassiveId(rs.getInt("passive_id"))
-			.setPassiveName(rs.getString("name"))
-			.setClassType(rs.getString("class_type"))
-			.setUseMinLevel(rs.getInt("use_min_level"));
-			
+	public static PassiveInfo newInstance(ResultSet rs) throws SQLException {
+	    return readDefinition(CDefinitionScript.Row.jdbc(rs));
 	}
 
-	public static PassiveInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
+	public static PassiveInfo newInstance(CDefinitionScript.Rows rs) throws SQLException {
+	    return readDefinition(rs);
+	}
+
+	private static PassiveInfo readDefinition(CDefinitionScript.Row rs) throws SQLException {
 		return newInstance()
 			.setSpellBookId(rs.getInt("skill_book_id"))
 			.setPassiveId(rs.getInt("passive_id"))

@@ -11,15 +11,14 @@ record CWorldTrapInfo(int id, String type, int gfxId, boolean detectable, int ba
         int skillId, int skillTimeSeconds) {
 
     static CWorldTrapInfo read(ResultSet row, int id) throws SQLException {
-        return new CWorldTrapInfo(id, row.getString("type"), row.getInt("gfxId"),
-                row.getBoolean("isDetectionable"), row.getInt("base"), row.getInt("dice"),
-                row.getInt("diceCount"), row.getString("poisonType"), row.getInt("poisonDelay"),
-                row.getInt("poisonTime"), row.getInt("poisonDamage"), row.getInt("monsterNpcId"),
-                row.getInt("monsterCount"), row.getInt("teleportX"), row.getInt("teleportY"),
-                row.getInt("teleportMapId"), row.getInt("skillId"), row.getInt("skillTimeSeconds"));
+        return readDefinition(CDefinitionScript.Row.jdbc(row), id);
     }
 
     static CWorldTrapInfo read(CDefinitionScript.Rows row, int id) throws SQLException {
+        return readDefinition(row, id);
+    }
+
+    private static CWorldTrapInfo readDefinition(CDefinitionScript.Row row, int id) throws SQLException {
         return new CWorldTrapInfo(id, row.getString("type"), row.getInt("gfxId"),
                 row.getBoolean("isDetectionable"), row.getInt("base"), row.getInt("dice"),
                 row.getInt("diceCount"), row.getString("poisonType"), row.getInt("poisonDelay"),

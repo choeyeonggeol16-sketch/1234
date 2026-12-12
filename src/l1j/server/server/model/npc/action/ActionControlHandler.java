@@ -25,13 +25,8 @@ import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.item.Card.L1CardCollection;
-import l1j.server.server.model.item.Card.L1CardHeroList;
-import l1j.server.server.model.item.Card.L1CardLegendList;
-import l1j.server.server.model.item.Card.L1CardMythClass;
-import l1j.server.server.model.item.Card.L1CardMythList;
-import l1j.server.server.model.item.Card.L1CardStep1;
-import l1j.server.server.model.item.Card.L1CardStep3;
-import l1j.server.server.model.item.Card.L1CardYuilList;
+import l1j.server.server.model.item.Card.CCardFusion;
+import l1j.server.server.model.item.Card.command.NeigeMorph;
 import l1j.server.server.model.item.Card.L1SkillTree;
 
 /**
@@ -55,7 +50,7 @@ public class ActionControlHandler {
 
     private void init() {
         // --- 메뉴 및 UI 관련 ---
-        _actionMap.put("neiyuilm", pc -> { L1CardYuilList.showSimpleList(pc); return true; });
+        _actionMap.put("neiyuilm", pc -> { CCardFusion.showUnique(pc, false); return true; });
         _actionMap.put("neigemenu01", pc -> { SC_NPCTalkReturn.send(pc, pc.getId(), "neigetele1"); return true; });
         _actionMap.put("neigemenu02", this::handleScheduleMenu); // 스케줄 메뉴 
         _actionMap.put("neigemenu03", pc -> { SC_NPCTalkReturn.send(pc, pc.getId(), "neigetele3", new String[0]); return true; });
@@ -64,8 +59,8 @@ public class ActionControlHandler {
         _actionMap.put("neifirla", pc -> { SC_NPCTalkReturn.send(pc, pc.getId(), "neiffsa"); return true; });
 
         // --- 카드 연금 및 초기화 ---
-        _actionMap.put("neifirl", pc -> { if (pc.isItemTransferBusy()) return true; resetCardInfo(pc); L1CardStep1.LegendAlchemyF(pc); return true; });
-        _actionMap.put("neifirmy", pc -> { if (pc.isItemTransferBusy()) return true; resetCardInfo(pc); L1CardStep3.LegendAlchemyF(pc); return true; });
+        _actionMap.put("neifirl", pc -> { if (pc.isItemTransferBusy()) return true; CCardFusion.reset(pc.getAccount()); CCardFusion.LEGEND.open(pc); return true; });
+        _actionMap.put("neifirmy", pc -> { if (pc.isItemTransferBusy()) return true; CCardFusion.reset(pc.getAccount()); CCardFusion.MYTH.open(pc); return true; });
 
         // --- 캐릭터 정보 저장 관련 ---
         _actionMap.put("savecharm1", pc -> { L1NeigeSaveChar.CharInfo(pc, pc.getFindchar()); return true; });
@@ -88,7 +83,7 @@ public class ActionControlHandler {
         _actionMap.put("neiatun", pc -> applySimplePoly(pc, pc.getAccount().getInfo_atun_poly(), 18269));
         _actionMap.put("neimoon", pc -> applySimplePoly(pc, pc.getAccount().getInfo_moon_poly(), 19510));
         _actionMap.put("neimar",  pc -> applySimplePoly(pc, pc.getAccount().getInfo_mar_poly(), 18295));
-        _actionMap.put("classmythm", pc -> { L1CardMythClass.polyclass(pc); return false; });
+        _actionMap.put("classmythm", pc -> { NeigeMorph.myth(pc); return false; });
 
         // --- 고정 좌표 텔레포트 (장비 상점 등) ---
         _actionMap.put("neigea1", pc -> directTele(pc, 33488, 32782, 4));
@@ -138,10 +133,10 @@ public class ActionControlHandler {
         // --- 기타 메뉴 및 게시판 ---
         _actionMap.put("neigeguide", pc -> { openBoardUI(pc, 4200015); return false; });
         _actionMap.put("neitrees",   pc -> { L1SkillTree.Info4(pc); return true; });
-        _actionMap.put("neiherot",   pc -> { L1CardHeroList.cardinfo(pc); return false; });
-        _actionMap.put("neilegendt", pc -> { L1CardLegendList.cardinfo(pc); return false; });
-        _actionMap.put("neimytht",   pc -> { L1CardMythList.cardinfo(pc); return false; });
-        _actionMap.put("neiyuilt",   pc -> { L1CardYuilList.showDetailedInfo(pc); return false; });
+        _actionMap.put("neiherot",   pc -> { CCardFusion.HERO.showCollection(pc); return false; });
+        _actionMap.put("neilegendt", pc -> { CCardFusion.LEGEND.showCollection(pc); return false; });
+        _actionMap.put("neimytht",   pc -> { CCardFusion.MYTH.showCollection(pc); return false; });
+        _actionMap.put("neiyuilt",   pc -> { CCardFusion.showUnique(pc, true); return false; });
         _actionMap.put("neicolle",   pc -> { L1CardCollection.Info(pc); return true; });
         _actionMap.put("neicolle2",  pc -> { L1CardCollection.Info2(pc); return true; });
         _actionMap.put("neihelp",    pc -> { SeasonRewardHandler.showSeasonInfo(pc); return true; });
@@ -171,13 +166,6 @@ public class ActionControlHandler {
     }
 
     // --- 비즈니스 로직 헬퍼 메서드 ---
-
-    private void resetCardInfo(L1PcInstance pc) {
-        pc.getAccount().setInfo_card_a(0);
-        pc.getAccount().setInfo_card_b(0);
-        pc.getAccount().setInfo_card_c(0);
-        pc.getAccount().setInfo_card_d(0);
-    }
 
     private boolean applySimplePoly(L1PcInstance pc, int authCheck, int polyId) {
         if (authCheck != 0 && pc.Transform(polyId, 7200, TransformType.ITEM_MAGIC, true))

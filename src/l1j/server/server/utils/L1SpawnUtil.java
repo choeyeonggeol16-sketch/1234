@@ -31,19 +31,15 @@ public class L1SpawnUtil {
     /** Initialize an already-created dungeon NPC. Publication and door policy remain with the caller. */
     public static void initializeDungeonSpawn(L1NpcInstance field, L1Npc l1npc, ResultSet rs,
             int mapid, boolean positionFromRow, int x, int y) throws SQLException {
-        field.setId(IdFactory.getInstance().nextId());
-        field.setX(positionFromRow ? rs.getInt("locx") : x);
-        field.setY(positionFromRow ? rs.getInt("locy") : y);
-        field.setMap((short) mapid);
-        field.setHomeX(field.getX());
-        field.setHomeY(field.getY());
-        field.setHeading(rs.getInt("heading"));
-        field.setLightSize(l1npc.getLightSize());
-        field.refreshLight();
-        field.setSpawnLocation(rs.getString("location"));
+        initializeFromRow(field, l1npc, CDefinitionScript.Row.jdbc(rs), mapid, positionFromRow, x, y);
     }
 
     public static void initializeDungeonSpawn(L1NpcInstance field, L1Npc l1npc, CDefinitionScript.Rows rs,
+            int mapid, boolean positionFromRow, int x, int y) throws SQLException {
+        initializeFromRow(field, l1npc, rs, mapid, positionFromRow, x, y);
+    }
+
+    private static void initializeFromRow(L1NpcInstance field, L1Npc l1npc, CDefinitionScript.Row rs,
             int mapid, boolean positionFromRow, int x, int y) throws SQLException {
         field.setId(IdFactory.getInstance().nextId());
         field.setX(positionFromRow ? rs.getInt("locx") : x);
@@ -287,26 +283,7 @@ public class L1SpawnUtil {
 			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
 			prepareCoordinateSpawn(npc, x, y, map, randomRange);
 
-			if (npc.getNpcId() == 900007 || npc.getNpcId() == 900015 || npc.getNpcId() == 900036 || npc.getNpcId() == 900219) {
-				try (var sharedAction = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-				        SC_DoActionGFX.nativeWriter(npc.getId(), ActionCodes.ACTION_AxeWalk), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-				    for (L1PcInstance _pc : CWorld.getInstance().getVisiblePlayer(npc)) {
-				        npc.onPerceive(_pc);
-				        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedAction, _pc);
-				    }
-				} catch (RuntimeException visualFailure) {
-                java.util.logging.Logger.getLogger(L1SpawnUtil.class.getName()).log(
-                        java.util.logging.Level.WARNING, "NPC spawn/action visual send failed", visualFailure);
-            }
-			}
-			/*
-			if (npc.getNpcId() == 460000365) {
-				for (L1PcInstance _pc : CWorld.getInstance().getVisiblePlayer(npc)) {
-					npc.onPerceive(_pc);
-					SC_DoActionGFX.send(_pc.getNetConnection(), npc.getId(), 95);
-				}
-			}
-			*/
+			showSpawnAction(npc, false);
 				npc.setHomeX(npc.getX());
 				npc.setHomeY(npc.getY());
 				npc.setHeading(5);
@@ -371,36 +348,34 @@ public class L1SpawnUtil {
 		}
 	}
 	
+    private static void showSpawnAction(L1NpcInstance npc, boolean fieldBoss) {
+        final int action;
+        switch (npc.getNpcId()) {
+            case 900007, 900015, 900036, 900219 -> action = ActionCodes.ACTION_AxeWalk;
+            case 460000365 -> {
+                if (!fieldBoss) return;
+                action = 95;
+            }
+            default -> { return; }
+        }
+        try (var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
+                SC_DoActionGFX.nativeWriter(npc.getId(), action), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+            for (L1PcInstance player : CWorld.getInstance().getVisiblePlayer(npc)) {
+                npc.onPerceive(player);
+                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared, player);
+            }
+        } catch (RuntimeException failure) {
+            _log.log(Level.WARNING, "NPC spawn/action visual send failed", failure);
+        }
+    }
+
 	public static L1MonsterInstance spawnfieldboss(int x, int y, short map, int npcId, int randomRange, int timeMillisToDelete, int movemap) {
 		L1NpcInstance npc = null;
 		try {
 			npc = CObjectDB.CreateNPC(npcId);
 			prepareCoordinateSpawn(npc, x, y, map, randomRange);
 
-			if (npc.getNpcId() == 900007 || npc.getNpcId() == 900015 || npc.getNpcId() == 900036 || npc.getNpcId() == 900219) {
-				try (var sharedAction = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-				        SC_DoActionGFX.nativeWriter(npc.getId(), ActionCodes.ACTION_AxeWalk), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-				    for (L1PcInstance _pc : CWorld.getInstance().getVisiblePlayer(npc)) {
-				        npc.onPerceive(_pc);
-				        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedAction, _pc);
-				    }
-				} catch (RuntimeException visualFailure) {
-                java.util.logging.Logger.getLogger(L1SpawnUtil.class.getName()).log(
-                        java.util.logging.Level.WARNING, "NPC spawn/action visual send failed", visualFailure);
-            }
-			}
-			if (npc.getNpcId() == 460000365) {
-				try (var sharedAction = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-				        SC_DoActionGFX.nativeWriter(npc.getId(), 95), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-				    for (L1PcInstance _pc : CWorld.getInstance().getVisiblePlayer(npc)) {
-				        npc.onPerceive(_pc);
-				        l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedAction, _pc);
-				    }
-				} catch (RuntimeException visualFailure) {
-                java.util.logging.Logger.getLogger(L1SpawnUtil.class.getName()).log(
-                        java.util.logging.Level.WARNING, "NPC spawn/action visual send failed", visualFailure);
-            }
-			}
+			showSpawnAction(npc, true);
 			npc.setHomeX(npc.getX());
 			npc.setHomeY(npc.getY());
 			npc.setHeading(5);
@@ -532,41 +507,7 @@ public class L1SpawnUtil {
 	}
 	
 	public static void spawn(L1NpcInstance pc, int npcId, int randomRange) {
-		try {
-			L1NpcInstance npc = CObjectDB.CreateNPC(npcId);
-			npc.setId(IdFactory.getInstance().nextId());
-			npc.setMap(pc.getMapId());
-
-			if (randomRange == 0) {
-				npc.CopyPositionFrom(pc);
-				npc.forwardPosition(pc.getHeading());
-			} else {
-				int tryCount = 0;
-				do {
-					tryCount++;
-					npc.setX(pc.getX() + GameRandom.spawnOffset(randomRange));
-					npc.setY(pc.getY() + GameRandom.spawnOffset(randomRange));
-					if (isPassableSpawnTile(npc)) {
-						break;
-					}
-					Thread.sleep(1);
-				} while (tryCount < 50);
-
-				if (tryCount >= 50) {
-					npc.CopyPositionFrom(pc);
-					npc.forwardPosition(pc.getHeading());
-				}
-			}
-			npc.setHomeX(npc.getX());
-			npc.setHomeY(npc.getY());
-			npc.setHeading(pc.getHeading());
-			
-			CWorld.getInstance().storeAndEnterWorld(npc);
-			npc.refreshLight();
-			npc.startChat(L1NpcInstance.CHAT_TIMING_APPEARANCE); // 채팅 개시
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
+		spawn(pc, npcId, randomRange, 0);
 	}
 	
 	//타임밀리

@@ -23,11 +23,15 @@ public final class CSpriteTiming {
     private volatile CActionTiming[] actions;
 
     public static CSpriteTiming read(ResultSet row, int[] levelIndices, List<CActionTiming> entries) throws SQLException {
-        return new CSpriteTiming(row.getInt("spr_id"), row.getInt("width"), row.getInt("height"),
-                row.getInt("action_count"), levelIndices, entries);
+        return readDefinition(CDefinitionScript.Row.jdbc(row), levelIndices, entries);
     }
 
     public static CSpriteTiming read(CDefinitionScript.Rows row, int[] levelIndices, List<CActionTiming> entries) throws SQLException {
+        return readDefinition(row, levelIndices, entries);
+    }
+
+    private static CSpriteTiming readDefinition(CDefinitionScript.Row row,
+            int[] levelIndices, List<CActionTiming> entries) throws SQLException {
         return new CSpriteTiming(row.getInt("spr_id"), row.getInt("width"), row.getInt("height"),
                 row.getInt("action_count"), levelIndices, entries);
     }

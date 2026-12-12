@@ -6,21 +6,15 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 
 public class DogFightTrigger {
-	public static DogFightTrigger newInstance(ResultSet rs) throws SQLException{
-		return newInstance()
-				.set_trigger_type(DogFightTiggerType.from_string(rs.getString("trigger_type")))
-				.set_game_id(rs.getInt("game_id"))
-				.set_corner_id(rs.getInt("corner_id"))
-				.set_member_id(rs.getInt("member_id"))
-				.set_move_x(rs.getInt("move_x"))
-				.set_move_y(rs.getInt("move_y"))
-				.set_is_move_ended_send(rs.getInt("is_move_ended_send") != 0)
-				.set_send_action(rs.getInt("send_action"))
-				.set_send_effect(rs.getInt("send_effect"))
-				.set_send_message(rs.getString("send_message"));
+	public static DogFightTrigger newInstance(ResultSet rs) throws SQLException {
+	    return readDefinition(CDefinitionScript.Row.jdbc(rs));
 	}
 
-    public static DogFightTrigger newInstance(CDefinitionScript.Rows rs) throws SQLException{
+	public static DogFightTrigger newInstance(CDefinitionScript.Rows rs) throws SQLException {
+	    return readDefinition(rs);
+	}
+
+	private static DogFightTrigger readDefinition(CDefinitionScript.Row rs) throws SQLException {
 		return newInstance()
 				.set_trigger_type(DogFightTiggerType.from_string(rs.getString("trigger_type")))
 				.set_game_id(rs.getInt("game_id"))

@@ -10,14 +10,15 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.action.listener.npc.TeleporterActionListener;
 
 public class ActionListenerLinkage{
-	public static ActionListenerLinkage newInstance(ResultSet rs) throws SQLException{
-		return newInstance()
-				.set_npc_id(rs.getInt("npc_id"))
-				.set_action(rs.getString("action_name"))
-				.set_item_id(rs.getInt("item_id"));
+	public static ActionListenerLinkage newInstance(ResultSet rs) throws SQLException {
+	    return readDefinition(CDefinitionScript.Row.jdbc(rs));
 	}
 
-    public static ActionListenerLinkage newInstance(CDefinitionScript.Rows rs) throws SQLException{
+	public static ActionListenerLinkage newInstance(CDefinitionScript.Rows rs) throws SQLException {
+	    return readDefinition(rs);
+	}
+
+	private static ActionListenerLinkage readDefinition(CDefinitionScript.Row rs) throws SQLException {
 		return newInstance()
 				.set_npc_id(rs.getInt("npc_id"))
 				.set_action(rs.getString("action_name"))

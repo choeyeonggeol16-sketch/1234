@@ -37,27 +37,15 @@ public class RaidCreator {
 		return _raidId;
 	}
 	
-	public boolean setInformation(ResultSet rs){
-		String column = null;
-		try{
-			column		= "needItemId";
-			_needItemId = rs.getInt(column);
-			
-			column 		= "needCount";
-			_needCount	= rs.getInt(column);
-			
-			column		= "raidId";
-			_raidId		= rs.getInt(column);
-		}catch(Exception e){
-			StringBuilder sb = new StringBuilder();
-			sb.append("RaidCreator at setInformation()...invalid column! ").append(column);
-			e.printStackTrace();
-			return false;
-		}
-		return true;
+	public boolean setInformation(ResultSet rs) {
+	    return readInformation(CDefinitionScript.Row.jdbc(rs));
 	}
 
-    public boolean setInformation(CDefinitionScript.Rows rs){
+	public boolean setInformation(CDefinitionScript.Rows rs) {
+	    return readInformation(rs);
+	}
+
+	private boolean readInformation(CDefinitionScript.Row rs) {
 		String column = null;
 		try{
 			column		= "needItemId";

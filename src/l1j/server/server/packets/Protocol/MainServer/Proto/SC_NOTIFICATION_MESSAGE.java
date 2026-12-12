@@ -11,6 +11,23 @@ import l1j.server.server.shared.SimpleRgb;
  */
 public final class SC_NOTIFICATION_MESSAGE extends ProtoPacket {
 
+    public static final int DISPLAY_POSITION_TOP = 1;
+    public static final int DISPLAY_POSITION_MIDDLE = 2;
+    public static final int DISPLAY_POSITION_BOTTOM = 3;
+    private static final java.nio.charset.Charset MS949 = java.nio.charset.Charset.forName("MS949");
+    public static boolean send(L1PcInstance pc, int position, String message,
+                               SimpleRgb rgb, int durationSecond) {
+        return send(pc, position, message, rgb == null ? null : rgb.get_bytes(), durationSecond);
+    }
+
+    public static boolean send(L1PcInstance pc, int position, String message,
+                               byte[] rgb, int durationSecond) {
+        if (pc == null) return false;
+        // Preserve the legacy caller's 255 encoded-byte admission limit.
+        if (message != null && message.getBytes(MS949).length > 255) return false;
+        return sendFields(pc, position, message, rgb, durationSecond, 0, false);
+    }
+
     public enum DisplayPosition {
         SCREEN_TOP(1), SCREEN_MIDDLE(2), SCREEN_BOTTOM(3);
         private final int v;

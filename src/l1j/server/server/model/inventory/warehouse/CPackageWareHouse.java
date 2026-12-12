@@ -5,7 +5,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
 
 import l1j.server.Config;
@@ -13,7 +12,6 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.templates.L1Item;
-import l1j.server.server.utils.SQLUtil;
 import l1j.server.server.model.inventory.CInventory;
 
 public final class CPackageWareHouse extends Warehouse {
@@ -70,86 +68,17 @@ public final class CPackageWareHouse extends Warehouse {
         _items.remove(item);
     }
 
-	public static void present(String account, int itemid, int enchant,
-			int count) throws Exception {
+    public static void present(String account, int itemId, int enchant, int count) throws Exception {
+        if (CObjectDB.GetItem(itemId) == null) return;
+        present(giftRecipients(account), itemId, enchant, count);
+    }
 
-		L1Item temp = CObjectDB.GetItem(itemid);
-		if (temp == null) {
-			return;
-		}
+    public static void present(int minLevel, int maxLevel, int itemId, int enchant, int count) throws Exception {
+        if (CObjectDB.GetItem(itemId) == null) return;
+        present(giftRecipients(minLevel, maxLevel), itemId, enchant, count);
+    }
 
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-
-			if (account.compareToIgnoreCase("*") == 0) {
-				pstm = con.prepareStatement("SELECT * FROM accounts");
-			} else {
-				pstm = con
-						.prepareStatement("SELECT * FROM accounts WHERE login=?");
-				pstm.setString(1, account);
-			}
-			rs = pstm.executeQuery();
-
-			ArrayList<String> accountList = new ArrayList<String>();
-			while (rs.next()) {
-				accountList.add(rs.getString("login"));
-			}
-
-			present(accountList, itemid, enchant, count);
-
-		} catch (SQLException e) {
-			e.printStackTrace();
-			throw e;
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
-		}
-
-	}
-
-	public static void present(int minlvl, int maxlvl, int itemid, int enchant,
-			int count) throws Exception {
-
-		L1Item temp = CObjectDB.GetItem(itemid);
-		if (temp == null) {
-			return;
-		}
-
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-
-			pstm = con
-					.prepareStatement("SELECT distinct(account_name) as account_name FROM characters WHERE level between ? and ?");
-			pstm.setInt(1, minlvl);
-			pstm.setInt(2, maxlvl);
-			rs = pstm.executeQuery();
-
-			ArrayList<String> accountList = new ArrayList<String>();
-			while (rs.next()) {
-				accountList.add(rs.getString("account_name"));
-			}
-
-			present(accountList, itemid, enchant, count);
-
-		} catch (SQLException e) {
-			e.printStackTrace();
-			throw e;
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
-		}
-
-	}
-
-    private static void present(ArrayList<String> accounts, int itemId, int enchant, int count) throws SQLException {
+    private static void present(List<String> accounts, int itemId, int enchant, int count) throws SQLException {
         L1Item template = CObjectDB.GetItem(itemId);
         if (template == null || count <= 0 || count > CInventory.MAX_AMOUNT)
             throw new IllegalArgumentException("Invalid package item or count");

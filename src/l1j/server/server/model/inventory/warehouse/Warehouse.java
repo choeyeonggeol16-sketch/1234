@@ -28,7 +28,6 @@ import l1j.server.server.logd.CLogD;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.templates.L1Item;
-import l1j.server.server.utils.SQLUtil;
 
 public abstract class Warehouse extends CWorldObject {
 	private static final long serialVersionUID = 1L;
@@ -986,82 +985,46 @@ public abstract class Warehouse extends CWorldObject {
 
 	}
 	
-	public static void present(String account, int itemid, int enchant,
-			int count) throws Exception {
-		L1Item temp = CObjectDB.GetItem(itemid);
-		if (temp == null)
-			return;
+    public static void present(String account, int itemId, int enchant, int count) throws Exception {
+        if (CObjectDB.GetItem(itemId) == null) return;
+        present(giftRecipients(account), itemId, enchant, count);
+    }
 
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
+    public static void present(int minLevel, int maxLevel, int itemId, int enchant, int count) throws Exception {
+        if (CObjectDB.GetItem(itemId) == null) return;
+        present(giftRecipients(minLevel, maxLevel), itemId, enchant, count);
+    }
 
-			if (account.compareToIgnoreCase("*") == 0) {
-				pstm = con.prepareStatement("SELECT * FROM accounts");
-			} else {
-				pstm = con
-						.prepareStatement("SELECT * FROM accounts WHERE login=?");
-				pstm.setString(1, account);
-			}
-			rs = pstm.executeQuery();
+    // Resolve both gift destinations before acquiring the connection for the write transaction.
+    static List<String> giftRecipients(String account) throws SQLException {
+        final boolean all = account.equals("*");
+        final String sql = all ? "SELECT login FROM accounts" : "SELECT login FROM accounts WHERE login=?";
+        try (Connection con = DatabaseFactory.getInstance().getConnection();
+             PreparedStatement query = con.prepareStatement(sql)) {
+            if (!all) query.setString(1, account);
+            return readGiftRecipients(query);
+        }
+    }
 
-			ArrayList<String> accountList = new ArrayList<String>();
-			while (rs.next()) {
-				accountList.add(rs.getString("login"));
-			}
+    static List<String> giftRecipients(int minLevel, int maxLevel) throws SQLException {
+        final String sql = "SELECT DISTINCT account_name FROM characters WHERE level BETWEEN ? AND ?";
+        try (Connection con = DatabaseFactory.getInstance().getConnection();
+             PreparedStatement query = con.prepareStatement(sql)) {
+            query.setInt(1, minLevel);
+            query.setInt(2, maxLevel);
+            return readGiftRecipients(query);
+        }
+    }
 
-			present(accountList, itemid, enchant, count);
+    private static List<String> readGiftRecipients(PreparedStatement query) throws SQLException {
+        final List<String> accounts = new ArrayList<>();
+        try (ResultSet rows = query.executeQuery()) {
+            while (rows.next()) accounts.add(rows.getString(1));
+        }
+        return accounts;
+    }
 
-		} catch (SQLException e) {
-			e.printStackTrace();
-			throw e;
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
-		}
-
-	}
-	
-	public static void present(int minlvl, int maxlvl, int itemid, int enchant,
-			int count) throws Exception {
-		L1Item temp = CObjectDB.GetItem(itemid);
-		if (temp == null)
-			return;
-
-		Connection con = null;
-		PreparedStatement pstm = null;
-		ResultSet rs = null;
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-
-			pstm = con
-					.prepareStatement("SELECT distinct(account_name) as account_name FROM characters WHERE level between ? and ?");
-			pstm.setInt(1, minlvl);
-			pstm.setInt(2, maxlvl);
-			rs = pstm.executeQuery();
-
-			ArrayList<String> accountList = new ArrayList<String>();
-			while (rs.next()) {
-				accountList.add(rs.getString("account_name"));
-			}
-
-			present(accountList, itemid, enchant, count);
-
-		} catch (SQLException e) {
-			e.printStackTrace();
-			throw e;
-		} finally {
-			SQLUtil.close(rs);
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
-		}
-
-	}
-	
-    private static void present(ArrayList<String> accounts, int itemId, int enchant, int count) throws SQLException {
+    private static void present(List<String> accounts, int itemId, int enchant, int count) throws SQLException {
         L1Item template = CObjectDB.GetItem(itemId);
         if (template == null || count <= 0 || count > CInventory.MAX_AMOUNT)
             throw new IllegalArgumentException("Invalid supplementary gift item or count");

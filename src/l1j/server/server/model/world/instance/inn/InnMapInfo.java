@@ -7,18 +7,15 @@ import java.sql.SQLException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class InnMapInfo {
-	public static InnMapInfo create(ResultSet rs) throws SQLException{
-		InnMapInfo mInfo = new InnMapInfo();
-		mInfo.innId 	= rs.getInt("inn_id");
-		mInfo.town		= rs.getString("desc");
-		mInfo.isHall	= rs.getString("type").equalsIgnoreCase("hall");
-		mInfo.mapId	= rs.getShort("mapid");
-		mInfo.x		= rs.getInt("x");
-		mInfo.y		= rs.getInt("y");
-		return mInfo;
+	public static InnMapInfo create(ResultSet rs) throws SQLException {
+	    return readDefinition(CDefinitionScript.Row.jdbc(rs));
 	}
 
-    public static InnMapInfo create(CDefinitionScript.Rows rs) throws SQLException{
+	public static InnMapInfo create(CDefinitionScript.Rows rs) throws SQLException {
+	    return readDefinition(rs);
+	}
+
+	private static InnMapInfo readDefinition(CDefinitionScript.Row rs) throws SQLException {
 		InnMapInfo mInfo = new InnMapInfo();
 		mInfo.innId 	= rs.getInt("inn_id");
 		mInfo.town		= rs.getString("desc");

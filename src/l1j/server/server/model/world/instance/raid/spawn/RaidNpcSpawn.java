@@ -64,62 +64,15 @@ public class RaidNpcSpawn {
 		return (cx <= 18 && cy <= 18);
 	}
 	
-	public boolean setInformation(ResultSet rs){
-		String column 	= null;
-		String tmp 		= null;
-		try{
-			column 	= "raidId";
-			_raidId = rs.getInt(column);
-			
-			column	= "npcId";
-			_npcid	= rs.getInt(column);
-			
-			column	= "type";
-			tmp		= rs.getString(column);
-			if(tmp.equalsIgnoreCase("normal"))
-				_type	= ST_NORMAL;
-			else if(tmp.equalsIgnoreCase("random"))
-				_type 	= ST_RECT;
-			else if(tmp.equalsIgnoreCase("circle"))
-				_type 	= ST_CIRCLE;
-			else if(tmp.equalsIgnoreCase("boss"))
-				_type	= ST_BOSS;
-			else if(tmp.equalsIgnoreCase("portal"))
-				_type	= ST_PORTAL;
-			else if(tmp.equalsIgnoreCase("door"))
-				_type	= ST_DOOR;
-			else
-				return false;
-			
-			column		= "numOfSpawn";
-			_numOfSpawn	= rs.getInt(column);
-			
-			column		= "left";
-			_left		= rs.getInt(column);
-			
-			column		= "top";
-			_top		= rs.getInt(column);
-			
-			column		= "right";
-			_right		= rs.getInt(column);
-			
-			column		= "bottom";
-			_bottom		= rs.getInt(column);
-			
-			column		= "heading";
-			_heading	= rs.getInt(column);
-			
-			_loc		= new L1Location(_left, _top, 4);
-		}catch(Exception e){
-			StringBuilder sb = new StringBuilder();
-			sb.append("RaidNpcSpawn at setInformation()...invalid column! ").append(column);
-			e.printStackTrace();
-			return false;
-		}
-		return true;
+	public boolean setInformation(ResultSet rs) {
+	    return readInformation(CDefinitionScript.Row.jdbc(rs));
 	}
 
-    public boolean setInformation(CDefinitionScript.Rows rs){
+	public boolean setInformation(CDefinitionScript.Rows rs) {
+	    return readInformation(rs);
+	}
+
+	private boolean readInformation(CDefinitionScript.Row rs) {
 		String column 	= null;
 		String tmp 		= null;
 		try{

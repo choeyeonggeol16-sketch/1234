@@ -9,19 +9,14 @@ public class L1NpcShop {
 
     /** Read only the current row; the caller owns its JDBC cursor and connection. */
     public static L1NpcShop readRow(ResultSet rs) throws SQLException {
-        L1NpcShop shop = new L1NpcShop();
-        shop.setNpcId(rs.getInt("npc_id"));
-        shop.setName(rs.getString("name"));
-        shop.setX(rs.getInt("locx"));
-        shop.setY(rs.getInt("locy"));
-        shop.setMapId(rs.getShort("mapid"));
-        shop.setHeading(rs.getInt("heading"));
-        shop.setTitle(rs.getString("title"));
-        shop.setShopName(rs.getString("shop_name"));
-        return shop;
+        return readDefinition(CDefinitionScript.Row.jdbc(rs));
     }
 
     public static L1NpcShop readRow(CDefinitionScript.Rows rs) throws SQLException {
+        return readDefinition(rs);
+    }
+
+    private static L1NpcShop readDefinition(CDefinitionScript.Row rs) throws SQLException {
         L1NpcShop shop = new L1NpcShop();
         shop.setNpcId(rs.getInt("npc_id"));
         shop.setName(rs.getString("name"));

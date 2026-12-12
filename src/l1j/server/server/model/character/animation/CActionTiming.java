@@ -38,10 +38,14 @@ public final class CActionTiming {
     }
 
     public static CActionTiming read(ResultSet row) throws SQLException {
-        return fromRate(row.getInt("act_id"), row.getDouble("framecount"), row.getDouble("framerate"));
+        return readDefinition(CDefinitionScript.Row.jdbc(row));
     }
 
     public static CActionTiming read(CDefinitionScript.Rows row) throws SQLException {
+        return readDefinition(row);
+    }
+
+    private static CActionTiming readDefinition(CDefinitionScript.Row row) throws SQLException {
         return fromRate(row.getInt("act_id"), row.getDouble("framecount"), row.getDouble("framerate"));
     }
 

@@ -10,19 +10,15 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_BOX_ATTR_CHANGE_NO
 import l1j.server.server.shared.geometry.GameRectangle;
 
 public class CombatInformation {
-	public static CombatInformation newInstance(ResultSet rs) throws SQLException{
-		return newInstance()
-				.set_combat_id(rs.getInt("combat_id"))
-				.set_game_type(CombatEGameType.from_kr_desc(rs.getString("combat_type")))
-				.set_description(rs.getString("description"))
-				.set_ready_seconds(rs.getLong("ready_seconds"))
-				.set_play_seconds(rs.getLong("play_seconds"))
-				.set_team_max_player(rs.getInt("team_max_player"))
-				.set_rt_zone(GameRectangle.from_radius(rs.getInt("zone_x"), rs.getInt("zone_y"), rs.getInt("zone_width"), rs.getInt("zone_height"), rs.getShort("zone_map_id")))
-				.create_team_informations();	
+	public static CombatInformation newInstance(ResultSet rs) throws SQLException {
+	    return readDefinition(CDefinitionScript.Row.jdbc(rs));
 	}
 
-    public static CombatInformation newInstance(CDefinitionScript.Rows rs) throws SQLException{
+	public static CombatInformation newInstance(CDefinitionScript.Rows rs) throws SQLException {
+	    return readDefinition(rs);
+	}
+
+	private static CombatInformation readDefinition(CDefinitionScript.Row rs) throws SQLException {
 		return newInstance()
 				.set_combat_id(rs.getInt("combat_id"))
 				.set_game_type(CombatEGameType.from_kr_desc(rs.getString("combat_type")))

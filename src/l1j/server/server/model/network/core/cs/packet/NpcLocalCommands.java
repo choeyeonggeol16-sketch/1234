@@ -4,13 +4,8 @@ import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.item.Card.command.NeigeCard;
-import l1j.server.server.model.item.Card.command.NeigeCard2;
-import l1j.server.server.model.item.Card.command.NeigeCard3;
-import l1j.server.server.model.item.Card.command.NeigeLow;
-import l1j.server.server.model.item.Card.command.NeigeNormal;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.npc.action.ActionControlHandler;
-import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
 
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.item.L1ItemId;
@@ -35,60 +30,7 @@ final class NpcLocalCommands {
 			return true;
 		}
 
-		if(s.contains("nenome") || s.contains("nenormal")){
-			SC_SkillSound.send(pc, pc.getId(), 21174);
-			if(s.contains("nenormal")){
-				if (!(pc.getInventory().HaveItemByClassId(875640379, 1))) {
-					SC_ChatPacket.sendDirect(pc, pc, "\\aG변신주문서가 부족합니다.");
-					return true;
-				}
-				if(pc.isInvisble()){
-					pc.sendPackets("지금은 사용할 수 없는 상태입니다.");
-					return true;
-				}
-			}
-			NeigeNormal.Normal(pc, s);
-			return true;
-		}
-		if(s.contains("nelome") || s.contains("nelowp")){
-			SC_SkillSound.send(pc, pc.getId(), 21174);
-			if(s.contains("nelowp")){
-				if(pc.getLevel() < 48){
-					SC_ChatPacket.sendDirect(pc, pc, "\\aG희귀 등급 변신은 48레벨 부터 변신할 수 있습니다.");
-					return true;
-				}
-				if (!(pc.getInventory().HaveItemByClassId(875640379, 1))) {
-					SC_ChatPacket.sendDirect(pc, pc, "\\aG변신주문서가 부족합니다.");
-					return true;
-				}
-				if(pc.isInvisble()){
-					pc.sendPackets("지금은 사용할 수 없는 상태입니다.");
-					return true;
-				}
-			}
-			NeigeLow.Low(pc, s);
-			return true;
-		}
-		if(s.contains("rnlpoly") || s.contains("rnalce")){
-			SC_SkillSound.send(pc, pc.getId(), 21174);
-			NeigeCard.Neige(pc, s);
-			return true;
-		}
-		if(s.contains("rnll")){
-			SC_SkillSound.send(pc, pc.getId(), 21174);
-			NeigeCard2.NeigeLegend(pc, s);
-			return true;
-		}
-		if(s.contains("rnmy")){
-			SC_SkillSound.send(pc, pc.getId(), 21174);
-			NeigeCard3.NeigeMyth(pc, s);
-			return true;
-		}
-		if(s.contains("rsnmy")){
-			SC_SkillSound.send(pc, pc.getId(), 633);
-			NeigeCard3.NeigeMyth(pc, s);
-			return true;
-		}
+		if (NeigeCard.dispatch(pc, s)) return true;
 		// Retired legacy auto commands: do not pass them to NPC actions.
             if (s.startsWith("ps_potion_") || s.startsWith("ps_autobuff_")
                     || (s.startsWith("ps_") && NpcPlayerMenuHandler.isAsciiNumber(s, 3))) return true;

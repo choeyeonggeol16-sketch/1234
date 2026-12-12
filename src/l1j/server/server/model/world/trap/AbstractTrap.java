@@ -20,26 +20,15 @@ public abstract class AbstractTrap {
 		}
 	}
 	
-	public static AbstractTrap newInstance(ResultSet rs) throws SQLException{
-		int type = parse_trap_type(rs.getString("trap_type"));
-		AbstractTrap trap = null;
-		switch(type){
-		case TRAP_TYPE_DISPLAY_EFFECT:
-			trap = DisplayEffectTrap.newInstance();
-			break;
-		default:
-			break;
-		}
-		
-		if(trap != null){
-			trap
-			.set_trap_id(rs.getInt("trap_id"))
-			.set_asset_id(rs.getInt("trap_asset_id"));
-		}
-		return trap;
+	public static AbstractTrap newInstance(ResultSet rs) throws SQLException {
+	    return readDefinition(CDefinitionScript.Row.jdbc(rs));
 	}
 
-    public static AbstractTrap newInstance(CDefinitionScript.Rows rs) throws SQLException{
+	public static AbstractTrap newInstance(CDefinitionScript.Rows rs) throws SQLException {
+	    return readDefinition(rs);
+	}
+
+	private static AbstractTrap readDefinition(CDefinitionScript.Row rs) throws SQLException {
 		int type = parse_trap_type(rs.getString("trap_type"));
 		AbstractTrap trap = null;
 		switch(type){

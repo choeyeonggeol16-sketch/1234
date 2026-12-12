@@ -9,16 +9,15 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.SC_BOX_ATTR_CHANGE_NO
 import l1j.server.server.shared.geometry.GameRectangle;
 
 public class CombatTeamInformation {
-	public static CombatTeamInformation newInstance(ResultSet rs) throws SQLException{
-		return newInstance()
-			.set_combat_id(rs.getInt("combat_id"))
-			.set_team_id(rs.getInt("team_id"))
-			.set_mark_id(rs.getInt("mark_id"))
-			.set_rt_position(GameRectangle.from_radius(rs.getInt("x"), rs.getInt("y"), rs.getInt("w_radius"), rs.getInt("h_radius"), rs.getShort("map_id")))
-			.set_is_use(rs.getBoolean("is_use"));
+	public static CombatTeamInformation newInstance(ResultSet rs) throws SQLException {
+	    return readDefinition(CDefinitionScript.Row.jdbc(rs));
 	}
 
-    public static CombatTeamInformation newInstance(CDefinitionScript.Rows rs) throws SQLException{
+	public static CombatTeamInformation newInstance(CDefinitionScript.Rows rs) throws SQLException {
+	    return readDefinition(rs);
+	}
+
+	private static CombatTeamInformation readDefinition(CDefinitionScript.Row rs) throws SQLException {
 		return newInstance()
 			.set_combat_id(rs.getInt("combat_id"))
 			.set_team_id(rs.getInt("team_id"))

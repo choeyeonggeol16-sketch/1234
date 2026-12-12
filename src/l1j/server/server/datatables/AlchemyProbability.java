@@ -64,13 +64,15 @@ public class AlchemyProbability{
 	}
 	
 	public static class AlchemyProbStruct{
-		public static AlchemyProbStruct newInstance(ResultSet rs) throws SQLException{
-			return newInstance()
-				.set_alchemy_id(rs.getInt("alchemy_id"))
-				.set_probability_by_millions(rs.getString("success_probability_by_millions") == null ? null : (Integer[])ArrangeParser.parsing(rs.getString("success_probability_by_millions"), ",", ArrangeParseeFactory.createIntArrange()).result())
-				.set_sequences((Integer[])ArrangeParser.parsing(rs.getString("sequence"), ",", ArrangeParseeFactory.createIntArrange()).result());
+		public static AlchemyProbStruct newInstance(ResultSet rs) throws SQLException {
+		    return readDefinition(CDefinitionScript.Row.jdbc(rs));
 		}
-		public static AlchemyProbStruct newInstance(CDefinitionScript.Rows rs) throws SQLException{
+
+		public static AlchemyProbStruct newInstance(CDefinitionScript.Rows rs) throws SQLException {
+		    return readDefinition(rs);
+		}
+
+		private static AlchemyProbStruct readDefinition(CDefinitionScript.Row rs) throws SQLException {
 			return newInstance()
 				.set_alchemy_id(rs.getInt("alchemy_id"))
 				.set_probability_by_millions(rs.getString("success_probability_by_millions") == null ? null : (Integer[])ArrangeParser.parsing(rs.getString("success_probability_by_millions"), ",", ArrangeParseeFactory.createIntArrange()).result())

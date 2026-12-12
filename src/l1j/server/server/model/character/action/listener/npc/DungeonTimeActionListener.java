@@ -13,12 +13,16 @@ import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeInf
 import l1j.server.server.model.world.instance.dungeon.time.progress.DungeonTimeProgress;
 
 public class DungeonTimeActionListener extends TeleporterActionListener{
-	public static DungeonTimeActionListener newInstance(NpcActionListener listener, ResultSet rs) throws SQLException{
-		return newInstance(listener)
-				.set_timer_id(rs.getInt("timer_id"));
+	public static DungeonTimeActionListener newInstance(NpcActionListener listener, ResultSet rs) throws SQLException {
+	    return readDefinition(listener, CDefinitionScript.Row.jdbc(rs));
 	}
 
-    public static DungeonTimeActionListener newInstance(NpcActionListener listener, CDefinitionScript.Rows rs) throws SQLException{
+	public static DungeonTimeActionListener newInstance(NpcActionListener listener, CDefinitionScript.Rows rs) throws SQLException {
+	    return readDefinition(listener, rs);
+	}
+
+	private static DungeonTimeActionListener readDefinition(NpcActionListener listener,
+	        CDefinitionScript.Row rs) throws SQLException {
 		return newInstance(listener)
 				.set_timer_id(rs.getInt("timer_id"));
 	}
