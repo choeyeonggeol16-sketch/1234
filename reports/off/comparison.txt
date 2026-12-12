@@ -1,0 +1,170 @@
+after compiled 1689 Java sources
+before compiled 1682 Java sources
+PASS MarketEquivalence a44d4e0cda63b712be5ebd71fdc02854dc1a5b9e8caf6abbf014db296f1870fd
+PASS LargeMarket 960eba8f43fbeec0f2a8bf3f5f98103c80d16b682780d739add455f45db2d296
+PASS PledgeTest b73b2b08a321d0b479012cad7799fae8ed6c5b493aa25ee1bfcc9cdfa0bc8a6f
+PASS PledgeSize fdeaa6c26304b3da5f73c63a24f24161ac135e8ead10fe2b8897f4598f86b06c
+PASS ShopEquivalence 256840c4c080ce5f567f20dd437d497a4cb3e96294523ffad9e9383ef015bcb4
+PASS RaceEquivalence 4822b143e049b431c53463cbc472dba755a4f9a6b82157dd9be159345150ee28
+PASS RaceTest 85932dd1b77bdc6eff14be5f058d3a3d6a261712279457bd0f669abfb3465902
+PASS AttendanceCatalogCheck f218aaf82fc4502b7e2bb82707a7beafd1fd3ea25dd5968e81bdeee56b6badd7
+
+## before
+
+--- MarketEquivalence ---
+queries=2880 rows=100850 sha256=90058cd71ba44099d991a5742fa37a1adbbca067cc7fe0bdc9d37e7b329a5554 afterClose=0 cap=30000
+
+--- LargeMarket ---
+merchants=2510 rows=74784 limit=30000 NPCsAfterClose=120 sha256=32d5b558985ab842641bc5c309c9f08419bc5a1afe1c350ad65446bf6c2fcb29 afterClose=0
+
+--- PledgeTest ---
+roster views, revisions, first exact name, case, ID and rejoin OK
+20000 operations OK revision=15586 count=51 digest=c2b25dff77880d7a
+3 writers, 2 readers OK revision=16002 count=78
+CWorld online counts, service order, unlocked callback, rejoin, replacement and dismissal OK
+
+--- PledgeSize ---
+JVM shallow sizes in bytes: L1Clan=184 roster=72 member=32
+
+--- ShopEquivalence ---
+input rows=7683
+PASS bundled npcs=252 selling=3716 purchasing=3936 validationMessages=128 SHA-256=c6197802290b9aa0569eca13282663a50467463c0b3085bdbbaaf83475d31d33
+PASS dynamic add, replace, null, remove, 100000 writes + 400000 reads
+PASS order 3x2, checkout 90, capped buyback 15, reserve/release, stale row, consume once
+PASS synthetic npcs=2 selling=3 purchasing=2 validationMessages=1 SHA-256=bd20e11ad9e17191a55b4661d68af89dd38cafc9f41d5127adb1473a413f4888
+PASS single npcs=2 selling=3 purchasing=2 validationMessages=0 SHA-256=8d3990ddf5c73302ee5786b70be0afea5fe40f2fca4d838e785eb80f88e8fb1f
+PASS full/single reload, order ties, duplicate/enchant, stale handle, failed parse, empty
+PASS all
+
+--- RaceEquivalence ---
+settings 178 2.4 [7.1, 6.6, 5.7, 5.1, 4.1] false 8
+lanes [LaneState[name=null, condition=좋음, winRate=20.2, shownWinRate=25.5, odds=1.25, moveSpeed=177], LaneState[name=null, condition=매우나쁨, winRate=20.7, shownWinRate=25.5, odds=20.0, moveSpeed=180], LaneState[name=null, condition=매우좋음, winRate=20.8, shownWinRate=25.5, odds=16.666666666666668, moveSpeed=176], LaneState[name=null, condition=매우나쁨, winRate=20.6, shownWinRate=25.5, odds=100.0, moveSpeed=180], LaneState[name=null, condition=매우나쁨, winRate=20.8, shownWinRate=25.5, odds=12.5, moveSpeed=180]]
+adjusted odds [3.3, 6.0, 5.6, 6.4, 4.4]
+runner 1 3478 배크두
+runner 2 3479 투투
+runner 3 3480 버기
+runner 4 3481 얼루
+runner 5 3497 제프리
+runner 6 3498 카이
+runner 7 3499 아돌프
+runner 8 3500 오버풋
+runner 9 3501 럼프스
+runner 10 3502 부카
+runner 11 3503 그룩
+runner 12 3504 쿤드라
+runner 13 3505 쿠마토
+runner 14 3506 두렉
+runner 15 3507 그로돈
+runner 16 3508 퀘니버
+runner 17 3509 플루토
+runner 18 3510 두리바
+runner 19 3511 버루얼
+runner 20 3512 일레자
+track 0 from=33522,32861 to=33527,32846 moves=[5, 6, 48, 0, 0, 0, 45, 4] turns=4 speed=107
+track 1 from=33520,32863 to=33527,32845 moves=[5, 7, 48, 0, 0, 0, 42, 6] turns=4 speed=108
+track 2 from=33518,32865 to=33527,32844 moves=[5, 8, 48, 0, 0, 0, 39, 8] turns=4 speed=109
+track 3 from=33516,32867 to=33527,32843 moves=[5, 9, 48, 0, 0, 0, 36, 10] turns=4 speed=110
+track 4 from=33514,32869 to=33527,32842 moves=[5, 10, 48, 0, 0, 0, 33, 12] turns=4 speed=111
+reload preserved staff speeds, forced tumble, final section threshold
+settings 312 0.8 [9.2, 8.1, 7.2, 6.1, 5.4] true 1
+lanes [LaneState[name=공지, condition=보통, winRate=20.9, shownWinRate=23.1, odds=1.25, moveSpeed=312], LaneState[name=공지, condition=매우나쁨, winRate=20.5, shownWinRate=23.1, odds=20.0, moveSpeed=314], LaneState[name=공지, condition=보통, winRate=20.4, shownWinRate=23.1, odds=16.666666666666668, moveSpeed=312], LaneState[name=공지, condition=나쁨, winRate=20.8, shownWinRate=23.1, odds=100.0, moveSpeed=313], LaneState[name=공지, condition=보통, winRate=20.4, shownWinRate=23.1, odds=12.5, moveSpeed=312]]
+adjusted odds [1.2, 8.0, 6.2, 8.8, 5.9]
+invalid reloads retained last good snapshot=10
+settings 250 1.2 [10.0, 9.0, 8.0, 7.0, 6.0] true 100
+lanes [LaneState[name=공지, condition=나쁨, winRate=20.8, shownWinRate=21.5, odds=1.25, moveSpeed=251], LaneState[name=공지, condition=보통, winRate=21.0, shownWinRate=21.5, odds=20.0, moveSpeed=250], LaneState[name=공지, condition=매우좋음, winRate=20.4, shownWinRate=21.5, odds=16.666666666666668, moveSpeed=248], LaneState[name=공지, condition=매우나쁨, winRate=20.9, shownWinRate=21.5, odds=100.0, moveSpeed=252], LaneState[name=공지, condition=보통, winRate=20.9, shownWinRate=21.5, odds=12.5, moveSpeed=250]]
+adjusted odds [1.2, 8.8, 7.1, 9.1, 6.5]
+
+--- RaceTest ---
+empty rounds=50 soldLanes=0 retainedTemplates=0 buybackOffers=0 unusedTemplates=0
+mixed rounds=70 soldLanes=20 retainedTemplates=20 buybackOffers=20 unusedTemplates=0
+allLanes rounds=71 soldLanes=25 retainedTemplates=25 buybackOffers=25 unusedTemplates=0
+preexistingTemplate=preserved itemCatalogReloads=2 pendingSale=preserved checkedShops=3 priorPrices=preserved
+
+--- AttendanceCatalogCheck ---
+NORMAL days=41 bytes=2098 SHA256=566f748fc785f9835d6c8c2fa8a47321a5014210639a8cfc2824d1f4c16c3c6e
+PC_CAFE days=40 bytes=2767 SHA256=5107654c2d956a9a3ca75ce9a76f48a022fdfe422e464c08479d8a364e026906
+invalid normal and invalid cafe reloads kept both catalogs
+NORMAL days=2 bytes=126 SHA256=bc11f6346969a9074a277d26cc9f441b0226c45ad821cda7b1bf3036f20db96d
+PC_CAFE days=1 bytes=75 SHA256=8cf114fe8d286481e2b15871661f6d04ac2b3f3cf975b02bdbcea6796f41163d
+reloaded between sends: old normal + new cafe
+single-group API + restored defaults OK
+
+## after
+
+--- MarketEquivalence ---
+queries=2880 rows=100850 sha256=90058cd71ba44099d991a5742fa37a1adbbca067cc7fe0bdc9d37e7b329a5554 afterClose=0 cap=30000
+
+--- LargeMarket ---
+merchants=2510 rows=74784 limit=30000 NPCsAfterClose=120 sha256=32d5b558985ab842641bc5c309c9f08419bc5a1afe1c350ad65446bf6c2fcb29 afterClose=0
+
+--- PledgeTest ---
+roster views, revisions, first exact name, case, ID and rejoin OK
+20000 operations OK revision=15586 count=51 digest=c2b25dff77880d7a
+3 writers, 2 readers OK revision=16002 count=78
+CWorld online counts, service order, unlocked callback, rejoin, replacement and dismissal OK
+
+--- PledgeSize ---
+JVM shallow sizes in bytes: L1Clan=184 roster=72 member=32
+
+--- ShopEquivalence ---
+input rows=7683
+PASS bundled npcs=252 selling=3716 purchasing=3936 validationMessages=128 SHA-256=c6197802290b9aa0569eca13282663a50467463c0b3085bdbbaaf83475d31d33
+PASS dynamic add, replace, null, remove, 100000 writes + 400000 reads
+PASS order 3x2, checkout 90, capped buyback 15, reserve/release, stale row, consume once
+PASS synthetic npcs=2 selling=3 purchasing=2 validationMessages=1 SHA-256=bd20e11ad9e17191a55b4661d68af89dd38cafc9f41d5127adb1473a413f4888
+PASS single npcs=2 selling=3 purchasing=2 validationMessages=0 SHA-256=8d3990ddf5c73302ee5786b70be0afea5fe40f2fca4d838e785eb80f88e8fb1f
+PASS full/single reload, order ties, duplicate/enchant, stale handle, failed parse, empty
+PASS all
+
+--- RaceEquivalence ---
+settings 178 2.4 [7.1, 6.6, 5.7, 5.1, 4.1] false 8
+lanes [LaneState[name=null, condition=좋음, winRate=20.2, shownWinRate=25.5, odds=1.25, moveSpeed=177], LaneState[name=null, condition=매우나쁨, winRate=20.7, shownWinRate=25.5, odds=20.0, moveSpeed=180], LaneState[name=null, condition=매우좋음, winRate=20.8, shownWinRate=25.5, odds=16.666666666666668, moveSpeed=176], LaneState[name=null, condition=매우나쁨, winRate=20.6, shownWinRate=25.5, odds=100.0, moveSpeed=180], LaneState[name=null, condition=매우나쁨, winRate=20.8, shownWinRate=25.5, odds=12.5, moveSpeed=180]]
+adjusted odds [3.3, 6.0, 5.6, 6.4, 4.4]
+runner 1 3478 배크두
+runner 2 3479 투투
+runner 3 3480 버기
+runner 4 3481 얼루
+runner 5 3497 제프리
+runner 6 3498 카이
+runner 7 3499 아돌프
+runner 8 3500 오버풋
+runner 9 3501 럼프스
+runner 10 3502 부카
+runner 11 3503 그룩
+runner 12 3504 쿤드라
+runner 13 3505 쿠마토
+runner 14 3506 두렉
+runner 15 3507 그로돈
+runner 16 3508 퀘니버
+runner 17 3509 플루토
+runner 18 3510 두리바
+runner 19 3511 버루얼
+runner 20 3512 일레자
+track 0 from=33522,32861 to=33527,32846 moves=[5, 6, 48, 0, 0, 0, 45, 4] turns=4 speed=107
+track 1 from=33520,32863 to=33527,32845 moves=[5, 7, 48, 0, 0, 0, 42, 6] turns=4 speed=108
+track 2 from=33518,32865 to=33527,32844 moves=[5, 8, 48, 0, 0, 0, 39, 8] turns=4 speed=109
+track 3 from=33516,32867 to=33527,32843 moves=[5, 9, 48, 0, 0, 0, 36, 10] turns=4 speed=110
+track 4 from=33514,32869 to=33527,32842 moves=[5, 10, 48, 0, 0, 0, 33, 12] turns=4 speed=111
+reload preserved staff speeds, forced tumble, final section threshold
+settings 312 0.8 [9.2, 8.1, 7.2, 6.1, 5.4] true 1
+lanes [LaneState[name=공지, condition=보통, winRate=20.9, shownWinRate=23.1, odds=1.25, moveSpeed=312], LaneState[name=공지, condition=매우나쁨, winRate=20.5, shownWinRate=23.1, odds=20.0, moveSpeed=314], LaneState[name=공지, condition=보통, winRate=20.4, shownWinRate=23.1, odds=16.666666666666668, moveSpeed=312], LaneState[name=공지, condition=나쁨, winRate=20.8, shownWinRate=23.1, odds=100.0, moveSpeed=313], LaneState[name=공지, condition=보통, winRate=20.4, shownWinRate=23.1, odds=12.5, moveSpeed=312]]
+adjusted odds [1.2, 8.0, 6.2, 8.8, 5.9]
+invalid reloads retained last good snapshot=10
+settings 250 1.2 [10.0, 9.0, 8.0, 7.0, 6.0] true 100
+lanes [LaneState[name=공지, condition=나쁨, winRate=20.8, shownWinRate=21.5, odds=1.25, moveSpeed=251], LaneState[name=공지, condition=보통, winRate=21.0, shownWinRate=21.5, odds=20.0, moveSpeed=250], LaneState[name=공지, condition=매우좋음, winRate=20.4, shownWinRate=21.5, odds=16.666666666666668, moveSpeed=248], LaneState[name=공지, condition=매우나쁨, winRate=20.9, shownWinRate=21.5, odds=100.0, moveSpeed=252], LaneState[name=공지, condition=보통, winRate=20.9, shownWinRate=21.5, odds=12.5, moveSpeed=250]]
+adjusted odds [1.2, 8.8, 7.1, 9.1, 6.5]
+
+--- RaceTest ---
+empty rounds=50 soldLanes=0 retainedTemplates=0 buybackOffers=0 unusedTemplates=0
+mixed rounds=70 soldLanes=20 retainedTemplates=20 buybackOffers=20 unusedTemplates=0
+allLanes rounds=71 soldLanes=25 retainedTemplates=25 buybackOffers=25 unusedTemplates=0
+preexistingTemplate=preserved itemCatalogReloads=2 pendingSale=preserved checkedShops=3 priorPrices=preserved
+
+--- AttendanceCatalogCheck ---
+NORMAL days=41 bytes=2098 SHA256=566f748fc785f9835d6c8c2fa8a47321a5014210639a8cfc2824d1f4c16c3c6e
+PC_CAFE days=40 bytes=2767 SHA256=5107654c2d956a9a3ca75ce9a76f48a022fdfe422e464c08479d8a364e026906
+invalid normal and invalid cafe reloads kept both catalogs
+NORMAL days=2 bytes=126 SHA256=bc11f6346969a9074a277d26cc9f441b0226c45ad821cda7b1bf3036f20db96d
+PC_CAFE days=1 bytes=75 SHA256=8cf114fe8d286481e2b15871661f6d04ac2b3f3cf975b02bdbcea6796f41163d
+reloaded between sends: old normal + old cafe
+single-group API + restored defaults OK
