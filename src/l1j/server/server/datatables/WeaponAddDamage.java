@@ -83,7 +83,6 @@ public final class WeaponAddDamage {
                 if (current == null) {
                     current = load();
                     instance = current;
-                    LOG.log(Level.INFO, "Loaded {0} PvP weapon adjustment rows", current.getEntryCount());
                 }
             }
         }

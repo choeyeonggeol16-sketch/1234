@@ -1,6 +1,7 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.shared.GameRandom;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.network.core.cs.packet.CS_Attr;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.L1NeigeItemBox;
@@ -27,7 +28,7 @@ case 3000106:// 수련던전1층이동주문서
 				SC_SystemMessage.send(pc, "해당 던전은 75까지만 입장 가능합니다.");
 				return;
 			}
-			if (pc.getMap().isEscapable() || pc.isGm()) {
+			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ry = GameRandom.nextInt(2);
 				int ux = 32809 + rx;
@@ -41,7 +42,7 @@ case 3000106:// 수련던전1층이동주문서
 			break;
 		
 case 3000354:// 에바의왕국 수중던전
-			if (pc.getMap().isEscapable() || pc.isGm()) {
+			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ry = GameRandom.nextInt(2);
 				int ux = 32734 + rx;
@@ -55,7 +56,7 @@ case 3000354:// 에바의왕국 수중던전
 			break;
 		
 case 3000394:// 화룡의 둥지
-			if (pc.getMap().isEscapable() || pc.isGm()) {
+			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ry = GameRandom.nextInt(2);
 				int ux = 33713 + rx;
@@ -69,7 +70,7 @@ case 3000394:// 화룡의 둥지
 			break;
 		
 case 3000396:// 풍룡의 둥지
-			if (pc.getMap().isEscapable() || pc.isGm()) {
+			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ry = GameRandom.nextInt(2);
 				int ux = 34180 + rx;
@@ -83,7 +84,7 @@ case 3000396:// 풍룡의 둥지
 			break;
 		
 case 3000395:// 발라카스 둥지
-			if (pc.getMap().isEscapable() || pc.isGm()) {
+			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ry = GameRandom.nextInt(2);
 				int ux = 32779 + rx;
@@ -97,7 +98,7 @@ case 3000395:// 발라카스 둥지
 			break;
 		
 case 40824:// 수련던전2층이동주문서
-			if (pc.getMap().isEscapable() || pc.isGm()) {
+			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ry = GameRandom.nextInt(2);
 				int ux = 32807 + rx;
@@ -111,7 +112,7 @@ case 40824:// 수련던전2층이동주문서
 			break;
 		
 case 40825:// 수련던전3층이동주문서
-			if (pc.getMap().isEscapable() || pc.isGm()) {
+			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ry = GameRandom.nextInt(2);
 				int ux = 32810 + rx;
@@ -134,7 +135,7 @@ case 43201: // 클라우디아 마을 부적
 			break;
 		
 case 40826:// 수련던전4층이동주문서
-			if (pc.getMap().isEscapable() || pc.isGm()) {
+			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ry = GameRandom.nextInt(2);
 				int ux = 32799 + rx;
@@ -183,7 +184,7 @@ case 41208:// 사그러지는 영혼
 			break;
 		
 case 3000193:// 요던1층
-			if (pc.getMap().isEscapable() || pc.isGm()) {
+			if (AreaBasedRule.canEscapeOrGm(pc)) {
 				int rx = GameRandom.nextInt(2);
 				int ux = 32805 + rx;
 				int uy = 32724 + rx;

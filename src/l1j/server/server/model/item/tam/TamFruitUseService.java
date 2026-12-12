@@ -13,6 +13,7 @@ import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.cs.packet.User;
 import l1j.server.server.storage.CacheD;
@@ -270,13 +271,40 @@ public final class TamFruitUseService {
     }
 
     public static void cancelReservation(L1PcInstance pc, String encoded) {
-        if (pc == null || encoded == null || pc.getNetConnection() == null
-                || pc.getNetConnection().getAccount() == null) return;
-        final String account = pc.getNetConnection().getAccount().getName();
-        if (account == null || account.isEmpty() || pc.isItemTransferBusy()
-                || pc.isTradeResolving() || pc.getTradeID() != 0) return;
-        final long reservationId;
-        final int targetId, day;
+        if (pc == null || encoded == null) return;
+        final CUserSocket client = pc.getNetConnection();
+        final Account account = client == null ? null : client.getAccount();
+        final int session = pc.getSessionStamp();
+        if (account == null || account.getName() == null || account.getName().isEmpty()
+                || !canCancelReservation(pc, client, account, session)) return;
+        final String login = account.getName();
+        final int accountLane = CacheD.accountOrderKey(login);
+        try {
+            CacheD.getInstance().submitDbJobOrdered(accountLane, () -> {
+                if (!pc.isItemTransferSession(client, session) || client.getAccount() != account) return;
+                final Reservation reservation = readCancellation(encoded);
+                CIOThreadCallback.getInstance().completeSession(client, () -> {
+                    if (!canCancelReservation(pc, client, account, session)) return;
+                    if (reservation == null) {
+                        SC_SystemMessage.send(pc, "예약 정보를 찾을 수 없습니다.");
+                        return;
+                    }
+                    refundReservation(pc, login, accountLane, encoded, reservation);
+                });
+            });
+        } catch (RuntimeException failure) {
+            SC_SystemMessage.send(pc, "예약 취소 처리에 실패했습니다.");
+        }
+    }
+
+    private static boolean canCancelReservation(L1PcInstance pc, CUserSocket client, Account account, int session) {
+        return pc.isItemTransferSession(client, session) && client.getAccount() == account
+                && !pc.isItemTransferBusy() && !pc.isTradeResolving() && pc.getTradeID() == 0;
+    }
+
+    private record Reservation(long id, int targetId, int day) {}
+
+    private static Reservation readCancellation(String encoded) {
         // Preserve the first reservation's order. SQL verification below
         // rejects a consumed/replaced row instead of refunding another one.
         try (Connection con = DatabaseFactory.getInstance().getConnection();
@@ -284,25 +312,24 @@ public final class TamFruitUseService {
                  "SELECT id, objid, day FROM tam WHERE encobjid=? ORDER BY id ASC LIMIT 1")) {
             ps.setString(1, encoded);
             try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) {
-                    SC_SystemMessage.send(pc, "예약 정보를 찾을 수 없습니다.");
-                    return;
-                }
-                reservationId = rs.getLong(1);
-                targetId = rs.getInt(2);
-                day = rs.getInt(3);
+                return rs.next() ? new Reservation(rs.getLong(1), rs.getInt(2), rs.getInt(3)) : null;
             }
-        } catch (SQLException failure) {
-            SC_SystemMessage.send(pc, "예약 정보를 찾을 수 없습니다.");
-            return;
+        } catch (SQLException | RuntimeException failure) {
+            return null;
         }
-        final int itemId = switch (day) { case 3 -> 600226; case 7 -> 3000235; case 30 -> 600227; default -> 0; };
-        if (itemId == 0 || targetId <= 0) return;
-        try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc, CacheD.accountOrderKey(account))) {
+    }
+
+    private static void refundReservation(L1PcInstance pc, String login, int accountLane,
+            String encoded, Reservation reservation) {
+        final int itemId = switch (reservation.day) { case 3 -> 600226; case 7 -> 3000235; case 30 -> 600227; default -> 0; };
+        if (itemId == 0 || reservation.targetId <= 0) return;
+        // The account read can still be retiring on CacheD when the CIO completion runs.
+        // Reserve the inventory here and queue the refund behind the account read.
+        try (L1InventoryTransaction tx = L1InventoryTransaction.beginOrderedResource(pc, accountLane)) {
             final L1ItemInstance fruit = tx.grant(itemId, 1);
             if (fruit == null) return;
             tx.requireTables("characters", "tam");
-            tx.sql(con -> deleteReservation(con, account, encoded, reservationId, targetId, day));
+            tx.sql(con -> deleteReservation(con, login, encoded, reservation.id, reservation.targetId, reservation.day));
             tx.onFailure(() -> {
                 SC_SystemMessage.send(pc, "예약 취소 처리에 실패했습니다.");
                 SC_TAM_WINDOW.sendAsync(pc);

@@ -1,0 +1,69 @@
+# 한글 항목	스프라이트 번호	스프라이트 이름	레벨 경계
+@columns	sprite_id	sprite_name	boundary_level
+@keys	sprite_id
+1180	Set Demons	80
+5641	\N	80
+7925	Rudolph Santa	80
+11620	NEWWO	80
+11621	NEWWO1	80
+11685	NEWDES1	80
+12015	NEWDES	80
+13152	lv84 jin death knight	80
+13715	rangking prince male	80
+13717	rangking prince female	80
+13721	rangking knight female	80
+13723	rangking elf male	80
+13725	rangking elf female	80
+13727	rangking wizard male	80
+13729	rangking wizard female	80
+13731	rangking darkelf male	80
+13733	rangking darkelf female	80
+13735	rangking dragonknight male	80
+13737	rangking dragonknight female	80
+13739	rangking illusionist male	80
+13741	rangking illusionist female	80
+13743	rangking warrior male	80
+13745	rangking warrior female	80
+13863	bapo	80
+14491	sin	80
+14923	Set cuts	80
+15115	rangking knight male	80
+15154	Set death	80
+15223	Set Zpfp	80
+15232	Set trip	80
+17272	event guard spear red	80
+17274	event jin death knight	80
+17275	event jin lance master	80
+17276	event owen	80
+17277	event jin baphomet master	80
+17515	lv87 zin baphomet	80
+17531	lv87 zin shadow	80
+17535	lv87 guard archer purple	80
+17541	lv87 jin death knight	80
+17545	lv87 lance master	80
+17549	lv87 guard spear purple	80
+18255	sin	80
+18260	sin	80
+18265	jjj dragon sel	80
+18269	atoon	80
+18273	pantomknight	80
+18291	myth didain	80
+18295	markers	80
+18384	g knigth	80
+18402	mdeath	80
+18560	m yonggisa	80
+18663	arete	80
+19267	gwang	80
+19342	m knigth	80
+19506	deth nigth	80
+20270	m elf	80
+20274	g elf	80
+20278	m magic	80
+20282	g magic	80
+20286	m goonjoo	80
+20290	g goonjoo	80
+20524	dopel	80
+21040	m dark elf	80
+21045	g dark elf	80
+21140	girtas	80
+21214	girtas renewal	87

@@ -64,19 +64,20 @@ public class CharBuffTable {
 			COOKING_1_0_N, COOKING_1_0_S, COOKING_1_1_N, COOKING_1_1_S,
 			COOKING_1_2_N, COOKING_1_2_S, COOKING_1_3_N, COOKING_1_3_S,
 			COOKING_1_4_N, COOKING_1_4_S, COOKING_1_5_N, COOKING_1_5_S,
-			COOKING_1_6_N, COOKING_1_6_S, 
+			COOKING_1_6_N, COOKING_1_6_S, COOKING_1_7_N, COOKING_1_7_S,
 			
 			/** 요리 2단계 효과 재부여 */
 			COOKING_1_8_N, COOKING_1_8_S, COOKING_1_9_N, COOKING_1_9_S, 
 			COOKING_1_10_N, COOKING_1_10_S, COOKING_1_11_N, COOKING_1_11_S, 
 			COOKING_1_12_N, COOKING_1_12_S, COOKING_1_13_N, COOKING_1_13_S,
-			COOKING_1_14_N, COOKING_1_14_S, 
+			COOKING_1_14_N, COOKING_1_14_S, COOKING_1_15_N, COOKING_1_15_S,
 			
 			/** 요리 3단계 효과 재부여 */
 			COOKING_1_16_N, COOKING_1_16_S, COOKING_1_17_N, COOKING_1_17_S,
 			COOKING_1_18_N, COOKING_1_18_S, COOKING_1_19_N, COOKING_1_19_S,
 			COOKING_1_20_N, COOKING_1_20_S, COOKING_1_21_N, COOKING_1_21_S,
-			COOKING_1_22_N, COOKING_1_22_S, 메티스축복주문서, 메티스정성스프, 메티스정성요리,
+			COOKING_1_22_N, COOKING_1_22_S, COOKING_1_23_N, COOKING_1_23_S,
+			메티스축복주문서, 메티스정성스프, 메티스정성요리,
 			
 			COMA_A, COMA_B, SetBuff, 나루토감사캔디,
 			/** 리뉴얼 요리 */
@@ -94,7 +95,8 @@ public class CharBuffTable {
 			WITCH_MANA_POTION, BUYER_COOLTIME,
 			FOCUS_WAVE, HURRICANE, SAND_STORM,
 			USER_WANTED, USER_WANTED1, 
-			BUFF_특별한성장축복, BUFF_특별한방어축복, BUFF_특별한공격축복
+			BUFF_특별한성장축복, BUFF_특별한방어축복, BUFF_특별한공격축복,
+			FREEZEENG_ARMOR, ENCHANT_ACURUCY, TOGO_BUFF
 	};
 
     private static final int[] EMPTY_SNAPSHOT = new int[0];
@@ -112,7 +114,7 @@ public class CharBuffTable {
         }
     }
 
-    static int[] captureBuffRows(L1PcInstance pc) {
+    static int[] GetInfectedSkillsToDBSave(L1PcInstance pc) {
         return orderBuffRows(pc.snapshotSkillEffects(SAVE_ORDER::containsKey, SHAPE_CHANGE, POLY_RING_MASTER));
     }
 
@@ -165,7 +167,7 @@ public class CharBuffTable {
         // Capture runs outside CacheD's monitor; paid buff writes ordered after
         // this reservation cannot overtake it.
         CacheD.getInstance().submitSessionDbJobOrdered(charId, pc.getCacheDSessionEpoch(), () -> {
-            final int[] snapshot = captureBuffRows(pc);
+            final int[] snapshot = GetInfectedSkillsToDBSave(pc);
             return () -> {
                 try (Connection con = DatabaseFactory.getInstance().getConnection()) {
                     con.setAutoCommit(false);

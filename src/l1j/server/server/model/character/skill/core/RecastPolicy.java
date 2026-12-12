@@ -22,6 +22,12 @@ public enum RecastPolicy {
         }
 
         final int skillId =  su.hdSkillId();
+        // Re-read the authoritative clan timer on the recipient owner.
+        if (target instanceof L1PcInstance && skillId >= L1SkillId.CLAN_BUFF1 && skillId <= L1SkillId.CLAN_BUFF4) return false;
+        if ((skillId == L1SkillId.ICE_LANCE || skillId == L1SkillId.NPC_MURYAN_HOLD)
+                && target.hasSkillEffect(skillId)) {
+            return true;
+        }
         if ((skillId == L1SkillId.ARMOR_BRAKE && su.hdUser() instanceof L1PcInstance)
                 || SkillUseHelper.isRecastSkipRefresh(skillId)) {
             return false;

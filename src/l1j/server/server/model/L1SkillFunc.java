@@ -5,11 +5,14 @@ import static l1j.server.server.model.character.skill.L1SkillId.*;
 
 
 import l1j.server.Config;
-import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.character.skill.CSkillEffect_i_m_attack;
 import l1j.server.server.model.character.skill.CSkillEffect_i_m_attack_mp;
+import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.character.combat.attack.CEnchantedWeaponMagic;
 import l1j.server.server.model.character.combat.attack.CWeaponProcHit;
+import l1j.server.server.model.Instance.L1CompanionInstance;
+import l1j.server.server.model.character.companion.CompanionSettings;
+import l1j.server.server.model.character.companion.basic.skills.CompanionSkillStats;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -20,82 +23,87 @@ import l1j.server.server.model.item.proc.CItemTriggerSkill.Kind;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Skills;
-/** Per-target spell resolution shared by skill casts and NPC effects. */
-public class L1SkillFunc {
+/** Spell resolution reads the cast and target directly. The cast holds its latest hit result. */
+public final class L1SkillFunc {
 
-    private final boolean ordinarySpell;
-    private final CSkillDB definitions;
-    private boolean applyMagicStack;
-    private int itemCriticalSound;
-    private int spellHitEvents;
+    private L1SkillFunc() {}
 
-    private final L1Character caster;
-    private final L1Character target;
-    private final L1PcInstance _pc;
-    private final L1PcInstance _targetPc;
-    private final L1NpcInstance _targetNpc;
-    private int _leverage = 10;
-
-    private boolean criticalDamage;
-
-	public boolean isCriticalDamage() {
-		return criticalDamage;
-	}
-
-	public void setLeverage(int i) {
-		_leverage = i;
-	}
-
-    public L1SkillFunc(L1Character caster, L1Character target, boolean ordinarySpell, CSkillDB definitions) {
-        this.caster = caster;
-        this.target = target;
-        this.ordinarySpell = ordinarySpell;
-        this.definitions = definitions;
-        _pc = caster instanceof L1PcInstance player ? player : null;
-        _targetPc = target instanceof L1PcInstance player ? player : null;
-        _targetNpc = target instanceof L1NpcInstance npc ? npc : null;
+    /** Companion spell bonus on the current hit, before elements and PvP scaling. */
+    public static double ApplyBonusToAttackDamage(double damage, L1CompanionInstance attacker,
+            L1Character target, CompanionSkillStats skill) {
+        final var passive = attacker.get_skill_effect();
+        final int percent = passive.get_spell_dmg_multi() + skill.get_spell_dmg_multi();
+        final int flat = passive.get_spell_dmg_add() + skill.get_spell_dmg_add();
+        // The old multi getter includes INT's skill_dmg. Preserve its minimum spell
+        // hit on ordinary attacks without turning INT into a percentage on every hit.
+        if (percent <= 0 && flat <= 0 && attacker.get_spell_dmg_multi() <= 0) return damage;
+        final double bonus = Math.max(0.0, damage) * percent / 100.0 + flat;
+        final double reduction = target.GetMDefendAndConsumeErase() * CompanionSettings.REDUCTION_BY_MR;
+        return damage + Math.max(1.0, bonus - reduction);
     }
 
-    public boolean calcProbabilityMagic(int skillId) {
-        return SpellProbabilityResolver.roll(definitions, caster, target, skillId, _leverage);
+    public static boolean calcProbabilityMagic(L1SkillUse cast, L1Character target, int skillId) {
+        return SpellProbabilityResolver.roll(cast.skillSnapshot(), cast.hdUser(), target, skillId, cast.getLeverage());
     }
 
-    public boolean isMagicStackEligible(int skillId) {
+    public static boolean isMagicStackEligible(L1SkillUse cast, L1Character target, int skillId) {
         // Player Howl deals a fixed hit through SkillCalc.
-        return ordinarySpell && _targetPc != null && skillId != MIND_BREAK && (skillId != HOWL || _pc == null);
+        return cast.hdSkillUseType() != L1SkillUse.TYPE_GMBUFF && target instanceof L1PcInstance
+                && skillId != MIND_BREAK && (skillId != HOWL || !(cast.hdUser() instanceof L1PcInstance));
     }
 
-    public int calcMagicAttackDamage(int skillId) {
-        criticalDamage = false;
-        itemCriticalSound = 0;
-        spellHitEvents = 0;
-        applyMagicStack = isMagicStackEligible(skillId);
-
-        final L1Skills skill = _pc != null ? definitions.getTemplate(skillId) : definitions.getNpcTemplate(skillId);
+    public static int calcMagicAttackDamage(L1SkillUse cast, L1Character target, int skillId) {
+        final L1Character caster = cast.hdUser();
+        final L1PcInstance player = caster instanceof L1PcInstance pc ? pc : null;
+        final L1PcInstance targetPc = target instanceof L1PcInstance pc ? pc : null;
+        final boolean ordinarySpell = cast.hdSkillUseType() != L1SkillUse.TYPE_GMBUFF;
+        final boolean applyMagicStack = isMagicStackEligible(cast, target, skillId);
+        final var definitions = cast.skillSnapshot();
+        final int leverage = cast.getLeverage();
+        final L1Skills skill = player != null ? definitions.getTemplate(skillId) : definitions.getNpcTemplate(skillId);
         if (skill == null || skill.getType() != L1Skills.TYPE_ATTACK
                 || skillId == FIRE_WALL || skillId == LIFE_STREAM || skillId == FINAL_BURN) {
+            cast.hdSetSpellHit(false, applyMagicStack, 0, 0);
             return 0;
         }
-        if (ordinarySpell && _pc != null && CEnchantedWeaponMagic.isTargetAdmitted(_pc, target)) {
+
+        int spellHitEvents = 0;
+        if (ordinarySpell && player != null && CEnchantedWeaponMagic.isTargetAdmitted(player, target)) {
+            final L1NpcInstance targetNpc = target instanceof L1NpcInstance npc ? npc : null;
             if (skill.getArea() == 0
-                    && (_targetPc != null || L1MonsterInstance.UsesStandardMonsterLifecycle(_targetNpc))) {
+                    && (targetPc != null || L1MonsterInstance.UsesStandardMonsterLifecycle(targetNpc))) {
                 spellHitEvents = CWeaponProcHit.DIRECT_SPELL;
-            } else if (_targetPc != null && applyMagicStack && _pc.getCombatProcDoll() != null) {
+            } else if (targetPc != null && applyMagicStack && player.getCombatProcDoll() != null) {
                 spellHitEvents = CWeaponProcHit.DIRECT_SPELL_DOLL_ONLY;
             }
         }
-        final int baseDamage = calcScriptedAttack(skill);
-        int damage = CSkillEffect_i_m_attack.calcFinalDamage(caster, target, baseDamage, _leverage);
 
-        if (_targetPc != null) {
-            damage = CItemTriggerSkills.applySpellDamageReduction(_targetPc, skillId, damage);
-            if (!applyMagicStack && damage > _targetPc.getCurrentHp()) {
-                final int barrierMp = _targetPc.isElf() && _targetPc.hasSkillEffect(SOUL_BARRIER)
-                        ? _targetPc.getCurrentMp() : 0;
-                damage = Math.min(damage, _targetPc.getCurrentHp() + barrierMp);
+        final boolean singleTarget = skill.getArea() == 0;
+        final int rolled = CSkillEffect_i_m_attack.rollBase(skill);
+        int itemCriticalSound = 0;
+        boolean criticalDamage = false;
+        if (singleTarget && player == null) {
+            criticalDamage = GameRandom.isWinning(100, 15);
+        } else if (singleTarget && spellHitEvents == CWeaponProcHit.DIRECT_SPELL) {
+            itemCriticalSound = CItemTriggerSkills.criticalSound(player, Kind.MAGIC_CRITICAL);
+            criticalDamage = itemCriticalSound != 0
+                    || GameRandom.isWinning(100, CSkillEffect_i_m_attack.characterMagicCriticalChance(player));
+        }
+        cast.hdSetSpellHit(criticalDamage, applyMagicStack, spellHitEvents, itemCriticalSound);
+        final int baseDamage = CSkillEffect_i_m_attack.calculate(definitions.magicBalance(), caster, target,
+                rolled, skill.getAttr(), target.GetMDefendBySkill(), 100, criticalDamage,
+                skill.getSkillId() == DISINTEGRATE);
+        int damage = CSkillEffect_i_m_attack.calcFinalDamage(caster, target, baseDamage, leverage);
+
+        if (targetPc != null) {
+            damage = CItemTriggerSkills.applySpellDamageReduction(targetPc, skillId, damage);
+            if (!applyMagicStack && damage > targetPc.getCurrentHp()) {
+                final int barrierMp = targetPc.isElf() && targetPc.hasSkillEffect(SOUL_BARRIER)
+                        ? targetPc.getCurrentMp() : 0;
+                damage = Math.min(damage, targetPc.getCurrentHp() + barrierMp);
             }
-            if (damage > 0 && CCreatureSkillMod.CanGetDamageHP(_targetPc)
-                    && CCreatureTrigger.TriggerSkillByMagicDamage(caster, _targetPc)) {
+            if (damage > 0 && CCreatureSkillMod.CanGetDamageHP(targetPc)
+                    && CCreatureTrigger.TriggerSkillByMagicDamage(caster, targetPc)) {
                 return 0;
             }
         } else {
@@ -103,61 +111,45 @@ public class L1SkillFunc {
         }
         // The src22 spell resolver triggers doll procs on PC->PC magic hits.
         // Werewolf procs are physical-melee only, and cannot trigger from a spell.
-        if (!ordinarySpell && _pc != null && _targetPc != null && damage > 0) {
-            damage = MagicDollCombatProcs.applyOnHit(_pc, _targetPc, damage, false);
+        if (!ordinarySpell && player != null && targetPc != null && damage > 0) {
+            damage = MagicDollCombatProcs.applyOnHit(player, targetPc, damage, false);
         }
-		return damage;
-	}
-
-    private int calcScriptedAttack(L1Skills skill) {
-        final int skillId = skill.getSkillId();
-        final boolean singleTarget = skill.getArea() == 0;
-        final int rolled = CSkillEffect_i_m_attack.rollBase(skill);
-        if (singleTarget && _pc == null) {
-            criticalDamage = GameRandom.isWinning(100, 15);
-        } else if (singleTarget && spellHitEvents == CWeaponProcHit.DIRECT_SPELL) {
-            itemCriticalSound = CItemTriggerSkills.criticalSound(_pc, Kind.MAGIC_CRITICAL);
-            criticalDamage = itemCriticalSound != 0
-                    || GameRandom.isWinning(100, CSkillEffect_i_m_attack.characterMagicCriticalChance(_pc));
-        }
-        final boolean disintegrate = skillId == DISINTEGRATE;
-        return CSkillEffect_i_m_attack.calculate(definitions.magicBalance(), caster, target,
-                rolled, skill.getAttr(), target.GetMDefendBySkill(), 100, criticalDamage, disintegrate);
+        return damage;
     }
 
-    public void applyDamageToTarget(int damage, int drainMana, boolean showDamageMotion,
-            boolean appliesCalculatedAttack) {
+    public static void applyDamageToTarget(L1SkillUse cast, L1Character target, int damage, int drainMana,
+            boolean showDamageMotion,
+            boolean appliesCalculatedAttack, boolean hpDrainSkill) {
         final boolean useAttackEffects = appliesCalculatedAttack && damage > 0;
-        final int hitEvents = useAttackEffects ? spellHitEvents : 0;
-        final long sounds = useAttackEffects ? CItemTriggerSkills.packAttackSounds(itemCriticalSound, 0) : 0L;
-        itemCriticalSound = 0;
-        spellHitEvents = 0;
-
-        applyDamageToTarget(caster, target, damage, drainMana, sounds, hitEvents, showDamageMotion,
-                ordinarySpell, applyMagicStack);
+        final int hitEvents = useAttackEffects ? cast.hdSpellHitEvents() : 0;
+        final long sounds = useAttackEffects ? CItemTriggerSkills.packAttackSounds(cast.hdSpellCriticalSound(), 0) : 0L;
+        applyDamageToTarget(cast.hdUser(), target, damage, drainMana, sounds, hitEvents, showDamageMotion,
+                cast.hdSkillUseType() != L1SkillUse.TYPE_GMBUFF, cast.hdSpellStacks(), useAttackEffects && hpDrainSkill);
     }
 
     /** Applies direct scripted damage without a spell roll or attacker proc. */
     public static void applyDamageToTarget(L1Character caster, L1Character target, int damage) {
-        applyDamageToTarget(caster, target, damage, 0, 0L, 0, false, false, false);
+        applyDamageToTarget(caster, target, damage, 0, 0L, 0, false, false, false, false);
     }
 
     private static void applyDamageToTarget(L1Character caster, L1Character target, int damage, int drainMana,
-            long sounds, int hitEvents, boolean showDamageMotion, boolean ordinarySpell, boolean magicStack) {
+            long sounds, int hitEvents, boolean showDamageMotion, boolean ordinarySpell, boolean magicStack,
+            boolean spellHpDrain) {
         final boolean blocked = CSkillEffect_i_m_attack.blocksDamage(target);
         final int unblockedDamage = blocked ? 0 : damage;
         if (target instanceof L1NpcInstance npc && forcesOneDamage(caster, npc)) {
             // These encounter effects set damage to one after checking the target's normal protection.
-            gotDamageBy(npc, caster, 1, 0L, 0, showDamageMotion);
+            gotDamageBy(npc, caster, 1, 0L, 0, showDamageMotion, false);
         } else {
             if (drainMana > 0 && !blocked) {
                 CSkillEffect_i_m_attack_mp.applyManaDrain(caster, target, drainMana);
             }
             if (target instanceof L1PcInstance pc) {
                 gotDamageBy(pc, caster, unblockedDamage, blocked ? 0L : sounds, hitEvents,
-                        showDamageMotion, ordinarySpell, magicStack);
+                        showDamageMotion, ordinarySpell, magicStack, spellHpDrain && !blocked);
             } else if (target instanceof L1NpcInstance npc) {
-                gotDamageBy(npc, caster, unblockedDamage, sounds, hitEvents, showDamageMotion);
+                gotDamageBy(npc, caster, unblockedDamage, sounds, hitEvents, showDamageMotion,
+                        spellHpDrain && !blocked);
             }
         }
         displayMagicAttack(caster, target, damage);
@@ -173,11 +165,16 @@ public class L1SkillFunc {
     }
 
     private static void gotDamageBy(L1PcInstance target, L1Character caster, int damage, long sounds,
-            int hitEvents, boolean showDamageMotion, boolean ordinarySpell, boolean magicStack) {
+            int hitEvents, boolean showDamageMotion, boolean ordinarySpell, boolean magicStack,
+            boolean spellHpDrain) {
         if (caster instanceof L1PcInstance player && hitEvents != 0 && damage > 0) {
             final int motion = showDamageMotion ? CWeaponProcHit.SHOW_DAMAGE_MOTION : 0;
             target.getCreatureController().OnWeaponProcHit(player, null, 0, damage, sounds,
-                    L1PcInstance.focusWaveLifeOf(target), 0, hitEvents | motion);
+                    L1PcInstance.focusWaveLifeOf(target), 0, hitEvents | motion
+                            | (spellHpDrain ? CWeaponProcHit.SPELL_HP_DRAIN : 0));
+        } else if (spellHpDrain && damage > 0) {
+            if (ordinarySpell && !magicStack) damage = target.applyTopRankerBlessingDefense(caster, damage);
+            target.receiveSpellHpDrain(caster, damage, ordinarySpell, magicStack, showDamageMotion);
         } else if (ordinarySpell) {
             if (!magicStack) damage = target.applyTopRankerBlessingDefense(caster, damage);
             target.receiveItemTriggerHit(caster, damage, magicStack, sounds, showDamageMotion);
@@ -189,16 +186,19 @@ public class L1SkillFunc {
     }
 
     private static void gotDamageBy(L1NpcInstance target, L1Character caster, int damage, long sounds,
-            int hitEvents, boolean showDamageMotion) {
+            int hitEvents, boolean showDamageMotion, boolean spellHpDrain) {
         if (caster instanceof L1PcInstance player && damage > 0
                 && (hitEvents != 0 || sounds != 0L) && L1MonsterInstance.UsesStandardMonsterLifecycle(target)) {
             final L1MonsterInstance monster = (L1MonsterInstance) target;
             if (hitEvents != 0) {
                 final int motion = showDamageMotion ? CWeaponProcHit.SHOW_DAMAGE_MOTION : 0;
-                monster.receiveWeaponProcHit(player, null, 0, damage, sounds, hitEvents | motion);
+                monster.receiveWeaponProcHit(player, null, 0, damage, sounds, hitEvents | motion
+                        | (spellHpDrain ? CWeaponProcHit.SPELL_HP_DRAIN : 0));
             } else {
                 monster.receiveItemTriggerHit(player, damage, sounds, showDamageMotion);
             }
+        } else if (spellHpDrain && damage > 0) {
+            target.receiveSpellHpDrain(caster, damage, showDamageMotion);
         } else if (showDamageMotion && damage > 0) {
             target.receiveDamageWithMotion(caster, damage);
         } else {

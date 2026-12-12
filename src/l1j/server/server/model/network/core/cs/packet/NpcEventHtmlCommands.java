@@ -4,6 +4,7 @@ import l1j.server.server.shared.GameRandom;
 
 
 import l1j.server.Config;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.character.combat.arena.dogfight.DogFightSettings;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
 import l1j.server.server.model.world.instance.dungeon.ice.demon.DemonSystem;
@@ -318,7 +319,7 @@ final class NpcEventHtmlCommands {
                    pc.TeleportToLocation(targetShop.getX() - 1, targetShop.getY() + 1, targetShop.getMapId(), 1, 169, true, false);
                 }else{
                    CMerchant nn = CWorld.getInstance().getShopNpc(s2);
-                   if (nn != null && nn.getMapId() == 800 && nn.getState() == 1) {
+                   if (nn != null && AreaBasedRule.isMarketMap(nn.getMapId()) && nn.getState() == 1) {
                       pc.setFindMerchantId(nn.getId());
                       pc.TeleportToLocation(nn.getX() + CommonUtil.random(3)-1, nn.getY() + CommonUtil.random(3)-1, nn.getMapId(), 0, 169, false, false);
                    }

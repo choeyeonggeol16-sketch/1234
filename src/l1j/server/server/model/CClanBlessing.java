@@ -17,7 +17,7 @@ import l1j.server.server.storage.CacheD;
 public final class CClanBlessing implements Runnable {
     private static final Logger LOG = Logger.getLogger(CClanBlessing.class.getName());
     private static final CClanBlessing INSTANCE = new CClanBlessing();
-    private static final int TICK_MS = 2000;
+    private static final int TICK_MS = 1000;
 
     private final AtomicBoolean started = new AtomicBoolean(false);
     private final AtomicBoolean running = new AtomicBoolean(false);
@@ -81,7 +81,7 @@ public final class CClanBlessing implements Runnable {
         if (!running.compareAndSet(false, true)) return;
 
         try {
-            tickClanBuff();
+            TimerExpired();
         } catch (Throwable t) {
             LOG.log(Level.SEVERE, "Clan blessing tick error", t);
         } finally {
@@ -89,7 +89,7 @@ public final class CClanBlessing implements Runnable {
         }
     }
 
-    private void tickClanBuff() {
+    private void TimerExpired() {
         final CWorld world = CWorld.getInstance();
         final var cache = CacheD.getInstance();
         for (L1Clan clan : world.getActiveClanBlessings()) {
@@ -99,9 +99,7 @@ public final class CClanBlessing implements Runnable {
                     final int bless = clan.getBless();
                     if (bless == 0 || world.getClan(clanId) != clan || clan.hasPendingBlessingExpiry()
                             || cache.hasPendingOwnerApply(clanId)) continue;
-                    final int slot = bless - 1;
-                    clan.setBuffTime(slot, clan.getBuffTime(slot) - 1);
-                    if (clan.getBuffTime(slot) != 0) continue;
+                    // The clock advances independently of worker availability and CacheD retries.
                     final long generation = clan.beginBlessingExpiry(bless);
                     if (generation == 0) continue;
                     try {

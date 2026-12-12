@@ -1,6 +1,6 @@
-# Hidden PvP weapon adjustments. Neither PvE nor item tooltips use these entries.
-# item_id	pvp_add_hit	pvp_add_damage (signed integers, UTF-8, tab-separated)
-# All weapon templates in equipment-base.txt start at zero. Omitted entries also use zero.
+# 무기 숨은 PvP 보정값. PvE 및 아이템 툴팁에는 적용되지 않습니다.
+# 아이템 번호 / PvP 추가 명중 / PvP 추가 대미지 (부호 있는 정수, UTF-8, 탭 구분)
+# equipment-base.txt의 모든 무기는 초기값 0이며, 이 파일에서 생략한 항목도 0입니다.
 
 1	0	0
 2	0	0

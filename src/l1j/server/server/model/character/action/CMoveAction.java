@@ -179,7 +179,8 @@ public final class CMoveAction extends CNewAction {
         return OnTick(nowMs);
     }
 
-    private static boolean canWalkTile(L1Map map, int heading, int sx, int sy, int nextX, int nextY) {
+    /** Terrain and door checks shared by walking and teleport landing checks. */
+    public static boolean canWalkTile(L1Map map, int heading, int sx, int sy, int nextX, int nextY) {
         if (!map.isInMap(sx, sy) || !map.isInMap(nextX, nextY)
                 || map.isClosedDoorCached(nextX, nextY) || !map.isPassable(sx, sy, heading)) {
             return false;

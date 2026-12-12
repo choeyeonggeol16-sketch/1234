@@ -37,7 +37,7 @@ public final class MonsterBookScript {
     private MonsterBookScript() {
         final TIntObjectHashMap<ArrayList<MonsterBookCard>> npcRows = new TIntObjectHashMap<>();
         final TIntObjectHashMap<ArrayList<MonsterBookCard>> weekRows = new TIntObjectHashMap<>(3);
-        try (var rs = CDefinitionScript.open("tb_mbook_information")) {
+        try (var rs = CDefinitionScript.open("mbook_information")) {
             while (rs.next()) {
                 final MonsterBookCard card = MonsterBookCard.newInstance(rs);
                 cards.put(card.getCriteriaId(), card);

@@ -7,7 +7,7 @@ import l1j.server.server.model.item.CDefinitionScript;
 
 
 public class CompanionFriendShipBonus {
-	private static HashMap<Integer, CompanionFriendShipBonus> m_friend_ship_bonuses;
+	private static volatile HashMap<Integer, CompanionFriendShipBonus> m_friend_ship_bonuses;
 	public static void do_load(){
 		HashMap<Integer, CompanionFriendShipBonus> friend_ship_bonuses = new HashMap<Integer, CompanionFriendShipBonus>();
 		try (var rs = CDefinitionScript.open("companion_friend_ship_bonus")) {

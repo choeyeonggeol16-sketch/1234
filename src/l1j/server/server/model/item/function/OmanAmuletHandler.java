@@ -58,7 +58,6 @@ public class OmanAmuletHandler {
 
     private boolean isTeleportBlocked(L1PcInstance pc) {
         return pc.hasSkillEffect(L1SkillId.쉐도우제약) || 
-               pc.hasSkillEffect(L1SkillId.이터디스) || 
                pc.hasSkillEffect(L1SkillId.버닝샷);
     }
     

@@ -60,6 +60,7 @@ public class L1SkillUse {
 	private boolean _isCounterMagic = true;
 	private boolean _isGlanceCheckFail;
 	private boolean _isCriticalDamage;
+	private boolean _resurrectionAccepted;
 
 	private L1Character _user;
 	private L1Character _target;
@@ -84,8 +85,10 @@ public class L1SkillUse {
 	// =====================================================
 	private int _hdDamage = Integer.MIN_VALUE;
 	private int _hdDrainMana = Integer.MIN_VALUE;
-	private int _hdHeal = Integer.MIN_VALUE;
 	private boolean _hdDamageCalculated;
+	private boolean _spellStacks;
+	private int _spellHitEvents;
+	private int _spellCriticalSound;
 
 	// =====================================================
 	// Fail reason
@@ -197,7 +200,6 @@ public class L1SkillUse {
 
 		_isPK = false;
 		_isGlanceCheckFail = false;
-		_isCriticalDamage = false;
 		_isCounterMagic = true;
 
 		_mpConsume = 0;
@@ -214,8 +216,9 @@ public class L1SkillUse {
 		_itemobjid = 0;
 
 		_failReason = FailReason.NONE;
+		_resurrectionAccepted = false;
 
-		hdResetCommitValues();
+		hdResetTargetCommit();
 	}
 
 	/**
@@ -612,6 +615,14 @@ public class L1SkillUse {
 		if (!canRunNormal()) {
 			return;
 		}
+		final boolean resurrection = _user instanceof L1PcInstance && CSkillEffect_i_resurrection.IsResurrection(skillId);
+		if (resurrection && !CSkillEffect_i_resurrection.CheckTarget(this)) return;
+		// Reserve the script delay only for the PC actually casting a normal
+		// spell. NPCs can have a PC in _player as their intended target.
+		if (_user instanceof L1PcInstance caster && !caster.getSkillReuseDelay().tryStart(_skill)) {
+			caster.teleportunLock(skillId);
+			return;
+		}
 		cancelMoebiusForCast(skillId);
 
 		final boolean preGfx = isSpecialOrderSkill(skillId);
@@ -621,12 +632,18 @@ public class L1SkillUse {
 		}
 
 		runSkill();
+		// A corpse can disappear or another caster can revive it after the initial check.
+		if (resurrection && !_resurrectionAccepted) return;
 		useConsume();
 		if (!preGfx) {
 			sendGrfx(true);
 		}
 		sendFailMessageHandle();
 		setDelay(revealingSelf);
+	}
+
+	void OnResurrectionAccepted() {
+		_resurrectionAccepted = true;
 	}
 
 	private void cancelMoebiusForCast(int skillId) {
@@ -915,19 +932,33 @@ public class L1SkillUse {
 	// =====================================================
 	// Handler commit override
 	// =====================================================
-	public void hdResetCommitValues() {
+	public void hdResetTargetCommit() {
+		hdClearOverrides();
+		hdSetSpellHit(false, false, 0, 0);
+	}
+
+	public void hdSetSpellHit(boolean critical, boolean stacks, int events, int sound) {
+		_isCriticalDamage = critical;
+		_spellStacks = stacks;
+		_spellHitEvents = events;
+		_spellCriticalSound = sound;
+	}
+
+	public boolean hdSpellStacks() { return _spellStacks; }
+	public int hdSpellHitEvents() { return _spellHitEvents; }
+	public int hdSpellCriticalSound() { return _spellCriticalSound; }
+
+	public void hdClearOverrides() {
 		_hdDamage = Integer.MIN_VALUE;
 		_hdDrainMana = Integer.MIN_VALUE;
-		_hdHeal = Integer.MIN_VALUE;
 		_hdDamageCalculated = false;
 	}
 
-	public void hdClearOverrides() { hdResetCommitValues(); }
 	public void hdSetDamage(int value) {
 		_hdDamage = value;
 		_hdDamageCalculated = false;
 	}
-	/** Forwards the damage just calculated by this target's L1SkillFunc. */
+	/** Forwards the spell damage just calculated for this target. */
 	public void hdSetCalculatedDamage(int value) {
 		_hdDamage = value;
 		_hdDamageCalculated = true;
@@ -936,8 +967,6 @@ public class L1SkillUse {
 	public boolean hdHasCalculatedDamage() { return _hdDamageCalculated; }
 	public void hdSetDrainMana(int value) { _hdDrainMana = value; }
 	public int hdGetDrainMana() { return _hdDrainMana; }
-	public void hdSetHeal(int value) { _hdHeal = value; }
-	public int hdGetHeal() { return _hdHeal; }
 
 	// =====================================================
 	// Core aliases

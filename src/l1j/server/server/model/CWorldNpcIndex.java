@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentSkipListMap;
+import gnu.trove.map.hash.TIntObjectHashMap;
 
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1FurnitureInstance;
@@ -46,6 +47,10 @@ final class CWorldNpcIndex {
     private final L1IntRegistry<CMerchant> shopsById = new L1IntRegistry<>();
     private final L1IntRegistry<L1CompanionInstance> companionsById = new L1IntRegistry<>();
     private final L1IntRegistry<L1SummonInstance> summonsById = new L1IntRegistry<>();
+    // Only live summon registrations. Keys are character IDs, values are
+    // generation-qualified world IDs; neither one retains a disconnected PC.
+    private final TIntObjectHashMap<long[]> m_mapSummonSID = new TIntObjectHashMap<>();
+    private static final long[] NO_SUMMONS = new long[0];
     final Collection<L1NpcInstance> all = Collections.unmodifiableCollection(byId.values());
     final Collection<CMerchant> allShops = Collections.unmodifiableCollection(shopsById.values());
     final Collection<L1CompanionInstance> allCompanions = Collections.unmodifiableCollection(companionsById.values());
@@ -58,12 +63,13 @@ final class CWorldNpcIndex {
     private final Map<String, Bucket> names = new ConcurrentSkipListMap<>(String.CASE_INSENSITIVE_ORDER);
     private final Map<String, Bucket> shops = new ConcurrentSkipListMap<>(String.CASE_INSENSITIVE_ORDER);
 
-    void add(L1NpcInstance npc) {
+    void add(L1NpcInstance npc, long summonSID) {
         final int id = npc.getId();
         byId.put(id, npc);
         synchronized (this) {
             update(npc, registrations.get(npc));
             if (npc instanceof L1FurnitureInstance placed) furniture.install(placed);
+            if (npc instanceof L1SummonInstance summon) ReserveSummon(summon.GetSummonerId(), summonSID);
         }
         if (npc instanceof L1SummonInstance summon) summonsById.put(id, summon);
         else if (npc instanceof CMerchant shop) shopsById.put(id, shop);
@@ -72,6 +78,47 @@ final class CWorldNpcIndex {
 
     boolean containsCompanion(int id) {
         return companionsById.containsKey(id);
+    }
+
+    // Called with the registration monitor and the world's ID writer lock.
+    // A summon can be installed twice. Preserve the old registry's ID order.
+    private void ReserveSummon(int owner, long sid) {
+        if (owner <= 0 || sid == 0L) return;
+        final long[] ids = m_mapSummonSID.get(owner);
+        if (ids == null) {
+            m_mapSummonSID.put(owner, new long[]{sid});
+            return;
+        }
+        int pos = 0;
+        while (pos < ids.length && (int) ids[pos] < (int) sid) pos++;
+        if (pos < ids.length && (int) ids[pos] == (int) sid) {
+            ids[pos] = sid;
+            return;
+        }
+        final long[] next = Arrays.copyOf(ids, ids.length + 1);
+        System.arraycopy(ids, pos, next, pos + 1, ids.length - pos);
+        next[pos] = sid;
+        m_mapSummonSID.put(owner, next);
+    }
+
+    private void DeleteSummonedNpc(int owner, int id) {
+        final long[] ids = m_mapSummonSID.get(owner);
+        if (ids == null) return;
+        for (int i = 0; i < ids.length; i++) {
+            if ((int) ids[i] != id) continue;
+            if (ids.length == 1) m_mapSummonSID.remove(owner);
+            else {
+                final long[] next = Arrays.copyOf(ids, ids.length - 1);
+                System.arraycopy(ids, i + 1, next, i, next.length - i);
+                m_mapSummonSID.put(owner, next);
+            }
+            return;
+        }
+    }
+
+    synchronized long[] GetAllSummonedNpc(int owner) {
+        final long[] ids = m_mapSummonSID.get(owner);
+        return ids == null ? NO_SUMMONS : ids.clone();
     }
 
     synchronized void changed(L1NpcInstance npc) {
@@ -134,6 +181,7 @@ final class CWorldNpcIndex {
     private synchronized void removeKeys(L1NpcInstance npc) {
         final Keys keys = registrations.remove(npc);
         if (keys == null) return;
+        if (npc instanceof L1SummonInstance summon) DeleteSummonedNpc(summon.GetSummonerId(), npc.getId());
         if (npc instanceof L1FurnitureInstance placed) furniture.remove(placed);
         if (keys.template != null) removeTemplate(keys.templateId, npc);
         if (keys.name != null) {

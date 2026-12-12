@@ -31,7 +31,7 @@ final class AccountPositionRecoveryItems {
 				SC_SystemMessage.send(pc, "여기서는 사용할 수 없습니다.");
 				return;
 			}
-			if (CCreatureSkillMod.HasEternityOrShadowBinding(pc)) {
+			if (CCreatureSkillMod.HasShadowBinding(pc)) {
 				SC_SystemMessage.send(pc, "사용할 수 없는 상태입니다.");
 				return;
 			}

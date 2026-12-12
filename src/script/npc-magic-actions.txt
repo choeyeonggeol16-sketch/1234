@@ -1,8 +1,8 @@
-# NPC magic action coefficients, tab-separated. Map targeting, AI, effects and skill metadata are independent.
-# npc_template_id, action_number, skill_id, leverage, optional mode. Zero leverage uses 10.
-# No mode: shared spell allowed. npc: requires npc_skills row. disabled: skip known slot without metadata.
-# Source is the supplied operational snapshot of magic actions with a skill ID.
-# Rows handled by NPC special logic retain their actual action and skill bindings.
+# NPC 마법 행동 계수 (탭 구분). 맵 대상 판정, AI, 이펙트 및 스킬 메타데이터는 별도로 처리합니다.
+# NPC 템플릿 번호 / 행동 순번 / 스킬 번호 / 배율 / 선택 모드. 배율 0은 10으로 처리합니다.
+# 모드 생략: 공통 마법 허용. npc: npc_skills 정의 필요. disabled: 메타데이터 없는 해당 슬롯 건너뜀.
+# 제공된 운영 자료의 스킬 번호가 지정된 마법 행동을 기반으로 합니다.
+# NPC 특수 로직이 처리하는 행은 기존 행동·스킬 연결을 보존합니다.
 4	0	10506	0
 4	1	28	0
 175	0	10039	12
@@ -188,8 +188,10 @@
 45152	0	20016	0
 45153	0	20001	0
 45197	1	20032	0	npc
+45207	1	707038	10
+45207	2	70705	10	npc
 45208	1	707038	10
-45208	2	50	10
+45208	2	70705	10	npc
 45214	0	20035	0
 45215	1	20034	0
 45224	0	707038	14
@@ -1355,6 +1357,8 @@
 7320241	1	21006	5
 7320241	2	53	20
 8000073	0	20034	10
+8500000	1	598	10	npc
+8500001	1	598	10	npc
 8500002	0	30007	0
 8500003	0	30002	0
 8500009	1	30003	3
@@ -1376,6 +1380,8 @@
 8500044	0	707076	25
 8500044	2	707077	20
 8500044	3	707075	20
+8500045	1	598	10	npc
+8500046	1	598	10	npc
 8500048	0	707095	0
 8500049	1	707078	25
 8500051	0	30002	0
@@ -1473,3 +1479,7 @@
 460000377	0	7320193	45
 460000377	1	7320194	45
 460000377	2	7320196	45
+7310025	2	707199	3	npc
+8500057	2	707199	5	npc
+45291	3	707174	10	npc
+8500016	3	707174	10	npc

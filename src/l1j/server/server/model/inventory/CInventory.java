@@ -1175,18 +1175,30 @@ public class CInventory extends CWorldObject {
             if (incoming.isStackable()) return findCompatibleStack(incoming);
             return GetFirstItemByClassID(incoming.getItemId());
         }
-        // Ground membership is already protected by the tile monitor in
-        // transfer/creation. Do not take CacheD's lock inside CItemList.
-        for (L1ItemInstance candidate : GetItemListByClassID(incoming.getItemId())) {
-            if (candidate == incoming || candidate.isGroundPickupPending()
-                    || candidate.getItemId() != incoming.getItemId()
-                    || !candidate.SameGroundLootRights(incoming)
-                    || candidate.isGroundDropUnsettled()) continue;
-            if (incoming.isStackable() && !CacheD.isWarehouseApplying()
-                    && !L1ItemInstance.CanMergeStack(candidate, incoming)) continue;
-            return candidate;
+        final int classId = incoming.getItemId();
+        if (Thread.holdsLock(this)) {
+            // The tile monitor holds membership steady. Check the CacheD fence
+            // after each indexed lookup has released the CItemList monitor.
+            for (L1ItemInstance candidate = _items.GetNextItemByClassID(classId, null);
+                    candidate != null; candidate = _items.GetNextItemByClassID(classId, candidate)) {
+                if (canMergeOnGround(candidate, incoming)) return candidate;
+            }
+        } else {
+            // Read-only admission checks without a tile lock need a stable snapshot.
+            for (L1ItemInstance candidate : GetItemListByClassID(classId)) {
+                if (canMergeOnGround(candidate, incoming)) return candidate;
+            }
         }
         return null;
+    }
+
+    private static boolean canMergeOnGround(L1ItemInstance candidate, L1ItemInstance incoming) {
+        return candidate != incoming && !candidate.isGroundPickupPending()
+                && candidate.getItemId() == incoming.getItemId()
+                && candidate.SameGroundLootRights(incoming)
+                && !candidate.isGroundDropUnsettled()
+                && (!incoming.isStackable() || CacheD.isWarehouseApplying()
+                        || L1ItemInstance.CanMergeStack(candidate, incoming));
     }
 
     public final L1ItemInstance findCompatibleStack(L1ItemInstance incoming) {

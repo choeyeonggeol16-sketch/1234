@@ -31,7 +31,7 @@ public class CombatTrapsLoader{
 	
 	private ArrayList<AbstractTrap> load(){
 		ArrayList<AbstractTrap> traps = new ArrayList<AbstractTrap>(4);
-		try (var rs = CDefinitionScript.open("tb_combat_traps")) {
+		try (var rs = CDefinitionScript.open("combat_traps")) {
 			while(rs.next())
 				traps.add(AbstractTrap.newInstance(rs));
 		} catch (Exception failure) {

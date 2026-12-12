@@ -41,6 +41,7 @@ public final class SC_Weight {
     }
     public static boolean send(L1PcInstance pc) {
         if (pc == null || pc.getInventory() == null) return false;
+        if (pc.getInventory().IsInventoryUpdatePending()) return true;
         if (CUserEquipment.deferPresetUi(pc, CUserEquipment.PRESET_UI_WEIGHT)) return true;
         return send(pc, pc.getInventory().getWeight100(), pc.getInventory().GetCarryingWeight(), pc.getMaxWeight());
     }

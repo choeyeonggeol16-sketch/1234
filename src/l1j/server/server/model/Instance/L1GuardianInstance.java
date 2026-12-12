@@ -1,7 +1,6 @@
 
 package l1j.server.server.model.Instance;
 
-import l1j.server.server.model.HateInfoList;
 
 
 import l1j.server.Config;
@@ -202,7 +201,16 @@ public class L1GuardianInstance extends L1NpcInstance {
         receiveDamage(attacker, damage, true);
     }
 
-    private void receiveDamage(L1Character attacker, int damage, boolean showDamageMotion) { 
+    @Override
+    public void receiveSpellHpDrain(L1Character attacker, int damage, boolean showDamageMotion) {
+        receiveDamage(attacker, damage, showDamageMotion, true);
+    }
+
+    private void receiveDamage(L1Character attacker, int damage, boolean showDamageMotion) {
+        receiveDamage(attacker, damage, showDamageMotion, false);
+    }
+
+    private void receiveDamage(L1Character attacker, int damage, boolean showDamageMotion, boolean spellHpDrain) { 
 		
 		if(attacker == null) return;
 		 
@@ -229,7 +237,7 @@ public class L1GuardianInstance extends L1NpcInstance {
 						pc.set_pet_target(this);
 					}
 
-					int newHp = applyNpcHpDelta(-(long) damage, showDamageMotion);
+					int newHp = applyNpcHpDelta(-(long) damage, showDamageMotion, spellHpDrain ? attacker : null);
 					if (newHp == 0 && !isDead()) {
 						onDeath(attacker);
 					}
@@ -302,7 +310,7 @@ public class L1GuardianInstance extends L1NpcInstance {
 
 		CalcExp.calcExp(player, getId(), GetHateInfoListOrEmpty().CopySnapshot(), getExp());
 
-		final HateInfoList.Snapshot dropHate = GetDropHateInfoListOrEmpty().CopySnapshot();
+		final var dropHate = CopyDropContributionSnapshot();
 		try {
 			// Guardian still uses the legacy untagged hate input; do not reinterpret it as HP damage.
 			DropItemOnDying(CContributeData.Distribute(this, dropHate, false),

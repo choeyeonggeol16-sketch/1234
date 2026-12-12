@@ -88,7 +88,7 @@ public class WeeklyMonsterBookDeckDB {
 	
     /** Use the caller's date transaction. No separate connection/COMMIT. */
     static void StoreDecks(Connection con, ArrayList<MonsterBookV2Info.DeckT> decks) throws SQLException {
-        try (var ps = con.prepareStatement("insert into tb_mbook_wq_decks set difficulty=?, col1=?, col2=?, col3=? on duplicate key update col1=?, col2=?, col3=?")) {
+        try (var ps = con.prepareStatement("insert into mbook_wq_decks set difficulty=?, col1=?, col2=?, col3=? on duplicate key update col1=?, col2=?, col3=?")) {
             for (int i = 0, n = decks.size(); i < n; i++) {
                 final var deck = decks.get(i);
                 if (deck == null || deck.get_cards() == null || deck.get_cards().size() != 3)
@@ -106,7 +106,7 @@ public class WeeklyMonsterBookDeckDB {
             for (int count : counts)
                 if (count == Statement.EXECUTE_FAILED) throw new SQLException("Weekly monster book deck write failed");
         }
-        try (var ps = con.prepareStatement("DELETE FROM tb_mbook_wq_decks WHERE difficulty>=?")) {
+        try (var ps = con.prepareStatement("DELETE FROM mbook_wq_decks WHERE difficulty>=?")) {
             ps.setInt(1, decks.size());
             ps.executeUpdate();
         }
@@ -115,7 +115,7 @@ public class WeeklyMonsterBookDeckDB {
 	public ArrayList<MonsterBookV2Info.DeckT> loadDecks(){
 		ArrayList<MonsterBookV2Info.DeckT> decks = createEmptyDecks();
 		try (var connection = DatabaseFactory.getInstance().getConnection();
-				var statement = connection.prepareStatement("select * from tb_mbook_wq_decks order by difficulty asc");
+				var statement = connection.prepareStatement("select * from mbook_wq_decks order by difficulty asc");
 				var rs = statement.executeQuery()) {
 			while(rs.next())
 				decks.add(MonsterBookV2Info.DeckT.newInstance(rs));

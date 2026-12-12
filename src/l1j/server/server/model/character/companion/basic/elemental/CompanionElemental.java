@@ -7,8 +7,8 @@ import l1j.server.server.model.item.CDefinitionScript;
 
 
 public class CompanionElemental {
-	private static HashMap<String, CompanionElemental> m_elementals;
-	public static void do_load(){
+	private static volatile HashMap<String, CompanionElemental> m_elementals;
+	public static HashMap<String, CompanionElemental> readDefinitions(){
 		final HashMap<String, CompanionElemental> elementals = new HashMap<String, CompanionElemental>();
 		try (var rs = CDefinitionScript.open("companion_elemental")) {
 			while(rs.next()){
@@ -19,8 +19,11 @@ public class CompanionElemental {
 			throw new IllegalStateException("Cannot load companion_elemental definition", failure);
 		}
 		
-		m_elementals = elementals;
+		return elementals;
 	}
+
+    public static void installDefinitions(HashMap<String, CompanionElemental> definitions) { m_elementals = definitions; }
+    public static void do_load() { installDefinitions(readDefinitions()); }
 
 	public static CompanionElemental get_elemental_info(String category_name){
 		return m_elementals.get(category_name);

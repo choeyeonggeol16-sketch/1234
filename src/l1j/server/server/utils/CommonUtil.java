@@ -160,10 +160,10 @@ public class CommonUtil {
 			return (dy > 0) ? 5 : 7; // 7시(SW) : 11시(NW)
 		}
 	}
-	// 키링크 좌표 타겟 8, 28 수정
-	public static void sendKeyLinkTo(final L1PcInstance pc, final int targetId, final int effect, final int dmg,
-			final int heading, final int endX, final int endY) {
-		SC_Attack.sendAndBroadcastFast(pc, targetId, effect, dmg, heading, endX, endY);
+	// Pass the hit-time geometry unchanged to both packet writers.
+	public static void sendKeyLinkTo(final L1PcInstance pc, final int targetId, final int effect, final boolean isHit,
+			final int heading, final int startX, final int startY, final int endX, final int endY) {
+		SC_Attack.sendAndBroadcastFast(pc, targetId, effect, isHit, heading, startX, startY, endX, endY);
 	}
 	
 	

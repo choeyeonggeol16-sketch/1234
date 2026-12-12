@@ -1,32 +1,22 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
-
-import l1j.server.Config;
-import l1j.server.server.model.L1Location;
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
-import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
+import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.templates.BookmarkSlot;
-import l1j.server.server.packets.Protocol.MainServer.PlaySupport.ClientAutomationSession;
 
 public final class TeleportUseService {
 
     private TeleportUseService() {}
 
-    /** Ordinary GM teleport remains available; native PSS follows player map rules. */
-
-
     /** Ordinary GM teleport; keeps the original client/PSS checks. */
     public static boolean canBypassMapRestrictions(L1PcInstance pc) {
-        return TeleportItemRules.canBypassMapRestrictions(pc);
+        return AreaBasedRule.canBypassTeleportMapRestrictions(pc);
     }
 
     // --- allocations 제거용 상수 ---
@@ -59,7 +49,7 @@ public final class TeleportUseService {
                     return;
                 }
 
-                if (!(pc.getMap().isEscapable() || TeleportUseService.canBypassMapRestrictions(pc))) {
+                if (!AreaBasedRule.canEscapeWithTeleportRules(pc)) {
                     SC_ServerMessage.send(pc, 79);
                     pc.RejectTeleportRequest();
                     return;
@@ -107,7 +97,7 @@ public final class TeleportUseService {
 
             if (hasBookmark) {
                 if (!TeleportItemRules.isValidBookmark(pc, bookmarkX, bookmarkY, bookmarkMapId)
-                        || !(pc.getMap().isEscapable() || TeleportUseService.canBypassMapRestrictions(pc))) {
+                        || !AreaBasedRule.canEscapeWithTeleportRules(pc)) {
                     SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
                     SC_ServerMessage.send(pc, 79);
                     pc.RejectTeleportRequest();

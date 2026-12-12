@@ -17,7 +17,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
-import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
+import l1j.server.server.model.network.core.sc.packet.SC_SlotOpen;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.L1Item;
@@ -91,29 +91,9 @@ final class EquipmentSlotUnlockReceipt {
                     if ((missingMask & (1 << i)) != 0)
                         pc.getQuest().applyCommittedStepIfLoaded(SLOT_UNLOCK_QUESTS[i], CQuestSystem.QUEST_END);
                 }
-                // Client display follows the same five slot packet formats.
-                if ((selected & 1) != 0) {
-                    SC_ReturnedStat.sendSlot(pc, 67, 1, 16);
-                    SC_NPCTalkReturn.send(pc, pc.getId(), "slot9");
-                }
-                if ((selected & 2) != 0) {
-                    SC_NPCTalkReturn.send(pc, pc.getId(), "slot9");
-                    SC_ReturnedStat.sendSlot(pc, SC_ReturnedStat.RING_RUNE_SLOT, SC_ReturnedStat.SUBTYPE_RING, 1);
-                }
-                if ((selected & 4) != 0) {
-                    SC_NPCTalkReturn.send(pc, pc.getId(), "slot9");
-                    SC_ReturnedStat.sendSlot(pc, SC_ReturnedStat.RING_RUNE_SLOT, SC_ReturnedStat.SUBTYPE_RING, 2);
-                }
-                if ((selected & 8) != 0) {
-                    SC_NPCTalkReturn.send(pc, pc.getId(), "slot9");
-                    SC_ReturnedStat.sendSlot(pc, SC_ReturnedStat.RING_RUNE_SLOT, SC_ReturnedStat.SUBTYPE_RING,
-                            SC_ReturnedStat.OPEN_SLOT_SHOULD);
-                }
-                if ((selected & 16) != 0) {
-                    SC_ReturnedStat.sendSlot(pc, SC_ReturnedStat.RING_RUNE_SLOT, SC_ReturnedStat.SUBTYPE_RING,
-                            SC_ReturnedStat.OPEN_SLOT_BADGE);
-                    SC_NPCTalkReturn.send(pc, pc.getId(), "slot9");
-                }
+                // Use the same complete mask as login, not a ring-count update.
+                SC_SlotOpen.sendCurrent(pc);
+                SC_NPCTalkReturn.send(pc, pc.getId(), "slot9");
                 final int sound = id == 4100203 || id == 4100143 ? 12358
                         : id == 4100140 ? 12004 : id == 4100144 ? 12360 : 12003;
                 SC_SkillSound.send(pc, pc.getId(), sound);

@@ -94,6 +94,19 @@ final class ProtectivePotionEffects {
             java.util.logging.Logger.getLogger(ProtectivePotionEffects.class.getName());
     private ProtectivePotionEffects() {}
 
+	private static int breathDuration(int itemId, int remaining) {
+		final int time = PotionEffects.GetAbnormalTime(STATUS_UNDERWATER_BREATH, itemId);
+		if (time <= 0 || itemId == 210115) return time;
+		// Ordinary doses stack up to one hour. Concentrate is a two-hour refresh.
+		return Math.min(3600, Math.max(0, remaining) + time);
+	}
+
+	static boolean canUseBreath(L1PcInstance pc, int itemId) {
+		final int remaining = pc.getSkillEffectTimeSec(STATUS_UNDERWATER_BREATH);
+		final int time = breathDuration(itemId, remaining);
+		return time > 0 && (time > remaining || pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER));
+	}
+
 	public static void useBlessOfEva(L1PcInstance pc, int item_id) {
 		if (pc.hasSkillEffect(71) == true) { // 디케이포션 상태
 			sendMessage(pc, 698); // \f1마력에 의해 아무것도 마실 수가
@@ -101,37 +114,14 @@ final class ProtectivePotionEffects {
 			return;
 		}
 
-		// 아브소르트바리아의 해제
+		final int time = breathDuration(item_id, pc.getSkillEffectTimeSec(STATUS_UNDERWATER_BREATH));
+		if (time <= 0) return;
 		cancelAbsoluteBarrier(pc);
-
-		int time = 0;
-		switch (item_id) {
-		case 210115:// 농축 호흡의 물약
-			time = 7200;
-			break;
-		case 40032:// 에바의축복
-			time = 1800;
-			break;
-		case 40041:
-			time = 300;
-			break;
-		case 41344:
-			time = 2100;
-			break;
-		default:
-			return;
-		}
-		if (pc.hasSkillEffect(STATUS_UNDERWATER_BREATH)) {
-			int timeSec = pc.getSkillEffectTimeSec(STATUS_UNDERWATER_BREATH);
-			time += timeSec;
-			if (time > 3600) {
-				time = 3600;
-			}
-		}
-		sendBreathIcon(pc, pc.getId(), pc.getEquipment().evaIconDuration(time));
+		pc.setSkillEffect(STATUS_UNDERWATER_BREATH, time * 1000);
+		final int remaining = pc.getSkillEffectTimeSec(STATUS_UNDERWATER_BREATH);
+		sendBreathIcon(pc, pc.getId(), pc.getEquipment().evaIconDuration(remaining));
 		sendSound(pc, pc.getId(), 190);
 		broadcastSound(pc, pc.getId(), 190);
-		pc.setSkillEffect(STATUS_UNDERWATER_BREATH, time * 1000);
 	}
 
 	public static void useBlindPotion(L1PcInstance pc) {

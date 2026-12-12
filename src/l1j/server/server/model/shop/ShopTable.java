@@ -38,11 +38,13 @@ public final class ShopTable {
         }
     }
 
-    public static synchronized void reload() {
+    public static synchronized boolean reload() {
         try {
             instance = load();
-        } catch (SQLException failure) {
+            return true;
+        } catch (SQLException | RuntimeException failure) {
             LOG.log(Level.WARNING, "NPC shop catalog reload failed", failure);
+            return false;
         }
     }
 

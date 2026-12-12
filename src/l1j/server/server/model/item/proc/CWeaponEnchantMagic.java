@@ -201,7 +201,7 @@ public final class CWeaponEnchantMagic {
                     case 13, 44 -> statusSkillId == L1SkillId.STATUS_POISON && poisonIntervalMillis > 0
                             && fixedDuration && fixedDamage > 0;
                     case 47 -> statusSkillId == L1SkillId.SILENCE && (fixedDuration || rangedDuration);
-                    case 204, 544 -> statusSkillId == L1SkillId.STATUS_FREEZE && (fixedDuration || rangedDuration);
+                    case 204, 544, 100204 -> statusSkillId == L1SkillId.STATUS_FREEZE && (fixedDuration || rangedDuration);
                     case 603 -> statusSkillId == L1SkillId.TURN_UNDEAD && statusMillis == 0 && statusMaxMillis == 0;
                     case 105, 147, 1010, 1011, 1013, 1014, 505013, 70002319, 70002320, 70002321 ->
                             statusSkillId == L1SkillId.DISEASE && fixedDuration;

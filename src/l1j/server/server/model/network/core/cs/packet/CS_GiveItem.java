@@ -7,7 +7,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -139,7 +139,7 @@ public final class CS_GiveItem {
             return;
         }
 
-        if (!CompanionInstanceCache.is_companion_oblivion(item.getId())) {
+        if (!CPetDB.is_companion_oblivion(item.getId())) {
             SC_ServerMessage.send(pc, 210, item.getItem().getName());
             return;
         }

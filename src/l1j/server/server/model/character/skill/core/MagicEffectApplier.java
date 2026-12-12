@@ -15,6 +15,9 @@ public enum MagicEffectApplier {
 	public void applySkillEffect(L1SkillUse su, L1Character cha, boolean repetition) {
 		if (su == null || cha == null || su.exSkill() == null) return;
 		final int skillId = su.hdSkillId();
+		// The clan stance owner validates the live slot and installs its remaining
+		// time. A stale cast duration must never overwrite or revive that timer.
+		if (cha instanceof L1PcInstance && skillId >= L1SkillId.CLAN_BUFF1 && skillId <= L1SkillId.CLAN_BUFF4) return;
 		if (!repetition) {
 			if (!MovementSpeedEffects.appliedOnCast(cha, skillId)) return;
 			// For NPCs these handlers admit their own restriction with the selected duration.

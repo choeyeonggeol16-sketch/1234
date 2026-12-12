@@ -157,7 +157,7 @@ public class ValakasStart {
         zone.enter(() -> {
             try {
                 zone.start(this::runRaid, this::cleanup, 2000L);
-                entrant.TeleportToLocation(32624, 33059, mapId(), 5, 169, true, false);
+                zone.EnterZoneWithNoCheck(entrant, 32624, 33059, 5, 169, true);
             } catch (RuntimeException failure) {
                 endRaid();
                 throw failure;

@@ -97,7 +97,7 @@ final class EtcItemPresentation {
         final int itemId = item.getItemId();
         final int classType = classType(item._cha);
         final Rule[][] rules = DEFINITIONS.get(itemId);
-        writeOptions(item, classType, rules, out, true);
+        writeOptions(item, classType, rules, out, true, false);
         final Rule[] briefRules = rules == null ? null : rules[Phase.BRIEF.ordinal()];
         if (briefRules != null) {
             for (Rule entry : briefRules) {
@@ -107,16 +107,20 @@ final class EtcItemPresentation {
     }
 
     static void writeFull(L1ItemInstance item, L1PcInstance viewer, ItemPresentOutStream out) {
-        write(item, viewer, out, false);
+        write(item, viewer, out, false, false);
     }
 
     static void writeCompact(L1ItemInstance item, L1PcInstance viewer, ItemPresentOutStream out) {
-        write(item, viewer, out, true);
+        write(item, viewer, out, true, false);
     }
 
-    private static void write(L1ItemInstance item, L1PcInstance viewer, ItemPresentOutStream out, boolean compact) {
+    static void writeDollIcon(L1ItemInstance item, L1PcInstance viewer, ItemPresentOutStream out) {
+        write(item, viewer, out, false, true);
+    }
+
+    private static void write(L1ItemInstance item, L1PcInstance viewer, ItemPresentOutStream out, boolean compact, boolean dollIcon) {
         writeBase(item, out);
-        writeOptions(item, classType(viewer), DEFINITIONS.get(item.getItemId()), out, compact);
+        writeOptions(item, classType(viewer), DEFINITIONS.get(item.getItemId()), out, compact, dollIcon);
         if (item.isUndeadDmg()) {
             out.writeC(114);
             out.writeD(1);
@@ -126,11 +130,11 @@ final class EtcItemPresentation {
     }
 
     private static void writeOptions(L1ItemInstance item, int classType, Rule[][] rules,
-                                     ItemPresentOutStream out, boolean numericOnly) {
+                                     ItemPresentOutStream out, boolean numericOnly, boolean dollIcon) {
         final L1Item template = item.getItem();
         final int itemId = template.getItemId();
         int bookMetadata = writeRules(rules, Phase.BEFORE_DOLL, itemId, classType, out, numericOnly);
-        DollOptionPresentation.write(out, itemId, !numericOnly);
+        DollOptionPresentation.write(out, itemId, !numericOnly, dollIcon);
         bookMetadata |= writeRules(rules, Phase.BEFORE_POTENTIAL, itemId, classType, out, numericOnly);
         CashScrollPotionEffects.writeTooltip(itemId, out);
         PcClanBuffEffects.writeItemTooltip(itemId, out);
@@ -142,7 +146,6 @@ final class EtcItemPresentation {
         if (!SpellBookItems.writeLearningTooltip(template, bookMetadata, out)
                 && (bookMetadata & SpellBookItems.DISPLAY_USE_LEVEL) == 0
                 && template.getMinLevel() != 0) out.writeUseLevel(template.getMinLevel());
-        if (template.getMaxLevel() != 0) out.writeLimitLevel(template.getMinLevel(), template.getMaxLevel());
         out.writeNativeOption(35, template.getDmgModifier());
         out.writeNativeOption(24, template.getHitModifier());
         out.writeNativeOption(109, L1WeaponAttrEnchantHelper.arrowElementalBonus(itemId));
@@ -377,7 +380,6 @@ final class EtcItemPresentation {
             case "이뮨투함블레이드용기사피" -> () -> String.valueOf(Config.이뮨투함블레이드용기사피);
             case "이뮨투함블레이드전사피" -> () -> String.valueOf(Config.이뮨투함블레이드전사피);
             case "이뮨투함블레이드환술피" -> () -> String.valueOf(Config.이뮨투함블레이드환술피);
-            case "이터니티대기" -> () -> String.valueOf(Config.이터니티대기);
             case "일반갯수" -> () -> String.valueOf(Config.일반갯수);
             case "전설갯수" -> () -> String.valueOf(Config.전설갯수);
             case "포텐셜대기시간" -> () -> String.valueOf(Config.포텐셜대기시간);

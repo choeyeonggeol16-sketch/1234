@@ -106,7 +106,7 @@ public final class CSkillAction extends CNewAction {
             return false;
         }
         
-        if(owner.isSkillDelay()) {	
+        if (owner.isSkillDelay() || owner.getSkillReuseDelay().isActive(skillId)) {	
         	owner.teleportunLock(skillId);
         	return false;
         }

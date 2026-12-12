@@ -9,7 +9,8 @@ import l1j.server.server.model.item.ItemScript;
 public final class CMagicProbability {
     private static final String FILE = "magic-probability.txt";
     private static final int[] REQUIRED_SKILLS = {
-        44, 67, 29, 33, 71, 64, 66, 40, 20, 47, 39, 73, 707073, 27, 11, 18, 70704, 70705
+        44, 67, 29, 33, 71, 64, 66, 40, 20, 47, 39, 73, 707073, 27, 11, 18, 70704, 70705,
+        L1SkillId.NPC_DISEASE, L1SkillId.NPC_MURYAN_HOLD
     };
 
     private CMagicProbability() {}

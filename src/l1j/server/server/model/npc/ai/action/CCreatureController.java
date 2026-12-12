@@ -39,6 +39,7 @@ public final class CCreatureController {
     public static final byte ACTION_MOVE_TO_TARGET_RELATIVE = 14;
     public static final byte ACTION_MOVE_TO_POINT = 15;
     public static final byte ACTION_MOVE_TO_OBJECT = 16;
+    public static final byte ACTION_MOVE_SUPER_POINT = 17;
 
     public static final byte RESULT_RUNNING = 0;
     public static final byte RESULT_DONE    = 1;
@@ -348,6 +349,11 @@ public final class CCreatureController {
                     pendingAction);
             return;
 
+        case ACTION_MOVE_SUPER_POINT:
+            set(creature, ACTION_MOVE_SUPER_POINT);
+            CMoveAction.invalidatePath(creature);
+            return;
+
         case ACTION_MOVE_AROUND_NATIVE:
             CMoveAroundAction.set(creature);
             return;
@@ -406,6 +412,10 @@ public final class CCreatureController {
 
         case ACTION_USE_SKILL:
             dUseSkill.onDesireTick(creature);
+            return false;
+
+        case ACTION_MOVE_SUPER_POINT:
+            dMoveSuperPoint.onTick(creature, nowMs);
             return false;
 
         case ACTION_MOVE_AROUND_NATIVE: {
@@ -728,6 +738,12 @@ public final class CCreatureController {
                     nextAction == ACTION_MOVE_TO_TARGET_WAIT);
             if (previous == ACTION_MOVE_TO_TARGET_RELATIVE) {
                 CMoveToTargetRelativeAction.clear(creature);
+            }
+        } else if (previous == ACTION_MOVE_SUPER_POINT) {
+            CMoveAction.invalidatePath(creature);
+            if (creature._moveSuperPointContext != null) {
+                creature._moveSuperPointContext.resumeAt = 0;
+                creature._moveSuperPointContext.blocked = 0;
             }
         } else if (previous == ACTION_MOVE_AROUND_NATIVE) {
             // Preserve the reserved ring hand-off to the new chase action.

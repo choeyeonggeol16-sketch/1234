@@ -1,7 +1,7 @@
 package l1j.server.server.model.character.skill.core;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.character.transform.CTransformDB;
-import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -11,7 +11,6 @@ import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.helper.SkillUseHelper;
-import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -73,7 +72,8 @@ public enum SkillUsabilityPolicy {
 			final L1PcInstance pc = su.hdPlayer();
 			final int skillId = su.hdSkillId();
 
-            if (SkillUseHelper.isInvisibilityBlockingSpell(pc, skillId)) return false;
+            if (pc.getSkillReuseDelay().isActive(skillId)
+                    || SkillUseHelper.isInvisibilityBlockingSpell(pc, skillId)) return false;
 
 			final int skillClass = L1SkillId.restoredActiveSkillClass(skillId);
 			if (skillClass >= 0 && pc.getType() != skillClass) return false;
@@ -95,14 +95,13 @@ public enum SkillUsabilityPolicy {
 			}
 
 			// 공성장 제한
-			if (L1CastleLocation.getCastleIdByArea(pc) != 0 && SkillUseHelper.isBlockedInCastleWar(skillId)) {
+			if (AreaBasedRule.blocksSkillInCastleArea(pc, skillId)) {
 				SC_SystemMessage.send(pc, "공성장에서 사용 할 수 없습니다.");
 				return false;
 			}
 
 			// 세이프존 제한
-			final L1Map map = pc.getMap();
-			if (map != null && map.isSafetyZone(pc.getX(), pc.getY()) && SkillUseHelper.isBlockedInSafetyZone(skillId)) {
+			if (AreaBasedRule.blocksSkillOnSafetyTile(pc, skillId)) {
 				SC_SystemMessage.send(pc, "이 마법은 마을에서는 사용할 수 없습니다.");
 				return false;
 			}

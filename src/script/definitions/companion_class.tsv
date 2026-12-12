@@ -1,0 +1,24 @@
+# 한글 항목	클래스 이름	클래스 ID	클래스 NPC 이름	클래스 NPC 이름 문자열 ID	NPC 번호	아이템 번호	분류	속성	데이터 번호
+@columns	class_name	class_id	class_npc_name	class_npc_name_id	npc_id	item_id	category	elemental	db_id
+@keys	class_name
+companion wolf	15073	늑대	$28365	8500171	4100261	FIERCE_ANIMAL	AIR	1
+companion fox	15074	여우	$28366	8500172	4100262	FIERCE_ANIMAL	FIRE	2
+companion bear	15075	곰	$28367	8500173	4100263	FIERCE_ANIMAL	WATER	3
+companion tiger	15076	호랑이	$28368	8500174	4100264	FIERCE_ANIMAL	EARTH	4
+companion red hatchling	15077	레드 해츨링	$28369	8500176	4100265	DEVINE_BEAST	FIRE	5
+companion blue hatchling	15078	블루 해츨링	$28370	8500177	4100266	DEVINE_BEAST	WATER	6
+companion gold dragon	15079	골드 드래곤	$28371	8500178	4100267	DEVINE_BEAST	AIR	7
+companion griffon	15080	그리폰	$28372	8500190	4100268	DEVINE_BEAST	LIGHT	8
+companion unicon	15081	유니콘	$28373	8500191	4100269	DEVINE_BEAST	LIGHT	9
+companion beagle	15082	비글	$28374	8500179	4100270	PET	EARTH	10
+companion collie	15083	콜리	$28375	8500180	4100271	DOG_FIGHT	FIRE	11
+companion saint bernard	15084	세인트버나드	$28376	8500181	4100272	DOG_FIGHT	WATER	12
+companion cat	15085	고양이	$28377	8500182	4100273	PET	AIR	13
+companion raccoon	15086	너구리	$28378	8500183	4100274	PET	FIRE	14
+companion panda	15087	판다	$28379	8500175	4100275	PET	EARTH	15
+companion rabbit	15088	토끼	$28380	8500184	4100276	PET	WATER	16
+companion kangaroo	15089	캥거루	$28381	8500185	4100277	PET	AIR	17
+companion dobermann	15090	도베르만	$28382	8500186	4100278	DOG_FIGHT	EARTH	18
+companion shepherd	15091	세퍼드	$28383	8500187	4100279	DOG_FIGHT	FIRE	19
+companion husky	15092	허스키	$28384	8500188	4100280	DOG_FIGHT	WATER	20
+companion jindo dog	15093	진돗개	$28385	8500189	4100281	DOG_FIGHT	AIR	21

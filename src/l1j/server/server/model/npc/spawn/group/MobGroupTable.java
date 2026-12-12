@@ -18,12 +18,12 @@
  */
 package l1j.server.server.model.npc.spawn.group;
 
-import l1j.server.server.model.item.CDefinitionScript;
 import java.sql.SQLException;
 import java.util.logging.Logger;
 
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
+import l1j.server.server.model.item.CDefinitionScript;
 
 public class MobGroupTable {
 	private static final Logger _log = Logger.getLogger(MobGroupTable.class.getName());

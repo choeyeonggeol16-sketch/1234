@@ -1,0 +1,8 @@
+# 한글 항목	분류 이름	분류 값
+@columns	category_name	category_value
+@keys	category_name
+DEVINE_BEAST	2
+DOG_FIGHT	5
+FIERCE_ANIMAL	1
+PET	3
+WILD	4

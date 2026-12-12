@@ -1,7 +1,9 @@
 package l1j.server.server.model.character.skill.helper;
 
 import java.util.List;
+import java.util.function.BiPredicate;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -9,7 +11,6 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.LocalWorldMap;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
@@ -17,6 +18,8 @@ import l1j.server.server.templates.L1Skills;
 
 public enum SkillTargetListBuilder {
     INSTANCE;
+
+    private static final BiPredicate<L1SkillUse, L1Character> AREA_TARGET = INSTANCE::addAreaTarget;
 
     public void build(L1SkillUse su) {
         if (su == null) return;
@@ -99,7 +102,7 @@ public enum SkillTargetListBuilder {
 
     private static int aoeCap(L1SkillUse su) {
         final int sid = su.tlSkillId();
-        if (sid == 65) return 48;
+        if (sid == L1SkillId.LIGHTNING_STORM) return 48;
         return 64;
     }
 
@@ -124,37 +127,16 @@ public enum SkillTargetListBuilder {
             su.tlAddTarget(user, true);
         }
 
-        final int cap = aoeCap(su);
-        int added = su.exTargetCount();
-        if (added >= cap) return;
+        if (su.exTargetCount() >= aoeCap(su)) return;
+        CWorld.getInstance().getClusterGrid().visitNearbyCharacters(
+                area == -1 ? user : target, area, su, AREA_TARGET);
+    }
 
-        final LocalWorldMap grid;
-        final List<CWorldObject> objects;
-        try {
-            grid = CWorld.getInstance().getClusterGrid();
-            objects = grid.borrowNearby(area == -1 ? user : target, area, cap);
-        } catch (Throwable queryFailure) {
-            return;
-        }
-
-        try {
-            // Limit the inspected positions, including entries rejected below.
-            for (int i = 0, n = objects.size(); i < n; i++) {
-                final CWorldObject obj = objects.get(i);
-                if (!(obj instanceof L1Character)) continue;
-
-                final L1Character cha = (L1Character) obj;
-
-                if (!isSpecialAreaTargetAllowed(skillId, cha)) continue;
-                if (!su.tlIsTarget(cha)) continue;
-                if (su.tlAlreadyInList(cha)) continue;
-
-                su.tlAddTarget(cha, true);
-                if (++added >= cap) break;
-            }
-        } finally {
-            grid.releaseNearby(objects);
-        }
+    private boolean addAreaTarget(L1SkillUse su, L1Character candidate) {
+        if (!isSpecialAreaTargetAllowed(su.tlSkillId(), candidate)
+                || su.tlAlreadyInList(candidate) || !su.tlIsTarget(candidate)) return false;
+        su.tlAddTarget(candidate, true);
+        return su.exTargetCount() >= aoeCap(su);
     }
 
     private boolean isSpecialAreaTargetAllowed(int skillId, L1Character cha) {
@@ -170,7 +152,7 @@ public enum SkillTargetListBuilder {
         // 카운터 디텍션
         if (skillId == L1SkillId.COUNTER_DETECTION) {
             // 세이프존은 타겟 포함 안 함
-            if (cha.getZoneType() == 1) {
+            if (AreaBasedRule.isSafetyZone(cha)) {
                 return false;
             }
 

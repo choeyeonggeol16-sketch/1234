@@ -1,0 +1,44 @@
+# NPC 퀘스트 행동. 각 열을 탭으로 구분합니다.
+# npc는 템플릿 번호, command는 NPC HTML의 클릭 명령입니다.
+# PAGE는 대화창, STEP은 진행 단계, GRANT는 1회 지급, EXCHANGE는 재료 교환, DEBIT는 재료 차감입니다.
+# CHEST는 상자 완료와 본 퀘스트 진행을 한 번에 저장합니다. next의 2..4처럼 범위 양끝을 포함합니다.
+# from의 *는 현재 단계 사용, 0,1은 허용 단계 목록입니다. checks의 퀘스트:단계는 전제 조건입니다.
+# checks의 퀘스트:단계:새단계는 같은 저장에서 해당 단계를 변경합니다.
+# checks의 +아이템:수량은 소지 조건, !아이템:수량은 기준 수량보다 적어야 하는 조건입니다.
+# costs와 reward는 아이템:수량 형식을 사용합니다. -는 조건/재료/보상/페이지 없음입니다.
+# QUIET는 실패 대화창만 보내던 교환, REQUIRED는 잘못된 단계에서 진행 오류 알림을 보내던 STEP에 사용합니다.
+npc	command	type	quest	from	next	checks	costs	reward	success	failure	message
+# 루케인과 해적섬 보물 상자
+71055	0	GRANT	23	0	1	-	-	40701:1	lukein8	lukein8	DEFAULT
+71055	1	EXCHANGE	23	11	255	26:255	40716:1	20269:1	lukein0	lukein0	DEFAULT
+71055	2	STEP	30	*	3	-	-	-	lukein12	-	DEFAULT
+71063	0	CHEST	23	1	2..4	24:0:255	40701:1	40702:1	maptbox1	maptbox0	DEFAULT
+71064	0	CHEST	23	2	5..10	25:0:255,24:255	40701:1	40702:1	maptbox1	maptbox0	DEFAULT
+71065	0	CHEST	23	3	5..10	25:0:255,24:255	40701:1	40702:1	maptbox1	maptbox0	DEFAULT
+71066	0	CHEST	23	4	5..10	25:0:255,24:255	40701:1	40702:1	maptbox1	maptbox0	DEFAULT
+71067	0	CHEST	23	5	11	26:0:255,25:255	40701:1	40716:1	maptboxi	maptbox0	DEFAULT
+71068	0	CHEST	23	6	11	26:0:255,25:255	40701:1	40716:1	maptboxi	maptbox0	DEFAULT
+71069	0	CHEST	23	7	11	26:0:255,25:255	40701:1	40716:1	maptboxi	maptbox0	DEFAULT
+71070	0	CHEST	23	8	11	26:0:255,25:255	40701:1	40716:1	maptboxi	maptbox0	DEFAULT
+71071	0	CHEST	23	9	11	26:0:255,25:255	40701:1	40716:1	maptboxi	maptbox0	DEFAULT
+71072	0	CHEST	23	10	11	26:0:255,25:255	40701:1	40716:1	maptboxi	maptbox0	DEFAULT
+# 시미즈
+71056	a	STEP	27	0,1	1	-	-	-	SIMIZZ7	-	DEFAULT
+71056	b	EXCHANGE	27	1	2	+40661:1,+40662:1,+40663:1	40661:1,40662:1,40663:1	20044:1	SIMIZZ8	SIMIZZ9	QUIET
+71056	d	STEP	27	2	255	-	-	-	SIMIZZ12	-	REQUIRED
+# 도일
+71057	1	EXCHANGE	28	*	255	+40714:1	40714:1	40647:1	doil8	doil7	DEFAULT
+71057	3	PAGE	-	-	-	-	-	-	doil4	-	DEFAULT
+71057	6	PAGE	-	-	-	-	-	-	doil6	-	DEFAULT
+# 루디안
+71059	a	GRANT	29	0	1	-	-	40700:1	rudian6	rudian6	DEFAULT
+71059	b	EXCHANGE	29	*	255	+40710:1	40700:1,40710:1	40647:1	rudian8	rudian9	DEFAULT
+# 레스타
+71060	a	PAGE	-	-	-	29:255	-	-	resta6	resta4	DEFAULT
+71060	b	STEP	30	*	2	-	-	-	resta10	-	DEFAULT
+# 카미라의 유령과 프랑코의 퀘스트 진행 및 임무 보상
+71036	a	STEP	32	*	1	-	-	-	kamyla7	-	DEFAULT
+71036	c	DEBIT	32	2	3	-	40644:1	-	kamyla10	kamyla10	DEFAULT
+71036	e	DEBIT	32	3	4	-	40630:1	-	kamyla13	kamyla13	DEFAULT
+71036	i	PAGE	-	-	-	-	-	-	kamyla25	-	DEFAULT
+71089	a	GRANT	32	1	2	-	-	40644:1	francu10	francu10	DEFAULT

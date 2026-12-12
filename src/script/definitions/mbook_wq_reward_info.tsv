@@ -1,0 +1,6 @@
+# 한글 항목	보상 등급	보상 경험치 비율(%)	보상 필요 아이템 번호
+@columns	reward_grade	reward_exp_percent	reward_need_item_id
+@keys	reward_grade
+1	2	0
+2	5	1000007
+3	20	3000231

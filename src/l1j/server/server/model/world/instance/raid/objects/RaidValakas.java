@@ -67,6 +67,14 @@ public class RaidValakas extends RaidObject{
 	
     private final java.util.Set<L1PcInstance> productMembers = new java.util.HashSet<>();
 
+    @Override
+    public void LeaveZoneWithoutTeleport(L1PcInstance pc) {
+        super.LeaveZoneWithoutTeleport(pc);
+        synchronized (productMembers) {
+            if (productMembers.remove(pc)) pc.setValakasProduct(false);
+        }
+    }
+
     private void clearProductFlags() {
         synchronized (productMembers) {
             for (var member : productMembers) member.setValakasProduct(false);
@@ -130,7 +138,8 @@ public class RaidValakas extends RaidObject{
 		_startMeteorEffect = SC_EffectLocation.pack(_bossSpawn.getLeft(), _bossSpawn.getTop(), 4842);
 		}
 		
-		int size = _users.size();
+		final var members = _users;
+		int size = members.size();
 		L1PcInstance pc = null;
 		final long meteor = _startMeteorEffect;
 		var shared = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
@@ -139,7 +148,7 @@ public class RaidValakas extends RaidObject{
 				Integer.MIN_VALUE, Integer.MAX_VALUE);
         try {
 			for(int i=0; i<size; i++){
-				pc = _users.get(i);
+				pc = members.get(i);
 				if(pc == null || pc.getMapId() != _boss.getMapId())
 					continue;
 			l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(shared, pc);
@@ -335,12 +344,13 @@ try {
 	}
 	
 	private void bombHp(L1NpcInstance npc){
-		int size 	= _users.size();
+		final var members = _users;
+		int size = members.size();
 		int cx 		= 0;
 		int cy 		= 0;
 		L1PcInstance pc = null;
 		for(int i=0; i<size; i++){
-			pc = _users.get(i);
+			pc = members.get(i);
 			if(pc == null || pc.isDead() || pc.getMapId() != _boss.getMapId())
 				continue;
 			
@@ -356,12 +366,13 @@ try {
 	}
 	
 	private void bombMp(L1NpcInstance npc){
-		int size 	= _users.size();
+		final var members = _users;
+		int size = members.size();
 		int cx 		= 0;
 		int cy 		= 0;
 		L1PcInstance pc = null;
 		for(int i=0; i<size; i++){
-			pc = _users.get(i);
+			pc = members.get(i);
 			if(pc == null || pc.isDead() || pc.getMapId() != _boss.getMapId())
 				continue;
 			
@@ -401,10 +412,11 @@ try {
 			_hpAbsorb = sp.spawnRectangleBossAndExplosion(mid, RaidLoadManager.MRS_SP_VALAKAS_PRODUCT_DESTTIME);
 			
 			int maxCount 	= RaidLoadManager.MRS_SP_VALAKAS_HPABSORB_NUM + RaidLoadManager.MRS_SP_VALAKAS_MPABSORB_NUM + 1;
-			int size		= _users.size();
+			final var members = _users;
+			int size = members.size();
 			int curCount	= 0;
 			for(int i=0; i<size; i++){
-				L1PcInstance pc = _users.get(i);
+				L1PcInstance pc = members.get(i);
 				if(pc == null || pc.isDead() || pc.getMapId() != mid)
 					continue;
 				
@@ -413,6 +425,7 @@ try {
 				
 				SC_SkillSound.send(pc, pc.getId(), 15837);
 				synchronized (productMembers) {
+                    if (!_users.contains(pc) || pc.getMap() != _copyMap) continue;
                     productMembers.add(pc);
                     pc.setValakasProduct(true);
                 }

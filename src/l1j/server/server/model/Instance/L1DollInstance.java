@@ -377,7 +377,7 @@ public final class L1DollInstance extends CWorldObject implements CIOThreadCallb
                 DollPotentialEffects.apply(pc, potential, f);
                 activation.appliedPotential = potential;
             }
-            activation.appliedOptions = activation.template.applyDirect(pc, f, activation.appliedOptions);
+            activation.template.applyDirect(pc, f);
             activation.directOptionsApplied = true;
         } else {
             try {
@@ -387,7 +387,7 @@ public final class L1DollInstance extends CWorldObject implements CIOThreadCallb
             } finally {
                 if (activation.directOptionsApplied) {
                     activation.directOptionsApplied = false;
-                    activation.appliedOptions = activation.template.applyDirect(pc, f, activation.appliedOptions);
+                    activation.template.applyDirect(pc, f);
                 }
             }
         }

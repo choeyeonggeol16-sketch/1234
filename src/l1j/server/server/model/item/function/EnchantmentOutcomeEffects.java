@@ -52,7 +52,7 @@ final class EnchantmentOutcomeEffects {
         final int current = item.getEnchantLevel();
         final int type = item.getItem().getType2();
         if (current > item.getItem().get_safeenchant()) audit(pc, item, true);
-        if (type == 2) sendStatus(pc);
+        if (type == 2 || item.isEquipped()) sendStatus(pc);
         if (Config.MASTERENCHANTMESS && current >= 10) {
             final String text = "어느 아덴 용사 님께서 +" + previous + " " + item.getName() + " ";
             try { SC_SystemMessage.broadcast(text + "\\fH인챈트에 성공하였습니다."); }
@@ -61,9 +61,10 @@ final class EnchantmentOutcomeEffects {
             catch (RuntimeException failure) { noticeFailed("green broadcast", failure); }
         }
         if (delta > 0 && previous != 0) {
-            final String color = type == 2 ? "$252" : "$245";
-            final String intensity = (delta > 1 ? "$248" : "$247") + (type == 2 ? " " : "");
-            try { SC_ServerMessage.send(pc, 161, resultName(item, previous), color, intensity); }
+            final String name = resultName(item, previous);
+            final String color = type == 2 ? "은색으로" : "파랗게";
+            final String intensity = delta > 1 ? "잠시" : "한 순간";
+            try { SC_SystemMessage.send(pc, "\\f1" + name + subjectParticle(name) + intensity + " " + color + " 빛납니다."); }
             catch (RuntimeException failure) { noticeFailed("success", failure); }
         }
     }
@@ -98,17 +99,29 @@ final class EnchantmentOutcomeEffects {
             catch (RuntimeException failure) { noticeFailed("reset", failure); }
         } else {
             audit(pc, item, false);
-            final String color = item.getItem().getType2() == 2 ? " $252" : "$245";
-            try { SC_ServerMessage.send(pc, 164, resultName(item, previous), color); }
+            final String name = resultName(item, previous);
+            final String color = item.getItem().getType2() == 2 ? "은색으로" : "파랗게";
+            try { SC_SystemMessage.send(pc, "\\f1" + name + subjectParticle(name) + "강렬하게 " + color + " 빛났지만 증발하였습니다."); }
             catch (RuntimeException failure) { noticeFailed("destruction", failure); }
         }
         sendStatus(pc);
     }
 
     private static String resultName(L1ItemInstance item, int enchant) {
-        final String name = item.getName();
+        final String name = item.getName().strip();
         if (!item.isIdentified() || enchant == 0) return name;
         return (enchant > 0 ? "+" : "") + enchant + " " + name;
+    }
+
+    /** Use one explicit separator and a single final period instead of client template padding. */
+    private static String subjectParticle(String name) {
+        int end = name.length() - 1;
+        while (end >= 0 && name.charAt(end) == ')') --end;
+        if (end >= 0) {
+            final char last = name.charAt(end);
+            if (last >= '가' && last <= '힣') return (last - '가') % 28 == 0 ? "가 " : "이 ";
+        }
+        return "이 ";
     }
 
     private static void sendStatus(L1PcInstance pc) {

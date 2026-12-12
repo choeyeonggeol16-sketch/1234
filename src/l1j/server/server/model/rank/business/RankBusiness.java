@@ -44,9 +44,16 @@ public class RankBusiness implements CTimeListener{
     
     private int _accumulate_second;
     private volatile int _expendiant;
-    private volatile long _version;
+    /** Publish a complete set of native pages with the exact version used to encode it. */
+    private record CUserRanking(long version, byte[][][] pages) {
+        byte[][] GetRanking(int classId) {
+            return classId >= 0 && classId < pages.length ? pages[classId] : null;
+        }
+    }
+
+    private long _buildingVersion;
     private byte[] _nowNotServiceAck;
-    private volatile byte[][][] _acks;
+    private volatile CUserRanking _ranking = new CUserRanking(0L, new byte[9][2][]);
     private SC_TOP_RANKER_ACK[][] _rankInfos;
     private final AtomicBoolean _refreshRunning = new AtomicBoolean();
     private volatile boolean _refreshPending;
@@ -61,7 +68,6 @@ public class RankBusiness implements CTimeListener{
                 .resultCodeOnly(SC_TOP_RANKER_ACK.ResultCode.NOW_NOT_SERVICE.toInt())
                 .encode();
         
-        _acks = new byte[9][2][];
         _rankInfos = new SC_TOP_RANKER_ACK[9][2];
         for(int i=8; i>=0; --i){
             _rankInfos[i][0] = SC_TOP_RANKER_ACK.newInstance(i, 2, 1);
@@ -143,12 +149,12 @@ public class RankBusiness implements CTimeListener{
     }
 
     private void initializeRankerInfo(){
-        _version = System.currentTimeMillis();
+        _buildingVersion = Math.max(_ranking.version() + 1L, System.currentTimeMillis());
         for(int i=8; i>=0; --i){
             _rankInfos[i][0].clearRankers();
-            _rankInfos[i][0].set_version(_version);
+            _rankInfos[i][0].set_version(_buildingVersion);
             _rankInfos[i][1].clearRankers();
-            _rankInfos[i][1].set_version(_version);
+            _rankInfos[i][1].set_version(_buildingVersion);
         }
     }
     
@@ -171,14 +177,18 @@ public class RankBusiness implements CTimeListener{
                 acks[i][0] = _rankInfos[i][0].encode();
             }
         }
-        _acks = acks;
+        _ranking = new CUserRanking(_buildingVersion, acks);
     }
     
     private void doUpdateRank(){
         ArrayList<SC_TOP_RANKER_NOTI> rankers = RankUserLoader.getInstance().createSortSnapshot();
-    //    System.out.println("[Rank] doUpdateRank size=" + (rankers==null?-1:rankers.size()));
-        if(rankers == null)
+        if (rankers == null) {
+            _lastTopRanker = null;
+            _expendiant = 0;
             return;
+        }
+        SC_TOP_RANKER_NOTI top = null;
+        int potionExp = 0;
         
         int[] currentPlace = new int[]{1,1,1,1,1,1,1,1,1};
         SC_TOP_RANKER_NOTI[] prevRankers = new SC_TOP_RANKER_NOTI[9];
@@ -207,21 +217,22 @@ public class RankBusiness implements CTimeListener{
                     
                     if(current_total_place <= RankLoadManager.MRK_SYS_TOTAL_RANGE){
                         if(current_total_place == 1)
-                            _lastTopRanker = rnk;
+                            top = rnk;
                         
                         _rankInfos[8][current_total_place > 100 ? 1 : 0].add_rankers(rnk.get_total_ranker());
                         prevRankers[8] = rnk;
                         
                         if(current_total_place == RankLoadManager.MRK_SYS_RANK_POTION - 1) 
-                            _expendiant = rnk.get_exp();
+                            potionExp = rnk.get_exp();
                         currentPlace[8] = ++current_total_place;
                     }
                 }
                 rnk.buff();
             }
+            _lastTopRanker = top;
+            _expendiant = potionExp;
+        } finally {
             rankers.clear();
-        }catch(Exception e){
-            e.printStackTrace();
         }
     }
     
@@ -329,33 +340,34 @@ public class RankBusiness implements CTimeListener{
     }
     
     public void ack_private_version(L1PcInstance pc, long version){
+        final long current = _ranking.version();
         if(!RankLoadManager.MRK_SYS_ISON){
             SC_MY_RANKING_ACK.send_not_service(pc);
-        }else if(_version == version){
+        }else if(current == version){
             SC_MY_RANKING_ACK.send(pc);
         }else{
             SC_TOP_RANKER_NOTI noti = RankUserLoader.getInstance().getRankNoti(pc);
             if(noti != null){
-                SC_MY_RANKING_ACK.send(pc, noti, _version);
+                SC_MY_RANKING_ACK.send(pc, noti, current);
             }
         }
     }
     
     public void ack(L1PcInstance pc, int classId, long version){
-    	//  System.out.println("[RankACK] classId=" + classId + " clientVer=" + version + " serverVer=" + _version + " ison=" + RankLoadManager.MRK_SYS_ISON);
-        if(!RankLoadManager.MRK_SYS_ISON){
-            l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, _nowNotServiceAck);
+        final CUserRanking published = _ranking;
+        if (!RankLoadManager.MRK_SYS_ISON) {
+            Proto.sendRaw(pc, _nowNotServiceAck);
             return;
         }
-        if(version == _version){
+        if (version == published.version()) {
             SC_TOP_RANKER_ACK.sendNoChange(pc, version);
             return;
         }
-        if(classId < 0 || classId >= _acks.length){
-            l1j.server.server.packets.Protocol.MainServer.Proto.Proto.sendRaw(pc, _nowNotServiceAck);
+        final byte[][] streams = published.GetRanking(classId);
+        if (streams == null) {
+            Proto.sendRaw(pc, _nowNotServiceAck);
             return;
         }
-        byte[][] streams = _acks[classId];
         int sending = 0;
         for(int i=0; i<streams.length; ++i){
             byte[] data = streams[i];

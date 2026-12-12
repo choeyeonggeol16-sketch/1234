@@ -42,7 +42,7 @@ final class LegacySpellProbability {
         final int pierce = caster.GetSpecialPierce(eKind.SPIRIT) + caster.GetSpecialPierce(eKind.ALL);
         if (pierce > 0) attackLevel += Math.round((double) pierce / Config.WIND_SHACKLET);
         final int difference = attackLevel - target.getLevel();
-        return Math.max(30, 30 + difference * (difference >= 0 ? 2 : 3));
+        return Math.max(30, 33 + difference * (difference >= 0 ? 2 : 3));
     }
 
     private static int returnToNature(L1Skills skill, L1Character caster, L1Character target) {

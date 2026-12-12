@@ -3,7 +3,7 @@ package l1j.server.server.packets.Protocol.MainServer.Inventory.Proto;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
-import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.templates.L1Item;
 
@@ -114,8 +114,11 @@ public final class ItemInfo {
         if (cInfo == null) return i;
 
         CompanionCard card = CompanionCard.newInstance();
-        CompanionInstanceCache cache = CompanionInstanceCache.get(item.getId());
-        if (cache != null) {
+        CPetDB cache = CPetDB.get(item);
+        if (cache == CPetDB.UNAVAILABLE) {
+            card.set_class_id(cInfo.get_class_id());
+            card.set_is_oblivion(false);
+        } else if (cache != null) {
             card.set_class_id(cInfo.get_class_id());
             card.set_is_dead(cache.get_is_dead());
             card.set_is_oblivion(cache.get_is_oblivion());
@@ -146,10 +149,16 @@ public final class ItemInfo {
         return newInstance(item, item.getItem().getUseType());
     }
 
-    public static ItemInfo newInstance(int itemObjectId, CompanionInstanceCache cache) {
+    public static ItemInfo newInstance(int itemObjectId, CPetDB cache) {
         ItemInfo i = new ItemInfo();
         i.objectId = itemObjectId;
         CompanionCard card = CompanionCard.newInstance();
+        if (cache == CPetDB.UNAVAILABLE) {
+            card.set_is_oblivion(false);
+            card.set_is_summoned(false);
+            i.companionCard = card;
+            return i;
+        }
         card.set_is_summoned(cache.get_is_summoned());
         card.set_is_dead(cache.get_is_dead());
         card.set_is_oblivion(cache.get_is_oblivion());
@@ -318,13 +327,15 @@ public final class ItemInfo {
             final int extraLength = extra == null ? 0 : extra.size();
             final byte[] extraBytes = extra == null ? null : extra.buffer();
             CompanionClassInfo companion = CompanionClassInfo.from_item_id(item.getItemId());
-            boolean oblivion = false, dead = false, summoned = false;
+            boolean oblivion = false, dead = false, summoned = false, companionUnavailable = false;
             int companionClass = 0, companionLevel = 0, elixirs = 0;
             String companionName = null;
             if (companion != null) {
-                CompanionInstanceCache cache = CompanionInstanceCache.get(item.getId());
+                CPetDB cache = CPetDB.get(item);
                 companionClass = companion.get_class_id();
-                if (cache != null) {
+                if (cache == CPetDB.UNAVAILABLE) {
+                    companionUnavailable = true;
+                } else if (cache != null) {
                     dead = cache.get_is_dead();
                     oblivion = cache.get_is_oblivion();
                     summoned = cache.get_is_summoned();
@@ -361,7 +372,9 @@ public final class ItemInfo {
                 if (elemental) writer.int32(16, elementType).int32(17, elementValue);
                 if (descriptionBytes != null) writer.bytes(18, descriptionBytes);
                 if (extraBytes != null) writer.bytes(19, extraBytes, 0, extraLength);
-                if (companion != null) {
+                if (companionUnavailable) {
+                    writer.msg(21).bool(1, false).uint32(4, companionClass).end();
+                } else if (companion != null) {
                     writer.msg(21).bool(1, oblivion).bool(2, dead).bool(3, summoned)
                             .uint32(4, companionClass).uint32(5, companionLevel);
                     if (companionName != null) writer.string(6, companionName);

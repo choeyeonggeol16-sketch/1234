@@ -6,6 +6,7 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
+import l1j.server.server.model.character.action.CActiveMultiHit;
 import l1j.server.server.model.character.combat.attack.AttackSkillChanceConfig;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.passive.PassiveID;
@@ -46,15 +47,10 @@ public final class WeakExposeHelper {
         // =====================================================
         // 0) 포우(멀티히트) 진행 중
         // =====================================================
-        final int token = pc.getMultiHitToken();
-        if (pc.fouIsActive(token)) {
-            final int base = pc.GetFouDmgUp();
-            final int add  = pc.fouConsumeAddThisHit(token);
-
-            if (pc.fouIsFinished(token)) {
-                pc.fouClear();
-            }
-            return base + add;
+        final var controller = pc.getCreatureController();
+        if (controller != null) {
+            final int fouBonus = controller.ConsumeFouStrikeBonus(pc, target);
+            if (fouBonus != CActiveMultiHit.NO_FOU_BONUS) return fouBonus;
         }
 
         // =====================================================

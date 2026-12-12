@@ -6,19 +6,22 @@ import l1j.server.server.model.L1Character;
 import l1j.server.server.model.L1Location;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.LocalWorldMap;
 
-import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 import l1j.server.server.ActionCodes;
 import l1j.server.server.IdFactory;
 import l1j.server.server.datatables.MobSkillTable;
 import l1j.server.server.model.character.skill.CSkillDB;
+import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
+import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
@@ -28,6 +31,8 @@ import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
+import l1j.server.server.model.npc.CIceMan;
 import l1j.server.server.model.npc.CTripleArrowArcher;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1MobSkill;
@@ -36,18 +41,6 @@ import l1j.server.server.templates.L1Npc;
 import l1j.server.server.templates.L1Skills;
 
 public final class CSkillAction2 {
-
-    /**
-     * 물리 AoE 임시 버퍼는 NPC별 소유가 아니라 실행 스레드별 재사용.
-     * NPC 수가 늘어나도 버퍼 수는 worker/thread 수에 비례한다.
-     */
-    private static final ThreadLocal<L1Character[]> AOE_BUF =
-            new ThreadLocal<L1Character[]>() {
-                @Override
-                protected L1Character[] initialValue() {
-                    return new L1Character[16];
-                }
-            };
 
     private CSkillAction2() {
     }
@@ -81,6 +74,7 @@ public final class CSkillAction2 {
         if (a != null) {
             Arrays.fill(a, 0);
         }
+        if (npc instanceof CIceMan iceMan) iceMan.clearIceLanceFollowUp();
 
         npc._mobSkillSleepTime = 0L;
     }
@@ -94,6 +88,7 @@ public final class CSkillAction2 {
         }
 
         npc._mobSkillUseCount = null;
+        if (npc instanceof CIceMan iceMan) iceMan.clearIceLanceFollowUp();
         npc._mobSkillSleepTime = 0L;
     }
 
@@ -129,6 +124,7 @@ public final class CSkillAction2 {
         if (attacker == null || tg == null) {
             return false;
         }
+        if (attacker instanceof CIceMan iceMan) iceMan.clearIceLanceFollowUp();
 
         final int npcId = attacker.getNpcTemplate().get_npcId();
         final L1MobSkill template = MobSkillTable.getInstance().getTemplate(npcId);
@@ -202,9 +198,23 @@ public final class CSkillAction2 {
                         : tripleArcher.beginTripleArrow(realTarget, e.range, e.leverage);
                 break;
 
-            case L1MobSkill.TYPE_MAGIC_ATTACK:
+            case L1MobSkill.TYPE_MAGIC_ATTACK: {
+                final CIceMan iceMan = attacker instanceof CIceMan caster && CIceMan.canTriggerIceLanceFollowUp(e.skillId)
+                        ? caster : null;
+                final long aimTile = iceMan == null ? CWorldObject.NO_PUBLISHED_TILE
+                        : realTarget.publishedTileOn(iceMan.getMap());
                 ok = magicAttack(attacker, e.skillId, realTarget, npcId, magicLeverage, definitions);
+                if (ok && iceMan != null && realTarget instanceof L1PcInstance primary) {
+                    final L1Skills iceLance = definitions.getNpcTemplate(L1SkillId.ICE_LANCE);
+                    final int followUpLeverage = e.skillId == L1SkillId.ICE_LANCE
+                            ? magicLeverage : iceLanceLeverage(definitions, npcId, entries);
+                    if (iceLance != null && followUpLeverage >= 0) {
+                        iceMan.beginIceLanceFollowUp(primary, aimTile, iceLance.getRanged(),
+                                followUpLeverage, attacker._mobSkillSleepTime);
+                    }
+                }
                 break;
+            }
 
             case L1MobSkill.TYPE_SUMMON:
                 ok = summon(attacker, e);
@@ -349,6 +359,33 @@ public final class CSkillAction2 {
     // MAGIC
     // =========================================================
 
+    private static int iceLanceLeverage(CSkillDB definitions, int npcId, SkillEntry[] entries) {
+        for (int slot = 0; slot < entries.length; slot++) {
+            final SkillEntry entry = entries[slot];
+            if (entry != null && entry.type == L1MobSkill.TYPE_MAGIC_ATTACK && entry.skillId == L1SkillId.ICE_LANCE) {
+                final int leverage = definitions.npcMagicLeverage(npcId, slot, L1SkillId.ICE_LANCE);
+                if (leverage >= 0) return leverage;
+            }
+        }
+        return -1;
+    }
+
+    /** Additional Ice Lance handled on the same owner as the primary NPC cast. */
+    public static void castIceLanceFollowUp(CIceMan caster, L1PcInstance target, int leverage) {
+        final int generation = caster.npcActionGeneration();
+        if (!magicAttack(caster, L1SkillId.ICE_LANCE, target, caster.getNpcId(), leverage, CSkillDB.getInstance())
+                || generation != caster.npcActionGeneration() || !caster.aiEngineIsRunning()
+                || !caster.npcActionOwnsCadence()) return;
+
+        final long now = System.currentTimeMillis();
+        final long deadline = Math.max(caster.npcControllerDeadlineMs(),
+                Math.max(caster._nextAllowedTickMs, now + caster._mobSkillSleepTime));
+        if (deadline > now) {
+            caster._nextAllowedTickMs = deadline;
+            CIOThreadCallback.getInstance().scheduleNpcActionTimer(caster, generation, deadline - now);
+        }
+    }
+
     private static boolean magicAttack(
             final L1NpcInstance attacker,
             final int skillid,
@@ -358,6 +395,37 @@ public final class CSkillAction2 {
             final CSkillDB definitions) {
 
         if (!CCreatureSkillMod.CanSpellNpcAction(attacker)) {
+            return false;
+        }
+
+        // Death Heal is a target-owned effect. Do not spend another NPC cast
+        // while either Death Heal ID is active, regardless of the caster.
+        // Returning false lets the existing skill loop try its next entry
+        // and the combat action fall back to movement or a normal attack.
+        if ((skillid == L1SkillId.DEATH_HEAL || skillid == L1SkillId.DEATH_HEAL_Mob)
+                && (target.hasSkillEffect(L1SkillId.DEATH_HEAL)
+                        || target.hasSkillEffect(L1SkillId.DEATH_HEAL_Mob))) {
+            return false;
+        }
+
+        if (skillid == L1SkillId.ICE_LANCE && target.hasSkillEffect(L1SkillId.ICE_LANCE)) {
+            return false;
+        }
+
+        if (skillid == L1SkillId.NPC_MURYAN_HOLD
+                && (!(target instanceof L1PcInstance) || target.hasSkillEffect(L1SkillId.NPC_MURYAN_HOLD))) {
+            return false;
+        }
+
+        if (skillid == L1SkillId.NPC_DISEASE
+                && (!(target instanceof L1PcInstance pc) || pc.isDead()
+                        || pc.getCurrentHp() <= 0 || pc.isLogoutStarted()
+                        || CSkillInfo.hasDiseaseEffect(pc))) {
+            return false;
+        }
+
+        if (skillid == L1SkillId.NPC_STRIKER_GALE
+                && !canCastNpcStrikerGale(attacker, target, npcId)) {
             return false;
         }
 
@@ -406,6 +474,7 @@ public final class CSkillAction2 {
 
             if (skill != null
                     && "attack".equals(skill.getTarget())
+                    && skillid != L1SkillId.NPC_MURYAN_HOLD
                     && skillid != 18) {
 
                 attacker._mobSkillSleepTime =
@@ -423,6 +492,14 @@ public final class CSkillAction2 {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    private static boolean canCastNpcStrikerGale(L1NpcInstance attacker, L1Character target, int npcId) {
+        if (!(target instanceof L1PcInstance pc) || pc.isDead() || pc.getCurrentHp() <= 0
+                || pc.isLogoutStarted() || pc.hasSkillEffect(L1SkillId.STRIKER_GALE)
+                || pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER) || pc.hasSkillEffect(L1SkillId.ICE_LANCE)) return false;
+        final int map = attacker.getMap().getBaseMapId();
+        return (npcId == 45291 && (map == 4 || map == 15440)) || (npcId == 8500016 && map == 107);
     }
 
     /**
@@ -751,129 +828,43 @@ public final class CSkillAction2 {
                         mainTarget.getX(),
                         mainTarget.getY()));
 
-        L1Character[] buf = AOE_BUF.get();
-        int sz = 0;
-        boolean includesMainTarget = false;
-
-        try {
-            if (e.areaHeight > 0) {
-                final ArrayList<CWorldObject> olist =
-                        CWorld.getInstance()
-                                .getVisibleBoxObjects(
-                                        attacker,
-                                        attacker.getHeading(),
-                                        e.areaWidth,
-                                        e.areaHeight);
-
-                if (olist != null) {
-                    for (int k = 0, osz = olist.size();
-                            k < osz;
-                            k++) {
-
-                        final CWorldObject obj = olist.get(k);
-
-                        if (!(obj instanceof L1Character)) {
-                            continue;
-                        }
-
-                        final L1Character cha =
-                                (L1Character) obj;
-
-                        if (cha == null || cha.isDead()) {
-                            continue;
-                        }
-
-                        if (!attacker.glanceCheck(
-                                cha.getX(),
-                                cha.getY())) {
-                            continue;
-                        }
-
-                        if (!filterPhysicalAoETarget(
-                                attacker,
-                                mainTarget,
-                                cha)) {
-                            continue;
-                        }
-
-                        boolean dup = false;
-
-                        for (int j = 0; j < sz; j++) {
-                            if (buf[j] == cha) {
-                                dup = true;
-                                break;
-                            }
-                        }
-
-                        if (dup) {
-                            continue;
-                        }
-
-                        if (sz >= buf.length) {
-                            buf = growCharBuf(buf);
-                            AOE_BUF.set(buf);
-                        }
-
-                        buf[sz++] = cha;
-                        if (cha == mainTarget) includesMainTarget = true;
-                    }
-                }
-
-            } else {
-                if (sz >= buf.length) {
-                    buf = growCharBuf(buf);
-                    AOE_BUF.set(buf);
-                }
-
-                buf[sz++] = mainTarget;
-            }
-
-            if (sz == 0) {
-                return false;
-            }
-
-            // The designated target can be excluded by AoE geometry/LOS filtering.
-            // Render once against the first eligible victim instead of a silent hit.
-            final L1Character animationTarget = (e.areaHeight > 0 && !includesMainTarget)
-                    ? buf[0] : mainTarget;
-            for (int i = 0; i < sz; i++) {
-                final L1Character t = buf[i];
-
-                if (t == null) {
-                    continue;
-                }
-
-                l1j.server.server.model.character.action.CAttackAction.attackNpcPhysicalAoE(
-                        attacker, t, e.leverage, e.actid, e.gfxid, t == animationTarget);
-            }
-
-        } finally {
-            for (int i = 0; i < sz; i++) {
-                buf[i] = null;
-            }
+        if (e.areaHeight <= 0) {
+            CAttackAction.attackNpcPhysicalAoE(attacker, mainTarget, e.leverage, e.actid, e.gfxid, true);
+        } else if (!attackPhysicalArea(attacker, e, mainTarget)) {
+            return false;
         }
-
-        attacker._mobSkillSleepTime =
-                attacker.getCurrentSpriteInterval(
-                        EActionCodes.attack);
-
+        attacker._mobSkillSleepTime = attacker.getCurrentSpriteInterval(EActionCodes.attack);
         return true;
     }
 
-    private static L1Character[] growCharBuf(
-            final L1Character[] old) {
+    private static boolean attackPhysicalArea(L1NpcInstance attacker, SkillEntry skill, L1Character mainTarget) {
+        final CWorld world = CWorld.getInstance();
+        final List<CWorldObject> targets =
+                world.borrowVisibleBoxObjects(attacker, attacker.getHeading(), skill.areaWidth, skill.areaHeight);
+        if (targets == null) return false;
 
-        final L1Character[] n =
-                new L1Character[old.length << 1];
-
-        System.arraycopy(
-                old,
-                0,
-                n,
-                0,
-                old.length);
-
-        return n;
+        try {
+            L1Character animationTarget = null;
+            int targetCount = 0;
+            // The box already deduplicates concurrent cell moves. Compact this
+            // cast's candidates before hits can trigger another world query.
+            for (int i = 0, size = targets.size(); i < size; i++) {
+                if (targets.get(i) instanceof L1Character target && !target.isDead()
+                        && attacker.glanceCheck(target.getX(), target.getY())
+                        && filterPhysicalAoETarget(attacker, mainTarget, target)) {
+                    targets.set(targetCount++, target);
+                    if (animationTarget == null || target == mainTarget) animationTarget = target;
+                }
+            }
+            for (int i = 0; i < targetCount; i++) {
+                final L1Character target = (L1Character) targets.get(i);
+                CAttackAction.attackNpcPhysicalAoE(attacker, target, skill.leverage,
+                        skill.actid, skill.gfxid, target == animationTarget);
+            }
+            return targetCount > 0;
+        } finally {
+            world.releaseVisibleObjects(targets);
+        }
     }
 
     private static boolean filterPhysicalAoETarget(
@@ -1002,40 +993,30 @@ public final class CSkillAction2 {
 
     private static L1NpcInstance searchMinCompanionHp(
             final L1NpcInstance attacker) {
-
+        final int family = attacker.getNpcTemplate().get_family();
+        final LocalWorldMap grid = CWorld.getInstance().getClusterGrid();
+        final List<CWorldObject> objects = grid.borrowNearby(attacker, -1);
         L1NpcInstance minHpNpc = null;
         int bestRatio = 101;
+        try {
+            for (int i = 0, size = objects.size(); i < size; i++) {
+                if (!(objects.get(i) instanceof L1NpcInstance npc)
+                        || npc.getNpcTemplate().get_family() != family) {
+                    continue;
+                }
 
-        final int family =
-                attacker.getNpcTemplate().get_family();
-
-        final ArrayList<CWorldObject> objects = CWorld.getInstance().getVisibleObjects(attacker);
-        for (int i = 0, size = objects.size(); i < size; i++) {
-            final CWorldObject object = objects.get(i);
-
-            if (!(object instanceof L1NpcInstance)) {
-                continue;
+                final int ratio = (npc.getCurrentHp() * 100) / Math.max(1, npc.getMaxHp());
+                // Equal HP ratios follow the legacy unsigned world-ID order.
+                if (ratio < bestRatio || (ratio == bestRatio && minHpNpc != null
+                        && Integer.compareUnsigned(npc.getId(), minHpNpc.getId()) < 0)) {
+                    bestRatio = ratio;
+                    minHpNpc = npc;
+                }
             }
-
-            final L1NpcInstance npc =
-                    (L1NpcInstance) object;
-
-            if (npc.getNpcTemplate().get_family()
-                    != family) {
-                continue;
-            }
-
-            final int ratio =
-                    (npc.getCurrentHp() * 100)
-                    / Math.max(1, npc.getMaxHp());
-
-            if (ratio < bestRatio) {
-                bestRatio = ratio;
-                minHpNpc = npc;
-            }
+            return minHpNpc;
+        } finally {
+            grid.releaseNearby(objects);
         }
-
-        return minHpNpc;
     }
 
     // =========================================================
@@ -1185,77 +1166,43 @@ public final class CSkillAction2 {
             return attacker;
 
         case L1MobSkill.CHANGE_TARGET_RANDOM: {
+            final CWorld world = CWorld.getInstance();
+            final List<CWorldObject> objects = world.borrowVisibleObjects(attacker);
             L1Character picked = null;
             int seen = 0;
-
-            final ArrayList<CWorldObject> objects = CWorld.getInstance().getVisibleObjects(attacker);
-            for (int i = 0, size = objects.size(); i < size; i++) {
-                final CWorldObject obj = objects.get(i);
-
-                if (!(obj instanceof L1Character)) {
-                    continue;
-                }
-
-                if (!(obj instanceof L1PcInstance
-                        || obj instanceof L1SummonInstance
-                        || obj instanceof L1CompanionInstance)) {
-                    continue;
-                }
-
-                final L1Character cha =
-                        (L1Character) obj;
-
-                if (cha == null || cha.isDead()) {
-                    continue;
-                }
-
-                if (e.triRange != 0) {
-                    final int d =
-                            attacker.getTileLineDistance(cha);
-
-                    final int tr = e.triRange;
-
-                    final boolean ok =
-                            (tr < 0)
-                            ? (d <= Math.abs(tr))
-                            : (d >= tr);
-
-                    if (!ok) {
+            try {
+                for (int i = 0, size = objects.size(); i < size; i++) {
+                    final CWorldObject obj = objects.get(i);
+                    if (!(obj instanceof L1Character cha)
+                            || !(cha instanceof L1PcInstance
+                                    || cha instanceof L1SummonInstance
+                                    || cha instanceof L1CompanionInstance)
+                            || cha.isDead()) {
                         continue;
                     }
-                }
 
-                if (!attacker.glanceCheck(
-                        cha.getX(),
-                        cha.getY())) {
-                    continue;
-                }
+                    final int range = e.triRange;
+                    if (range != 0) {
+                        final int distance = attacker.getTileLineDistance(cha);
+                        if (range < 0 ? distance > Math.abs(range) : distance < range) {
+                            continue;
+                        }
+                    }
 
-                if (!attacker.GetHateInfoListOrEmpty()
-                        .ContainsCreature(cha)) {
-                    continue;
-                }
-
-                if (cha instanceof L1PcInstance) {
-                    if (((L1PcInstance) cha).isGhost()) {
+                    if (!attacker.glanceCheck(cha.getX(), cha.getY())
+                            || !attacker.GetHateInfoListOrEmpty().ContainsCreature(cha)
+                            || (cha instanceof L1PcInstance pc && pc.isGhost())) {
                         continue;
                     }
+
+                    if (++seen == 1 || GameRandom.nextInt(seen) == 0) {
+                        picked = cha;
+                    }
                 }
-
-                seen++;
-
-                if (seen == 1) {
-                    picked = cha;
-
-                } else if (GameRandom.nextInt(seen) == 0) {
-
-                    picked = cha;
-                }
+                return picked != null ? picked : originalTarget;
+            } finally {
+                world.releaseVisibleObjects(objects);
             }
-
-            return (picked != null)
-                    ? picked
-                    : originalTarget;
         }
 
         case L1MobSkill.CHANGE_TARGET_COMPANION:

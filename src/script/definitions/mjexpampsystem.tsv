@@ -1,0 +1,4 @@
+# 한글 항목	맵 목록	메시지 번호	배율	사용 여부
+@columns	maps	msgid	magnifier	isUse
+@keys	maps
+99	4459	10	true

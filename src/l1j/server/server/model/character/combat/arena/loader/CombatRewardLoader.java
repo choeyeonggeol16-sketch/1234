@@ -49,7 +49,7 @@ public class CombatRewardLoader{
 			
 			for(int k=REWARD_KIND.length - 1; k>=0; --k){
 				final int kind_index = k;
-				try (var rs = CDefinitionScript.open("tb_combat_rewards")) {
+				try (var rs = CDefinitionScript.open("combat_rewards")) {
                     {
 						LinkedList<AbstractReward> list = new LinkedList<AbstractReward>();
 						while(rs.next())

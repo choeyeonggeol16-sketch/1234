@@ -99,11 +99,6 @@ public final class EnchantmentItems {
 	
 	
 	
-	public static void enchant_bless_orim(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance target,
-			CEnchantOptionDB options) {
-		OrimProtectionScrolls.enchant_bless_orim(pc, scroll, target, options);
-	}
-
 	public static void SuccessEnchant(L1PcInstance pc, L1ItemInstance item, CUserSocket client, int i) {
         EnchantmentOutcomeEffects.SuccessEnchant(pc, item, client, i);
     }

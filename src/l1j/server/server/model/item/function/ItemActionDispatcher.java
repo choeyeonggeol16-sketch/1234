@@ -4,7 +4,6 @@ import static l1j.server.server.model.item.function.BugRaceControlWandItems.use_
 import static l1j.server.server.model.item.function.CashBuffTransactions.강화버프;
 import static l1j.server.server.model.item.function.ChargedRewardBoxItems.UseDurableChargedBox;
 import static l1j.server.server.model.item.function.CombatAbilityItems.쉐도우;
-import static l1j.server.server.model.item.function.CombatAbilityItems.이터니티;
 import static l1j.server.server.model.item.function.CombatAbilityItems.전투지휘봉;
 import static l1j.server.server.model.item.function.CombatSkillItemEffects.군주광역스턴;
 import static l1j.server.server.model.item.function.CombatSkillItemEffects.비전텔레포트;
@@ -240,7 +239,6 @@ final class ItemActionDispatcher {
             case 70721 -> CallAdvanceItemEffect.콜어드밴스(pc, spellTargetId, item)
                     ? ItemActionResult.COMPLETE : ItemActionResult.STOP;
             case 90088 -> { 비전텔레포트(pc, spellTargetX, spellTargetY); yield ItemActionResult.COMPLETE; }
-            case 80888 -> { 이터니티(pc, spellTargetId, item); yield ItemActionResult.COMPLETE; }
             case 70888 -> ElvenStrikeItemEffect.엘븐스트라이크(pc, spellTargetId, item)
                     ? ItemActionResult.COMPLETE : ItemActionResult.STOP;
             case 875640444 -> CombatBuffConsumables.handleDragonSkill(use);

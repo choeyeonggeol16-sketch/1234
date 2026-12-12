@@ -105,7 +105,8 @@ public class CNpcMaker {
     /** Initialized before the first spawn is published. Slot 1 keeps its external number. */
     private boolean _singleSlot;
     private long _singleSlotWord;
-    private long _singleRespawnAtMs;
+    // Exact slot deadline for a single spawn, minimum WAIT deadline otherwise.
+    private long _nextRespawnAtMs = Long.MAX_VALUE;
     private int _singleRespawnObjectId;
     private long _singleDecayAtMs;
     private long _nextSpawnEpoch;
@@ -121,7 +122,7 @@ public class CNpcMaker {
      * NPC owner만 변경한다. 새로운 decay wake가 들어오면 generation을
      * 전진시켜 이미 wheel에 남아 있는 이전 respawn task를 stale 처리한다.
      */
-    private int _npcMakerTimerGeneration;
+    private volatile int _npcMakerTimerGeneration;
 
     public CNpcMaker(L1Npc mobTemplate) throws SecurityException, ClassNotFoundException {
         _template = mobTemplate;
@@ -313,9 +314,12 @@ public class CNpcMaker {
         _singleSlot = _maximumCount == 1;
         if (!_singleSlot) {
             _slotWords = new long[size];
-            _respawnAtMs = new long[size];
+            // Slots start at 1. Reuse index 0 for the first 64 flags. Larger
+            // makers append one word per extra block to each existing array.
+            final int indexedSize = size + Math.max(0, (_maximumCount - 1) >> 6);
+            _respawnAtMs = new long[indexedSize];
             _respawnObjectId = new int[size];
-            _decayAtMs = new long[size];
+            _decayAtMs = new long[indexedSize];
         }
 
         _initSpawn = true;
@@ -343,9 +347,8 @@ public class CNpcMaker {
                 if (spawned) {
                     _activeSpawnCount++;
                 } else {
-                    setRespawnAtMs(spawnNumber, initialNow + SPAWN_RETRY_MS);
+                    RegisterRespawn(spawnNumber, initialNow + SPAWN_RETRY_MS);
                     _pendingRespawnCount++;
-                    setSlotWord(spawnNumber, SLOT_WAIT_RESPAWN);
                     hasRetry = true;
                 }
             }
@@ -366,6 +369,7 @@ public class CNpcMaker {
 
     public final synchronized void retire() {
         _retired = true;
+        ResetRespawn();
         _activeSpawnCount = 0;
         _pendingRespawnCount = 0;
         npcMakerClearQueued();
@@ -373,6 +377,11 @@ public class CNpcMaker {
 
     public final boolean isRetired() {
         return _retired;
+    }
+
+    public final boolean isNpcMakerTimerCurrent(int timerId, int generation) {
+        return !_retired && (timerId == TIMER_NPC_MAKER_WAKE
+                || (timerId == TIMER_NPC_MAKER_RESPAWN && generation == _npcMakerTimerGeneration));
     }
 
     /**
@@ -579,6 +588,12 @@ public class CNpcMaker {
         if (_singleSlot) _singleDecayAtMs = deathAtMs;
         else _decayAtMs[spawnNumber] = deathAtMs;
         setSlotWord(spawnNumber, slotWord(epoch, SLOT_READY));
+        if (!_singleSlot) {
+            // Publish last. A concurrent drain either takes this bit or leaves
+            // it for the following wake. Only the epoch CAS winner can add it.
+            final int bit = spawnNumber - 1;
+            SLOT_WORD_HANDLE.getAndBitwiseOr(_decayAtMs, maskIndex(bit >>> 6), 1L << (bit & 63));
+        }
         return !_retired;
     }
 
@@ -590,23 +605,57 @@ public class CNpcMaker {
                 : SLOT_WORD_HANDLE.compareAndSet(_slotWords, spawnNumber, active, claimed);
     }
 
+    private int maskIndex(int block) {
+        return block == 0 ? 0 : _slotWords.length - 1 + block;
+    }
+
+    private int maskCount() {
+        return (_slotWords.length - 1 + 63) >>> 6;
+    }
+
     public final synchronized void npcMakerDrainDecayEvents() {
         if (_retired) return;
         if (_singleSlot) {
             if (acquireSlotPhase(1) == SLOT_READY) commitDecay(1, _singleDecayAtMs);
         } else if (_slotWords != null) {
-            final int limit = Math.min(_maximumCount, _slotWords.length - 1);
-            for (int i = 1; i <= limit; i++) {
-                if (acquireSlotPhase(i) == SLOT_READY) commitDecay(i, _decayAtMs[i]);
+            for (int block = 0, blocks = maskCount(); block < blocks; block++) {
+                final int index = maskIndex(block);
+                // Atomic exchange keeps notifications arriving on the same word.
+                long ready = (long) SLOT_WORD_HANDLE.getAndSet(_decayAtMs, index, 0L);
+                while (ready != 0L) {
+                    final int slot = (block << 6) + Long.numberOfTrailingZeros(ready) + 1;
+                    if (acquireSlotPhase(slot) == SLOT_READY) commitDecay(slot, _decayAtMs[slot]);
+                    ready &= ready - 1L;
+                }
             }
         }
     }
 
     private void commitDecay(int spawnNumber, long deathAtMs) {
-        setRespawnAtMs(spawnNumber, deathAtMs + calcRespawnDelay());
+        RegisterRespawn(spawnNumber, deathAtMs + calcRespawnDelay());
         if (_activeSpawnCount > 0) _activeSpawnCount--;
         _pendingRespawnCount++;
-        setSlotWord(spawnNumber, SLOT_WAIT_RESPAWN);
+    }
+
+    // Only the owner writes the WAIT masks, deadlines and their minimum.
+    private void RegisterRespawn(int slot, long deadline) {
+        if (_singleSlot) {
+            _nextRespawnAtMs = deadline;
+        } else {
+            final int bit = slot - 1;
+            _respawnAtMs[slot] = deadline;
+            _respawnAtMs[maskIndex(bit >>> 6)] |= 1L << (bit & 63);
+            _nextRespawnAtMs = Math.min(_nextRespawnAtMs, deadline);
+        }
+        setSlotWord(slot, SLOT_WAIT_RESPAWN);
+    }
+
+    private void ResetRespawn() {
+        _nextRespawnAtMs = Long.MAX_VALUE;
+        if (_slotWords != null) {
+            for (int block = 0, blocks = maskCount(); block < blocks; block++)
+                _respawnAtMs[maskIndex(block)] = 0L;
+        }
     }
 
     private static long slotWord(long epoch, int phase) {
@@ -634,11 +683,6 @@ public class CNpcMaker {
         else SLOT_WORD_HANDLE.setRelease(_slotWords, spawnNumber, value);
     }
 
-    private void setRespawnAtMs(int spawnNumber, long deadline) {
-        if (_singleSlot) _singleRespawnAtMs = deadline;
-        else _respawnAtMs[spawnNumber] = deadline;
-    }
-
     private void setRespawnObjectId(int spawnNumber, int objectId) {
         if (_singleSlot) _singleRespawnObjectId = objectId;
         else _respawnObjectId[spawnNumber] = objectId;
@@ -657,127 +701,99 @@ public class CNpcMaker {
 
     /** 현재 Maker가 가진 가장 빠른 WAIT_RESPAWN deadline. owner thread 전용. */
     public final synchronized long npcMakerNextDeadlineMs() {
-        if (_retired) return -1L;
-        if (_singleSlot) {
-            final long deadline = _singleRespawnAtMs;
-            return slotPhase(1) == SLOT_WAIT_RESPAWN && deadline > 0L && deadline < Long.MAX_VALUE
-                    ? deadline : -1L;
-        }
-        if (_slotWords == null) {
-            return -1L;
-        }
-
+        if (_retired || _nextRespawnAtMs == Long.MAX_VALUE) return -1L;
+        if (_nextRespawnAtMs > 0L) return _nextRespawnAtMs;
+        // Preserve the legacy positive-deadline filter on nonpositive clocks.
+        if (_singleSlot || _slotWords == null) return -1L;
         long next = Long.MAX_VALUE;
-
-        for (int i = 1; i <= _maximumCount; i++) {
-            if (slotPhase(i) != SLOT_WAIT_RESPAWN) {
-                continue;
-            }
-
-            final long deadline = _respawnAtMs[i];
-            if (deadline > 0L && deadline < next) {
-                next = deadline;
-            }
+        for (int slot = 1; slot < _slotWords.length; slot++) {
+            if (slotPhase(slot) == SLOT_WAIT_RESPAWN && _respawnAtMs[slot] > 0L)
+                next = Math.min(next, _respawnAtMs[slot]);
         }
-
         return next == Long.MAX_VALUE ? -1L : next;
     }
 
-    /**
-     * 해당 Maker의 CIOThread owner에서만 호출한다.
-     *
-     * WAIT_RESPAWN -> SPAWNING -> ACTIVE
-     *                            -> WAIT_RESPAWN(retry)
-     */
+    /** Existing CIO owner. Preserve ascending slot order even for tied deadlines. */
     public final synchronized long npcMakerStep(final long nowMs) {
-        if (_retired) return -1L;
-        if (!_singleSlot && _slotWords == null) return -1L;
+        if (_retired || (!_singleSlot && _slotWords == null)) return -1L;
+        if (_nextRespawnAtMs > nowMs) return npcMakerNextDeadlineMs();
+
         long currentNow = nowMs;
-        int processed = 0;
-        int scanFrom = 1;
-
-        while (processed < MAKER_STEP_BUDGET) {
-            final int spawnNumber = findDueSlot(scanFrom, currentNow);
-            if (spawnNumber == 0) {
-                break;
-            }
-            scanFrom = spawnNumber + 1;
-            final int objectId = _singleSlot ? _singleRespawnObjectId : _respawnObjectId[spawnNumber];
-            setSlotWord(spawnNumber, SLOT_SPAWNING);
-
-            boolean spawned = false;
-            Throwable fatal = null;
-
-            try {
-                spawned = doSpawnInternal(spawnNumber, objectId, true);
-            } catch (Throwable t) {
-                fatal = t;
-                spawned = slotPhase(spawnNumber) != SLOT_SPAWNING;
-            }
-
-            currentNow = System.nanoTime() / 1_000_000L;
-
-            if (spawned) {
-                setRespawnAtMs(spawnNumber, 0L);
-                _activeSpawnCount++;
-                if (_pendingRespawnCount > 0) _pendingRespawnCount--;
-            } else {
-                setRespawnAtMs(spawnNumber, currentNow + SPAWN_RETRY_MS);
-                setSlotWord(spawnNumber, SLOT_WAIT_RESPAWN);
-            }
-
-            if (fatal != null) {
-                if (fatal instanceof Error) {
-                    throw (Error) fatal;
+        if (_singleSlot) {
+            if (slotPhase(1) != SLOT_WAIT_RESPAWN) return -1L;
+            _nextRespawnAtMs = Long.MAX_VALUE;
+            currentNow = DoRespawn(1);
+        } else {
+            // Rebuild the minimum in the same pass that consumes due entries.
+            // A failed slot is re-registered for retry but never retried here.
+            _nextRespawnAtMs = Long.MAX_VALUE;
+            int budget = MAKER_STEP_BUDGET;
+            for (int block = 0, blocks = maskCount(); block < blocks; block++) {
+                final int index = maskIndex(block);
+                long pending = _respawnAtMs[index];
+                while (pending != 0L) {
+                    final int bit = Long.numberOfTrailingZeros(pending);
+                    final int slot = (block << 6) + bit + 1;
+                    final long deadline = _respawnAtMs[slot];
+                    if (budget > 0 && deadline <= currentNow) {
+                        _respawnAtMs[index] &= ~(1L << bit);
+                        currentNow = DoRespawn(slot);
+                        budget--;
+                    } else {
+                        _nextRespawnAtMs = Math.min(_nextRespawnAtMs, deadline);
+                    }
+                    pending &= pending - 1L;
                 }
-                if (fatal instanceof RuntimeException) {
-                    throw (RuntimeException) fatal;
-                }
-                throw new RuntimeException(fatal);
             }
-
-            processed++;
         }
-
-        /*
-         * due slot이 더 있어도 한 Maker가 owner를 독점하지 않는다.
-         * CIO shared wheel의 다음 tick으로 넘겨 다른 owner work에 실행권을 돌려준다.
-         */
         final long next = npcMakerNextDeadlineMs();
-
-        if (next <= 0L) {
-            return -1L;
-        }
-
+        if (next <= 0L) return -1L;
         return next <= currentNow ? currentNow + 1L : next;
     }
 
-    private int findDueSlot(int first, long nowMs) {
-        if (_singleSlot) {
-            return first == 1 && slotPhase(1) == SLOT_WAIT_RESPAWN && _singleRespawnAtMs <= nowMs ? 1 : 0;
+    private long DoRespawn(int slot) {
+        final int objectId = _singleSlot ? _singleRespawnObjectId : _respawnObjectId[slot];
+        setSlotWord(slot, SLOT_SPAWNING);
+        boolean spawned;
+        Throwable fatal = null;
+        try {
+            spawned = doSpawnInternal(slot, objectId, true);
+        } catch (Throwable t) {
+            fatal = t;
+            spawned = slotPhase(slot) != SLOT_SPAWNING;
         }
-        for (int i = first; i <= _maximumCount; i++) {
-            if (slotPhase(i) == SLOT_WAIT_RESPAWN && _respawnAtMs[i] <= nowMs) return i;
+
+        final long currentNow = nowMs();
+        if (spawned) {
+            if (!_singleSlot) _respawnAtMs[slot] = 0L;
+            _activeSpawnCount++;
+            if (_pendingRespawnCount > 0) _pendingRespawnCount--;
+        } else {
+            RegisterRespawn(slot, currentNow + SPAWN_RETRY_MS);
         }
-        return 0;
+        if (fatal instanceof Error error) throw error;
+        if (fatal instanceof RuntimeException exception) throw exception;
+        if (fatal != null) throw new RuntimeException(fatal);
+        return currentNow;
     }
 
-    /** owner 예외 후 SPAWNING으로 남은 slot을 WAIT_RESPAWN으로 복구한다. */
+    /** Rebuild from the authoritative phases only on an exceptional owner exit. */
     public final synchronized long npcMakerRecover(final long nowMs) {
         if (_retired) return -1L;
         if (_singleSlot) {
-            recoverSlot(1, nowMs);
+            if (slotPhase(1) == SLOT_SPAWNING) RegisterRespawn(1, nowMs + SPAWN_RETRY_MS);
         } else if (_slotWords != null) {
-            for (int i = 1; i <= _maximumCount; i++) recoverSlot(i, nowMs);
+            ResetRespawn();
+            for (int slot = 1; slot < _slotWords.length; slot++) {
+                switch (acquireSlotPhase(slot)) {
+                    case SLOT_WAIT_RESPAWN -> RegisterRespawn(slot, _respawnAtMs[slot]);
+                    case SLOT_SPAWNING -> RegisterRespawn(slot, nowMs + SPAWN_RETRY_MS);
+                    case SLOT_READY -> commitDecay(slot, _decayAtMs[slot]);
+                    default -> { }
+                }
+            }
         }
         return npcMakerNextDeadlineMs();
-    }
-
-    private void recoverSlot(int slot, long nowMs) {
-        if (slotPhase(slot) == SLOT_SPAWNING) {
-            setRespawnAtMs(slot, nowMs + SPAWN_RETRY_MS);
-            setSlotWord(slot, SLOT_WAIT_RESPAWN);
-        }
     }
 
     public final int npcMakerActiveCount() {
@@ -807,10 +823,7 @@ public class CNpcMaker {
              */
             npcMakerClearQueued();
 
-            /*
-             * 기존 CIO wheel respawn node는 물리적으로 찾지 않는다.
-             * generation만 전진시켜 나중에 발화하면 O(1) stale 처리한다.
-             */
+            // The wheel can reclaim the old generation during its next scan.
             nextNpcMakerTimerGeneration();
 
         } else if (timerId == TIMER_NPC_MAKER_RESPAWN) {

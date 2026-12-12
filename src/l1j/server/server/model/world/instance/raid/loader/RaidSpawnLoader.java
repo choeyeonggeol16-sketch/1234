@@ -37,7 +37,7 @@ public class RaidSpawnLoader {
 		ArrayList<RaidNpcSpawn> list	= null;
 		_spawns							= new HashMap<Integer, ArrayList<RaidNpcSpawn>>(4);
 		
-		try (var rs = CDefinitionScript.open("tb_mjraid_spawns")) {
+		try (var rs = CDefinitionScript.open("mjraid_spawns")) {
 			while(rs.next()){
 				spawn = new RaidNpcSpawn();
 				if(spawn.setInformation(rs)){

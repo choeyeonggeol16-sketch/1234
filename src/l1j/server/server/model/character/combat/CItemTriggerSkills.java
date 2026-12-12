@@ -34,6 +34,7 @@ public final class CItemTriggerSkills {
     private static final int DEFENSE_MASK = bit(Kind.DAMAGE_REDUCTION);
     private static final int RECOVERY_MASK = bit(Kind.HP_RECOVERY) | bit(Kind.MP_RECOVERY);
     private static final int VALAKAS_BIT = 1;
+    private static final int FAFURION_BIT = 4;
     private static final int VALAKAS_IGNORE_SHIFT = 3;
 
     private record Worn(int itemId, int objectId, int enchant, int definitionIndex,
@@ -102,7 +103,8 @@ public final class CItemTriggerSkills {
                 }
                 if (entries == null) entries = new ArrayList<>();
                 entries.add(entry);
-                mask |= bit(definition.kind());
+                if (definition.kind() != Kind.HP_RECOVERY || dragonArmor != FAFURION_BIT)
+                    mask |= bit(definition.kind());
                 if (definition.profile() == Profile.PUMPKIN_LEGACY) mask |= PUMPKIN_MASK;
             }
             if (halphas != null && (divineArmor == null || SLOT_ORDER.compare(halphas, divineArmor) < 0)) {
@@ -146,15 +148,17 @@ public final class CItemTriggerSkills {
     private static int dragonArmorBit(int itemId) {
         if (isValakasArmorItem(itemId)) return VALAKAS_BIT;
         if (itemId >= 22204 && itemId <= 22207) return 2;
-        if (itemId >= 22200 && itemId <= 22203) return 4;
+        if (isFafurionArmorItem(itemId)) return FAFURION_BIT;
         return 0;
     }
 
     public static boolean isValakasArmorItem(int itemId) { return itemId >= 22208 && itemId <= 22211; }
 
+    private static boolean isFafurionArmorItem(int itemId) { return itemId >= 22200 && itemId <= 22203; }
+
     public boolean hasValakasArmor() { return (dragonArmorMask & VALAKAS_BIT) != 0; }
     public boolean hasLindviorArmor() { return (dragonArmorMask & 2) != 0; }
-    public boolean hasFafurionArmor() { return (dragonArmorMask & 4) != 0; }
+    public boolean hasFafurionArmor() { return (dragonArmorMask & FAFURION_BIT) != 0; }
 
     public static int valakasArmorIgnore(L1PcInstance owner) {
         final CItemTriggerSkills active = CCreatureSkillMod.GetItemTriggerSkills(owner);
@@ -251,6 +255,20 @@ public final class CItemTriggerSkills {
         return 0;
     }
 
+    /** Fafurion recovers before the accepted hit reduces HP, clipped at max HP. */
+    public int recoverFafurionBeforeDamage(Snapshot catalog, L1PcInstance owner, L1Character attacker) {
+        if (!hasFafurionArmor() || owner.getEquipment().getItemTriggerSkills() != this) return 0;
+        for (Worn entry : worn) {
+            if (entry.kind() != Kind.HP_RECOVERY || !isFafurionArmorItem(entry.itemId())) continue;
+            final Definition definition = definition(catalog, entry);
+            if (roll(definition, entry.enchant())) {
+                CItemTriggerRecovery.ApplyHp(owner, attacker, amount(definition, entry.enchant()), false);
+                return sound(definition);
+            }
+        }
+        return 0;
+    }
+
     /** Low word holds the changed vitals; high word holds the configured recovery effect. */
     public long recoverHalphasBlessing(Snapshot catalog, L1PcInstance owner, L1Character attacker) {
         if (blessingIndex < 0 || owner.getEquipment().getItemTriggerSkills() != this
@@ -284,6 +302,7 @@ public final class CItemTriggerSkills {
         if ((mask & RECOVERY_MASK) == 0) return;
         for (Worn entry : worn) {
             if (entry.kind() != Kind.HP_RECOVERY && entry.kind() != Kind.MP_RECOVERY) continue;
+            if (entry.kind() == Kind.HP_RECOVERY && isFafurionArmorItem(entry.itemId())) continue;
             if (owner.isDead() || owner.getCurrentHp() <= 0) return;
             final Definition definition = definition(catalog, entry);
             if (definition.profile() == Profile.PUMPKIN_LEGACY) continue;

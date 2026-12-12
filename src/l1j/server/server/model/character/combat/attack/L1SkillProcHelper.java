@@ -164,7 +164,7 @@ public final class L1SkillProcHelper {
 		final boolean isEdoryu = (weaponType == 54);
 		if (!isEdoryu) return WeaponProcMode.NONE;
 
-		if (weaponId == 203018) {
+		if (weaponId == 203018 || weaponId == 623) {
 			weaponDoubleDmgChance += pc.getWeapon().getEnchantLevel();
 		}
 

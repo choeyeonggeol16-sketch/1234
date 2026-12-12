@@ -48,7 +48,12 @@ public class CParty {
         }
     }
 
-    private static final class Roster implements IntUnaryOperator {
+    /** Stable membership and session slots for one award, even if a member leaves and rejoins. */
+    public static final class Roster implements IntUnaryOperator {
+        public int GetMemberCount() { return players.length; }
+        public boolean IsMember(L1PcInstance player) { return indexOf(player) >= 0; }
+        public L1PcInstance GetLeader() { return leader; }
+
         final Slot[] slots;
         final L1PcInstance[] players;
         final L1PcInstance leader;
@@ -81,6 +86,22 @@ public class CParty {
     }
 
     private volatile Roster roster = EMPTY;
+    // The mode belongs to the group. A handover must not read the successor's
+    // default mode or a previous party's invitation preference.
+    private volatile int m_ItemRoutingType;
+
+    public int GetRoutingType() { return m_ItemRoutingType; }
+
+    private void SetRoutingType(int type) { m_ItemRoutingType = type; }
+
+    /** Only the current leader's explicit clan-party command may switch a live party. */
+    public void SetRoutingType(L1PcInstance requester, int type) {
+        synchronized (MEMBERSHIP) {
+            if (requester != null && requester == roster.leader && stillMember(roster, requester))
+                SetRoutingType(type);
+        }
+    }
+
     private long lootCursor;
     private static final AtomicLong LOOT_IDENTITIES = new AtomicLong();
     private final long lootIdentity = LOOT_IDENTITIES.incrementAndGet();
@@ -182,6 +203,7 @@ public class CParty {
                 if (Config.MAX_PT < 2 && !inviter.isGm()) return null;
                 party = new CParty();
                 added = new Roster(new Slot[] {new Slot(inviter), new Slot(replier)}, inviter);
+                party.SetRoutingType(partyType);
                 inviter.setPartyType(partyType);
                 inviter.setParty(party);
                 replier.setParty(party);
@@ -263,7 +285,8 @@ public class CParty {
     public boolean isLeader(L1PcInstance pc) { return pc != null && roster.leader == pc; }
 
     public boolean isAutoDivision(L1PcInstance pc) {
-        return pc.getPartyType() == 1 || pc.getPartyType() == 4;
+        int type = GetRoutingType();
+        return type == 1 || type == 4;
     }
 
     public String getMembersNameList() {
@@ -311,6 +334,10 @@ public class CParty {
     }
 
     public void passLeader(L1PcInstance requester, L1PcInstance pc) {
+        HandOverMaster(requester, pc);
+    }
+
+    public void HandOverMaster(L1PcInstance requester, L1PcInstance pc) {
         final Roster changed;
         synchronized (MEMBERSHIP) {
             Roster current = roster;
@@ -394,6 +421,27 @@ public class CParty {
 
     public List<L1PcInstance> getList() { return roster.view; }
 
+    public Roster GetAllMember() { return roster; }
+
+    /** Keep the existing screen rule. An off-screen contributor still belongs to the party pool. */
+    public int GetAllMemberWhoCanGetExpSp(Roster snapshot, L1PcInstance viewer, L1PcInstance[] output) {
+        if (!stillMember(snapshot, viewer)) return 0;
+        int count = 0;
+        for (L1PcInstance member : snapshot.players) {
+            if (CanGetExpSp(snapshot, viewer, member)) output[count++] = member;
+        }
+        return count;
+    }
+
+    public boolean CanGetExpSp(Roster snapshot, L1PcInstance viewer, L1PcInstance member) {
+        return CanGetExpSp(member) && stillMember(snapshot, member)
+                && (viewer == member || (viewer.getMap() == member.getMap() && viewer.knownsObject(member)));
+    }
+
+    public static boolean CanGetExpSp(L1PcInstance pc) {
+        return pc != null && !pc.isDead() && pc.getCurrentHp() > 0 && !pc.isGhost() && !pc.isLogoutStarted();
+    }
+
     public Stream<L1PcInstance> createMembersStream() { return Arrays.stream(roster.players); }
 
     public void broadcastRootMent(String message) {
@@ -447,8 +495,7 @@ public class CParty {
         }
         if (size == 0) return false;
 
-        final L1PcInstance leader = getLeader();
-        final String tag = leader != null && leader.getPartyType() == 1 ? "자동 분배" : "일반 분배";
+        final String tag = GetRoutingType() == 1 ? "자동 분배" : "일반 분배";
         if (adena) RouteAdena(world, origin, source, item, snap, members, size, tag);
         else RouteItem(world, origin, source, item, snap, members, size, tag);
         return true;

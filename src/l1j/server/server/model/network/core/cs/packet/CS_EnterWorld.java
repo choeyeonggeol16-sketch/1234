@@ -366,7 +366,7 @@ public final class CS_EnterWorld {
             data.buffs = loadBuff(con, charId);
             restoreConvertedSkills(con, data);
             data.skills = CSkillAcquisition.skillListPacket(data.acquiredSkills);
-            data.unreadMail = hasUnreadMail(con, data.pc.getName());
+            data.unreadMail = hasUnreadMail(con, charId);
             data.excludes = readExcludeList(con, charId);
             data.passiveIds = CSkillAcquireStorage.loadPassives(con, charId);
         }
@@ -562,7 +562,7 @@ public final class CS_EnterWorld {
         final CSetting settings = CSetting.getRestartSettings();
         long point = settings.GetRestartPointForMap(mapId);
         if (point == CSetting.NO_RESTART_POINT) {
-            if (mapId == 4 || mapId == 3 || mapId == 0 || mapId == 445 || mapId == 63) return;
+            if (CSetting.IsKeepPositionMap(mapId)) return;
             point = settings.GetEscapePoint(pc);
         }
         pc.setX(settings.GetRestartX(point));
@@ -630,6 +630,8 @@ public final class CS_EnterWorld {
         final List<L1ItemInstance> loadedEquipment = CDB.RestoreInventory(pc, data.items);
         data.items = null;
         sendItemPacketChunked(pc);
+        // Publish unlocked slots before the first restored equipment frame.
+        SC_SlotOpen.sendCurrent(pc);
         pc.RestoreEquippedItems(loadedEquipment);
         RankUserLoader.getInstance().onUser(pc);
 
@@ -726,7 +728,7 @@ public final class CS_EnterWorld {
         if (data.excludes != null)
             if (data.excludes != null) data.excludes.forEach(pc::AddBlockList);
 
-        serchSummon(pc);
+        SummonAllPending(pc);
         CCastleSiegeManager.getInstance().viewNowCastleWarState(pc);
 
         L1Clan clan = CWorld.getInstance().getClan(pc.getClanid());
@@ -812,6 +814,9 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         });
 
 
+        // The login UI packets above can rebuild the equipment window. Set
+        // its unlocked slots before replaying the final equipped-item frames.
+        SC_SlotOpen.sendCurrent(pc);
         pc.getInventory().sendEquipmentWindow();
 
         // 이벤트 맵 만료 아이템 정리
@@ -832,8 +837,6 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         } else {
             SC_ActionUI.send(pc, SC_ActionUI.PCBANG_SET, false);
         }
-
-        SC_SlotOpen.send(pc, SC_ReturnedStat.SUBTYPE_RING, computeSlotOpenStatus(pc));
 
         if (data.unreadMail) {
             SC_SkillSound.send(pc, pc.getId(), 1091);
@@ -857,9 +860,6 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 			SC_ATTENDANCE_BONUS_GROUP_INFO.send(pc);
 			SC_ATTENDANCE_USER_DATA_EXTEND.applyLoginSnapshot(pc, data.attendance);
 			SC_ATTENDANCE_USER_DATA_EXTEND.send(pc);
-        }
-        if (pc.getLevel() >= 50) {
-            SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, Config.GAME_SERVER_MENT);
         }
         CLogD.getInstance().addConnection("접속 캐릭=" + client.getActiveChar().getName() + "	계정=" + client.getAccountName() + "	IP=" + client.getHostname());
         
@@ -955,15 +955,6 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         pc.setPC방_버프(false);
     }
 
-    private static int computeSlotOpenStatus(L1PcInstance pc) {
-        int slotStatus = 0;
-        if (pc.getQuest().isEnd(CQuestSystem.QUEST_SLOT76))   slotStatus |= SC_ReturnedStat.OPEN_SLOT_LRING;
-        if (pc.getQuest().isEnd(CQuestSystem.QUEST_SLOT81))   slotStatus |= SC_ReturnedStat.OPEN_SLOT_RRING;
-        if (pc.getQuest().isEnd(CQuestSystem.QUEST_SLOT59))   slotStatus |= SC_ReturnedStat.OPEN_SLOT_EARRING;
-        if (pc.getQuest().isEnd(CQuestSystem.QUEST_SLOT_SHOULD)) slotStatus |= SC_ReturnedStat.OPEN_SLOT_SHOULD;
-        if (pc.getQuest().isEnd(CQuestSystem.QUEST_SLOT_BADGE))  slotStatus |= SC_ReturnedStat.OPEN_SLOT_BADGE;
-        return slotStatus;
-    }
 
     private static void applySealScroll(L1PcInstance pc) {
         if (pc.getSealScrollTime() <= 0) return;
@@ -1028,10 +1019,10 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 		}
 	}
 
-    private static boolean hasUnreadMail(Connection con, String characterName) throws SQLException {
-        final String sql = "SELECT 1 FROM letter WHERE receiver=? AND isCheck=0 LIMIT 1";
+    private static boolean hasUnreadMail(Connection con, int characterId) throws SQLException {
+        final String sql = "SELECT 1 FROM letter WHERE receiver_id=? AND isCheck=0 LIMIT 1";
         try (PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, characterName);
+            ps.setInt(1, characterId);
             try (ResultSet rows = ps.executeQuery()) {
                 return rows.next();
             }
@@ -1052,21 +1043,33 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 		SC_OwnCharStatus.send(pc);
 	}
 
-	private static void serchSummon(L1PcInstance pc) {
-		try {
-			for (L1SummonInstance summon : CWorld.getInstance().getAllSummons()) {
-				if (summon.getMaster().getId() == pc.getId()) {
-					summon.setMaster(pc);
-					pc.addPet(summon);
-					for (L1PcInstance visiblePc : CWorld.getInstance().getVisiblePlayer(summon)) {
-						SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(visiblePc, summon, visiblePc);
-					}
-				}
-			}
-		} catch (Exception e) {
-		}
-	}
+    private static void SummonAllPending(L1PcInstance pc) {
+        final CWorld world = CWorld.getInstance();
+        final CUserSocket session = pc.getNetConnection();
+        final int stamp = pc.getSessionStamp();
+        for (long sid : world.GetAllSummonedNpc(pc.getId())) {
+            if (!pc.isItemTransferSession(session, stamp) || world.findObject(pc.getId()) != pc) return;
+            if (!(world.findObjectBySmartId(sid) instanceof L1SummonInstance summon)) continue;
+            try {
+                if (!summon.SummonPendingSummonOrPet(pc, session, stamp, sid)) continue;
+                if (!pc.isItemTransferSession(session, stamp) || world.findObject(pc.getId()) != pc) return;
+                if (!IsCurrentSummon(world, sid, summon, pc)) continue;
+                pc.sendPetCtrlMenu(summon, true);
+                for (L1PcInstance visiblePc : world.getVisiblePlayer(summon)) {
+                    if (!pc.isItemTransferSession(session, stamp) || !IsCurrentSummon(world, sid, summon, pc)) break;
+                    SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(visiblePc, summon, visiblePc);
+                }
+            } catch (RuntimeException failure) {
+                _log.log(Level.WARNING, "Summon login recovery failed for " + summon.getId(), failure);
+            }
+        }
+    }
 
+    private static boolean IsCurrentSummon(CWorld world, long sid, L1SummonInstance summon, L1PcInstance pc) {
+        return !summon.isDead() && !summon.isDestroyed() && !summon.isDeathProcessing()
+                && summon.getCurrentHp() > 0 && summon.getMaster() == pc
+                && world.findObjectBySmartId(sid) == summon && world.findObject(pc.getId()) == pc;
+    }
 
 	private static List<BuffInfo> loadBuff(Connection con, int charId) throws SQLException {
 		List<BuffInfo> buffList = new ArrayList<>();
@@ -1121,6 +1124,9 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 	    BuffInfo shape = null;
 	    BuffInfo ring = null;
 	    int normalBlessingSeconds = 0;
+	    int togoSeconds = 0;
+	    int soupSkill = 0;
+	    int soupSeconds = 0;
 
 	    BuffRestoreRegistryInit.init();
 	    for (BuffInfo buffInfo : buffList) {
@@ -1128,6 +1134,26 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 	        final int skillid = buffInfo.skillId;
 	        if (skillid == L1SkillId.할파스의신의 || skillid == L1SkillId.할파스의신의PVP) continue;
 	        int remaining_time = buffInfo.remainTime;
+	        if (skillid == L1SkillId.TOGO_BUFF) {
+	            togoSeconds = Math.max(togoSeconds, remaining_time);
+	            continue;
+	        }
+	        // Only one dessert can be active. Never let a stale soup row fall
+	        // through to a generic cast and install a second or permanent bonus.
+	        switch (skillid) {
+	        case L1SkillId.COOKING_1_7_N, L1SkillId.COOKING_1_7_S,
+	             L1SkillId.COOKING_1_15_N, L1SkillId.COOKING_1_15_S,
+	             L1SkillId.COOKING_1_23_N, L1SkillId.COOKING_1_23_S:
+	            var soup = CookingRegistry.bySkillId(skillid);
+	            if (soup != null && soup.getGroup() == CookingRegistry.Group.DESSERT) {
+	                int seconds = Math.min(remaining_time, soup.getDurationSec());
+	                if (seconds > soupSeconds) {
+	                    soupSkill = skillid;
+	                    soupSeconds = seconds;
+	                }
+	            }
+	            continue;
+	        }
 	        if (skillid == L1SkillId.정상의가호 || skillid == L1SkillId.TOP_RANKER) {
 	            // 40005 was saved for the old item timer, but refers to an NPC
 	            // attack in the spell catalog. Resolve only this saved-player alias.
@@ -1171,6 +1197,11 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
 
 	        BuffRestoreRegistry.find(skillid).restore(pc, skillid, buffInfo.polyId, remaining_time, icon);
 	        pc.setSkillEffect(skillid, remaining_time * 1000);
+	    }
+	    if (togoSeconds > 0) CSkillInfo.pumpStartFromOwner(pc, L1SkillId.TOGO_BUFF, togoSeconds);
+	    if (soupSeconds > 0 && pc.getDessertId() == 0
+	            && CookingRegistry.restoreLogin(pc, soupSkill, soupSeconds)) {
+	        pc.setSkillEffect(soupSkill, soupSeconds * 1000);
 	    }
 	    if (normalBlessingSeconds > 0 && !pc.hasSkillEffect(L1SkillId.정상의가호)) {
 	        BuffRestoreRegistry.find(L1SkillId.정상의가호).restore(pc, L1SkillId.정상의가호, 0,

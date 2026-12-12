@@ -10,6 +10,7 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 import java.util.concurrent.locks.LockSupport;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -112,28 +113,36 @@ public final class CIOThreadCallback {
 	}
 
 	static final class TaskHandle implements Handle {
-		private final AtomicBoolean cancelled = new AtomicBoolean(false);
+		private static final AtomicIntegerFieldUpdater<TaskHandle> RETIRED =
+				AtomicIntegerFieldUpdater.newUpdater(TaskHandle.class, "retired");
+		private volatile int retired;
 		private Runnable onCancel;
 		// A heap entry is owned by exactly one wheel. Its index is guarded by that wheel.
 		volatile CThreadLocalTimer distantWheel;
 		int distantIndex = -1;
 		TaskHandle() { this(null); }
 		TaskHandle(Runnable onCancel) { this.onCancel = onCancel; }
-		@Override public boolean cancel() {
-			if (!cancelled.compareAndSet(false, true)) return false;
-			final CThreadLocalTimer wheel = distantWheel;
-			if (wheel != null) wheel.cancelDistant(this);
+		@Override public boolean cancel() { return retire(true); }
+		void complete() { retire(false); }
+
+		private boolean retire(boolean notifyCancellation) {
+			if (!RETIRED.compareAndSet(this, 0, 1)) return false;
 			final Runnable callback = onCancel;
 			onCancel = null;
-			if (callback != null) {
-				try { callback.run(); }
-				catch (Throwable failure) {
-					LOGGER.log(Level.SEVERE, "CIO timer cancellation callback failed", failure);
+			final CThreadLocalTimer wheel = distantWheel;
+			try {
+				if (wheel != null) wheel.cancelDistant(this);
+			} finally {
+				if (notifyCancellation && callback != null) {
+					try { callback.run(); }
+					catch (Throwable failure) {
+						LOGGER.log(Level.SEVERE, "CIO timer cancellation callback failed", failure);
+					}
 				}
 			}
 			return true;
 		}
-		@Override public boolean isCancelled() { return cancelled.get(); }
+		@Override public boolean isCancelled() { return retired != 0; }
 	}
 
 	private final int shardCount;
@@ -288,7 +297,7 @@ public final class CIOThreadCallback {
                 } catch (Throwable failure) {
                     finish.accept(failure);
                 } finally {
-                    handle.cancel();
+                    handle.complete();
                 }
             }
             @Override public boolean isCancelled() { return handle.isCancelled(); }
@@ -341,7 +350,7 @@ public final class CIOThreadCallback {
                     action.run();
                     finish.accept(null);
                 } catch (Throwable failure) { finish.accept(failure); }
-                finally { handle.cancel(); }
+                finally { handle.complete(); }
             }
             @Override public boolean isCancelled() { return handle.isCancelled(); }
         };
@@ -1049,6 +1058,7 @@ public final class CIOThreadCallback {
     private static final byte SKILL_OP_NPC_BERSERKERS = 10;
     private static final byte SKILL_OP_COMA_REWARD = 11;
     private static final byte SKILL_OP_FINISH_WARD_CLAIM = 12;
+    public static final byte SKILL_OP_DISPEL = 13;
     private static final byte SKILL_OP_REPLACE = 6;
 	private static final byte SKILL_OP_ARM = 5;
 
@@ -1060,6 +1070,10 @@ public final class CIOThreadCallback {
         default void runOnController(L1PcInstance pc) { run(); }
         default void runOnNpc(L1NpcInstance npc) { run(); }
 	}
+
+    /** The wheel may discard cancelled connection deadlines before they are due.
+     * The cancellation check must be lock-free and its result final once true. */
+    public interface NetworkTimeoutTask extends WheelTask {}
 
     /** Opt-in ownership for reusable tasks. A producer holds its reference until
      * admission returns; every asynchronously published container owns another.
@@ -1357,6 +1371,7 @@ public final class CIOThreadCallback {
                 }
                 pc.RetryVitalPublication();
                 pc.RetryBuilderParameterSave();
+                pc.retryDungeonTime();
 			} finally {
 				finishPcWheelTask(owner, this, 1, USER_TIMER_TICK_MS);
 			}
@@ -1504,10 +1519,12 @@ public final class CIOThreadCallback {
         // Wake signals track wheel deadlines; no command queue is used.
         // The owner changes 0->2 only after its drain pass; if it sees state 1,
         // it runs another pass rather than sleeping. This prevents lost wakes.
-        private static final VarHandle WAKE_GATE;
+        private static final VarHandle WAKE_GATE, SELECTOR_DRIVER;
         static {
             try {
-                WAKE_GATE = MethodHandles.lookup().findVarHandle(CIOThread.class, "wakeGate", int.class);
+                final var lookup = MethodHandles.lookup();
+                WAKE_GATE = lookup.findVarHandle(CIOThread.class, "wakeGate", int.class);
+                SELECTOR_DRIVER = lookup.findVarHandle(CIOThread.class, "selectorDriver", CSelectorTransport.OwnerDriver.class);
             } catch (ReflectiveOperationException e) {
                 throw new ExceptionInInitializerError(e);
             }
@@ -2409,7 +2426,13 @@ public final class CIOThreadCallback {
                 lastWheelAtMs = nowMs();
                 while (running) {
                     if (Thread.interrupted() && !running) break;
-                    final CSelectorTransport.OwnerDriver driver = selectorDriver;
+                    CSelectorTransport.OwnerDriver driver = selectorDriver;
+                    if (driver != null && !driver.active()) {
+                        // The terminated listener owns its retired socket and buffer pool.
+                        // A concurrent attach may already have installed a replacement.
+                        SELECTOR_DRIVER.compareAndSet(this, driver, null);
+                        driver = null;
+                    }
                     final CIOSharedPacketWorkers workers = sharedWorkers;
                     if (workers != null && driver != null && driver.active()) {
                         if (!executeSharedTurn(workers, driver)) {
@@ -2442,8 +2465,11 @@ public final class CIOThreadCallback {
                 }
             } finally {
                 try {
-                    CSelectorTransport.OwnerDriver driver = selectorDriver;
-                    if (driver != null && driver.active()) driver.closeOnOwner();
+                    final CSelectorTransport.OwnerDriver driver = selectorDriver;
+                    if (driver != null) {
+                        if (driver.active()) driver.closeOnOwner();
+                        if (!driver.active()) SELECTOR_DRIVER.compareAndSet(this, driver, null);
+                    }
                     if (!running) {
                         // The stop monitor prevents any further successful
                         // admissions. Cancel every accepted, unexecuted frame;
@@ -2722,6 +2748,11 @@ public final class CIOThreadCallback {
 				&& controller.AddExecutableSkillEffect(op, skillId, duration);
 	}
 
+    /** One owner operation per target. No reference to the pooled cast survives. */
+    public void submitCharacterDispel(L1Character target, int flags) {
+        submitCharacterSkillCommand(target, SKILL_OP_DISPEL, flags, 0);
+    }
+
 	public void submitCharacterSkillSet(
 			L1Character cha,
 			int skillId,
@@ -2885,6 +2916,9 @@ public final class CIOThreadCallback {
 		case SKILL_OP_REMOVE_KILL:
 			cha.skillEffectRemoveFromOwner(skillId, false);
 			break;
+        case SKILL_OP_DISPEL:
+            CSkillEffectActivation.DispelByCategory(cha, skillId);
+            break;
 		case SKILL_OP_FINISH_WARD_CLAIM:
             cha.finishWardClaimFromOwner(skillId, timeMillis);
             break;

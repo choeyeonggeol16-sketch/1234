@@ -111,6 +111,9 @@ public final class CS_DeleteChar {
                 pc.setDeleteTime(null);
             }
             CUser.Save(new CharacterSnapshot(pc));
+            // The deletion-pending flag changes the class value in offline rosters.
+            final var clan = pc.getClan();
+            if (clan != null) clan.invalidateRosterDetails();
             return SC_DeleteCharOK.DELETE_CHAR_AFTER_7DAYS;
         }
         try (Connection con = DatabaseFactory.getInstance().getConnection();

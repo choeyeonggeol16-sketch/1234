@@ -1,14 +1,14 @@
-# Physical weapon damage only. This file has no weapon magic or activation probability.
-# weapon<TAB>item IDs<TAB>PLAYER or BOTH<TAB>lawful:damage,lawful:damage,...
-# Thresholds are inclusive. Unlisted weapons and alignment above the first threshold add zero.
-# Provisional 2018 restoration settings, not an exact NC formula. The table fits the
-# 2014 Powerbook Nightmare measurements at lawful 0, -8552 and -25538. The +6 cap
-# is a later player observation used as an initial value, and shares the report's proposed steps.
-# Nightmare targets players according to a 2017 test. The other profiles use the prior
-# model's unrestricted target eligibility provisionally. Their thresholds are independently editable.
-# 2014 measurements: https://www.inven.co.kr/board/lineage/348/1452
-# 2017 test: https://blog.livedoor.jp/juiz_aden/archives/18280425.html
-# Later cap observation: https://lineage1.games/article.php?story=20211203035956518
+# 물리 무기 대미지 설정입니다. 무기 마법 및 발동 확률은 포함하지 않습니다.
+# weapon / 아이템 번호 목록 / 대상(PLAYER: 유저, BOTH: 유저와 NPC) / 라우풀:추가 대미지 목록 (탭 구분)
+# 경계값을 포함합니다. 목록에 없거나 첫 라우풀 경계보다 높은 경우 추가 대미지는 0입니다.
+# 2018년 복원용 잠정 설정이며 NC의 정확한 공식으로 확정되지 않았습니다.
+# 2014년 파워북 악몽 실측값(라우풀 0, -8552, -25538)에 맞춘 표입니다.
+# 최대 +6은 후대 유저 관측을 초기값으로 사용하며 보고서의 제안 단계와 동일합니다.
+# 악몽은 2017년 실험에 따라 유저를 대상으로 합니다. 다른 프로필은 기존의 대상 제한 없는
+# 설정을 잠정 유지하며, 각 경계값은 독립적으로 수정할 수 있습니다.
+# 2014년 실측: https://www.inven.co.kr/board/lineage/348/1452
+# 2017년 실험: https://blog.livedoor.jp/juiz_aden/archives/18280425.html
+# 후대 상한 관측: https://lineage1.games/article.php?story=20211203035956518
 weapon	1136,622	PLAYER	-5000:1,-10000:2,-15000:3,-20000:4,-26000:5,-30000:6
 weapon	1137	BOTH	-5000:1,-10000:2,-15000:3,-20000:4,-26000:5,-30000:6
 weapon	202002,203002	BOTH	-5000:1,-10000:2,-15000:3,-20000:4,-26000:5,-30000:6

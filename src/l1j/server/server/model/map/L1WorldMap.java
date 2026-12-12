@@ -1,10 +1,12 @@
 package l1j.server.server.model.map;
 
 import java.io.IOException;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReferenceArray;
+
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 
 import l1j.server.MapReader;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
@@ -15,10 +17,14 @@ public class L1WorldMap {
 	private static final class Holder {
 		private static final L1WorldMap INSTANCE = new L1WorldMap();
 	}
-	private final Map<Integer, L1Map> _maps = new ConcurrentHashMap<>();
+    private static final int PAGE_SHIFT = 8;
+    private static final int PAGE_SIZE = 1 << PAGE_SHIFT;
+    private final AtomicReferenceArray<AtomicReferenceArray<L1Map>> maps =
+            new AtomicReferenceArray<>((Short.MAX_VALUE >>> PAGE_SHIFT) + 1);
+    private final Map<Integer, L1Map> extendedMaps = new ConcurrentHashMap<>();
     // Present from reservation until retirement. Protects new zones even from
     // older callers whose removal API carries only a numeric map ID.
-    private final Set<Integer> zoneIds = new HashSet<>();
+    private final IntOpenHashSet zoneIds = new IntOpenHashSet();
 
 	public static L1WorldMap getInstance() {
 		return Holder.INSTANCE;
@@ -32,14 +38,18 @@ public class L1WorldMap {
         try {
             final Map<Integer, L1Map> maps = reader.read();
             if (maps == null) throw new IllegalStateException("Map reader returned no world map data");
-            _maps.putAll(maps);
+            loadMaps(maps);
         } catch (IOException failure) {
             throw new IllegalStateException("Failed to load world maps", failure);
         }
     }
 
     L1WorldMap(Map<Integer, L1Map> initialMaps) {
-        _maps.putAll(initialMaps);
+        loadMaps(initialMaps);
+    }
+
+    private void loadMaps(Map<Integer, L1Map> initialMaps) {
+        initialMaps.forEach((id, terrain) -> replaceMap(id, Objects.requireNonNull(terrain)));
     }
 
     public L1Map getMap(short mapId) {
@@ -48,14 +58,30 @@ public class L1WorldMap {
     }
 
     public L1Map findMap(int mapId) {
-        return _maps.get(mapId);
+        if (mapId < 0 || mapId > Short.MAX_VALUE) return extendedMaps.get(mapId);
+        final var page = maps.get(mapId >>> PAGE_SHIFT);
+        return page == null ? null : page.get(mapId & (PAGE_SIZE - 1));
+    }
+
+    /** Writers hold zoneIds after construction. Readers need only the published map slot. */
+    private L1Map replaceMap(int mapId, L1Map terrain) {
+        if (mapId < 0 || mapId > Short.MAX_VALUE)
+            return terrain == null ? extendedMaps.remove(mapId) : extendedMaps.put(mapId, terrain);
+        final int index = mapId >>> PAGE_SHIFT;
+        var page = maps.get(index);
+        if (page == null) {
+            if (terrain == null) return null;
+            page = new AtomicReferenceArray<>(PAGE_SIZE);
+            maps.set(index, page);
+        }
+        return page.getAndSet(mapId & (PAGE_SIZE - 1), terrain);
     }
 
     /** The instance owner is reserved before borrowing. Wait for any legacy
      * writer that passed its owner check before that reservation. */
     public L1Map findMapForZoneBorrow(int mapId) {
         synchronized (zoneIds) {
-            return _maps.get(mapId);
+            return findMap(mapId);
         }
     }
 
@@ -65,7 +91,7 @@ public class L1WorldMap {
             throw new IllegalArgumentException("Instance map ID outside protocol range: " + instanceId);
         final L1Map source = requireMap(templateId);
         synchronized (zoneIds) {
-            if (_maps.containsKey(instanceId) || !zoneIds.add(instanceId)) return null;
+            if (findMap(instanceId) != null || !zoneIds.add(instanceId)) return null;
         }
 
         boolean published = false;
@@ -74,7 +100,7 @@ public class L1WorldMap {
             if (clone == null || clone == source || clone.getId() != instanceId)
                 throw new IllegalStateException("Invalid copy of map " + templateId);
             synchronized (zoneIds) {
-                _maps.put(instanceId, clone);
+                replaceMap(instanceId, clone);
                 published = true;
             }
             return clone;
@@ -90,8 +116,8 @@ public class L1WorldMap {
         if (expected == null) return false;
         final int id = expected.getId();
         synchronized (zoneIds) {
-            if (!zoneIds.contains(id) || _maps.get(id) != expected) return false;
-            _maps.remove(id);
+            if (!zoneIds.contains(id) || findMap(id) != expected) return false;
+            replaceMap(id, null);
             // Unpublish the old terrain before detaching its occupancy. A
             // lazy lookup may now fail, but cannot recreate the old state.
             retireOccupancy(expected);
@@ -121,9 +147,9 @@ public class L1WorldMap {
         final int id = map.getId();
         final L1Map previous;
         synchronized (zoneIds) {
-            if ((zoneIds.contains(id) || CInstantZoneManager.destination(id) != null) && _maps.get(id) != map)
+            if ((zoneIds.contains(id) || CInstantZoneManager.destination(id) != null) && findMap(id) != map)
                 throw new IllegalStateException("Map ID belongs to an instance zone: " + id);
-            previous = _maps.put(id, map);
+            previous = replaceMap(id, map);
             if (previous != map) retireOccupancy(previous);
         }
         if (previous != null && previous != map) CWorldTrapDB.retireTerrain(previous);
@@ -133,7 +159,7 @@ public class L1WorldMap {
         final L1Map previous;
         synchronized (zoneIds) {
             if (zoneIds.contains(mapId) || CInstantZoneManager.destination(mapId) != null) return;
-            previous = _maps.remove(mapId);
+            previous = replaceMap(mapId, null);
             retireOccupancy(previous);
         }
         if (previous != null) CWorldTrapDB.retireTerrain(previous);

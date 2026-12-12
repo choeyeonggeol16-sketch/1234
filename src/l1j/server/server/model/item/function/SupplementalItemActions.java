@@ -159,7 +159,6 @@ final class SupplementalItemActions {
 		case 70701:
 		case 70702:
 		case 90905:
-		case 80889:
 		case 80805:
 		case 80804:
 		case 70716:

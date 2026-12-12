@@ -89,21 +89,15 @@ public final class SC_COMPANION_BUFF_NOTI extends ProtoPacket {
     public static void send(L1PcInstance master, L1CompanionInstance companionInstance) {
         if (master == null || companionInstance == null) return;
         List<Buff> notiWire_buffList = null;
-
-
-        for (int spellId : L1SkillId.COMPANION_BUFFS) {
-            if (!companionInstance.hasSkillEffect(spellId))
-                continue;
-
+        // The NPC owner can still be applying the effects admitted at summon.
+        int[] seconds = companionInstance.GetInfectedSkillsToDBSave();
+        for (int i = 0; i < seconds.length; i++) {
+            if (seconds[i] <= 0) continue;
             Buff buff = Buff.newInstance();
-            buff.set_spell_id(spellId);
-            buff.set_duration(companionInstance.getSkillEffectTimeSec(spellId));
-            {
-            Buff proto910_arg0 = buff;
-
-                if (!(notiWire_buffList != null)) notiWire_buffList = new ArrayList<>();
-                notiWire_buffList.add(proto910_arg0);
-            }
+            buff.set_spell_id(L1SkillId.COMPANION_BUFFS[i]);
+            buff.set_duration(seconds[i]);
+            if (notiWire_buffList == null) notiWire_buffList = new ArrayList<>();
+            notiWire_buffList.add(buff);
         }
         SC_COMPANION_BUFF_NOTI.sendFields(master, notiWire_buffList);
     }

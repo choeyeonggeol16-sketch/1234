@@ -51,7 +51,7 @@ public final class QueenSystem2 {
             }
             final Queen1 encounter = new Queen1(zone, clanId);
             zone.bind(encounter);
-            final Runnable enter = CRaidAdmission.travel(party, pc, zone.mapId(), 32728, 32811, true, encounter::play);
+            final Runnable enter = CRaidAdmission.travel(party, pc, zone, 32728, 32811, true, encounter::play);
             CRaidAdmission.launch(zone, pc, ticket, enter, () -> {
                 try { encounter.finish(); }
                 finally { clans.remove(clanId, zone); }

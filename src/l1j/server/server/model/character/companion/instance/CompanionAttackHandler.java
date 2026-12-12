@@ -10,11 +10,12 @@ import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
+import l1j.server.server.model.L1SkillFunc;
 import l1j.server.server.model.character.action.CAttackAction.AttackTargetDataType;
 import l1j.server.server.model.character.animation.EActionCodes;
 import l1j.server.server.model.character.companion.CompanionSettings;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillEffect;
-import l1j.server.server.model.character.companion.basic.skills.CompanionSkillInfo;
+import l1j.server.server.model.character.companion.basic.skills.CompanionSkillStats;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.character.skill.passive.PassiveID;
@@ -24,9 +25,13 @@ import l1j.server.server.utils.IntRange;
 
 public final class CompanionAttackHandler {
 
+	// A missing proc contributes zeroes. Read through the getters-only base
+	// so an ordinary attack needs neither a temporary effect nor a shared writer.
+	private static final CompanionSkillStats NO_SKILL = CompanionSkillEffect.newInstance();
+
 	public static int do_calculate_hit(AttackTargetDataType attack_object, L1Character attacker, L1Character target) {
 		if(attacker instanceof L1CompanionInstance){
-			return do_calculate_attacker_hit(attack_object, (L1CompanionInstance)attacker, target);
+			return GetHitRatio((L1CompanionInstance)attacker, target);
 		}
 		return 0;
 	}
@@ -47,13 +52,13 @@ public final class CompanionAttackHandler {
 		int damage = 0;
 		if(attacker instanceof L1CompanionInstance){
 			L1CompanionInstance companion = (L1CompanionInstance)attacker;
-			damage = do_calculate_attacker_damage(attack_object, companion, target);
+			damage = CalcFinalDamage(attack_object, companion, target);
 			companion.on_attacked();
 		}
 		return damage;
 	}
 	
-	private static int do_calculate_attacker_hit(AttackTargetDataType attack_object, L1CompanionInstance attacker, L1Character target){
+	private static int GetHitRatio(L1CompanionInstance attacker, L1Character target){
 		if(!(target instanceof L1MonsterInstance) && target.getZoneType() == -1)
 			return 0;
 		
@@ -78,121 +83,74 @@ public final class CompanionAttackHandler {
 		return IntRange.ensure((int)Math.round(hit), CompanionSettings.MINIMUM_HIT, CompanionSettings.MAXIMUM_HIT);
 	}
 	
-	private static int do_calculate_attacker_damage(AttackTargetDataType attack_object, L1CompanionInstance attacker, L1Character target){
+	private static int CalcFinalDamage(AttackTargetDataType attack_object, L1CompanionInstance attacker, L1Character target){
 		if (!CCreatureSkillMod.CanGetDamageFromCompanion(target)) return 0;
 
 		double dmg = attacker.getLevel() * CompanionSettings.DMG_BY_LEVEL;
 		dmg += ((attacker.getLevel() - target.getLevel()) * CompanionSettings.DMG_BY_LEVEL_DIFF);
 		
-		CompanionSkillEffect sInfo = get_damage_effect(attack_object, attacker, target);
-		int melee = sInfo.get_melee_dmg();
-		if(melee > 0 && sInfo.get_melee_cri_hit() > 0 && GameRandom.isWinning(100, sInfo.get_melee_cri_hit())){
+		final var proc = GameRandom.isWinning(100, attacker.get_spell_hit()) ? attacker.select_exercise_skills() : null;
+		final CompanionSkillStats skill = proc != null ? proc : NO_SKILL;
+		final int melee = attacker.get_melee_dmg() + skill.get_melee_dmg();
+		final int critical = attacker.get_melee_cri_hit() + skill.get_melee_cri_hit();
+		if (melee > 0 && GameRandom.isWinning(100, critical)) {
 			attack_object.set_is_critical(true);
 			attack_object.setActId(EActionCodes.alt_attack.toInt());
-			dmg += (melee * CompanionSettings.MAGNIFICATION_BY_CRITICAL);
-		}else{
+			dmg += melee * CompanionSettings.MAGNIFICATION_BY_CRITICAL;
+		} else {
 			dmg += melee;
 		}
-		if(attacker.get_is_combo_time()){
-			if(attacker.get_combo_count() >= 3){
+		if (attacker.get_is_combo_time()) {
+			if (attacker.get_combo_count() >= 3) {
 				attack_object.set_is_critical(true);
 				attack_object.setActId(EActionCodes.alt_attack.toInt());
-				dmg += (melee * CompanionSettings.MAGNIFICATION_BY_COMBO) + Math.max(1, sInfo.get_combo_dmg_multi() > 0 ? GameRandom.next(sInfo.get_combo_dmg_multi()) : 0);
+				final int combo = attacker.get_combo_dmg() + skill.get_combo_dmg_multi();
+				dmg += melee * CompanionSettings.MAGNIFICATION_BY_COMBO + Math.max(1, combo > 0 ? GameRandom.next(combo) : 0);
 				target.send_effect(17326);
 				attacker.set_combo_count(0);
 			}
-		}else{
+		} else {
 			attacker.set_combo_count(0);
 		}
-		if(melee > 0 && sInfo.get_blood_suck_hit() > 0 && sInfo.get_blood_suck_heal() > 0 && GameRandom.isWinning(100, sInfo.get_blood_suck_hit())){
-			int heal = Math.max(GameRandom.next(attacker.get_blood_suck_heal()), 1);
+		final int drainChance = attacker.get_blood_suck_hit() + skill.get_blood_suck_hit();
+		final int drain = attacker.get_blood_suck_heal() + skill.get_blood_suck_heal();
+		if (melee > 0 && drain > 0 && GameRandom.isWinning(100, drainChance)) {
+			int heal = Math.max(GameRandom.next(drain), 1);
 			attacker.setCurrentHp(attacker.getCurrentHp() + heal);
 			dmg += heal;
 		}
-		if(sInfo.get_spell_dmg_add() > 0){
-			double mr_reduction = ((double)target.GetMDefendAndConsumeErase() * CompanionSettings.REDUCTION_BY_MR);
-			dmg += (Math.max(1, sInfo.get_spell_dmg_add() - mr_reduction));
-		}
-		if(sInfo.get_spell_dmg_multi() > 0){
-			double mr_reduction = ((double)target.GetMDefendAndConsumeErase() * CompanionSettings.REDUCTION_BY_MR);
-			dmg += (Math.max(1, sInfo.get_spell_dmg_add() - mr_reduction));			
-		}
-		if(sInfo.get_fire_elemental_dmg() > 0){
-			double elemental_reduction = ((double)target.GetFireResist() * CompanionSettings.REDUCTION_BY_ELEMENTAL);
-			dmg += (Math.max(1, sInfo.get_fire_elemental_dmg() - elemental_reduction));						
-		}
-		if(sInfo.get_water_elemental_dmg() > 0){
-			double elemental_reduction = ((double)target.GetWaterResist() * CompanionSettings.REDUCTION_BY_ELEMENTAL);
-			dmg += (Math.max(1, sInfo.get_water_elemental_dmg() - elemental_reduction));									
-		}
-		if(sInfo.get_air_elemental_dmg() > 0){
-			double elemental_reduction = ((double)target.GetWindResist() * CompanionSettings.REDUCTION_BY_ELEMENTAL);
-			dmg += (Math.max(1, sInfo.get_air_elemental_dmg() - elemental_reduction));									
-		}
-		if(sInfo.get_earth_elemental_dmg() > 0){
-			double elemental_reduction = ((double)target.GetEarthResist() * CompanionSettings.REDUCTION_BY_ELEMENTAL);
-			dmg += (Math.max(1, sInfo.get_earth_elemental_dmg() - elemental_reduction));									
-		}
-		if(sInfo.get_light_elemental_dmg() > 0){
-			double elemental_reduction = ((double)target.GetWindResist() * CompanionSettings.REDUCTION_BY_ELEMENTAL);
-			dmg += (Math.max(1, sInfo.get_light_elemental_dmg() - elemental_reduction));									
-		}
+		dmg = L1SkillFunc.ApplyBonusToAttackDamage(dmg, attacker, target, skill);
+		final int fire = attacker.get_fire_elemental_dmg() + skill.get_fire_elemental_dmg();
+		final int water = attacker.get_water_elemental_dmg() + skill.get_water_elemental_dmg();
+		final int air = attacker.get_air_elemental_dmg() + skill.get_air_elemental_dmg();
+		final int earth = attacker.get_earth_elemental_dmg() + skill.get_earth_elemental_dmg();
+		final int light = attacker.get_light_elemental_dmg() + skill.get_light_elemental_dmg();
+		if (fire > 0) dmg += Math.max(1, fire - target.GetFireResist() * CompanionSettings.REDUCTION_BY_ELEMENTAL);
+		if (water > 0) dmg += Math.max(1, water - target.GetWaterResist() * CompanionSettings.REDUCTION_BY_ELEMENTAL);
+		if (air > 0) dmg += Math.max(1, air - target.GetWindResist() * CompanionSettings.REDUCTION_BY_ELEMENTAL);
+		if (earth > 0) dmg += Math.max(1, earth - target.GetEarthResist() * CompanionSettings.REDUCTION_BY_ELEMENTAL);
+		if (light > 0) dmg += Math.max(1, light - target.GetWindResist() * CompanionSettings.REDUCTION_BY_ELEMENTAL);
 
-		double reduction = 0;
-		if(target instanceof L1PcInstance){
-			reduction = Math.max(do_calculate_damage_reduction(attack_object, (L1PcInstance)target, dmg) - sInfo.get_ignore_reduction(), 0);
-			dmg -= reduction;
+		if (target instanceof L1PcInstance pc) {
+			final int ignore = attacker.get_ignore_reduction() + skill.get_ignore_reduction();
+			dmg -= Math.max(do_calculate_damage_reduction(pc, dmg) - ignore, 0);
 			dmg = dmg * CompanionSettings.MAGNIFICATION_BY_PET_TO_PC;
 			dmg += attacker.get_pvp_dmg_ratio();
 		}
-		
-		if(sInfo.get_attacker_effect_id() > 0)
-			SC_SkillSound.broadcast(attacker, attacker.getId(), sInfo.get_attacker_effect_id());
-		if(sInfo.get_target_effect_id() > 0)
-			SC_SkillSound.broadcast(target, target.getId(), sInfo.get_target_effect_id());
-			
-		int r = GameRandom.next(5);
-		return IntRange.ensure((int)Math.round(dmg), r + CompanionSettings.MINIMUM_DMG, (GameRandom.isBoolean() ? r : -r) + CompanionSettings.MAXIMUM_HIT);
+
+		if (skill.get_attacker_effect_id() > 0)
+			SC_SkillSound.broadcast(attacker, attacker.getId(), skill.get_attacker_effect_id());
+		if (skill.get_target_effect_id() > 0)
+			SC_SkillSound.broadcast(target, target.getId(), skill.get_target_effect_id());
+
+		// Retain the old edge rolls inside the damage limits, even for a fixed range.
+		final int low = CompanionSettings.MINIMUM_DMG;
+		final int high = Math.max(low, CompanionSettings.MAXIMUM_DMG);
+		final int roll = Math.min(GameRandom.next(5), (high - low) / 2);
+		return Math.clamp(Math.round(dmg), low + roll, GameRandom.isBoolean() ? high : high - roll);
 	}
-	
-	private static CompanionSkillEffect get_damage_effect(AttackTargetDataType attack_object, L1CompanionInstance attacker, L1Character target){
-		CompanionSkillInfo sInfo = GameRandom.isWinning(100, attacker.get_spell_hit()) ? attacker.select_exercise_skills() : null;
-		if(sInfo == null){
-			return CompanionSkillEffect.newInstance()
-					.set_melee_dmg(attacker.get_melee_dmg())
-					.set_melee_cri_hit(attacker.get_melee_cri_hit())
-					.set_ignore_reduction(attacker.get_ignore_reduction())
-					.set_blood_suck_hit(attacker.get_blood_suck_hit())
-					.set_blood_suck_heal(attacker.get_blood_suck_heal())
-					.set_spell_dmg_multi(attacker.get_spell_dmg_multi())
-					.set_fire_elemental_dmg(attacker.get_fire_elemental_dmg())
-					.set_water_elemental_dmg(attacker.get_water_elemental_dmg())
-					.set_air_elemental_dmg(attacker.get_air_elemental_dmg())
-					.set_earth_elemental_dmg(attacker.get_earth_elemental_dmg())
-					.set_light_elemental_dmg(attacker.get_light_elemental_dmg())
-					.set_combo_dmg_multi(attacker.get_combo_dmg())
-					.set_attacker_effect_id(0)
-					.set_target_effect_id(0);
-		}else{
-			return CompanionSkillEffect.newInstance()
-					.set_melee_dmg(attacker.get_melee_dmg() + sInfo.get_melee_dmg())
-					.set_melee_cri_hit(attacker.get_melee_cri_hit() + sInfo.get_melee_cri_hit())
-					.set_ignore_reduction(attacker.get_ignore_reduction() + sInfo.get_ignore_reduction())
-					.set_blood_suck_hit(attacker.get_blood_suck_hit() + sInfo.get_blood_suck_hit())
-					.set_blood_suck_heal(attacker.get_blood_suck_heal() + sInfo.get_blood_suck_heal())
-					.set_spell_dmg_multi(attacker.get_spell_dmg_multi() + sInfo.get_spell_dmg_multi())
-					.set_fire_elemental_dmg(attacker.get_fire_elemental_dmg() + sInfo.get_fire_elemental_dmg())
-					.set_water_elemental_dmg(attacker.get_water_elemental_dmg() + sInfo.get_water_elemental_dmg())
-					.set_air_elemental_dmg(attacker.get_air_elemental_dmg() + sInfo.get_air_elemental_dmg())
-					.set_earth_elemental_dmg(attacker.get_earth_elemental_dmg() + sInfo.get_earth_elemental_dmg())
-					.set_light_elemental_dmg(attacker.get_light_elemental_dmg() + sInfo.get_light_elemental_dmg())
-					.set_combo_dmg_multi(attacker.get_combo_dmg() + sInfo.get_combo_dmg_multi())
-					.set_attacker_effect_id(sInfo.get_attacker_effect_id())
-					.set_target_effect_id(sInfo.get_target_effect_id());
-		}
-	}
-	
-	private static double do_calculate_damage_reduction(AttackTargetDataType attack_object, L1PcInstance target, double source_damage){
+
+	private static double do_calculate_damage_reduction(L1PcInstance target, double source_damage){
 		int reduction = 0;
 
 		reduction += target.getDamageReductionByArmor();

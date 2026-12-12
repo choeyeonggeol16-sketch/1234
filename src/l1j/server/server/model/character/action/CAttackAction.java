@@ -1084,7 +1084,7 @@ public final class CAttackAction extends CNewAction {
         if (CEnchantedWeaponMagic.isDiceDagger(itemId) && _pc.isItemTransferBusy()) return false;
 
         if (type1 == 20) { // 활
-            if (itemId != 190 && itemId != 10000 && itemId != 202011 && _arrow == null) return false;
+            if (_arrow == null && L1AttackPacketHelper.arrowGfxByWeaponIdWhenNoArrow(itemId) < 0) return false;
         } else if (type1 == 62) { // 스팅
             if (_sting == null) return false;
         }
@@ -1129,8 +1129,10 @@ public final class CAttackAction extends CNewAction {
 
     private boolean hasLivePcAttackParticipants() {
         final CWorld world = CWorld.getInstance();
+        final CCreatureController controller = _pc.getCreatureController();
         return world.findObjectBySmartId(pcWorldIdentity) == _pc
                 && world.findObjectBySmartId(targetWorldIdentity) == _target
+                && (controller == null || controller.isCurrentMultiHitStrike(_pc, _target))
                 && !_pc.isDead() && !_pc.get_teleport() && !_pc.isLogoutStarted()
                 && !_target.isDead() && !_target.isInvisble()
                 && (_targetPc == null || (!_targetPc.get_teleport() && !_targetPc.isLogoutStarted()))
@@ -1190,11 +1192,20 @@ public final class CAttackAction extends CNewAction {
         return false;
     }
 
+    private int GetAttackRange() {
+        // 일반 활(4)과 한손 활(13)은 모션 20을 공유한다. 일반 활 장착 시
+        // CheckAttackable과 같은 17칸을 최종 한도로 사용해 +1 중복을 막는다.
+        if (_weaponType2 == 4 && _weaponType == 20) {
+            final int equippedRange = _pc.getAttackRang();
+            if (equippedRange == 17) return equippedRange;
+        }
+        if (_weaponType2 == 17) return Math.max(1, _pc.getAttackRang()) + 1;
+        return L1AttackHelper.weaponRangeByType(_weaponType) + 1;
+    }
+
     private boolean isPcAttackInRange(boolean notifyBurningShot) {
         final int fromX = CWorldObject.tileX(attackOrigin), fromY = CWorldObject.tileY(attackOrigin);
-        final int range = _weaponType2 == 17 ? Math.max(1, _pc.getAttackRang())
-                : L1AttackHelper.weaponRangeByType(_weaponType);
-        if (Point.tileLineDistance(fromX, fromY, _targetX, _targetY) > range + 1
+        if (Point.tileLineDistance(fromX, fromY, _targetX, _targetY) > GetAttackRange()
                 || !Point.isInScreen(fromX, fromY, _targetX, _targetY)) return false;
 
         if (_pc.hasSkillEffect(L1SkillId.버닝샷)
@@ -1645,13 +1656,18 @@ public final class CAttackAction extends CNewAction {
                 Math.clamp((long) scaled + weaponEnchantDamage + magicBonus, 0, Integer.MAX_VALUE), weaponQuality);
         final int mh = _pc.getTotalMagicHitup();
         final int mrMinusMh = target.GetMDefendBySkill() - mh;
-        final int defenderType = target instanceof L1PcInstance defender ? defender.getType() : -1;
+        final int defenderType = target instanceof L1PcInstance defender
+                ? defender.getType() : KeylinkBalanceConfig.NPC_TYPE;
         final double b = keylinkMrMultiplier(mrMinusMh, defenderType,
                 target.GetTotalStatWis());
 
         final int damage = (int) Math.floor(beforeMr * b);
+        // Avatar is a fixed normal-attack bonus, after MR, not part of the critical roll.
+        // Keylinks bypass the physical attack bonuses, so either avatar adds +10 here once.
+        final int avatarBonus = _pc.hasSkillEffect(L1SkillId.IllUSION_AVATAR)
+                || _pc.hasSkillEffect(L1SkillId.CUBE_AVATAR) ? 10 : 0;
         // The element enchant is applied after MR and filtered by element resist.
-        return Math.clamp((long) damage + calcWeaponAttrBonus(), 0, Integer.MAX_VALUE);
+        return Math.clamp((long) damage + calcWeaponAttrBonus() + avatarBonus, 0, Integer.MAX_VALUE);
     }
 
     /**
@@ -1700,8 +1716,8 @@ public final class CAttackAction extends CNewAction {
 
     private static double keylinkMrMultiplier(final int mrMinusMh,
                                                final int defenderType, final int defenderWis) {
-        if (defenderType >= 0 && defenderType <= 7) {
-            // 낮은 MR 구간과 연결하고 배율을 0~1로 제한한다.
+        if (defenderType >= 0 && defenderType <= KeylinkBalanceConfig.NPC_TYPE) {
+            // PC/NPC 공통: 낮은 MR 구간과 연결하고 배율을 0~1로 제한한다.
             final double c = KeylinkBalanceConfig.classFactor(defenderType)
                     - 0.02 * (Math.max(0, defenderWis) / 2);
             final int x = Math.max(0, mrMinusMh);
@@ -1717,7 +1733,7 @@ public final class CAttackAction extends CNewAction {
             final double multiplier = Math.floor(c * Math.pow(x, -0.3) * 100.0) / 100.0;
             return Math.max(0.0, Math.min(1.0, multiplier));
         }
-        // NPC는 직업 계수 없이 MR 감소율을 적용한다.
+        // 알 수 없는 방어자 타입에만 기존 MR 감소율을 적용한다.
         final int effectiveMr = Math.max(0, mrMinusMh);
         if (effectiveMr <= 100) return 1.0 - 0.01 * (effectiveMr / 2);
         return Math.max(0.0, 0.6 - 0.01 * (effectiveMr / 10));
@@ -1760,7 +1776,7 @@ public final class CAttackAction extends CNewAction {
         	E += _sting.getItem().getDmgModifier();
         }
         // 무형화살 데미지
-        if(type1 == 20 && _arrow == null && (itemId == 190 || itemId == 10000 || itemId == 202011)) {
+        if (type1 == 20 && _arrow == null && L1AttackPacketHelper.arrowGfxByWeaponIdWhenNoArrow(itemId) >= 0) {
             E += 2;
         }   
         // F: STR/DEX 보너스
@@ -1945,7 +1961,8 @@ public final class CAttackAction extends CNewAction {
             return;
         }
         final int spriteId = _pc.getCurrentSpriteId();
-        _pc.setHeading(pcAttackHeading());
+        final int heading = pcAttackHeading();
+        _pc.setHeading(heading);
 
         final boolean bow = _weaponType == 20;
         final boolean changedTiles = !sightChecked;
@@ -2012,14 +2029,16 @@ public final class CAttackAction extends CNewAction {
         if (_fury) sendProcSound(12489);
         if (_burningSlashProc) sendProcSound(6591);
 
-        // Keylink critical is already reflected in _damage. Always render the
-        // keylink magic hit (never replace it with a physical critical swing).
+        // Keylink critical damage is already calculated. Select its dedicated
+        // projectile graphic without sending a second attack or changing the
+        // captured magic-hit geometry.
         if (_weaponType2 == 17) {
-            final int gfx = (_weaponId == 504) ? 6983
+            final int gfx = bIsCritical ? 13396 : (_weaponId == 504) ? 6983
                     : (_weaponId == 1120 || _weaponId == 202012 || _weaponId == 7000223
                     || _weaponId == 283 || _weaponId == 123008) ? 13923 : 7049;
-            CommonUtil.sendKeyLinkTo(_pc, nTargetId, gfx, 0,
-                    _pc.getHeading(), _targetX, _targetY);
+            CommonUtil.sendKeyLinkTo(_pc, nTargetId, gfx, bIsHit, heading,
+                    CWorldObject.tileX(attackOrigin), CWorldObject.tileY(attackOrigin),
+                    _targetX, _targetY);
             return;
         }
         // Critical damage was already accounted for by src22's damage formula;

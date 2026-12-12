@@ -81,6 +81,11 @@ final class CWorldUsers {
         return name == null ? null : byName.get(name.toUpperCase(Locale.ROOT));
     }
 
+    boolean contains(L1PcInstance pc) {
+        final String key = pc.getWorldNameKey();
+        return key != null && byName.get(key) == pc;
+    }
+
     synchronized void register(L1PcInstance pc) {
         Keys entry = keys.get(pc);
         if (entry == null) {
@@ -96,8 +101,7 @@ final class CWorldUsers {
     }
 
     private void update(L1PcInstance pc, Keys entry, boolean registering) {
-        String name = pc.getName();
-        String key = name == null ? null : name.toUpperCase(Locale.ROOT);
+        String key = pc.getWorldNameKey();
         String account = pc.getAccountName();
         boolean renamed = !Objects.equals(entry.name, key);
         boolean accountChanged = !Objects.equals(entry.account, account);

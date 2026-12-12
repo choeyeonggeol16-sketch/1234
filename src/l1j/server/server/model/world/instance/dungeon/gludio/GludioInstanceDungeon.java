@@ -56,6 +56,7 @@ public final class GludioInstanceDungeon {
         public final ArrayList<L1NpcInstance> npcs = new ArrayList<>(256);
         public final int[] entryX = new int[6], entryY = new int[6];
         public boolean admitting, started, ended, entryChecked;
+        private boolean idleExpired;
         private CInstantZone<Room> zone;
         public int mapId, wave, introStep, phase, kaspaWave;
         public long enteredAt, battleAt, nextEventAt, nextKaspaAt, exitAt;
@@ -88,14 +89,7 @@ public final class GludioInstanceDungeon {
     private final CInstantZoneManager<Room> zones = new CInstantZoneManager<>(MAX_ROOMS);
     private final HashMap<Integer,Invite> pendingInvites=new HashMap<>();
     private static final long INVITE_WINDOW_NANOS=60*SECOND;
-    private static final class Invite {
-        final Room room;
-        final L1PcInstance guest;
-        final long deadline;
-        Invite(Room r,L1PcInstance guest,long deadline) {
-            this.room=r;this.guest=guest;this.deadline=deadline;
-        }
-    }
+    private record Invite(Room room, long guestSmartId, int guestSession, long deadline) {}
     private int roomSequence=1;
     private volatile Spawn[] spawns;
     private volatile boolean initialized;
@@ -103,25 +97,31 @@ public final class GludioInstanceDungeon {
 
     /** Reads the supplied SQL once. Missing map terrain is checked only at start, not at boot. */
     public synchronized void initialize() {
-        if(initialized) return;
-        initialized=true;
+        if (initialized) return;
+        reloadSpawns();
+    }
+
+    public synchronized boolean reloadSpawns() {
+        if (!rooms.isEmpty()) return false;
         ArrayList<Spawn> loaded=new ArrayList<>();
         try (var rs = CDefinitionScript.open("spawnlist_gludio_indun")) {
             while(rs.next()) {
                 int id=rs.getInt("npc_id"), type=rs.getInt("type"), cnt=rs.getInt("count");
                 if(id<=0 || cnt<=0 || cnt>100 || CObjectDB.GetNPC(id)==null) {
                     LOG.warning("[Gludio-Indun] Invalid spawn NPC="+id+" count="+cnt);
-                    initialized=false;return;
+                    return false;
                 }
                 loaded.add(new Spawn(type,rs.getInt("attr"),id,rs.getInt("locx"),
                         rs.getInt("locy"),rs.getInt("heading"),cnt,rs.getString("location")));
             }
         } catch(Exception e) {
             LOG.log(Level.WARNING,"[Gludio-Indun] spawnlist_gludio_indun unavailable",e);
-            initialized=false;return;
+            return false;
         }
-        if(loaded.isEmpty()) {LOG.warning("[Gludio-Indun] Empty spawn table");initialized=false;return;}
+        if(loaded.isEmpty()) {LOG.warning("[Gludio-Indun] Empty spawn table");return false;}
         spawns=loaded.toArray(new Spawn[0]);
+        initialized=true;
+        return true;
     }
 
     public boolean available() {return spawns!=null;}
@@ -174,14 +174,17 @@ public final class GludioInstanceDungeon {
                 || r.ownerId!=owner.getId() || memberRooms.get(owner.getId())!=r
                 || guestName==null || guestName.isBlank() || guestName.length()>24
                 || r.members.size()>=r.maximum) return false;
-        L1PcInstance guest=CWorld.getInstance().getPlayer(guestName);
-        if(guest==null || guest==owner || memberRooms.containsKey(guest.getId())
+        final CWorld world = CWorld.getInstance();
+        final L1PcInstance guest = world.getPlayer(guestName);
+        if(guest==null || guest==owner || guest.isLogoutStarted() || memberRooms.containsKey(guest.getId())
                 || guest.getLevel()<r.minLevel || !guest.getInventory().HaveItemByClassId(KEY_ITEM,r.keyCount())
                 || guest.getNetConnection()==null || !guest.getNetConnection().isConnected()) return false;
+        final long guestSmartId = world.smartIdOf(guest);
+        if (guestSmartId == 0L) return false;
         final long now=System.nanoTime();
         // At most one pending invite per target; do not retain expired invitations indefinitely.
         pendingInvites.entrySet().removeIf(e->now-e.getValue().deadline>=0 || e.getValue().room.ended);
-        Invite invite=new Invite(r,guest,now+INVITE_WINDOW_NANOS);
+        final Invite invite = new Invite(r, guestSmartId, guest.getSessionStamp(), now + INVITE_WINDOW_NANOS);
         pendingInvites.put(guest.getId(),invite);
         if(!SC_MessageYN.send(guest,48,6008,owner.getName()+"님이 글루디오 인스턴스 던전에 초대했습니다. 수락하시겠습니까?")) {
             pendingInvites.remove(guest.getId());return false;
@@ -189,9 +192,13 @@ public final class GludioInstanceDungeon {
         return true;
     }
     public synchronized Room answerInvite(L1PcInstance guest,boolean accept) {
-        if(guest==null) return null;
-        Invite invite=pendingInvites.remove(guest.getId());
-        if(!accept || invite==null || invite.guest!=guest || System.nanoTime()-invite.deadline>=0) return null;
+        if (guest == null || guest.isLogoutStarted()) return null;
+        final int guestId = guest.getId();
+        final Invite invite = pendingInvites.get(guestId);
+        if (invite == null || invite.guestSession != guest.getSessionStamp()
+                || CWorld.getInstance().findObjectBySmartId(invite.guestSmartId) != guest) return null;
+        pendingInvites.remove(guestId);
+        if (!accept || System.nanoTime() - invite.deadline >= 0) return null;
         Room r=invite.room;
         if(rooms.get(r.id)!=r || r.ended || r.started || r.admitting) return null;
         return join0(guest,r.id,"",true)?r:null;
@@ -239,13 +246,16 @@ public final class GludioInstanceDungeon {
         return true;
     }
     private synchronized void expire(Room r) {
-        if(rooms.get(r.id)==r && !r.started && !r.admitting) dissolve(r);
+        if (rooms.get(r.id) != r || r.started) return;
+        if (r.admitting) r.idleExpired = true;
+        else dissolve(r);
     }
     private void dissolve(Room r) {
-        r.ended=true;rooms.remove(r.id);
+        if (!rooms.remove(r.id, r)) return;
+        r.ended = true;
         pendingInvites.entrySet().removeIf(e->e.getValue().room==r);
         if(r.idle!=null) r.idle.cancel();
-        for(Member m:r.members) memberRooms.remove(m.charId);
+        for (Member m : r.members) memberRooms.remove(m.charId, r);
     }
 
     /** All 1..6 participants' keys are debited in a single durable CacheD economy
@@ -305,7 +315,7 @@ public final class GludioInstanceDungeon {
                 tx.onFailure(()->{
                     synchronized(INSTANCE) {
                         if(!r.ended && r.admitting && r.zone == zone) {
-                            r.admitting=false;releaseMap(r);
+                            releaseFailedAdmission(r);
                             GludioDungeonPackets.sendRoomResult(owner, GludioDungeonPackets.SC_ARENACO_BYPASS_INDUN_GAME_START_ACK, 2, r.id);
                             notice(r,"열쇠 처리에 실패해 던전 시작이 취소되었습니다.");
                         }
@@ -318,10 +328,20 @@ public final class GludioInstanceDungeon {
             return true;
         } catch(Exception e) {
             LOG.log(Level.WARNING,"[Gludio-Indun] Start failed room="+id,e);
-            if(!r.started) {r.admitting=false;releaseMap(r);}
+            if (!r.started) releaseFailedAdmission(r);
             return false;
         }
     }
+    private void releaseFailedAdmission(Room r) {
+        r.admitting = false;
+        try {
+            releaseMap(r);
+        } finally {
+            // The one-shot lobby timer may have fired during the DB receipt.
+            if (r.idleExpired) dissolve(r);
+        }
+    }
+
     private void releaseMap(Room r) {
         CInstantZone<Room> zone = r.zone;
         if (zone == null) return;
@@ -361,7 +381,7 @@ public final class GludioInstanceDungeon {
                 final int index = r.members.indexOf(m);
                 // Original GludioInDungeonEx enters through a normal in-session teleport;
                 // 18339 is not the interserver transition animation.
-                pc.TeleportToLocation(r.entryX[index],r.entryY[index],r.mapId,pc.getHeading(),18339,false,false);
+                r.zone.EnterZoneWithNoCheck(pc, r.entryX[index], r.entryY[index], pc.getHeading(), 18339, false);
                 // Send the original game-info/status handshake when the physical
                 // teleport has finished (the client's map/UI has then switched).
             }

@@ -1,5 +1,6 @@
 package l1j.server.server.model.network.core.cs.packet;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.item.function.TelBook;
 import l1j.server.server.model.network.buffer.Disassemble;
 
@@ -29,7 +30,7 @@ import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.logd.CLogD.ItemActionType;
 import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -88,7 +89,7 @@ public final class User {
         }
         final L1CompanionInstance companion = pc.get_companion();
         if ((!pc.isGm() && item.getBless() >= 128)
-                || !CompanionInstanceCache.is_companion_oblivion(item.getId())
+                || !CPetDB.is_companion_oblivion(item.getId())
                 || (companion != null && companion.get_control_object_id() == item.getId())) {
             SC_ServerMessage.send(pc, 210, item.getItem().getName());
             return false;
@@ -114,7 +115,7 @@ public final class User {
     private static void RequestDestroyItem(L1PcInstance pc, int length, int objectId, int count, int[] pairs) {
         final L1InventoryTransaction receipt;
         try {
-            receipt = L1InventoryTransaction.begin(pc, PostUtil.mailboxOrderKey(pc.getName()));
+            receipt = L1InventoryTransaction.begin(pc, PostUtil.mailboxOrderKey(pc.getId()));
         } catch (IllegalStateException | java.util.concurrent.RejectedExecutionException unavailable) {
             return;
         }
@@ -200,7 +201,7 @@ public final class User {
 			return false;
 		}
 
-		if (!pc.getMap().isUsableItem()) {
+		if (!AreaBasedRule.canUseItemsHere(pc)) {
 			SC_ServerMessage.send(pc, 563);
 			SC_Paralysis.send(pc, 7, false);
 			return false;
@@ -287,7 +288,7 @@ public final class User {
             SC_ServerMessage.send(pc, 755);
             return false;
         }
-        if (pc.getMapId() != 800) {
+        if (!AreaBasedRule.isMarketMap(pc.getMapId())) {
             if (pc.isFishing()) stopFishing(pc);
             else SC_SystemMessage.send(pc, "개인상점은 시장에서만 열 수 있습니다.");
             return false;
@@ -380,7 +381,7 @@ public final class User {
                 sendNotTradable(pc, item);
             }
 
-            if (!CompanionInstanceCache.is_companion_oblivion(item.getId())) {
+            if (!CPetDB.is_companion_oblivion(item.getId())) {
                 sendNotTradable(pc, item);
                 return;
             }
@@ -421,45 +422,9 @@ public final class User {
         for (int i = 0; i < buyCount; i++) {
             final int objectId = readD(data, cursor);
             final int price = readD(data, cursor + 4);
-            int count = readD(data, cursor + 8);
-
+            final int count = readD(data, cursor + 8);
             cursor += 12;
-
-            final L1ItemInstance item = pc.getInventory().GetByServerID(objectId);
-
-            if (price <= 0 || item == null || item.getItem() == null || objectId <= 0 || objectId != item.getId()
-                    || item.getItemId() == L1ItemId.ADENA || item.getBless() >= 128
-                    || (long) price * count > CInventory.MAX_AMOUNT || (!item.isStackable() && count != 1) || count <= 0 || item.getCount() <= 0
-                    || containsListing(sells, objectId) || containsListing(buys, objectId)) {
-                SC_Disconnect.send(pc);
-                return;
-            }
-
-            if (count > item.getCount()) {
-                count = item.getCount();
-            }
-
-            if (!item.getItem().isTradable() || NoTradable.blocksPlayerTransfer(pc.isGm(), item.getItemId())) {
-                tradable = false;
-                sendNotTradable(pc, item);
-            }
-
-            if (!CompanionInstanceCache.is_companion_oblivion(item.getId())) {
-                sendNotTradable(pc, item);
-                return;
-            }
-
-            if (IsCompanionItem(pc, item.getId())) {
-                tradable = false;
-                sendNotTradable(pc, item);
-            }
-
-            if (IsDollItem(pc, item.getId())) {
-                tradable = false;
-                sendNotTradable(pc, item);
-            }
-
-            buys.add(DynamicShopItem.create(item, count, price, true));
+            if (!SetPrivateStoreBuyList(pc, sells, buys, objectId, price, count, false)) return;
         }
 
         if (!tradable || (sellCount == 0 && buyCount == 0)) return;
@@ -475,6 +440,34 @@ public final class User {
         }
 
         CompletePrivateStoreOpen(pc, session, stamp, sells, buys, chat, resolveShopPoly(chat), false);
+    }
+
+    /** The inventory object specifies the item condition. The requested amount is
+     * independent of the sample stack, and settlement checks actual stock and adena. */
+    private static boolean SetPrivateStoreBuyList(L1PcInstance pc, ArrayList<DynamicShopItem> sells,
+            ArrayList<DynamicShopItem> buys, int id, int price, int amount, boolean actionUi) {
+        if (buys.size() >= MAX_SHOP_ITEMS) {
+            sendMaxItems(pc);
+            return false;
+        }
+        final L1ItemInstance sample = pc.getInventory().GetByServerID(id);
+        if (id <= 0 || sample == null || sample.getId() != id || sample.getItem() == null
+                || sample.getCount() <= 0 || amount <= 0 || price <= 0
+                || sample.getItemId() == L1ItemId.ADENA || (long) price * amount > CInventory.MAX_AMOUNT
+                || (!actionUi && sample.getBless() >= 128) // Legacy invalid-request response.
+                || (!sample.isStackable() && amount != 1)
+                || containsListing(sells, id) || containsListing(buys, id)) {
+            SC_Disconnect.send(pc);
+            return false;
+        }
+        if (sample.getBless() >= 128 || !sample.getItem().isTradable()
+                || NoTradable.blocksPlayerTransfer(pc.isGm(), sample.getItemId())
+                || !CPetDB.is_companion_oblivion(id) || IsCompanionItem(pc, id) || IsDollItem(pc, id)) {
+            sendNotTradable(pc, sample);
+            return false;
+        }
+        buys.add(DynamicShopItem.create(sample, amount, price, true));
+        return true;
     }
 
     /** ActionUI uses explicit entry tags and a separate skin string, not the old wire layout. */
@@ -499,32 +492,33 @@ public final class User {
             final boolean purchase = type == 0x1A;
             final int id = payload.entries[base + 1], price = payload.entries[base + 2],
                     amount = payload.entries[base + 3];
+            if (purchase) {
+                if (buys == null) buys = new ArrayList<>(MAX_SHOP_ITEMS);
+                if (!SetPrivateStoreBuyList(pc, sells, buys, id, price, amount, true)) return;
+                continue;
+            }
             final L1ItemInstance item = pc.getInventory().GetByServerID(id);
             if (id <= 0 || item == null || item.getId() != id || item.getItem() == null
                     || item.getCount() <= 0 || amount <= 0 || price <= 0
                     || item.getItemId() == L1ItemId.ADENA || (long) price * amount > CInventory.MAX_AMOUNT
                     || (!item.isStackable() && amount != 1)
-                    || (!purchase && (item.isEquipped() || amount > item.getCount()))
+                    || item.isEquipped() || amount > item.getCount()
                     || containsListing(sells, id) || containsListing(buys, id)) {
                 SC_Disconnect.send(pc);
                 return;
             }
             if (item.getBless() >= 128 || !item.getItem().isTradable() || NoTradable.blocksPlayerTransfer(pc.isGm(), item.getItemId())
-                    || !CompanionInstanceCache.is_companion_oblivion(id)
+                    || !CPetDB.is_companion_oblivion(id)
                     || IsCompanionItem(pc, id) || IsDollItem(pc, id)) {
                 sendNotTradable(pc, item);
                 return;
             }
-            ArrayList<DynamicShopItem> list = purchase ? buys : sells;
-            if (list == null) {
-                list = new ArrayList<>(MAX_SHOP_ITEMS);
-                if (purchase) buys = list; else sells = list;
-            }
-            if (list.size() >= MAX_SHOP_ITEMS) {
+            if (sells == null) sells = new ArrayList<>(MAX_SHOP_ITEMS);
+            if (sells.size() >= MAX_SHOP_ITEMS) {
                 sendMaxItems(pc);
                 return;
             }
-            list.add(DynamicShopItem.create(item, amount, price, purchase));
+            sells.add(DynamicShopItem.create(item, amount, price, false));
         }
         final byte[] chat = payload.chat == null ? EMPTY_CHAT : payload.chat;
         CompletePrivateStoreOpen(pc, session, stamp, sells, buys, chat, resolveShopPoly(payload.polyNum), true);

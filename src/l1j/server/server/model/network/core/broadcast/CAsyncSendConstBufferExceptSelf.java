@@ -13,25 +13,6 @@ public final class CAsyncSendConstBufferExceptSelf extends CAsyncSendConstBuffer
         super(pooled, senderId, Integer.MAX_VALUE);
     }
 
-    static CAsyncSendConstBufferExceptSelf forMove(
-            CUserSocket socket,
-            int senderId, int opcode, int objectId, int x, int y, int heading) {
-        return wrap(socket.createPooledMoveConstBuffer(opcode, objectId, x, y, heading), senderId);
-    }
-
-    static CAsyncSendConstBufferExceptSelf forAction(
-            CUserSocket socket,
-            int senderId, int opcode, int objectId, int actionId) {
-        return wrap(socket.createPooledActionConstBuffer(opcode, objectId, actionId), senderId);
-    }
-
-    static CAsyncSendConstBufferExceptSelf forFormatted(
-            CUserSocket socket,
-            int senderId, int kind, int opcode,
-            int p0, int p1, int p2, int p3) {
-        return wrap(socket.createPooledFormattedConstBuffer(kind, opcode, p0, p1, p2, p3), senderId);
-    }
-
     static CAsyncSendConstBufferExceptSelf forExtended(
             CUserSocket socket,
             int senderId,int kind,int opcode,

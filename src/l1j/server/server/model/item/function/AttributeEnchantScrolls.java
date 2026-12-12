@@ -25,7 +25,7 @@ public final class AttributeEnchantScrolls {
         if (pc.getInventory().GetByServerID(scroll.getId()) != scroll
                 || pc.getInventory().GetByServerID(weapon.getId()) != weapon
                 || weapon.getItem() == null || weapon.getItem().getType2() != 1
-                || weapon.isEquipped() || scroll.isEquipped() || current < 0 || current > 20) {
+                || scroll.isEquipped() || current < 0 || current > 20) {
             SC_ServerMessage.send(pc, 79);
             return;
         }
@@ -80,7 +80,7 @@ public final class AttributeEnchantScrolls {
         final String weaponName = weapon.getLogName();
         try (L1InventoryTransaction tx = ItemReceiptOperations.beginEnchantReceipt(pc, scroll, weapon)) {
             if (!tx.debit(scroll, 1)) return;
-            tx.change(weapon, image -> image.setAttrEnchantLevel(result));
+            tx.changeAttributeEnchantLevel(weapon, current, result);
             tx.onFailure(() -> SC_SystemMessage.send(pc, "속성 주문서 저장에 실패했습니다."));
             CDB.RequestUseItem(pc, tx, () -> {
                 ItemActionCompletion.finishCommittedConsumable(pc, scroll);

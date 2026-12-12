@@ -491,23 +491,38 @@ public final class PlaySupport2019 {
 
     private static boolean scheduleLeaseDeadline(CUserSocket client,
             ClientAutomationSession session, long delayMs) {
-        final var socket = client;
-        final int shard = socket == null ? -1 : socket.affinityShard();
-        final WeakReference<CUserSocket> weakClient = new WeakReference<>(client);
-        return CIOThreadCallback.getInstance().scheduleNetworkTimeout(shard,
-                new CIOThreadCallback.WheelTask() {
-                    public boolean isCancelled() {
-                        CUserSocket c = weakClient.get();
-                        return c == null || c.getAutomationSession() != session;
-                    }
-                    public void run() {
-                        CUserSocket c = weakClient.get();
-                        if (c == null || c.getAutomationSession() != session) return;
-                        L1PcInstance pc = player(c);
-                        if (pc != null) checkSession(c, pc, session, session.deadlineNanos());
-                        else onClientDetached(c);
-                    }
-                }, Math.max(1L, delayMs));
+        return scheduleLeaseDeadline(client, new LeaseDeadline(client, session, false), delayMs);
+    }
+
+    private static boolean scheduleLeaseDeadline(CUserSocket client, LeaseDeadline deadline, long delayMs) {
+        return CIOThreadCallback.getInstance().scheduleNetworkTimeout(
+                client == null ? -1 : client.affinityShard(), deadline, Math.max(1L, delayMs));
+    }
+
+    private static final class LeaseDeadline implements CIOThreadCallback.NetworkTimeoutTask {
+        private final WeakReference<CUserSocket> client;
+        private final ClientAutomationSession session;
+        // A rollover reserves the timer before attempting to install the new lease.
+        private volatile boolean pendingInstall;
+
+        LeaseDeadline(CUserSocket client, ClientAutomationSession session, boolean pendingInstall) {
+            this.client = new WeakReference<>(client);
+            this.session = session;
+            this.pendingInstall = pendingInstall;
+        }
+
+        @Override public boolean isCancelled() {
+            final CUserSocket socket = client.get();
+            return socket == null || (!pendingInstall && socket.getAutomationSession() != session);
+        }
+
+        @Override public void run() {
+            final CUserSocket socket = client.get();
+            if (socket == null || socket.getAutomationSession() != session) return;
+            final L1PcInstance pc = player(socket);
+            if (pc != null) checkSession(socket, pc, session, session.deadlineNanos());
+            else onClientDetached(socket);
+        }
     }
 
     /** Existing CacheD ordered lane performs a durable rollover without losing client PSS ownership. */
@@ -541,8 +556,15 @@ public final class PlaySupport2019 {
                                 replacement = new ClientAutomationSession(old.mode(), old.playerStamp(),
                                         old.mapId(), System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(durationMs),
                                         charId, next.dayStartMs(), next.token(), next.expiresMs(), next.resetAtMs());
-                                if (scheduleLeaseDeadline(client, replacement, durationMs)
-                                        && client.replaceAutomation(old, replacement)) {
+                                final LeaseDeadline deadline = new LeaseDeadline(client, replacement, true);
+                                final boolean replaced;
+                                try {
+                                    replaced = scheduleLeaseDeadline(client, deadline, durationMs)
+                                            && client.replaceAutomation(old, replacement);
+                                } finally {
+                                    deadline.pendingInstall = false;
+                                }
+                                if (replaced) {
                                     installed.set(true);
                                     client.invalidatePssCache();
                                     oneField(client, ProtoMsg.SC_PSS_TIME_CHECK_ACK,

@@ -58,6 +58,11 @@ import l1j.server.server.utils.eKind;
 import l1j.server.server.model.inventory.CInventory;
 public class L1Character extends CWorldObject {
 	private static final long serialVersionUID = 1L;
+    private transient volatile int teleportPublicationRevision;
+
+    public final int teleportPublicationRevision() { return teleportPublicationRevision; }
+    final void advanceTeleportPublicationRevision() { ++teleportPublicationRevision; }
+
     private static final java.util.logging.Logger STAT_NOTICE_LOG =
             java.util.logging.Logger.getLogger(L1Character.class.getName());
 
@@ -206,7 +211,7 @@ public class L1Character extends CWorldObject {
 	private volatile int lightRadius;
 	private volatile boolean disposed;
 	// CStats: original, permanent and equipment sources, shared by every creature.
-	// Primitive byte lanes preserve the existing signed range and update order.
+	// Primary byte lanes store unsigned 0..255; PC and legacy NPC caps remain 127.
 	volatile byte m_OriginalStatStr, m_StatStr;
 	volatile byte m_OriginalStatDex, m_StatDex;
 	volatile byte m_OriginalStatInt, m_StatInt;
@@ -1064,6 +1069,12 @@ public class L1Character extends CWorldObject {
         return effects != null && effects.containsStunExcept(skillId);
     }
 
+    /** Character owner only. Query up to 64 consecutive IDs without creating a container. */
+    public final long GetInfectedSkillMaskFromOwner(int first, int last) {
+        final SkillEffectContainer effects = skillEffects(false);
+        return effects == null ? 0L : effects.GetInfectedSkillMaskFromOwner(first, last);
+    }
+
     public SkillEffectContainer.ActiveSnapshot snapshotSkillEffects(java.util.function.IntPredicate include,
             int firstSpriteEffect, int secondSpriteEffect) {
         final SkillEffectContainer effects = skillEffects(false);
@@ -1077,8 +1088,17 @@ public class L1Character extends CWorldObject {
 	}
 
 	public void applySkillModifierFromOwner(int skillId, long captured) {
-		skillEffects(true).applySkillModifier(skillId, captured);
+		ApplyInfectedSkillModifier(skillId, captured);
 	}
+
+    public final int ApplyInfectedSkillModifier(int skillId, long captured) {
+        return skillEffects(true).ApplyInfectedSkillModifier(skillId, captured);
+    }
+
+    public final int RemoveInfectedSkillModifier(int skillId) {
+        final SkillEffectContainer effects = skillEffects(false);
+        return effects == null ? 0 : effects.RemoveInfectedSkillModifier(skillId);
+    }
 
     public final CSkillEffect_p_aura getActiveAura() {
         var effects = skillEffects(false);
@@ -1287,17 +1307,7 @@ public class L1Character extends CWorldObject {
 	}
 
 	public int getZoneType() {
-		if (getMap().isSafetyZone(getX(), getY())) {
-			if (getMapId() == 5153) {
-				return -1;
-			} else {
-				return 1;
-			}
-		} else if (getMap().isCombatZone(getX(), getY())) {
-			return -1;
-		} else {
-			return 0;
-		}
+		return AreaBasedRule.zoneType(this);
 	}
 
 	public int getExp() {
@@ -1432,10 +1442,15 @@ public class L1Character extends CWorldObject {
     }
 
 	public final void NotifyPumpedSkillModifiers(int changedStats, boolean specialChanged, boolean carryChanged) {
-		if (!(this instanceof L1PcInstance pc)) return;
-		NotifyStatBonuses(changedStats);
+        SendSkillStatusUpdate(changedStats, specialChanged, carryChanged);
+    }
+
+    public final int SendSkillStatusUpdate(int changedStats, boolean specialChanged, boolean carryChanged) {
+        if (!(this instanceof L1PcInstance pc)) return 0;
+        final int handled = NotifyStatBonuses(changedStats);
 		if (specialChanged && !disposed) notifySpecialResistance(pc);
 		if (carryChanged && (changedStats & (NOTIFY_STR | NOTIFY_CON)) == 0) notifyStatWeight(pc);
+        return handled;
 	}
 
     public record StatResetVitals(int hp, int mp) {}
@@ -1647,8 +1662,12 @@ public class L1Character extends CWorldObject {
 	}
 
 	public int getMagicLevel() {
-		return getLevel() / 4;
-	}
+        if (this instanceof L1NpcInstance npc) {
+            final var template = npc.getNpcTemplate();
+            if (template != null && template.hasNcMagicStats()) return template.getMagicLevel();
+        }
+        return getLevel() / 4;
+    }
 
 	public boolean isDead() {
 		return _isDead;
@@ -1797,6 +1816,19 @@ public class L1Character extends CWorldObject {
 	final byte ValidateStat(int value, int minimum) {
 		return (byte) IntRange.ensure(value, minimum, 127);
 	}
+    private int primaryStatLimit() {
+        if (this instanceof L1NpcInstance npc) {
+            final var template = npc.getNpcTemplate();
+            if (template != null && template.hasNcMagicStats()) return 255;
+        }
+        return 127;
+    }
+
+    private int validatePrimaryStat(int value, int minimum) {
+        final int limit = primaryStatLimit();
+        return Math.clamp(value, Math.min(minimum, limit), limit);
+    }
+
 	protected final int getNonSkillAddedStatStr() { return m_AddedStatStr; }
 	protected final int getNonSkillAddedStatCon() { return m_AddedStatCon; }
 	protected final int getNonSkillAddedStatInt() { return m_AddedStatInt; }
@@ -1805,16 +1837,16 @@ public class L1Character extends CWorldObject {
 		// Project each source to its existing signed byte boundary, then combine.
 		return ValidateStat(ValidateStat(nonSkill, -128) + (byte) (m_SkillPrimaryStats >>> shift), -128);
 	}
-	public final byte GetStatStr() { return m_StatStr; }
-	public final byte GetOriginalStatStr() { return m_OriginalStatStr; }
-	public final void SetStatStr(int value) { m_StatStr = ValidateStat(value, m_OriginalStatStr); }
+	public final int GetStatStr() { return Byte.toUnsignedInt(m_StatStr); }
+	public final int GetOriginalStatStr() { return Byte.toUnsignedInt(m_OriginalStatStr); }
+	public final void SetStatStr(int value) { m_StatStr = (byte) validatePrimaryStat(value, GetOriginalStatStr()); }
 	public final byte GetAddedStatStr() { return effectiveAddedStat(m_AddedStatStr, 0); }
 	final void AddAddedStatStr(int value) { ADDED_STAT_STR.getAndAdd(this, value); }
-	public final byte GetTotalStatStr() { return ValidateStat(GetStatStr() + GetAddedStatStr(), 0); }
-	public final byte GetStatDex() { return m_StatDex; }
-	public final byte GetOriginalStatDex() { return m_OriginalStatDex; }
+	public final int GetTotalStatStr() { return validatePrimaryStat(GetStatStr() + GetAddedStatStr(), 0); }
+	public final int GetStatDex() { return Byte.toUnsignedInt(m_StatDex); }
+	public final int GetOriginalStatDex() { return Byte.toUnsignedInt(m_OriginalStatDex); }
 	public final void SetStatDex(int value) {
-		m_StatDex = ValidateStat(value, m_OriginalStatDex);
+		m_StatDex = (byte) validatePrimaryStat(value, GetOriginalStatDex());
 		ValidateParameters(VB_PDEFEND);
 	}
 	public final byte GetAddedStatDex() { return effectiveAddedStat(m_AddedStatDex, 8); }
@@ -1822,19 +1854,19 @@ public class L1Character extends CWorldObject {
 		ADDED_STAT_DEX.getAndAdd(this, value);
 		ValidateParameters(VB_PDEFEND);
 	}
-	public final byte GetTotalStatDex() { return ValidateStat(GetStatDex() + GetAddedStatDex(), 0); }
-	public final byte GetStatInt() { return m_StatInt; }
-	public final byte GetOriginalStatInt() { return m_OriginalStatInt; }
-	public final void SetStatInt(int value) { m_StatInt = ValidateStat(value, m_OriginalStatInt); }
+	public final int GetTotalStatDex() { return validatePrimaryStat(GetStatDex() + GetAddedStatDex(), 0); }
+	public final int GetStatInt() { return Byte.toUnsignedInt(m_StatInt); }
+	public final int GetOriginalStatInt() { return Byte.toUnsignedInt(m_OriginalStatInt); }
+	public final void SetStatInt(int value) { m_StatInt = (byte) validatePrimaryStat(value, GetOriginalStatInt()); }
 	public final byte GetAddedStatInt() { return effectiveAddedStat(m_AddedStatInt, 16); }
 	final void AddAddedStatInt(int value) { ADDED_STAT_INT.getAndAdd(this, value); }
-	public final byte GetTotalStatInt() { return ValidateStat(GetStatInt() + GetAddedStatInt(), 0); }
-	public final byte GetStatWis() { return m_StatWis; }
-	public final byte GetOriginalStatWis() { return m_OriginalStatWis; }
+	public final int GetTotalStatInt() { return validatePrimaryStat(GetStatInt() + GetAddedStatInt(), 0); }
+	public final int GetStatWis() { return Byte.toUnsignedInt(m_StatWis); }
+	public final int GetOriginalStatWis() { return Byte.toUnsignedInt(m_OriginalStatWis); }
 	public final void SetStatWis(int value) {
 		final boolean player = this instanceof L1PcInstance;
 		final int previous = player ? getMaxMp() : 0;
-		m_StatWis = ValidateStat(value, m_OriginalStatWis);
+		m_StatWis = (byte) validatePrimaryStat(value, GetOriginalStatWis());
 		if (player) ValidateParameters(VB_MDEFEND | (getMaxMp() < previous ? VB_MP : 0));
 	}
 	public final byte GetAddedStatWis() {
@@ -1849,13 +1881,13 @@ public class L1Character extends CWorldObject {
 		ADDED_STAT_WIS.getAndAdd(this, value);
 		if (player) ValidateParameters(VB_MDEFEND | (getMaxMp() < previous ? VB_MP : 0));
 	}
-	public final byte GetTotalStatWis() { return ValidateStat(GetStatWis() + GetAddedStatWis(), 0); }
-	public final byte GetStatCon() { return m_StatCon; }
-	public final byte GetOriginalStatCon() { return m_OriginalStatCon; }
+	public final int GetTotalStatWis() { return validatePrimaryStat(GetStatWis() + GetAddedStatWis(), 0); }
+	public final int GetStatCon() { return Byte.toUnsignedInt(m_StatCon); }
+	public final int GetOriginalStatCon() { return Byte.toUnsignedInt(m_OriginalStatCon); }
 	public final void SetStatCon(int value) {
 		final boolean player = this instanceof L1PcInstance;
 		final int previous = player ? getMaxHp() : 0;
-		m_StatCon = ValidateStat(value, m_OriginalStatCon);
+		m_StatCon = (byte) validatePrimaryStat(value, GetOriginalStatCon());
 		if (player && getMaxHp() < previous) ValidateParameters(VB_HP);
 	}
 	public final byte GetAddedStatCon() { return effectiveAddedStat(m_AddedStatCon, 32); }
@@ -1865,13 +1897,13 @@ public class L1Character extends CWorldObject {
         ADDED_STAT_CON.getAndAdd(this, value);
         if (player && getMaxHp() < previous) ValidateParameters(VB_HP);
     }
-	public final byte GetTotalStatCon() { return ValidateStat(GetStatCon() + GetAddedStatCon(), 0); }
-	public final byte GetStatCha() { return m_StatCha; }
-	public final byte GetOriginalStatCha() { return m_OriginalStatCha; }
-	public final void SetStatCha(int value) { m_StatCha = ValidateStat(value, m_OriginalStatCha); }
+	public final int GetTotalStatCon() { return validatePrimaryStat(GetStatCon() + GetAddedStatCon(), 0); }
+	public final int GetStatCha() { return Byte.toUnsignedInt(m_StatCha); }
+	public final int GetOriginalStatCha() { return Byte.toUnsignedInt(m_OriginalStatCha); }
+	public final void SetStatCha(int value) { m_StatCha = (byte) validatePrimaryStat(value, GetOriginalStatCha()); }
 	public final byte GetAddedStatCha() { return effectiveAddedStat(m_AddedStatCha, 40); }
 	final void AddAddedStatCha(int value) { ADDED_STAT_CHA.getAndAdd(this, value); }
-	public final byte GetTotalStatCha() { return ValidateStat(GetStatCha() + GetAddedStatCha(), 0); }
+	public final int GetTotalStatCha() { return validatePrimaryStat(GetStatCha() + GetAddedStatCha(), 0); }
 
 	// BEGIN direct primary-stat operations
 	public final void SetSkillPrimaryStats(long value, boolean notify) {
@@ -1992,9 +2024,9 @@ public class L1Character extends CWorldObject {
 		NotifyStatBonuses(notifications);
 	}
 
-	private void NotifyStatBonuses(int changed) {
+	private int NotifyStatBonuses(int changed) {
         if (changed == 0 || disposed || !(this instanceof L1PcInstance pc)
-                || pc.getNetConnection() == null) return;
+                || pc.getNetConnection() == null) return 0;
         if ((changed & NOTIFY_PRIMARY) != 0) {
             try { SC_OwnCharStatus2.send(pc); }
             catch (RuntimeException failure) { statNoticeFailed("primary", failure); }
@@ -2031,39 +2063,30 @@ public class L1Character extends CWorldObject {
             catch (RuntimeException failure) { statNoticeFailed("spmr", failure); }
         }
         if ((changed & (NOTIFY_HP | NOTIFY_MP)) != 0) {
-            try { pc.PublishVitalChanges((changed & NOTIFY_HP) != 0, (changed & NOTIFY_MP) != 0); }
+            try { return pc.SendStatusUpdate((changed & NOTIFY_HP) != 0, (changed & NOTIFY_MP) != 0); }
             catch (RuntimeException failure) { statNoticeFailed("vital", failure); }
         }
+        return 0;
     }
 
 	// Stat redistribution resets permanent allocations only; equipment and
 	// skill sources remain owned by their original apply/remove paths.
 	public final void ResetPrimaryStats(int str, int dex, int con, int intel, int wis, int cha) {
-		m_StatStr = m_OriginalStatStr = ValidateStat(str, 0);
-		m_StatDex = m_OriginalStatDex = ValidateStat(dex, 0);
-		m_StatCon = m_OriginalStatCon = ValidateStat(con, 0);
-		m_StatInt = m_OriginalStatInt = ValidateStat(intel, 0);
-		m_StatWis = m_OriginalStatWis = ValidateStat(wis, 0);
-		m_StatCha = m_OriginalStatCha = ValidateStat(cha, 0);
+		m_StatStr = m_OriginalStatStr = (byte) validatePrimaryStat(str, 0);
+		m_StatDex = m_OriginalStatDex = (byte) validatePrimaryStat(dex, 0);
+		m_StatCon = m_OriginalStatCon = (byte) validatePrimaryStat(con, 0);
+		m_StatInt = m_OriginalStatInt = (byte) validatePrimaryStat(intel, 0);
+		m_StatWis = m_OriginalStatWis = (byte) validatePrimaryStat(wis, 0);
+		m_StatCha = m_OriginalStatCha = (byte) validatePrimaryStat(cha, 0);
 		ValidateParameters(VB_HP | VB_MP | VB_MDEFEND | VB_PDEFEND);
 	}
 
-	private byte CheckStatRange(int i) {
-		if (i == 0)
-			return 0;
-		return CheckStatRange(i, 0);
-	}
-
-	private byte CheckStatRange(int i, int base) {
-		return (byte) IntRange.ensure(i, 0 + base, 127);
-	}
-
 	public final int GetOriginalStatAmount() {
-		return m_OriginalStatStr + m_OriginalStatCon + m_OriginalStatDex + m_OriginalStatCha + m_OriginalStatInt + m_OriginalStatWis;
+		return GetOriginalStatStr() + GetOriginalStatCon() + GetOriginalStatDex() + GetOriginalStatCha() + GetOriginalStatInt() + GetOriginalStatWis();
 	}
 
 	public final int GetStatAmount() {
-		return m_StatStr + m_StatCon + m_StatDex + m_StatCha + m_StatInt + m_StatWis;
+		return GetStatStr() + GetStatCon() + GetStatDex() + GetStatCha() + GetStatInt() + GetStatWis();
 	}
 
 	public final void SetSkillSp(int value) {
@@ -2083,13 +2106,15 @@ public class L1Character extends CWorldObject {
 	}
 
 	public final int GetStatMagicLevel() {
-		if (this instanceof L1PcInstance)
-			return ((L1PcInstance) this).getMagicLevel();
-		return this.getLevel() / 4;
-	}
+        return getMagicLevel();
+    }
 
 	public final int GetStatMagicBonus() {
-		int i = GetTotalStatInt();
+        if (this instanceof L1NpcInstance npc) {
+            final var template = npc.getNpcTemplate();
+            if (template != null && template.hasNcMagicStats()) return template.getMagicBonus();
+        }
+        int i = GetTotalStatInt();
 		final int classType = (this instanceof L1PcInstance)
                 ? ((L1PcInstance) this).getType() : 0;
         return CPCParamDB.마법보너스(classType, i);
@@ -2112,9 +2137,9 @@ public class L1Character extends CWorldObject {
 	}
 
 	public final void SetOriginalStatStr(int i) {
-		final byte newBase = CheckStatRange(i);
-		final int delta = newBase - m_OriginalStatStr;
-		m_OriginalStatStr = newBase;
+		final int newBase = validatePrimaryStat(i, 0);
+		final int delta = newBase - GetOriginalStatStr();
+		m_OriginalStatStr = (byte) newBase;
 		AddStatStr(delta);
 	}
 
@@ -2137,9 +2162,9 @@ public class L1Character extends CWorldObject {
 	}
 
 	public final void SetOriginalStatCon(int i) {
-		final byte newBase = CheckStatRange(i);
-		final int delta = newBase - m_OriginalStatCon;
-		m_OriginalStatCon = newBase;
+		final int newBase = validatePrimaryStat(i, 0);
+		final int delta = newBase - GetOriginalStatCon();
+		m_OriginalStatCon = (byte) newBase;
 		AddStatCon(delta);
 	}
 
@@ -2157,9 +2182,9 @@ public class L1Character extends CWorldObject {
 	}
 
 	public final void SetOriginalStatDex(int i) {
-		final byte newBase = CheckStatRange(i);
-		final int delta = newBase - m_OriginalStatDex;
-		m_OriginalStatDex = newBase;
+		final int newBase = validatePrimaryStat(i, 0);
+		final int delta = newBase - GetOriginalStatDex();
+		m_OriginalStatDex = (byte) newBase;
 		AddStatDex(delta);
 	}
 
@@ -2182,9 +2207,9 @@ public class L1Character extends CWorldObject {
 	}
 
 	public final void SetOriginalStatCha(int i) {
-		final byte newBase = CheckStatRange(i);
-		final int delta = newBase - m_OriginalStatCha;
-		m_OriginalStatCha = newBase;
+		final int newBase = validatePrimaryStat(i, 0);
+		final int delta = newBase - GetOriginalStatCha();
+		m_OriginalStatCha = (byte) newBase;
 		AddStatCha(delta);
 	}
 
@@ -2203,9 +2228,9 @@ public class L1Character extends CWorldObject {
 	}
 
 	public final void SetOriginalStatInt(int i) {
-		final byte newBase = CheckStatRange(i);
-		final int delta = newBase - m_OriginalStatInt;
-		m_OriginalStatInt = newBase;
+		final int newBase = validatePrimaryStat(i, 0);
+		final int delta = newBase - GetOriginalStatInt();
+		m_OriginalStatInt = (byte) newBase;
 		AddStatInt(delta);
 	}
 
@@ -2228,9 +2253,9 @@ public class L1Character extends CWorldObject {
 	}
 
 	public final void SetOriginalStatWis(int i) {
-		final byte newBase = CheckStatRange(i);
-		final int delta = newBase - m_OriginalStatWis;
-		m_OriginalStatWis = newBase;
+		final int newBase = validatePrimaryStat(i, 0);
+		final int delta = newBase - GetOriginalStatWis();
+		m_OriginalStatWis = (byte) newBase;
 		AddStatWis(delta);
 	}
 

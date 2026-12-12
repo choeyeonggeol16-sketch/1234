@@ -44,7 +44,7 @@ public class RaidBossSkillLoader {
 		_skills							= new HashMap<Integer, ArrayList<RaidBossSkill>>(64);
 		_combos							= new HashMap<Integer, ArrayList<RaidBossCombo>>();
 		
-		try (var rs = CDefinitionScript.open("tb_mjraid_skills")) {
+		try (var rs = CDefinitionScript.open("mjraid_skills")) {
 			while(rs.next()){
 				column	= "className";
 				skill 	= createSkillInstance(rs.getString(column));
@@ -93,7 +93,7 @@ public class RaidBossSkillLoader {
 			}
 			
 			} catch (Exception e) { throw new IllegalStateException("Cannot load raid skills", e); }
-        try (var rs = CDefinitionScript.open("tb_mjraid_combo")) {
+        try (var rs = CDefinitionScript.open("mjraid_combo")) {
 			int raidId		= 0;
 			int sid			= 0;
 			int phase		= 0;

@@ -48,9 +48,11 @@ public final class EffectModelLoader {
         models = Collections.emptyMap();
     }
 
-    private void loadSnapshot() {
+    public static boolean reloadNow() { return INSTANCE.loadSnapshot(); }
+
+    private synchronized boolean loadSnapshot() {
         HashMap<Integer, EffectModel> next = new HashMap<>(32);
-        try (var rs = CDefinitionScript.open("tb_mjeffects")) {
+        try (var rs = CDefinitionScript.open("mjeffects")) {
             while (rs.next()) {
                 EffectModel model = new EffectModel();
                 model.setType(rs.getString("type"));
@@ -82,8 +84,10 @@ public final class EffectModelLoader {
                 }
             }
             models = next;
+            return true;
         } catch (Exception ex) {
             LOG.log(Level.SEVERE, "MJEffect snapshot load failed; previous snapshot retained", ex);
+            return false;
         }
     }
 

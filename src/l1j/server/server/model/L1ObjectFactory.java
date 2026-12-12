@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 
 final class L1ObjectFactory {
@@ -36,15 +37,23 @@ final class L1ObjectFactory {
     }
 
     private static final class Page {
+        final int number;
         final Object[] objects = new Object[SLOT_COUNT];
         final int[] generations = new int[SLOT_COUNT];
         int size;
+        PageGroup detachedGroup;
+
+        Page(int number) {
+            this.number = number;
+        }
     }
 
     // A compound world mutation must keep its lock when its last slot disappears.
     private final Object[] slotLocks = locks(256);
     private final Object[] groupLocks = locks(32);
     private final PageGroup[] groups = new PageGroup[GROUP_COUNT];
+    // Readers may still hold a detached page, so reuse it only at the same directory position.
+    private final AtomicReference<Page> lastEmptyPage = new AtomicReference<>();
     private final AtomicInteger generationSequence = new AtomicInteger(1);
     private final AtomicInteger objectCount = new AtomicInteger();
     private final CollectionView values = new CollectionView();
@@ -172,11 +181,16 @@ final class L1ObjectFactory {
     private Page createPage(int id) {
         final int number = id >>> SLOT_BITS;
         final int groupIndex = number >>> PAGE_BITS;
-        final Page page = new Page();
+        Page page = lastEmptyPage.get();
+        if (page == null || page.number != number || !lastEmptyPage.compareAndSet(page, null)) {
+            page = new Page(number);
+        }
+        final PageGroup detachedGroup = page.detachedGroup;
+        page.detachedGroup = null;
         synchronized (groupLocks[groupIndex & (groupLocks.length - 1)]) {
             PageGroup group = (PageGroup) GROUP_HANDLE.getAcquire(groups, groupIndex);
             if (group == null) {
-                group = new PageGroup();
+                group = detachedGroup == null ? new PageGroup() : detachedGroup;
                 GROUP_HANDLE.setRelease(groups, groupIndex, group);
             }
             PAGE_HANDLE.setRelease(group.pages, number & PAGE_MASK, page);
@@ -190,8 +204,13 @@ final class L1ObjectFactory {
         final int groupIndex = number >>> PAGE_BITS;
         synchronized (groupLocks[groupIndex & (groupLocks.length - 1)]) {
             final PageGroup group = (PageGroup) GROUP_HANDLE.getAcquire(groups, groupIndex);
+            final Page page = (Page) PAGE_HANDLE.getAcquire(group.pages, number & PAGE_MASK);
             PAGE_HANDLE.setRelease(group.pages, number & PAGE_MASK, null);
-            if (--group.pageCount == 0) GROUP_HANDLE.setRelease(groups, groupIndex, null);
+            if (--group.pageCount == 0) {
+                GROUP_HANDLE.setRelease(groups, groupIndex, null);
+                page.detachedGroup = group;
+            }
+            lastEmptyPage.set(page);
         }
     }
 

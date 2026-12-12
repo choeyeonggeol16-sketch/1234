@@ -36,7 +36,7 @@ public class NpcMarkTable {
 	}
 	
 	private void load() {
-		try (var rs = CDefinitionScript.open("tb_npc_mark")) {
+		try (var rs = CDefinitionScript.open("npc_mark")) {
 			
 			synchronized (_marks) {
 				_marks.clear();
@@ -46,7 +46,7 @@ public class NpcMarkTable {
 			}
 			_log.config("NPC 마크 설정 데이터 " + _marks.size() + "건 로드 완료");
 		} catch (SQLException e) {
-			throw new IllegalStateException("Cannot load tb_npc_mark definition", e);
+			throw new IllegalStateException("Cannot load npc_mark definition", e);
 		}
 	}
 	

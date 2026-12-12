@@ -5,13 +5,22 @@ import java.util.TreeMap;
 
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.inventory.EquipmentOptionScript.Section;
+import l1j.server.server.templates.L1Item;
 
 /** Special equipment capabilities attached to item definitions. */
 public final class EquipmentTraits {
     enum Flag {
         INVISIBILITY, HALPHAS, MAP_BREATH_ICON, WATER_BREATHING, EXCLUSIVE_ABILITY,
         CHARGED_POLYMORPH, CLASS_DEPENDENT_BONUS, FIXED_ARMOR_AC, NONNEGATIVE_ENCHANT_AC,
-        NO_WIS_ARMOR_MP
+        NO_WIS_ARMOR_MP, STANDARD_ACCESSORY_ENCHANT
+    }
+
+    public static boolean usesStandardAccessoryProgression(L1Item item) {
+        final int type = item.getType();
+        if (item.getType2() != 2 || type < 8 || type > 12) return false;
+        final int grade = item.getGrade();
+        return (grade >= 0 && grade <= 2) || (grade == 5 && (type == 9 || type == 11))
+                || forItem(item.getItemId()).has(Flag.STANDARD_ACCESSORY_ENCHANT);
     }
 
     private enum Value {

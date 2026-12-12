@@ -132,7 +132,7 @@ public class KdaLoadManager {
 		ResultSet 			rs 		= null;
 		try{
 			con		= DatabaseFactory.getInstance().getConnection();
-			pstm	= con.prepareStatement("SELECT sum(killing) as totalpvp from tb_kda");
+			pstm	= con.prepareStatement("SELECT sum(killing) as totalpvp from kda");
 			rs		= pstm.executeQuery();			
 			if(rs.next())
 				KDA_TOTAL_PVP = rs.getInt("totalpvp");

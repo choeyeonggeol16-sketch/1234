@@ -13,7 +13,6 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
-import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
@@ -54,23 +53,21 @@ public final class CS_RankControl {
                  * 동맹 목록
                  */
                 case 2:
-                    if (clan != null && clan.getAlliance() != 0) {
-                        SC_PacketBox.send(pc, pc, SC_PacketBox.ALLIANCE_LIST);
-                    }
+                    AllianceInfoPacket(pc, clan);
                     return;
 
                 /*
                  * 동맹 가입
                  */
                 case 3:
-                    handleAllianceJoin(pc, clan);
+                    JoinAlliancePacket(pc, clan);
                     return;
 
                 /*
                  * 동맹 탈퇴
                  */
                 case 4:
-                    handleAllianceLeave(pc, clan);
+                    WithdrawAlliancePacket(pc, clan);
                     return;
 
                 /*
@@ -192,7 +189,18 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         }
     }
 
-    private static void handleAllianceJoin(L1PcInstance pc, L1Clan clan) {
+    // The stored alliance value blocks disbanding but does not identify a
+    // verified member list. Event 62 requires a string, never just its header.
+    private static void AllianceInfoPacket(L1PcInstance pc, L1Clan clan) {
+        if (clan == null) return;
+        if (clan.getAlliance() == 0) {
+            SC_ServerMessage.send(pc, 1233);
+            return;
+        }
+        SC_SystemMessage.send(pc, "현재 동맹 목록을 조회할 수 없습니다.");
+    }
+
+    private static void JoinAlliancePacket(L1PcInstance pc, L1Clan clan) {
 
         if (clan == null) {
             return;
@@ -214,25 +222,21 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
             return;
         }
 
-        if (clan.getAlliance() > 4) {
-            SC_SystemMessage.send(pc, "동맹은 4개 혈맹 까지만 가능합니다.");
-            return;
-        }
-
         if (clan.getCurrentWar() != null) {
             SC_ServerMessage.send(pc, 1234);
             return;
         }
 
         if (allianceLeader.getLevel() > 24 && allianceLeader.isCrown()) {
-            allianceLeader.setTempID(pc.getId());
-            SC_MessageYN.send(allianceLeader, 223, pc.getName());
+            // No supported reply or durable operation for YN 223. Do not
+            // overwrite a pending interaction on the other player's session.
+            SC_SystemMessage.send(pc, "현재 동맹 가입을 처리할 수 없습니다.");
         } else {
             SC_ServerMessage.send(pc, 1201);
         }
     }
 
-    private static void handleAllianceLeave(L1PcInstance pc, L1Clan clan) {
+    private static void WithdrawAlliancePacket(L1PcInstance pc, L1Clan clan) {
 
         if (clan == null) {
             return;
@@ -244,7 +248,8 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
         }
 
         if (clan.getAlliance() != 0) {
-            SC_MessageYN.send(pc, 1210, "");
+            // YN 1210 has no persistence handler. Keep the existing value.
+            SC_SystemMessage.send(pc, "현재 동맹 탈퇴를 처리할 수 없습니다.");
         } else {
             SC_ServerMessage.send(pc, 1233);
         }
@@ -402,7 +407,7 @@ for (L1PcInstance member : clan.getOnlineClanMember()) {
                 SC_PacketBox.send(pc, SC_PacketBox.MSG_RANK_CHANGED, rank, target.getName());
             }
 
-            clan.UpdataClanMember(target.getName(), rank);
+            clan.setClanMemberRank(target.getId(), rank);
 
             final String rankString = getRankString(rank);
 

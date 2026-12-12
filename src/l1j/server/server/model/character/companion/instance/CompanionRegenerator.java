@@ -1,78 +1,71 @@
 package l1j.server.server.model.character.companion.instance;
 
 import java.util.Calendar;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Consumer;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.world.CWorldWork;
-import l1j.server.server.model.Instance.L1CompanionInstance;
-import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.companion.CompanionSettings;
 import l1j.server.server.model.gametime.CDateTime;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.gametime.CTimeListener;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.model.world.CWorldWork;
 
-public class CompanionRegenerator implements CTimeListener {
-	private static volatile CompanionRegenerator _instance;
-	public static CompanionRegenerator getInstance(){
-        CompanionRegenerator instance = _instance;
-        if (instance == null) {
-            synchronized (CompanionRegenerator.class) {
-                instance = _instance;
-                if (instance == null) _instance = instance = new CompanionRegenerator();
-            }
-        }
-        return instance;
-    }
+/** Announces the daily boundary. Claims calculate eligibility independently of this listener. */
+public final class CompanionRegenerator implements CTimeListener {
+    private static final CompanionRegenerator INSTANCE = new CompanionRegenerator();
+    private long announcedCycle;
 
-    private CompanionRegenerator() {
+    private CompanionRegenerator() {}
+
+    public static CompanionRegenerator getInstance() {
+        return INSTANCE;
     }
 
     public void do_run() {
-        CGameTime.addRealListener(this, Calendar.SECOND);
+        announcedCycle = CompanionTraining.cycleStartMillis(System.currentTimeMillis(),
+                CompanionSettings.TRANING_INITIALIZE_HOUR);
+        CGameTime.addRealListener(this, Calendar.HOUR_OF_DAY);
     }
 
-	@Override
-	public void onSecondChanged(CDateTime time) {
-		Calendar cal = time.getCalendar();
-		if(cal.get(Calendar.HOUR_OF_DAY) == CompanionSettings.TRANING_INITIALIZE_HOUR && 
-				cal.get(Calendar.MINUTE) == 0 &&
-				cal.get(Calendar.SECOND) == 0){
-			do_traning_initialized();
-		}
-	}
+    @Override
+    public void onHourChanged(CDateTime time) {
+        long cycle = CompanionTraining.cycleStartMillis(time.getSeconds() * 1000L,
+                CompanionSettings.TRANING_INITIALIZE_HOUR);
+        if (cycle <= announcedCycle) return;
+        announcedCycle = cycle;
+        CWorldWork.execute(CompanionRegenerator::announceReset);
+    }
 
-	public void do_traning_initialized(){
-		CWorldWork.execute(new Runnable(){
-			@Override
-			public void run() {
-				try{
-					String message = "펫 훈련시간이 초기화 되었습니다.";
-					try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-                    SC_SystemMessage.nativeWriter(message),Integer.MIN_VALUE,Integer.MAX_VALUE)){
-for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
-						if(pc == null)
-							continue;
-						
-						L1CompanionInstance companion = pc.get_companion();
-						if(companion != null)
-							companion.set_is_traning(false);
-						l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,pc);
-					}
+    public void do_traning_initialized(Consumer<Boolean> complete) {
+        try {
+            CWorldWork.execute(() -> {
+                try {
+                    CompanionTraining.resetAll();
+                } catch (Exception failure) {
+                    DatabaseFactory.logOperationFailure(CompanionRegenerator.class, "manual training reset", failure);
+                    complete.accept(false);
+                    return;
                 }
-					try (var connection = DatabaseFactory.getInstance().getConnection();
-							var pstm = connection.prepareStatement("update companion_instance set is_traning=?")) {
-						pstm.setInt(1, 0);
-						pstm.executeUpdate();
-					} catch (Exception failure) {
-						DatabaseFactory.logOperationFailure(CompanionRegenerator.class, "run", failure);
-					}
-				//	message.clear();
-				}catch(Exception e){
-				//	e.printStackTrace();
-				}
-			}
-		});
-	}
+                complete.accept(true);
+                announceReset();
+            });
+        } catch (RejectedExecutionException failure) {
+            complete.accept(false);
+        }
+    }
+
+    private static void announceReset() {
+        try (var shared = new CAsyncSendConstBuffer(
+                SC_SystemMessage.nativeWriter("펫 훈련시간이 초기화 되었습니다."),
+                Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+            for (var pc : CWorld.getInstance().getAllPlayers()) {
+                CSharedBroadcast.sendRecipient(shared, pc);
+            }
+        }
+    }
 }

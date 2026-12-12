@@ -21,7 +21,6 @@ final class DollActivationInfo {
     final int itemLevel;
     final long expiresAtNanos;
     int appliedPotential;
-    int[] appliedOptions;
     boolean directOptionsApplied;
     private volatile int state;
 

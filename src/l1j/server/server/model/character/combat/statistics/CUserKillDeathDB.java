@@ -51,7 +51,7 @@ public final class CUserKillDeathDB implements CTimeListener {
 
     private CUserKillDeathDB() {
         try (var con = DatabaseFactory.getInstance().getConnection();
-             var stmt = con.prepareStatement("SELECT objid,name,killing,death,is_chart FROM tb_kda");
+             var stmt = con.prepareStatement("SELECT objid,name,killing,death,is_chart FROM kda");
              var rows = stmt.executeQuery()) {
             // Preserve the ranking snapshot traversal used for tied records.
             records = new ConcurrentHashMap<>(SQLUtil.calcRows(rows) * 2);
@@ -333,7 +333,7 @@ public final class CUserKillDeathDB implements CTimeListener {
         try {
             CacheD.getInstance().submitDbJobRetryOrdered(ORDER_KEY, () -> {
                 try (var con = DatabaseFactory.getInstance().getConnection();
-                     var stmt = con.prepareStatement("DELETE FROM tb_kda")) {
+                     var stmt = con.prepareStatement("DELETE FROM kda")) {
                     stmt.executeUpdate();
                 } catch (SQLException failure) {
                     throw new IllegalStateException("K/D reset failed", failure);
@@ -384,7 +384,7 @@ public final class CUserKillDeathDB implements CTimeListener {
             con.setAutoCommit(false);
             try {
                 try (PreparedStatement stmt = con.prepareStatement(
-                        "INSERT INTO tb_kda (objid,name,killing,death,is_chart) VALUES (?,?,?,?,?) "
+                        "INSERT INTO kda (objid,name,killing,death,is_chart) VALUES (?,?,?,?,?) "
                       + "ON DUPLICATE KEY UPDATE name=VALUES(name),killing=VALUES(killing),"
                       + "death=VALUES(death),is_chart=VALUES(is_chart)")) {
                     if (batch != null) {

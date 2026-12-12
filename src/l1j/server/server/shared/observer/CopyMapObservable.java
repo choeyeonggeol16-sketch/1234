@@ -75,6 +75,7 @@ public final class CopyMapObservable extends AbstractInstanceObservable<Short> {
     }
 
     public short idenMap(short mapId) {
+        if (mapId < FIRST || mapId > LAST) return mapId;
         final var observer = rooms.get(mapId);
         return observer == null ? mapId : observer._sourceMapId;
     }

@@ -305,9 +305,10 @@ public class L1ClanJoinInstance extends CWorldObject{
 		
 		try{
 			L1PcInstance management = clan.getonline간부();
-			switch(clan.getJoinType()){
+			final L1Clan.JoinPolicy policy = clan.getJoinPolicy();
+			switch(policy.type()){
 			case 0:
-                if (!L1ClanJoin.getInstance().ClanJoin(clan, joinner,
+                if (!L1ClanJoin.getInstance().ClanJoinUsingPolicy(clan, joinner, policy,
                         committed -> joinner.sendPackets(String.format(
                                 committed ? "%s 혈맹에 가입하였습니다." : "%s 혈맹 가입에 실패하였습니다.",
                                 clan.getClanName())))) {

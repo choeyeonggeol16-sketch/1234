@@ -3,6 +3,7 @@ package l1j.server.server.model.network.core.connection;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Collection;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
@@ -562,6 +563,8 @@ public final class CUserSocket extends CSocket {
 
     public void onTransportClosing() {
         if (!markLifecycle(CLOSE_STARTED)) return;
+        final L1PcInstance closing = getActiveChar();
+        if (closing != null) closing.dungeonTransportClosing(this);
         CWorld.playerSocketDisconnected(this);
         endCraftListSend();
         if (_gameSession) {
@@ -683,26 +686,34 @@ public final class CUserSocket extends CSocket {
         }
     }
 
-    public CAsyncSendConstBuffer.Source createPooledActionConstBuffer(int opcode, int objectId, int actionId) {
-        return createPooledFormattedConstBuffer(1, opcode, objectId, actionId, 0, 0);
-    }
-
-    public CAsyncSendConstBuffer.Source createPooledMoveConstBuffer(int opcode, int objectId, int x, int y, int heading) {
-        return createPooledFormattedConstBuffer(2, opcode, objectId, x, y, heading);
-    }
-
-    public CAsyncSendConstBuffer.Source createPooledFormattedConstBuffer(int kind, int opcode, int p0, int p1, int p2, int p3) {
-        CAsyncSendConstBuffer.Source source = createPooledWritableConstBuffer();
+    /** The producer owns this plaintext slot until all synchronous SEND copies complete. */
+    public CIOBufferEx borrowFixedBroadcast(int kind, int opcode, boolean extended,
+            int p0, int p1, int p2, int p3, int p4, int p5, int p6, int p7, int p8, int p9, int p10) {
+        final CIOBufferEx source = _pool.acquireSharedSource(CIOBufferPool.SMALL_SEND_BYTES);
         if (source == null) return null;
         try {
-            source.mutableWire.position(2);
-            CSharedPacketFormat.writeFormatted(source.mutableWire, kind, opcode, p0, p1, p2, p3);
-            source.sealJava(source.mutableWire.position());
+            final ByteBuffer wire = source.buffer().order(ByteOrder.LITTLE_ENDIAN);
+            wire.position(CIOBufferPool.HEADER_BYTES);
+            if (extended) {
+                CSharedPacketFormat.writeExtended(wire, kind, opcode, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10);
+            } else {
+                CSharedPacketFormat.writeFormatted(wire, kind, opcode, p0, p1, p2, p3);
+            }
+            final int length = wire.position();
+            wire.put(0, (byte) length).put(1, (byte) (length >>> Byte.SIZE));
+            wire.flip();
             return source;
         } catch (RuntimeException | Error failure) {
-            releaseSharedSourceAfterFailure(source, failure);
+            try { releaseFixedBroadcast(source); }
+            catch (RuntimeException | Error cleanup) {
+                if (cleanup != failure) failure.addSuppressed(cleanup);
+            }
             throw failure;
         }
+    }
+
+    public void releaseFixedBroadcast(CIOBufferEx source) {
+        _pool.release(source);
     }
 
     public CAsyncSendConstBuffer.Source createPooledExtendedConstBuffer(
@@ -2483,46 +2494,10 @@ public final class CUserSocket extends CSocket {
             catch (Throwable ignored) { /* continue closing */ }
         }
         deadlinesConfigured = false;
-        // Failure-only report, outside state-lock/serializer ownership. A
-        // rejected frame can be the cause of this disconnect, but is not
-        // treated as proof: the peer may have closed for a different reason.
         final int reject = _lastSendReject;
         if (reject != 0) {
-            // A lease cap includes queued, staged and encoder-reserved frames.
-            // Report their separate values only on failure to distinguish a
-            // stalled serializer from a slow physical WRITE without adding
-            // counters or allocations on the normal SEND path.
-            final int wireBytes, leases, queued, staged, encoders, active, logical;
-            _stateLock.lock();
-            try {
-                wireBytes = _outstandingWireBytes + _reservedWireBytes;
-                leases = physicalSendLeasesLocked();
-                queued = _queued;
-                staged = _stagedSends;
-                encoders = _reservedDirect;
-                active = _writing == null ? 0 : _gatherCount > 0 ? _gatherCount : 1;
-                logical = _outstandingFrames;
-            } finally { _stateLock.unlock(); }
-            final long head = _socketHead;
-            final Thread owner = _socketOwner;
-            final long headKind = (byte) SOCKET_CALLBACK_SLOT.getAcquire(
-                    _socketCallbacks, (int) head & SOCKET_MASK);
-            LOG.warning("[CIO SEND] closing socket after rejection reason=" + reject
-                    + " remote=" + _remoteAddress
-                    + " pendingWireBytes=" + wireBytes
-                    + " queuedLeases=" + leases
-                    + " queued=" + queued + " staged=" + staged
-                    + " encoders=" + encoders + " writing=" + active
-                    + " logicalFrames=" + logical
-                    + " serializerPending=" + (int) SOCKET_PENDING.getVolatile(this)
-                    + " serializerDraining=" + (int) SOCKET_DRAINING.getVolatile(this)
-                    + " serializerHeadKind=" + headKind
-                    + " serializerOwner=" + (owner == null ? "none" : owner.getName())
-                    + " readOwner=" + _readSocketOwnerActive
-                    + " poolSmallUsed=" + _pool.usedSmallSendSlots()
-                    + "/" + _pool.smallSendSlots()
-                    + " poolLargeUsed=" + _pool.usedLargeSendSlots()
-                    + "/" + _pool.largeSendSlots());
+            try { reportSendRejection(reject); }
+            catch (Throwable ignored) { /* Continue closing after a diagnostic failure. */ }
         }
         ON_DRAINED.setVolatile(this, null);
         try {
@@ -2567,6 +2542,38 @@ public final class CUserSocket extends CSocket {
         finishReadIfClosed();
         if (!_stateLock.isHeldByCurrentThread()) kickWrite();
         notifyClosedWhenReleased();
+    }
+
+    /** Send admission diagnostics must run outside the teardown lock. */
+    private void reportSendRejection(int reject) {
+        final int wireBytes, leases, queued, staged, encoders, active, logical;
+        _stateLock.lock();
+        try {
+            wireBytes = _outstandingWireBytes + _reservedWireBytes;
+            leases = physicalSendLeasesLocked();
+            queued = _queued;
+            staged = _stagedSends;
+            encoders = _reservedDirect;
+            active = _writing == null ? 0 : _gatherCount > 0 ? _gatherCount : 1;
+            logical = _outstandingFrames;
+        } finally { _stateLock.unlock(); }
+        final long head = _socketHead;
+        final Thread owner = _socketOwner;
+        final long headKind = (byte) SOCKET_CALLBACK_SLOT.getAcquire(_socketCallbacks, (int) head & SOCKET_MASK);
+        LOG.warning("[CIO SEND] closing socket after rejection reason=" + reject
+                + " remote=" + _remoteAddress
+                + " pendingWireBytes=" + wireBytes
+                + " queuedLeases=" + leases
+                + " queued=" + queued + " staged=" + staged
+                + " encoders=" + encoders + " writing=" + active
+                + " logicalFrames=" + logical
+                + " serializerPending=" + (int) SOCKET_PENDING.getVolatile(this)
+                + " serializerDraining=" + (int) SOCKET_DRAINING.getVolatile(this)
+                + " serializerHeadKind=" + headKind
+                + " serializerOwner=" + (owner == null ? "none" : owner.getName())
+                + " readOwner=" + _readSocketOwnerActive
+                + " poolSmallUsed=" + _pool.usedSmallSendSlots() + "/" + _pool.smallSendSlots()
+                + " poolLargeUsed=" + _pool.usedLargeSendSlots() + "/" + _pool.largeSendSlots());
     }
 
 
@@ -2878,6 +2885,21 @@ public final class CUserSocket extends CSocket {
         }
     }
 
+    /** Return an authenticated character-selection socket to the login screen.
+     * Keep the transport/cipher alive; retire only the previous account identity.
+     * The session monitor also owns the login admission and owner completions. */
+    public synchronized boolean logoutAccountForRelogin() {
+        if (!isConnected() || _activeChar != null || privateStoreRetirementPending) return false;
+        // Invalidate detached reads before publishing a new unauthenticated state.
+        // finishLoginDbLoad checks ticket identity, so old completions cannot clear a new load.
+        loginDbLoad = null;
+        setActiveChar(null);
+        setAccount(null);
+        CAccountContainer.getInstance().logout(this);
+        setConnectionState(CConnectionState.CONNECTED);
+        return isConnected();
+    }
+
     public boolean isLoginDbLoadPending() { return loginDbLoad != null; }
 
     public synchronized LoginDbLoad tryBeginLoginDbLoad(CConnectionState state, Account account) {
@@ -2887,6 +2909,15 @@ public final class CUserSocket extends CSocket {
 
     public boolean isCurrentLoginDbLoad(LoginDbLoad request) {
         return request != null && loginDbLoad == request && matchesLoginState(request.state, request.account);
+    }
+
+    /** Reject a failed read only while its own login request still owns the socket. */
+    public void closeIfCurrentLogin(LoginDbLoad request) {
+        synchronized (this) {
+            if (!isCurrentLoginDbLoad(request) || !CLOSED.compareAndSet(this, 0, 1)) return;
+            _gameSessionReady = false;
+        }
+        finishClose(false);
     }
 
     public synchronized boolean finishLoginDbLoad(LoginDbLoad request) {
@@ -2958,8 +2989,37 @@ public final class CUserSocket extends CSocket {
     private long npcDialogueTarget;
     private int npcDialogueVersion;
 
+    // The legacy amount reply echoes only the house number. Keep the offered
+    // round on this socket and invalidate it with its NPC conversation.
+    private record AuctionOffer(int characterId, int session, int clanId, int npcId,
+            long target, int dialogue, int house, long round, long deadline) {}
+    private AuctionOffer auctionOffer;
+
+    public synchronized boolean offerAuction(L1PcInstance pc, int npcId, int houseId,
+            long roundId, long deadline) {
+        if (roundId <= 0 || deadline <= System.currentTimeMillis() || pc.getClanid() <= 0
+                || !canReplyToNpcDialogue(pc, npcDialogueTarget, npcDialogueVersion)
+                || !(CWorld.getInstance().findObjectBySmartId(npcDialogueTarget)
+                    instanceof l1j.server.server.model.Instance.L1AuctionBoardInstance npc)
+                || npc.getId() != npcId) return false;
+        auctionOffer = new AuctionOffer(pc.getId(), pc.getSessionStamp(), pc.getClanid(),
+                npcId, npcDialogueTarget, npcDialogueVersion, houseId, roundId, deadline);
+        return true;
+    }
+
+    public synchronized long takeAuctionOffer(L1PcInstance pc, int npcId, int houseId) {
+        final AuctionOffer offer = auctionOffer;
+        if (offer == null || offer.house != houseId || offer.npcId != npcId
+                || offer.characterId != pc.getId() || offer.session != pc.getSessionStamp()
+                || offer.clanId != pc.getClanid()
+                || !canReplyToNpcDialogue(pc, offer.target, offer.dialogue)) return 0L;
+        auctionOffer = null;
+        return offer.deadline > System.currentTimeMillis() ? offer.round : 0L;
+    }
+
     public synchronized void trackNpcDialogue(long smartId, boolean newTalk) {
         if (newTalk || smartId != npcDialogueTarget) {
+            auctionOffer = null;
             npcShopView = null;
             warehouseNpcTarget = 0L;
             ClearWarehouseView();
@@ -3105,7 +3165,7 @@ public final class CUserSocket extends CSocket {
             case 2 -> true;
             case 4 -> expectedClanId > 0 && pc.getClanid() == expectedClanId && pc.getClan() != null;
             case 8 -> pc.getLevel() >= 5 && pc.isElf();
-            case 3 -> pc.getLevel() >= 5
+            case 3 -> pc.getLevel() >= 5 && !getAccount().isGamePasswordChanging()
                     && (getAccount().getGamePassword() == 0
                         || getAccount().getGamePassword() == suppliedPassword);
             case 5 -> pc.getLevel() >= 5 && expectedClanId > 0
@@ -3187,7 +3247,8 @@ public final class CUserSocket extends CSocket {
             return false;
         }
         return switch (kind) {
-            case 3 -> warehouseViewPassword == getAccount().getGamePassword();
+            case 3 -> !getAccount().isGamePasswordChanging()
+                    && warehouseViewPassword == getAccount().getGamePassword();
             case 5 -> warehouseViewClanId > 0 && pc.getClanid() == warehouseViewClanId
                     && pc.getClan() != null && OwnsPledgeWarehouse(pc, pledgeWarehouseView);
             case 9 -> pc.isElf() && pc.getLevel() >= 5;
@@ -3402,7 +3463,8 @@ public final class CUserSocket extends CSocket {
     public void setLoginRegistryKey(String key) { loginRegistryKey = key; }
 
 	public String getAccountName() {
-		return account != null ? account.getName() : null;
+        final Account current = account;
+		return current != null ? current.getName() : null;
 	}
 
 	public String getIp() {

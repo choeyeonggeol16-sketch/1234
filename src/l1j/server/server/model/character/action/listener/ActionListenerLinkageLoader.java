@@ -31,7 +31,7 @@ public class ActionListenerLinkageLoader{
 	
 	private HashMap<Integer, ActionListenerLinkage> load(){
 		HashMap<Integer, ActionListenerLinkage> linkages = new HashMap<Integer, ActionListenerLinkage>(8);
-		try (var rs = CDefinitionScript.open("tb_act_listener_linkage_item")) {
+		try (var rs = CDefinitionScript.open("act_listener_linkage_item")) {
 			while(rs.next()){
 				ActionListenerLinkage linkage = ActionListenerLinkage.newInstance(rs);
 				linkages.put(linkage.get_item_id(), linkage);

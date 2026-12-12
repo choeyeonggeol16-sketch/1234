@@ -279,21 +279,21 @@ public class CombatLoadManager implements Command{
 			@Override
 			protected void to_handle_command(CommandArgs args) throws Exception{
 				CombatInformationLoader.reload();
-				args.notify("tb_combat_informations 테이블을 리로드 하였습니다.");
+				args.notify("combat_informations 테이블을 리로드 하였습니다.");
 			}
 		})
 		.add_command(new CommandTree("3", "", null){
 			@Override
 			protected void to_handle_command(CommandArgs args) throws Exception{
 				CombatRewardLoader.reload();
-				args.notify("tb_combat_rewards 테이블을 리로드 하였습니다.");
+				args.notify("combat_rewards 테이블을 리로드 하였습니다.");
 			}
 		})
 		.add_command(new CommandTree("4", "", null){
 			@Override
 			protected void to_handle_command(CommandArgs args) throws Exception{
 				CombatTrapsLoader.reload();
-				args.notify("tb_combat_traps 테이블을 리로드 하였습니다.");
+				args.notify("combat_traps 테이블을 리로드 하였습니다.");
 			}
 		});
 	}

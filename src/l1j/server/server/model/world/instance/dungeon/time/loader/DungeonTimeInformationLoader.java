@@ -3,7 +3,6 @@ package l1j.server.server.model.world.instance.dungeon.time.loader;
 import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.SQLException;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
@@ -17,7 +16,6 @@ public final class DungeonTimeInformationLoader {
 
     private final TIntObjectHashMap<DungeonTimeInformation> timers = new TIntObjectHashMap<>(16);
     private final TIntObjectHashMap<DungeonTimeInformation> maps = new TIntObjectHashMap<>();
-    private final int[] mapIds;
     private final List<DungeonTimeInformation> enumerator;
 
     public static DungeonTimeInformationLoader getInstance() {
@@ -38,7 +36,7 @@ public final class DungeonTimeInformationLoader {
     }
 
     private DungeonTimeInformationLoader() {
-        try (var rows = CDefinitionScript.open("tb_dungeon_time_information")) {
+        try (var rows = CDefinitionScript.open("dungeon_time_information")) {
             while (rows.next()) {
                 DungeonTimeInformation info = DungeonTimeInformation.newInstance()
                         .set_timer_id(rows.getInt("timer_id"))
@@ -55,8 +53,6 @@ public final class DungeonTimeInformationLoader {
         } catch (SQLException error) {
             throw new IllegalStateException("Could not load dungeon timer settings", error);
         }
-        mapIds = maps.keys();
-        Arrays.sort(mapIds);
         enumerator = List.copyOf(timers.valueCollection());
     }
 
@@ -67,10 +63,6 @@ public final class DungeonTimeInformationLoader {
     public DungeonTimeInformation from_map_id(int mapId) {
         return maps.get(mapId);
     }
-
-    public int mapCount() { return mapIds.length; }
-
-    public int mapIdAt(int index) { return mapIds[index]; }
 
     public Collection<DungeonTimeInformation> get_enumerator() {
         return enumerator;

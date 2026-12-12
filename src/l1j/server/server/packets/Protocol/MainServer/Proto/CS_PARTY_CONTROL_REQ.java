@@ -117,7 +117,7 @@ public final class CS_PARTY_CONTROL_REQ {
                         return;
                     }
                 }
-                final int kind = (party == null ? type.getPartyServerType() : pc.getPartyType()) == 1
+                final int kind = (party == null ? type.getPartyServerType() : party.GetRoutingType()) == 1
                         ? CReplyChecker.RANDOM_PARTY : CReplyChecker.PARTY;
                 if (!CReplyChecker.AttachReplyChecker(pc, target, kind))
                     pc.sendPackets("이미 승인 대기 중이거나 초대할 수 없는 상태입니다.");
@@ -164,7 +164,7 @@ public final class CS_PARTY_CONTROL_REQ {
                     pc.sendPackets("알 수 없는 대상입니다.");
                     return;
                 }
-                party.passLeader(pc, target);
+                party.HandOverMaster(pc, target);
                 break;
             }
             case Command_TransforMark: {

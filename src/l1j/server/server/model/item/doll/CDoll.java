@@ -21,7 +21,7 @@ public final class CDoll extends CSprite implements DollRegistry.Def {
     public String getName() { return profile.getName(); }
     public DollRegistry.Profile getProfile() { return profile; }
     public DollRegistry.CombatProc getCombatProc() { return profile.combatProc(); }
-    public int[] applyDirect(L1PcInstance pc, int sign, int[] snapshot) {
-        return profile.applyDirect(pc, sign, snapshot);
+    public void applyDirect(L1PcInstance pc, int sign) {
+        profile.applyDirect(pc, sign);
     }
 }

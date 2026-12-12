@@ -5,6 +5,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
+import l1j.server.server.model.network.core.connection.CIOBufferPool;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_SystemMessage {
@@ -14,6 +15,15 @@ public final class SC_SystemMessage {
     }
 
     public static boolean send(L1PcInstance pc, String text, boolean nameId) {
+        return send(pc, text, nameId, false);
+    }
+
+    /** Optional notice. A busy socket must not close just to deliver this text. */
+    public static boolean SafeSend(L1PcInstance pc, String text) {
+        return send(pc, text, false, true);
+    }
+
+    private static boolean send(L1PcInstance pc, String text, boolean nameId, boolean optional) {
         if (pc == null) return false;
         final CUserSocket socket = pc.getNetConnection();
         if (socket == null || !socket.isConnected()) return false;
@@ -21,8 +31,9 @@ public final class SC_SystemMessage {
         if (connection == null || !connection.isClientConnected()) return false;
         final String value = text == null ? "" : text;
         final long needed = 16L + ((long) value.length() << 1);
-        if (needed > Integer.MAX_VALUE) return false;
-        final CIOFrame frame = connection.beginDirectFrame((int) needed);
+        if (needed > Integer.MAX_VALUE || (optional && needed > CIOBufferPool.MAX_WIRE_BYTES)) return false;
+        final CIOFrame frame = optional ? connection.beginSafeDirectFrame((int) needed, 0)
+                : connection.beginDirectFrame((int) needed);
         if (frame == null) return false;
         boolean committed = false;
         try {

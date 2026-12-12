@@ -68,7 +68,7 @@ public final class CSharedPacketFormat {
                 .put((byte) 1).put((byte) 0).put((byte) p1).putInt(0);
             case 35 -> out.put((byte) opcode).put((byte) 1).putInt(p0).putInt(p1)
                 .putShort((short) p2).put((byte) p3).putInt(p4).putShort((short) p5)
-                .put((byte) 0).putShort((short) p6).putShort((short) p7).putShort((short) p8)
+                .put((byte) p10).putShort((short) p6).putShort((short) p7).putShort((short) p8)
                 .putShort((short) p9).putInt(0).putShort((short) 0).put((byte) 0)
                 .putShort((short) 0);
             case 36 -> out.put((byte) opcode).put((byte) 1).putInt(p0).putInt(p1)
@@ -99,6 +99,11 @@ public final class CSharedPacketFormat {
                 .putShort((short) p6).put((byte) 6).putShort((short) p7).putShort((short) p8)
                 .putShort((short) p9).putShort((short) p10).put((byte) 0).put((byte) 0)
                 .put((byte) 0).put((byte) 0).put((byte) 0);
+            case 43 -> out.put((byte) opcode).put((byte) 0x3B).putInt(p0).putInt(p1)
+                .put((byte) (p9 != 0 ? 0x84 : 0)).put((byte) 0).put((byte) p2).putInt(p3)
+                .putShort((short) p4).put((byte) 0).putShort((short) p5).putShort((short) p6)
+                .putShort((short) p7).putShort((short) p8).putShort((short) 0)
+                .putShort((short) 0).putShort((short) 0).put((byte) 0).putShort((short) 0);
             default -> throw new IllegalArgumentException("Unknown shared packet format " + kind);
         }
     }

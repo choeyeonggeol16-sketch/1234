@@ -1,0 +1,9 @@
+# 한글 항목	속성 이름	속성 값
+@columns	element_name	element_value
+@keys	element_name
+AIR	3
+EARTH	4
+FIRE	1
+LIGHT	5
+NONE	0
+WATER	2

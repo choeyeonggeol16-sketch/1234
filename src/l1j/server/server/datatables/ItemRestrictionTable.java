@@ -29,7 +29,7 @@ final class ItemRestrictionTable {
             while (rows.next()) replacement.add(rows.getInt("item_id"));
         } catch (SQLException failure) {
             logger.log(Level.SEVERE, "loadIdList error", failure);
-            return;
+            throw new IllegalStateException("아이템 제한 정의 로드 실패: " + table, failure);
         }
         synchronized (itemIds) {
             itemIds.clear();

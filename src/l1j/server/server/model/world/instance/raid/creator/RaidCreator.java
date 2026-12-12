@@ -16,7 +16,7 @@ import l1j.server.server.model.world.instance.raid.loader.RaidTypesLoader;
 /** 차후 확장성과 복잡도 제거를 위해 RaidCreator를 정의한다. **/
 /** 레이드 오픈에 대한 매개체가 되는 아이템을 전달받아 레이드 해당하는 레이드 시스템을 오픈한다. **/
 public class RaidCreator {
-	public static final String TB_NAME 	= "tb_mjraid_creator_items";
+	public static final String TB_NAME 	= "mjraid_creator_items";
 	protected static Logger	_log		= Logger.getLogger(RaidCreator.class.getName());
 	
 	private int _needItemId;	// 레이드를 오픈하기 위한 아이템 아이디

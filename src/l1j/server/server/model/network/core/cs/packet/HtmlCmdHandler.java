@@ -15,8 +15,6 @@ import l1j.server.server.model.network.utill.CConnectionState;
 import l1j.server.server.model.npc.action.L1NpcAction;
 import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeInformation;
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeInformationLoader;
-import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeProgressLoader;
-import l1j.server.server.model.world.instance.dungeon.time.progress.DungeonTimeProgress;
 import l1j.server.server.model.world.instance.inn.loader.InnHelperLoader;
 import l1j.server.server.shared.L1Type;
 
@@ -128,15 +126,11 @@ final class HtmlCmdHandler {
                 if (templateId == 7000020 || templateId == 460000378 || templateId == 460000379) { //기감 시간 초기화 에러 방지 neige
                     if(pc.getAccount().gethero21() != nd ){
                         if(Config.네쥬던전체킹 == 1){
-                            DungeonTimeProgressLoader.delete(pc);
                             pc.initialize_dungeon_progress();
                             System.out.println("던전체킹 1 , 네쥬 기감 초기화 : "+pc.getName());
                         }else{
                             DungeonTimeInformation dtInfo = DungeonTimeInformationLoader.getInstance().from_timer_id(1);
-                            DungeonTimeProgress<?> progress = pc.get_progress(dtInfo);
-                            if(progress != null){
-                                progress.set_remain_seconds(dtInfo.get_amount_seconds());
-                                DungeonTimeProgressLoader.update(progress);
+                            if(pc.refillDungeonTime(dtInfo, null)){
                                 System.out.println("던전체킹 2 , 네쥬 기감 초기화 : "+pc.getName());
                             }
                         }

@@ -121,6 +121,11 @@ public final class CSetting {
         return GetRestartX(point) == 0 || GetRestartY(point) == 0 ? DEFAULT_ESCAPE : point;
     }
 
+    /** Login keeps coordinates on these maps only when no restart rule overrides them. */
+    public static boolean IsKeepPositionMap(int mapId) {
+        return mapId == 4 || mapId == 3 || mapId == 0 || mapId == 445 || mapId == 63;
+    }
+
     /** A map override is also used by login independently of death-return rules. */
     public long GetRestartPointForMap(int mapId) {
         return restartPoints == null ? NO_RESTART_POINT : restartPoints.get(mapId);

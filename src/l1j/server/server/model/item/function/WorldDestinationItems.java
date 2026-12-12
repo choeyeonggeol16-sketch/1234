@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.function;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -41,12 +42,12 @@ final class WorldDestinationItems {
             short mapId = ((L1EtcItem) item.getItem()).get_mapid();
             if (locX != 0 && locY != 0) {
 
-                if (pc.hasSkillEffect(L1SkillId.이터디스) || pc.hasSkillEffect(L1SkillId.버닝샷)  ) {
+                if (pc.hasSkillEffect(L1SkillId.버닝샷)  ) {
                     SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
                     return ItemActionResult.STOP;
                 }
 
-                if (pc.getMap().isEscapable() || pc.isGm()) {
+                if (AreaBasedRule.canEscapeOrGm(pc)) {
                     TeleportItemPayment.use(pc, item, locX, locY, mapId, pc.getAutoHunt(),
                             () -> cancelAbsoluteBarrier(pc), true);
                     return ItemActionResult.STOP;

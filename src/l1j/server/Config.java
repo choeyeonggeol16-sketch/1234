@@ -144,11 +144,6 @@ public final class Config {
 	public static int 어드밴스레벨;
 	public static int 어드밴스대기;
 	public static int 쉐도우대기;
-	public static int 이터니티대기;
-	public static int 이터니티배율; 
-	public static int 이터기본;
-	public static int 이터양;
-	public static int 이터음;
 	public static int 쉐도우기본;
 	public static int 쉐도우양;
 	public static int 쉐도우음;
@@ -159,73 +154,8 @@ public final class Config {
 	public static int 엘븐스트라이크음;
 	public static int 엘븐스트라이크배율;
 	
-	public static int 할파스근뎀;
-	public static int 할파스근명;
-	public static int 할파스원뎀;
-	public static int 할파스원명;
-	public static int 할파스pvp뎀;
-	public static int 할파스pvp리덕;
-	public static int 할파스맥스피;
-	public static int 할파스맥스엠피;
-	public static int 할파스스펠;
-	public static int 할파스추방;
-	public static int 할파스올적중;
-	public static int 할파스올레즈;
-	public static int 할파스축복효율;
-	public static int 할파스추가경험치;
-	public static int 할파스마법명중;
 	
-	public static int 아우라근뎀;
-	public static int 아우라근명;
-	public static int 아우라원뎀;
-	public static int 아우라원명;
-	public static int 아우라pvp뎀;
-	public static int 아우라pvp리덕;
-	public static int 아우라맥스피;
-	public static int 아우라맥스엠피;
-	public static int 아우라스펠;
-	public static int 아우라추방;
-	public static int 아우라올적중;
-	public static int 아우라올레즈;
-	public static int 아우라축복효율;
-	public static int 아우라추가경험치;
-	public static int 아우라마법명중;
-	public static int 드슬근뎀;
-	public static int 드슬근명;
-	public static int 드슬원뎀;
-	public static int 드슬원명;
-	public static int 드슬pvp뎀;
-	public static int 드슬pvp리덕;
-	public static int 드슬맥스피;
-	public static int 드슬맥스엠피;
-	public static int 드슬스펠;
-	public static int 드슬추방;
-	public static int 드슬올적중;
-	public static int 드슬올레즈;
-	public static int 드슬축복효율;
-	public static int 드슬추가경험치;
-	public static int 드슬마법명중;
-	public static int 베히근뎀;
-	public static int 베히근명;
-	public static int 베히원뎀;
-	public static int 베히원명;
-	public static int 베히pvp뎀;
-	public static int 베히pvp리덕;
-	public static int 베히맥스피;
-	public static int 베히맥스엠피;
-	public static int 베히스펠;
-	public static int 베히추방;
-	public static int 베히올적중;
-	public static int 베히올레즈;
-	public static int 베히축복효율;
-	public static int 베히추가경험치;
-	public static int 베히마법명중;
-	
-	public static int 이터이차최소;
-	public static int 이터이차최대;
-	public static int 이터몬스터;
 	public static int 쉐도우몬스터;
-	public static int 이터제약;
 	public static int 쉐도우제약;
 	public static int 포텐셜대기시간;
 	public static int 버서크시간;
@@ -408,7 +338,6 @@ public final class Config {
 	/** NPC 물리데미지/ 마법데미지 **/
 	public static int YN_pclevel;
 	public static int 수배금액;
-	public static int pcnpcmagicdmg;
 	public static int SCARELEVEL;
 	public static int Characters_CharSlot;
 
@@ -450,8 +379,6 @@ public final class Config {
 	public static boolean CACHE_MAP_FILES;
 	public static boolean CHAR_PASSWORD;
 	public static int CHAR_PASSWORD_MAXIMUM_FAILCOUNT;
-
-	public static String PRIVATE_SHOP_CHAT;
 
 	public static int PC_RECOGNIZE_RANGE;
 	
@@ -787,8 +714,6 @@ public final class Config {
 			MAX_ONLINE_USERS = Short.parseShort(serverSettings.getProperty("MaximumOnlineUsers", "30"));
 			CACHE_MAP_FILES = Boolean.parseBoolean(serverSettings.getProperty("CacheMapFiles", "false"));
 			PC_RECOGNIZE_RANGE = Integer.parseInt(serverSettings.getProperty("PcRecognizeRange", "20"));
-			PRIVATE_SHOP_CHAT = new String(serverSettings.getProperty("PrivateShopChat").getBytes("ISO-8859-1"),
-					"MS949");
 			CHAR_PASSWORD = Boolean.parseBoolean(serverSettings.getProperty("CharPassword", "true"));
 			CHAR_PASSWORD_MAXIMUM_FAILCOUNT = Integer.parseInt(serverSettings.getProperty("CharPasswordMaximumFailureCount", "5"));
 			CHARACTER_CONFIG_IN_SERVER_SIDE = Boolean
@@ -1208,8 +1133,6 @@ public final class Config {
 		    포텐셜대기시간 = Integer.parseInt(Magic.getProperty("PTS", "10"));
 		    어드밴스대기 = Integer.parseInt(Magic.getProperty("ADV", "10"));
 		    쉐도우대기 = Integer.parseInt(Magic.getProperty("SDW", "10"));
-		    이터니티대기 = Integer.parseInt(Magic.getProperty("ITwait", "10"));
-		    이터니티배율 = Integer.parseInt(Magic.getProperty("ITsp", "10"));
 		    어드밴스레벨 = Integer.parseInt(Magic.getProperty("ADVlevel", "10"));
 			Counter = Double.parseDouble(Magic.getProperty("CounterR", "1"));
 
@@ -1275,75 +1198,9 @@ public final class Config {
 			그랑최대1 = Integer.parseInt(Magic.getProperty("GRmax1", "2"));
 			내성배율 = Integer.parseInt(Magic.getProperty("Res1", "2"));
 			
-			할파스근뎀 = Integer.parseInt(Magic.getProperty("hal1", "2"));
-			할파스근명 = Integer.parseInt(Magic.getProperty("hal2", "2"));
-			할파스원뎀 = Integer.parseInt(Magic.getProperty("hal3", "2"));
-			할파스원명 = Integer.parseInt(Magic.getProperty("hal4", "2"));
-			할파스pvp뎀 = Integer.parseInt(Magic.getProperty("hal5", "2"));
-			할파스pvp리덕 = Integer.parseInt(Magic.getProperty("hal6", "2"));
-			할파스맥스피 = Integer.parseInt(Magic.getProperty("hal7", "2"));
-			할파스맥스엠피 = Integer.parseInt(Magic.getProperty("hal8", "2"));
-			할파스스펠 = Integer.parseInt(Magic.getProperty("hal9", "2"));
-			할파스추방 = Integer.parseInt(Magic.getProperty("hal10", "2"));
-			할파스올적중 = Integer.parseInt(Magic.getProperty("hal11", "2"));
-			할파스올레즈 = Integer.parseInt(Magic.getProperty("hal12", "2"));
-			할파스축복효율 = Integer.parseInt(Magic.getProperty("hal13", "2"));
-			할파스추가경험치 = Integer.parseInt(Magic.getProperty("hal14", "2"));
-			할파스마법명중 = Integer.parseInt(Magic.getProperty("hal15", "2"));
 			
-			아우라근뎀 = Integer.parseInt(Magic.getProperty("aura1", "2"));
-			아우라근명 = Integer.parseInt(Magic.getProperty("aura2", "2"));
-			아우라원뎀 = Integer.parseInt(Magic.getProperty("aura3", "2"));
-			아우라원명 = Integer.parseInt(Magic.getProperty("aura4", "2"));
-			아우라pvp뎀 = Integer.parseInt(Magic.getProperty("aura5", "2"));
-			아우라pvp리덕 = Integer.parseInt(Magic.getProperty("aura6", "2"));
-			아우라맥스피 = Integer.parseInt(Magic.getProperty("aura7", "2"));
-			아우라맥스엠피 = Integer.parseInt(Magic.getProperty("aura8", "2"));
-			아우라스펠 = Integer.parseInt(Magic.getProperty("aura9", "2"));
-			아우라추방 = Integer.parseInt(Magic.getProperty("aura10", "2"));
-			아우라올적중 = Integer.parseInt(Magic.getProperty("aura11", "2"));
-			아우라올레즈 = Integer.parseInt(Magic.getProperty("aura12", "2"));
-			아우라축복효율 = Integer.parseInt(Magic.getProperty("aura13", "2"));
-			아우라추가경험치 = Integer.parseInt(Magic.getProperty("aura14", "2"));
-			아우라마법명중 = Integer.parseInt(Magic.getProperty("aura15", "2"));
 			
-			베히근뎀 = Integer.parseInt(Magic.getProperty("behe1", "2"));
-			베히근명 = Integer.parseInt(Magic.getProperty("behe2", "2"));
-			베히원뎀 = Integer.parseInt(Magic.getProperty("behe3", "2"));
-			베히원명 = Integer.parseInt(Magic.getProperty("behe4", "2"));
-			베히pvp뎀 = Integer.parseInt(Magic.getProperty("behe5", "2"));
-			베히pvp리덕 = Integer.parseInt(Magic.getProperty("behe6", "2"));
-			베히맥스피 = Integer.parseInt(Magic.getProperty("behe7", "2"));
-			베히맥스엠피 = Integer.parseInt(Magic.getProperty("behe8", "2"));
-			베히스펠 = Integer.parseInt(Magic.getProperty("behe9", "2"));
-			베히추방 = Integer.parseInt(Magic.getProperty("behe10", "2"));
-			베히올적중 = Integer.parseInt(Magic.getProperty("behe11", "2"));
-			베히올레즈 = Integer.parseInt(Magic.getProperty("behe12", "2"));
-			베히축복효율 = Integer.parseInt(Magic.getProperty("behe13", "2"));
-			베히추가경험치 = Integer.parseInt(Magic.getProperty("behe14", "2"));
-			베히마법명중 = Integer.parseInt(Magic.getProperty("behe15", "2"));
-			드슬근뎀 = Integer.parseInt(Magic.getProperty("desel1", "2"));
-			드슬근명 = Integer.parseInt(Magic.getProperty("desel2", "2"));
-			드슬원뎀 = Integer.parseInt(Magic.getProperty("desel3", "2"));
-			드슬원명 = Integer.parseInt(Magic.getProperty("desel4", "2"));
-			드슬pvp뎀 = Integer.parseInt(Magic.getProperty("desel5", "2"));
-			드슬pvp리덕 = Integer.parseInt(Magic.getProperty("desel6", "2"));
-			드슬맥스피 = Integer.parseInt(Magic.getProperty("desel7", "2"));
-			드슬맥스엠피 = Integer.parseInt(Magic.getProperty("desel8", "2"));
-			드슬스펠 = Integer.parseInt(Magic.getProperty("desel9", "2"));
-			드슬추방 = Integer.parseInt(Magic.getProperty("desel10", "2"));
-			드슬올적중 = Integer.parseInt(Magic.getProperty("desel11", "2"));
-			드슬올레즈 = Integer.parseInt(Magic.getProperty("desel12", "2"));
-			드슬축복효율 = Integer.parseInt(Magic.getProperty("desel13", "2"));
-			드슬추가경험치 = Integer.parseInt(Magic.getProperty("desel14", "2"));
-			드슬마법명중 = Integer.parseInt(Magic.getProperty("desel15", "2"));
 			
-			이터기본 = Integer.parseInt(Magic.getProperty("ITN1", "2"));
-			이터양 = Integer.parseInt(Magic.getProperty("ITN2", "2"));
-			이터음 = Integer.parseInt(Magic.getProperty("ITN3", "2"));
-			이터이차최소 = Integer.parseInt(Magic.getProperty("ITN4", "2"));
-			이터이차최대 = Integer.parseInt(Magic.getProperty("ITN5", "2"));
-			이터몬스터 = Integer.parseInt(Magic.getProperty("ITN6", "2"));
 			
 			
 			쉐도우기본 = Integer.parseInt(Magic.getProperty("SDW1", "2"));
@@ -1366,7 +1223,6 @@ public final class Config {
 			엘븐스트라이크배율  = Integer.parseInt(Magic.getProperty("EVS4", "2"));
 			
 			
-			이터제약 = Integer.parseInt(Magic.getProperty("ITN7", "2"));
 			어벤저대기   = Integer.parseInt(Magic.getProperty("AVG1", "2"));
 			어벤저확률  = Integer.parseInt(Magic.getProperty("AVG", "2"));
 			어벤저배율  = Integer.parseInt(Magic.getProperty("AVG2", "2"));
@@ -1451,8 +1307,6 @@ public final class Config {
 			ACCOUNT_N_BUFF = Boolean.parseBoolean(ServerCodes.getProperty("AccountNBuff", "true"));
 			LIMIT_N_BUFF = Integer.parseInt(ServerCodes.getProperty("LimitNBuff", "30"));
 			TIME_N_BUFF = Integer.parseInt(ServerCodes.getProperty("TimeNBuff", "30"));
-			/** NPC물리대미지/마법대미지 수정 **/
-			pcnpcmagicdmg = Integer.parseInt(ServerCodes.getProperty("pcnpcmagicdmg", "14"));
 
 			SCARELEVEL = Integer.parseInt(ServerCodes.getProperty("ScareLevel", "5"));
 			Characters_CharSlot = Integer.parseInt(ServerCodes.getProperty("CharactersCharSlot", "3"));

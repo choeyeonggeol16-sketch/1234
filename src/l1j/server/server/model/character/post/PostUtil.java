@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -30,6 +29,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.storage.cached.CTransaction;
 
 public final class PostUtil {
@@ -50,7 +50,7 @@ public final class PostUtil {
 
     private static void requestList(L1PcInstance pc, CUserSocket session, int stamp,
             CPostInfoForUser mailbox, int type, int count, int limit, boolean retry) {
-        final String receiver = pc.getName();
+        final int receiver = pc.getId();
         try {
             CacheD.getInstance().submitDbJobOrdered(mailboxOrderKey(receiver), () -> {
                 if (!current(pc, session, stamp)) return;
@@ -85,11 +85,11 @@ public final class PostUtil {
         }
     }
 
-    static List<CPost.Header> loadHeaders(String receiver, int type, int limit) throws SQLException {
+    static List<CPost.Header> loadHeaders(int receiver, int type, int limit) throws SQLException {
         try (Connection con = DatabaseFactory.getInstance().getConnection();
                 PreparedStatement ps = con.prepareStatement("SELECT item_object_id,isCheck,date,sender,subject "
-                        + "FROM letter WHERE receiver=? AND template_id=? ORDER BY date,item_object_id LIMIT ?")) {
-            ps.setString(1, receiver);
+                        + "FROM letter WHERE receiver_id=? AND template_id=? ORDER BY date,item_object_id LIMIT ?")) {
+            ps.setInt(1, receiver);
             ps.setInt(2, type);
             ps.setInt(3, limit);
             try (ResultSet rows = ps.executeQuery()) {
@@ -119,26 +119,31 @@ public final class PostUtil {
         });
     }
 
-    private static void Invalidate(String receiver) {
-        final L1PcInstance target = CWorld.getInstance().getPlayer(receiver);
+    private static L1PcInstance onlineRecipient(int receiverId) {
+        return CWorld.getInstance().findObject(receiverId) instanceof L1PcInstance pc ? pc : null;
+    }
+
+    private static void Invalidate(int receiverId) {
+        final L1PcInstance target = onlineRecipient(receiverId);
         if (target != null) target.InvalidatePostInfo();
+    }
+
+    /** Resolve once at request admission, including offline characters. The ordered
+     * transaction also checks this name against the same ID under a row lock. */
+    public static int resolveRecipientId(String name) {
+        final var recipient = CUserDb.getInstance().getUniqueCharNameIgnoringCase(name);
+        return recipient == null ? 0 : recipient.getId();
     }
 
     /** Common lane only for multi-recipient atomic deliveries. */
     public static final int MAIL_ORDER_KEY = CacheD.accountOrderKey("$letter-global");
 
-    /** Independent FIFO for each recipient's list/read/save/delete and one-to-one mail.
-     * Stable across case variants without constructing a concatenated key string.
-     */
-    public static int mailboxOrderKey(String receiver) {
-        if (receiver == null || receiver.isEmpty())
-            throw new IllegalArgumentException("Missing mail receiver");
-        final String normalized = receiver.toLowerCase(Locale.ROOT);
-        int hash = "$letter-mailbox/".hashCode();
-        for (int i = 0, n = normalized.length(); i < n; i++)
-            hash = 31 * hash + normalized.charAt(i);
-        return (hash & 0x3fffffff) | 0x40000000;
+    /** This FIFO remains attached to the same character across name changes. */
+    public static int mailboxOrderKey(int receiverId) {
+        if (receiverId <= 0) throw new IllegalArgumentException("Missing mail receiver");
+        return CacheD.accountOrderKey("$letter-mailbox/", receiverId);
     }
+
     private static boolean eligibleSender(L1PcInstance sender) {
         if (sender==null || sender.isItemTransferBusy() || sender.isTradeResolving()
                 || sender.getTradeID()!=0) return false;
@@ -154,8 +159,8 @@ public final class PostUtil {
         return true;
     }
 
-    private static boolean blocked(L1PcInstance sender,String receiver) {
-        L1PcInstance target=CWorld.getInstance().getPlayer(receiver);
+    private static boolean blocked(L1PcInstance sender,int receiverId) {
+        L1PcInstance target=onlineRecipient(receiverId);
         if (target==null) return false;
         if (target.IsInBlockList(L1ExcludingList.LETTER, sender.getId(), sender.getName())) {
             SC_SystemMessage.send(sender,target.getName()+"가 당신을 차단하여 편지를 보낼 수 없습니다.");
@@ -167,10 +172,16 @@ public final class PostUtil {
     public static void WritePrivateMail(L1PcInstance sender,String receiver,
             String subject,String content,int paper) {
         if (receiver==null || receiver.isEmpty() || subject==null || content==null
-                || !eligibleSender(sender) || blocked(sender,receiver)) return;
+                || !eligibleSender(sender)) return;
+        final int receiverId = resolveRecipientId(receiver);
+        if (receiverId <= 0) {
+            SC_SystemMessage.send(sender, "편지를 받을 캐릭터를 찾을 수 없습니다.");
+            return;
+        }
+        if (blocked(sender, receiverId)) return;
         List<CPost> letters=List.of(new CPost(IdFactory.getInstance().nextId(),paper,
-                System.currentTimeMillis(),sender.getName(),receiver,0,subject,content));
-        sendBatch(sender, letters, 50, mailboxOrderKey(receiver), 0);
+                System.currentTimeMillis(),sender.getName(),receiver,receiverId,0,subject,content));
+        sendBatch(sender, letters, 50, mailboxOrderKey(receiverId), 0);
     }
 
     public static void WriteBloodPledgeMail(L1PcInstance sender,String receiverName,
@@ -180,14 +191,14 @@ public final class PostUtil {
         if (clan == null || clan.getClanMemberList() == null
                 || (!sender.isGm() && sender.getClanid() != clan.getClanId())) return;
         List<CPost> letters=new ArrayList<>();
-        HashSet<String> names=new HashSet<>();
+        final var ids = new gnu.trove.set.hash.TIntHashSet();
         long date=System.currentTimeMillis();
         for (ClanMember member : clan.getClanMemberList()) {
-            if (member==null || member.name==null || member.name.equalsIgnoreCase(sender.getName())
-                    || !names.add(member.name.toLowerCase(Locale.ROOT))) continue;
-            if (blocked(sender,member.name)) return;
+            if (member==null || member.memberId==sender.getId() || !ids.add(member.memberId)) continue;
+            final String name = member.name;
+            if (member.memberId <= 0 || name == null || name.isEmpty() || blocked(sender,member.memberId)) return;
             letters.add(new CPost(IdFactory.getInstance().nextId(),paper,date,sender.getName(),
-                    member.name,1,subject,content));
+                    name,member.memberId,1,subject,content));
         }
         if (!letters.isEmpty()) sendBatch(sender, letters, 1_000, MAIL_ORDER_KEY, clan.getClanId());
     }
@@ -199,7 +210,7 @@ public final class PostUtil {
         int[] keys = new int[letters.size()];
         int length = 0;
         for (int i = 0, size = letters.size(); i < size; i++) {
-            int key = PostUtil.mailboxOrderKey(letters.get(i).receiver());
+            int key = PostUtil.mailboxOrderKey(letters.get(i).receiverId());
             if (key != primaryKey && key != senderId) keys[length++] = key;
         }
         Arrays.sort(keys, 0, length);
@@ -231,13 +242,13 @@ public final class PostUtil {
             tx.sql(con -> {
                 if (clanId != 0 && !gm && sender.getClanid() != clanId)
                     throw new SQLException("Sender no longer belongs to this clan", "45000");
-                insertLetters(con, prepared, senderId);
+                insertLetters(con, prepared, senderId, clanId);
             });
             tx.onDurableCommit(() -> {
-                for (CPost post : prepared) Invalidate(post.receiver());
+                for (CPost post : prepared) Invalidate(post.receiverId());
             });
             tx.onTerminalFailure(() -> {
-                if (tx.isUncertainFailure()) for (CPost post : prepared) Invalidate(post.receiver());
+                if (tx.isUncertainFailure()) for (CPost post : prepared) Invalidate(post.receiverId());
             });
             tx.onFailure(() -> SC_SystemMessage.send(sender,
                     "편지 전송을 완료하지 못했습니다. 편지함과 잔액을 확인해 주세요."));
@@ -252,7 +263,7 @@ public final class PostUtil {
     }
 
     private static void notifyWritten(CPost letter) {
-        final L1PcInstance target=CWorld.getInstance().getPlayer(letter.receiver());
+        final L1PcInstance target=onlineRecipient(letter.receiverId());
         if (target==null) return;
         final CUserSocket session=target.getNetConnection();
         final int stamp=target.getSessionStamp();
@@ -277,7 +288,7 @@ public final class PostUtil {
         final CUserSocket session=pc.getNetConnection();
         final int stamp=pc.getSessionStamp();
         final int owner=pc.getId();
-        final String receiver = pc.getName();
+        final int receiver = owner;
         final int mailboxKey = mailboxOrderKey(receiver);
         final String receipt=GameRandom.receiptId();
         try {
@@ -307,13 +318,13 @@ public final class PostUtil {
         HashSet<Integer> unique=new HashSet<>();
         for(int id:ids) if(id<=0 || !unique.add(id)) return;
         final boolean[] deleted=new boolean[ids.length];
-        final String receiver=pc.getName();
+        final int receiver=pc.getId();
         submitMailSql(pc,con->{
             PostUtil.lockRecipient(con,receiver);
             try(PreparedStatement ps=con.prepareStatement("DELETE FROM letter "
-                    +"WHERE item_object_id=? AND receiver=? AND template_id=?")) {
+                    +"WHERE item_object_id=? AND receiver_id=? AND template_id=?")) {
                 for(int i=0;i<ids.length;i++) {
-                    ps.setInt(1,ids[i]);ps.setString(2,receiver);ps.setInt(3,type-48);
+                    ps.setInt(1,ids[i]);ps.setInt(2,receiver);ps.setInt(3,type-48);
                     deleted[i]=ps.executeUpdate()==1;
                 }
             }
@@ -322,7 +333,7 @@ public final class PostUtil {
 
     public static void Read(L1PcInstance pc,int type,int id) {
         if(id<=0) return;
-        final String receiver=pc.getName();
+        final int receiver=pc.getId();
         final String[] body = new String[1];
         final boolean[] found = new boolean[1];
         submitMailSql(pc,con->{
@@ -330,8 +341,8 @@ public final class PostUtil {
             body[0] = null;
             PostUtil.lockRecipient(con,receiver);
             try(PreparedStatement ps=con.prepareStatement("SELECT content FROM letter "
-                    +"WHERE item_object_id=? AND receiver=? AND template_id=? FOR UPDATE")) {
-                ps.setInt(1,id);ps.setString(2,receiver);ps.setInt(3,type-16);
+                    +"WHERE item_object_id=? AND receiver_id=? AND template_id=? FOR UPDATE")) {
+                ps.setInt(1,id);ps.setInt(2,receiver);ps.setInt(3,type-16);
                 try(ResultSet rows=ps.executeQuery()) {
                     if (!rows.next()) return;
                     found[0] = true;
@@ -339,8 +350,8 @@ public final class PostUtil {
                 }
             }
             try(PreparedStatement ps=con.prepareStatement("UPDATE letter SET isCheck=1 "
-                    +"WHERE item_object_id=? AND receiver=? AND template_id=?")) {
-                ps.setInt(1,id);ps.setString(2,receiver);ps.setInt(3,type-16);
+                    +"WHERE item_object_id=? AND receiver_id=? AND template_id=?")) {
+                ps.setInt(1,id);ps.setInt(2,receiver);ps.setInt(3,type-16);
                 if(ps.executeUpdate()>1)throw new SQLException("Duplicate mail identity");
             }
         }, () -> {
@@ -350,14 +361,14 @@ public final class PostUtil {
 
     public static void Save(L1PcInstance pc,int id) {
         if(id<=0) return;
-        final String receiver=pc.getName();
+        final int receiver=pc.getId();
         final boolean[] kept={false};
         submitMailSql(pc,con->{
             kept[0] = false;
             PostUtil.lockRecipient(con,receiver);
             try(PreparedStatement ps=con.prepareStatement("SELECT template_id FROM letter "
-                    +"WHERE item_object_id=? AND receiver=? FOR UPDATE")) {
-                ps.setInt(1,id);ps.setString(2,receiver);
+                    +"WHERE item_object_id=? AND receiver_id=? FOR UPDATE")) {
+                ps.setInt(1,id);ps.setInt(2,receiver);
                 try(ResultSet rows=ps.executeQuery()) {
                     if(!rows.next())return;
                     if(rows.getInt(1)==2){kept[0]=true;return;}
@@ -365,8 +376,8 @@ public final class PostUtil {
             }
             if(PostUtil.count(con,receiver,2)>=10)return;
             try(PreparedStatement ps=con.prepareStatement("UPDATE letter SET template_id=2 "
-                    +"WHERE item_object_id=? AND receiver=?")) {
-                ps.setInt(1,id);ps.setString(2,receiver);
+                    +"WHERE item_object_id=? AND receiver_id=?")) {
+                ps.setInt(1,id);ps.setInt(2,receiver);
                 kept[0]=ps.executeUpdate()==1;
             }
         },()->SC_LetterList.sendState(pc,64,id,kept[0]));
@@ -374,31 +385,32 @@ public final class PostUtil {
     /** Lock the recipient character, not just existing mail rows: empty mailboxes
      * must also serialize count+insert across concurrent writers.
      */
-    private static final String LOCK_RECIPIENT = "SELECT objid FROM characters WHERE char_name=? FOR UPDATE";
-    private static final String COUNT_MAIL = "SELECT COUNT(*) FROM letter WHERE receiver=? AND template_id=?";
+    private static final String LOCK_RECIPIENT = "SELECT char_name,ClanID FROM characters WHERE objid=? FOR UPDATE";
+    private static final String COUNT_MAIL = "SELECT COUNT(*) FROM letter WHERE receiver_id=? AND template_id=?";
 
-    private static int lockRecipient(Connection con, String name) throws SQLException {
+    private static void lockRecipient(Connection con, int receiver) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement(LOCK_RECIPIENT)) {
-            return lockRecipient(ps, name);
+            lockRecipient(ps, receiver, null, 0);
         }
     }
 
-    private static int lockRecipient(PreparedStatement ps, String name) throws SQLException {
-        ps.setString(1, name);
+    private static void lockRecipient(PreparedStatement ps, int id, String expectedName, int clanId) throws SQLException {
+        ps.setInt(1, id);
         try (ResultSet rows = ps.executeQuery()) {
-            if (!rows.next()) throw new SQLException("Mail recipient is unavailable", "45000");
-            return rows.getInt(1);
+            if (id <= 0 || !rows.next() || (expectedName != null && !expectedName.equalsIgnoreCase(rows.getString(1)))
+                    || (clanId != 0 && rows.getInt(2) != clanId))
+                throw new SQLException("Mail recipient is unavailable or changed", "45000");
         }
     }
 
-    private static int count(Connection con, String receiver, int type) throws SQLException {
+    private static int count(Connection con, int receiver, int type) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement(COUNT_MAIL)) {
             return count(ps, receiver, type);
         }
     }
 
-    private static int count(PreparedStatement ps, String receiver, int type) throws SQLException {
-        ps.setString(1, receiver);
+    private static int count(PreparedStatement ps, int receiver, int type) throws SQLException {
+        ps.setInt(1, receiver);
         ps.setInt(2, type);
         try (ResultSet rows = ps.executeQuery()) {
             if (!rows.next()) throw new SQLException("Missing mailbox count");
@@ -407,13 +419,17 @@ public final class PostUtil {
     }
 
     static void insertLetters(Connection con, List<CPost> letters, int senderId) throws SQLException {
+        insertLetters(con, letters, senderId, 0);
+    }
+
+    private static void insertLetters(Connection con, List<CPost> letters, int senderId, int clanId) throws SQLException {
         if (letters == null || letters.isEmpty()) throw new SQLException("Empty mail batch");
         final List<CPost> ordered;
         if (letters.size() == 1) {
             ordered = letters;
         } else {
             ordered = new ArrayList<>(letters);
-            ordered.sort((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.receiver(), b.receiver()));
+            ordered.sort(java.util.Comparator.comparingInt(CPost::receiverId));
         }
         try (PreparedStatement recipient = con.prepareStatement(LOCK_RECIPIENT);
              PreparedStatement count = con.prepareStatement(COUNT_MAIL);
@@ -421,19 +437,20 @@ public final class PostUtil {
                      "SELECT exclude_id, exclude_name FROM character_exclude WHERE char_id=? AND type=? "
                      + "AND exclude_id IN (0,?)");
              PreparedStatement insert = con.prepareStatement("INSERT INTO letter "
-                     + "(item_object_id,code,sender,receiver,date,template_id,subject,content,isCheck) "
-                     + "VALUES (?,?,?,?,?,?,?,?,0)")) {
-            String previous = null;
+                     + "(item_object_id,code,sender,receiver,date,template_id,subject,content,isCheck,sender_id,receiver_id) "
+                     + "VALUES (?,?,?,?,?,?,?,?,0,?,?)")) {
+            int previous = 0;
             for (CPost letter : ordered) {
-                if (letter.receiver().equalsIgnoreCase(previous)) throw new SQLException("Duplicate mail recipient");
-                previous = letter.receiver();
-                final int recipientId = lockRecipient(recipient, letter.receiver());
+                final int recipientId = letter.receiverId();
+                if (recipientId == previous) throw new SQLException("Duplicate mail recipient");
+                previous = recipientId;
+                lockRecipient(recipient, recipientId, letter.receiver(), clanId);
                 if (exclusion != null && isPersistentlyBlocked(exclusion, recipientId, senderId, letter.sender()))
                     throw new SQLException("Mail recipient blocks the sender", "45000");
                 int limit = letter.type() == 0 ? 40 : letter.type() == 1 ? 80 : 10;
-                if (count(count, letter.receiver(), letter.type()) >= limit)
+                if (count(count, recipientId, letter.type()) >= limit)
                     throw new SQLException("Mailbox is full", "45000");
-                insert(insert, letter);
+                insert(insert, letter, senderId);
             }
         }
     }
@@ -451,7 +468,7 @@ public final class PostUtil {
         }
     }
 
-    private static void insert(PreparedStatement ps, CPost letter) throws SQLException {
+    private static void insert(PreparedStatement ps, CPost letter, int senderId) throws SQLException {
         ps.setInt(1, letter.id());
         ps.setInt(2, letter.code());
         ps.setString(3, letter.sender());
@@ -460,6 +477,9 @@ public final class PostUtil {
         ps.setInt(6, letter.type());
         ps.setString(7, letter.subject());
         ps.setString(8, letter.content());
+        if (senderId == 0) ps.setNull(9, java.sql.Types.INTEGER);
+        else ps.setInt(9, senderId);
+        ps.setInt(10, letter.receiverId());
         if (ps.executeUpdate() != 1) throw new SQLException("Mail INSERT did not write exactly one row");
     }
 
@@ -469,7 +489,7 @@ public final class PostUtil {
 
     private static void enqueue(CPost letter, L1PcInstance owner, Runnable afterCommit) {
         final String receipt=GameRandom.receiptId();
-        final int mailboxKey=mailboxOrderKey(letter.receiver());
+        final int mailboxKey=mailboxOrderKey(letter.receiverId());
         final CUserSocket session=owner==null ? null : owner.getNetConnection();
         final int stamp=owner==null ? 0 : owner.getSessionStamp();
         CacheD.getInstance().submitDbJobOrdered(mailboxKey, () -> {
@@ -477,7 +497,7 @@ public final class PostUtil {
                 CTransaction.persistWarehouseMove(receipt,mailboxKey,0,
                         new CTransaction.Mutation[]{PostUtil::assertTransactional,
                             con -> insertLetters(con, List.of(letter), 0)});
-                Invalidate(letter.receiver());
+                Invalidate(letter.receiverId());
                 if (afterCommit!=null && owner!=null) {
                     CIOThreadCallback.getInstance().completeWarehouseMove(owner,stamp,()->{
                         if (owner.getNetConnection()==session && session!=null && session.isConnected()
@@ -487,7 +507,7 @@ public final class PostUtil {
                     });
                 }
             } catch (SQLException failure) {
-                Invalidate(letter.receiver());
+                Invalidate(letter.receiverId());
                 throw new IllegalStateException("Mail transaction failed",failure);
             }
         });
@@ -495,22 +515,27 @@ public final class PostUtil {
 
     public static void SendSystemPost(int code, Timestamp date, String sender, String receiver,
             int type, String subject, String content, L1PcInstance owner, Runnable afterCommit) {
-        enqueue(new CPost(IdFactory.getInstance().nextId(), code, date.getTime(), sender, receiver, type,
-                subject, content), owner, afterCommit);
+        SendSystemPost(code, date, sender, receiver, resolveRecipientId(receiver), type, subject, content, owner, afterCommit);
+    }
+
+    public static void SendSystemPost(int code, Timestamp date, String sender, String receiver, int receiverId,
+            int type, String subject, String content, L1PcInstance owner, Runnable afterCommit) {
+        enqueue(new CPost(IdFactory.getInstance().nextId(), code, date.getTime(), sender, receiver,
+                receiverId, type, subject, content), owner, afterCommit);
     }
 
     /** Physical character letter: SQL stays inside the item command's receipt.
      * If metadata is already absent, the item may still be retired. A row
      * belonging to another receiver is never erased by this item.
      */
-    public static void deleteOwnedItemLetter(Connection con, int id, String receiver) throws SQLException {
-        if (id <= 0 || receiver == null || receiver.isEmpty())
+    public static void deleteOwnedItemLetter(Connection con, int id, int receiver) throws SQLException {
+        if (id <= 0 || receiver <= 0)
             throw new SQLException("Invalid linked letter receiver");
         lockRecipient(con, receiver);
         try (PreparedStatement ps = con.prepareStatement(
-                "DELETE FROM letter WHERE item_object_id=? AND receiver=?")) {
+                "DELETE FROM letter WHERE item_object_id=? AND receiver_id=?")) {
             ps.setInt(1, id);
-            ps.setString(2, receiver);
+            ps.setInt(2, receiver);
             int changed = ps.executeUpdate();
             if (changed == 1) {
                 // The caller still owns the mailbox FIFO through commit. A
@@ -524,7 +549,7 @@ public final class PostUtil {
         // mismatch. Reject the mismatch; otherwise the character item could
         // disappear while another player's mail survives.
         try (PreparedStatement ps = con.prepareStatement(
-                "SELECT receiver FROM letter WHERE item_object_id=? FOR UPDATE")) {
+                "SELECT receiver_id FROM letter WHERE item_object_id=? FOR UPDATE")) {
             ps.setInt(1, id);
             try (ResultSet rows = ps.executeQuery()) {
                 if (rows.next())
@@ -540,14 +565,15 @@ public final class PostUtil {
     public static void DeleteLinkedPost(int id) {
         if (id <= 0) return;
         CacheD.getInstance().submitDbJobRetryOrdered(0, () -> {
-            final String receiver;
-            try (Connection con = l1j.server.DatabaseFactory.getInstance().getConnection();
+            final int receiver;
+            try (Connection con = DatabaseFactory.getInstance().getConnection();
                  PreparedStatement ps = con.prepareStatement(
-                         "SELECT receiver FROM letter WHERE item_object_id=?")) {
+                         "SELECT receiver_id FROM letter WHERE item_object_id=?")) {
                 ps.setInt(1, id);
                 try (ResultSet rows = ps.executeQuery()) {
                     if (!rows.next()) return;
-                    receiver = rows.getString(1);
+                    receiver = rows.getInt(1);
+                    if (receiver <= 0) return; // Never discard quarantined mail.
                 }
             } catch (SQLException failure) {
                 throw new IllegalStateException("Mail cleanup receiver lookup failed", failure);
@@ -560,9 +586,11 @@ public final class PostUtil {
                             new CTransaction.Mutation[]{PostUtil::assertTransactional,
                                     con -> {
                                         try (PreparedStatement ps = con.prepareStatement(
-                                                "DELETE FROM letter WHERE item_object_id=? AND receiver=?")) {
+                                                "DELETE FROM letter WHERE item_object_id=? AND receiver_id=? "
+                                                + "AND NOT EXISTS (SELECT 1 FROM character_items WHERE id=?)")) {
                                             ps.setInt(1, id);
-                                            ps.setString(2, receiver);
+                                            ps.setInt(2, receiver);
+                                            ps.setInt(3, id);
                                             ps.executeUpdate();
                                         }
                                     }});

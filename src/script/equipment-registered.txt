@@ -1,6 +1,6 @@
-# Registered equipment option profiles. Fields are separated by tabs.
-# item ITEM_ID ALWAYS_AC_LINE TOOLTIP_TEXT MAGIC_NAME (use - for absent text)
-# bonus CLASS_TYPE ENCHANT_LEVEL STAT VALUE (-1 means all)
+# 등록형 장비 옵션 프로필 (탭 구분)
+# item / 아이템 번호 / AC 항상 표시 여부 / 툴팁 문구 / 마법 이름 (문구가 없으면 -)
+# bonus / 직업 유형 / 강화 단계 / 스탯 종류 / 수치 (-1은 전체 적용)
 item	22230	true	-	-
 bonus	-1	0	POTION_AMT	2
 bonus	-1	0	HEAL_DEF	2

@@ -137,7 +137,7 @@ public class CombatInformation {
 			_team_informations = null;
 		}
 		
-		try (var rs = CDefinitionScript.open("tb_combat_team_informations")) {
+		try (var rs = CDefinitionScript.open("combat_team_informations")) {
             {
 				while(rs.next())
                     if (rs.getInt("combat_id") == get_combat_id()) add_team_informations(CombatTeamInformation.newInstance(rs));

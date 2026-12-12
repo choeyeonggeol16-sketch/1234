@@ -1,6 +1,7 @@
 package l1j.server.server.model.world.event;
 
 import l1j.server.Config;
+import l1j.server.server.Controller.잊섬Controller;
 import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.npc.spawn.boss.CBossNpcMaker;
@@ -28,6 +29,7 @@ public final class CWorldEvents {
         CBossNpcMaker.start();
         if (Config.Use_Show_Announcecycle) CAnnounceTimer.getInstance().reload();
         CEventMatchMgr.Init();
+        잊섬Controller.Init();
         if (Config.AUTO_GM_SHOP) NpcShopManager.getInstance().start();
         manager.Reload(new CEvent("residence-clock", CEvent.Type.ET_MAINTENANCE, false) {
             @Override protected long Init(long now) {

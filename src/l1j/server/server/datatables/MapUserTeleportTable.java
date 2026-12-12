@@ -43,7 +43,7 @@ public final class MapUserTeleportTable {
     }
 
     /** Hot reload (atomic swap) */
-    public static void reload() {
+    public static synchronized void reload() {
         final MapUserTeleportTable fresh = new MapUserTeleportTable();
         _instance = fresh;
         LOG.info("[ManagerUserTeleportTable] reloaded. size=" + fresh.teleportByName.size());

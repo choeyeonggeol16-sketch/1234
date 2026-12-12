@@ -54,7 +54,7 @@ public final class CIceCaveDungeon {
                     zone.start(() -> {
                         if (session == null || !player.isItemTransferSession(session, stamp)
                                 || !session.ownsReadyGameSession()) return;
-                        player.TeleportToLocation(32728, 32819, dungeon.mapId, 5, 169, true, false);
+                        dungeon.zone.EnterZoneWithNoCheck(player, 32728, 32819, 5, 169, true);
                         if (CIceCaveSpawn.pause(2000L)) dungeon.play();
                     }, dungeon::finish);
                     return;

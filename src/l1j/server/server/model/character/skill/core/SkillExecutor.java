@@ -1,5 +1,6 @@
 package l1j.server.server.model.character.skill.core;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.world.effect.L1EffectSpawn;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -69,7 +70,7 @@ public enum SkillExecutor {
                 && user instanceof L1PcInstance) {
             if (su.hdSkillUseType() == L1SkillUse.TYPE_NORMAL && player != null
                     && primary instanceof L1PcInstance target
-                    && (player.getZoneType() == 1 || target.getZoneType() == 1)) {
+                    && AreaBasedRule.eitherInSafetyZone(player, target)) {
                 su.exResolveSafeZoneMeleeSkill(target);
                 return;
             }

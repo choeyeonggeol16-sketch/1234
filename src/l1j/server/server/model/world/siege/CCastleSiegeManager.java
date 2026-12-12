@@ -114,16 +114,21 @@ public final class CCastleSiegeManager implements CTimeListener {
     private boolean disposed;
 
     private CCastleSiegeManager() {
-        reload();
+        if (!reload())
+            throw new IllegalStateException("Castle siege load failed. Check migrate_castle_siege_recovery.sql");
     }
 
     public boolean reload() {
         synchronized (this) {
-            if (disposed || reloading || manualAssignmentPending
-                    || _castleWars.values().stream().anyMatch(CCastle::capturePending)) return false;
+            if (disposed || reloading || manualAssignmentPending) return false;
             reloading = true;
         }
         try {
+            // Pause ticks before taking each war lock. Replacing an active
+            // battlefield would lose its declarations and duplicate spawns.
+            for (CCastle siege : _castleWars.values()) {
+                if (!siege.readyForManualAssignment()) return false;
+            }
             final List<CastleSiegeTable.Entry> entries = CastleSiegeTable.load();
             final ClanTable clans = ClanTable.getInstance();
             synchronized (this) {
@@ -158,7 +163,7 @@ public final class CCastleSiegeManager implements CTimeListener {
         final int[] extraOwners = defenderId == 0 ? new int[0] : new int[] {defenderId};
         try (var move = CacheD.beginEconomyMove(TREASURY_ORDER_KEY, winnerId, extraOwners)) {
             move.stageWarehouseSql(con -> CastleSiegeTable.capture(con, castleId, defenderId, winnerId,
-                    siege.getCastleName(), capture.round().startMillis, capture.taxRate()));
+                    siege.getCastleName(), capture.round(), capture.defenseTime(), capture.taxRate()));
             move.onError(failure -> {
                 if (!isUncertain(failure)) siege.finishCapture(capture);
                 _log.log(Level.WARNING, "Castle capture could not finish: " + castleId, failure);
@@ -263,7 +268,7 @@ public final class CCastleSiegeManager implements CTimeListener {
         if (siege.disposed || siege.capturePending() || get(castleId) != siege) return;
         CacheD.getInstance().submitDbJobOrdered(TREASURY_ORDER_KEY, () -> {
             if (!siege.disposed && get(castleId) == siege)
-                CastleSiegeTable.saveMetadata(castleId, siege.getCastleName(), siege.getNextStartMillis(), siege.getTaxRate());
+                CastleSiegeTable.saveMetadata(castleId, siege.getCastleName(), siege.getTaxRate());
         });
     }
 

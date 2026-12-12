@@ -4,6 +4,7 @@ import static l1j.server.server.model.character.skill.L1SkillId.*;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.UserProtectMonsterTable;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -34,7 +35,7 @@ final class SpellProbabilityResolver {
         if (targetNpc != null && !passesEncounterRules(player, targetNpc)) return false;
 
         if (player != null && targetPlayer != null) {
-            final boolean protectedZone = player.getZoneType() == 1 || targetPlayer.getZoneType() == 1;
+            final boolean protectedZone = AreaBasedRule.eitherInSafetyZone(player, targetPlayer);
             if (protectedZone && blocksInSafetyZone(skillId)) return false;
             if (skillId == CANCELLATION) {
                 if (isFriendlyCancellation(player, targetPlayer)) return true;
@@ -59,12 +60,9 @@ final class SpellProbabilityResolver {
             landed = draw < configured;
         } else {
             int legacyChance = LegacySpellProbability.calculate(definitions, caster, target, skillId, leverage, true);
-            int legacyDraw = GameRandom.nextInt(100);
-            if (skillId == DARK_BLIND) {
-                if (player != null) legacyDraw += GameRandom.nextInt(target.GetMDefendBySkill() + 1);
-            } else {
-                legacyChance = Math.min(legacyChance, 90);
-            }
+            // Wind Shackle uses an exact percent roll (1..100); keep other legacy rolls unchanged.
+            int legacyDraw = GameRandom.nextInt(100) + (skillId == WIND_SHACKLE ? 1 : 0);
+            legacyChance = Math.min(legacyChance, 90);
             if (player != null && skillId >= 1 && skillId <= 80) legacyChance += player.getMagicHit();
             chance = legacyChance;
             draw = legacyDraw;
@@ -276,7 +274,7 @@ final class SpellProbabilityResolver {
         SC_SkillSound.send(caster, target.getId(), 13418);
         if (skillId != TURN_UNDEAD) return;
         target.setHate(caster, 1);
-        if (GameRandom.nextInt(100) < 50) {
+        if (GameRandom.nextInt(100) < 5) {
             SC_SkillSound.broadcast(target, target.getId(), 8987);
             SC_SkillHaste.broadcast(target, target.getId(), 1, 0);
             target.setMoveSpeed(1);

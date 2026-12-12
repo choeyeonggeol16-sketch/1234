@@ -8,7 +8,7 @@ import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.utils.GameUtils;
 
 public class CompanionBuffInfo {
-	private static HashMap<Integer, CompanionBuffInfo> m_buffs;
+	private static volatile HashMap<Integer, CompanionBuffInfo> m_buffs;
 	public static void do_load(){
 		HashMap<Integer, CompanionBuffInfo> buffs = new HashMap<Integer, CompanionBuffInfo>();
 		try (var rs = CDefinitionScript.open("companion_buff")) {
@@ -72,8 +72,8 @@ public class CompanionBuffInfo {
 	public static int get_pvp_melee_defense_bonus(L1CompanionInstance companion){
 		int total_pvp_melee_defense = 0;
 		for(CompanionBuffInfo bInfo : m_buffs.values()){
-			double pvp_melee_defense = bInfo.get_pvp_defense();
-			if(pvp_melee_defense <= 0)
+			int pvp_melee_defense = bInfo.get_pvp_defense();
+			if(pvp_melee_defense == 0)
 				continue;
 			
 			if(companion.hasSkillEffect(bInfo.get_spell_id()))

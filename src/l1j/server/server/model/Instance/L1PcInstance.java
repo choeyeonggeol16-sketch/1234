@@ -1,4 +1,7 @@
 package l1j.server.server.model.Instance;
+
+import l1j.server.server.appcenter.AppCenterService;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.datatables.CObjectDB;
 import java.lang.invoke.MethodHandles;
@@ -36,7 +39,6 @@ import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.auth.captcha.Captcha;
 import l1j.server.server.datatables.CharBuffTable;
-import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.CharactersGiftItemTable;
 import l1j.server.server.datatables.ClanBuffTable;
 import l1j.server.server.datatables.ClanBuffTable.ClanBuff;
@@ -47,7 +49,6 @@ import l1j.server.server.model.character.transform.CTransformDB;
 import l1j.server.server.model.monsterbook.UserMonsterBookDB;
 import l1j.server.server.model.monsterbook.UserMonsterBook;
 import l1j.server.server.model.CSetting;
-import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.L1ChatParty;
@@ -56,6 +57,7 @@ import l1j.server.server.model.inventory.CUserEquipment;
 import l1j.server.server.model.inventory.CEquipmentTimer;
 import l1j.server.server.model.L1HauntedHouse;
 import l1j.server.server.model.inventory.L1GroundInventory;
+import l1j.server.server.model.item.drop.CLootPlayer;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.LocalWorldMap;
 import l1j.server.server.model.CWorldObject;
@@ -85,6 +87,7 @@ import l1j.server.server.model.character.effect.PcPotentialEffects;
 import l1j.server.server.model.character.effect.PcWantedEffects;
 import l1j.server.server.model.character.experience.amplifier.ExpAmplifier;
 import l1j.server.server.model.character.itemreuse.SharedReuseDelaysOfItems;
+import l1j.server.server.model.character.skill.CSkillReuseDelay;
 import l1j.server.server.model.character.scheduler.CRegenController;
 import l1j.server.server.model.character.scheduler.CInventoryExpiry;
 import l1j.server.server.model.character.skill.L1BuffUtil;
@@ -747,7 +750,7 @@ public class L1PcInstance extends L1Character {
             AtomicReferenceFieldUpdater.newUpdater(L1PcInstance.class, PlayerPrivateStore.class, "privateStore");
     private volatile PlayerPrivateStore privateStore;
 
-	private long _lastPasswordChangeTime;
+	private volatile long _lastPasswordChangeTime;
 
 	private volatile boolean 무인상점 = false;
 
@@ -835,9 +838,22 @@ public class L1PcInstance extends L1Character {
 	// 생존의외침
 
 
-	// 피어스
-	public int[] PiersItemId = new int[19];
-	public int[] PiersEnchant = new int[19];
+    public record PiersSelection(int[] objectIds, int inputEnchant, int adena,
+            int rewardId, int rewardEnchant) {
+        public int objectIdAt(int index) {
+            return index >= 0 && index < objectIds.length ? objectIds[index] : 0;
+        }
+    }
+
+    private static final AtomicReferenceFieldUpdater<L1PcInstance, PiersSelection> PIERS_SELECTION =
+            AtomicReferenceFieldUpdater.newUpdater(L1PcInstance.class, PiersSelection.class, "piersSelection");
+    private transient volatile PiersSelection piersSelection;
+
+    public PiersSelection getPiersSelection() { return piersSelection; }
+    public void setPiersSelection(PiersSelection selection) { piersSelection = selection; }
+    public void clearPiersSelection(PiersSelection expected) {
+        PIERS_SELECTION.compareAndSet(this, expected, null);
+    }
 
 	private boolean _magicitem = false;
 	private int _magicitemid;
@@ -1012,7 +1028,7 @@ public class L1PcInstance extends L1Character {
     public static void OnVioletAction(L1PcInstance target, L1PcInstance attacker) {
         if (target == null || attacker == null || target.getId() == attacker.getId()) return;
         if (attacker.getFightId() == target.getId() || target.getLawful() < 0) return;
-        if (target.getZoneType() != 0 || attacker.getZoneType() != 0 || target.isInWarArea()) return;
+        if (!AreaBasedRule.allowsGuiltyFlag(target, attacker, target)) return;
         refreshGuilty(attacker);
     }
 
@@ -1029,7 +1045,7 @@ public class L1PcInstance extends L1Character {
     public static void OnVioletHelp(L1Character target, L1Character helper) {
         if (!(helper instanceof L1PcInstance helperPc) || !(target instanceof L1PcInstance targetPc)) return;
         if (!targetPc.IsGuilty() || helperPc.getId() == targetPc.getId()) return;
-        if (targetPc.getZoneType() != 0 || helperPc.getZoneType() != 0 || helperPc.isInWarArea()) return;
+        if (!AreaBasedRule.allowsGuiltyFlag(targetPc, helperPc, helperPc)) return;
         refreshGuilty(helperPc);
     }
 
@@ -1100,129 +1116,53 @@ public class L1PcInstance extends L1Character {
         if (timer != null) timer.cancel();
     }
 
-	public void onChangeExp() {
-		int level = ExpTable.getLevelByExp(getExp());
-		int char_level = getLevel();
-		int gap = level - char_level;
-		if (gap == 0) {
-			SC_OwnCharStatus.send(this);
-			int percent = ExpTable.getExpPercentage(char_level, getExp());
-			if (char_level >= 60 && char_level <= 64) {
-				if (percent >= 10)
-					removeSkillEffect(L1SkillId.레벨업보너스);
-			} else if (char_level >= 65) {
-				if (percent >= 5) {
-					removeSkillEffect(L1SkillId.레벨업보너스);
-				}
-			}
-			return;
-		}
+    public void onChangeExp() {
+        CheckChangeExp(true);
+    }
 
-		if (gap > 0) {
-			levelUp(gap);
-			if (getLevel() >= 60) {
-				setSkillEffect(L1SkillId.레벨업보너스, 10800000);
-				SC_PacketBox.send(this, 10800, true, true);
-			}
-			RenewStat();
-		} else if (gap < 0) {
-			levelDown(gap);
-            RenewStat();
-			removeSkillEffect(L1SkillId.레벨업보너스);
-		}
-	}
-	
+    // User::CanBeSeenBy here controls the real name, not presence in the AOI.
+    // An undetected invisible PC still needs its object id and invisible flag.
+    private boolean CanBeSeenBy(L1PcInstance viewer) {
+        return IsSightAlly(viewer) || viewer.canDetectInvisible();
+    }
+
+    private boolean IsSightAlly(L1PcInstance viewer) {
+        final CParty party = getParty();
+        final int clanId = getClanid();
+        return (party != null && party.isMember(viewer))
+                || (clanId != 0 && clanId == viewer.getClanid());
+    }
+
+    // Use the same presentation policy on entry and on an in-place visibility change.
+    // Only onPerceive admits a new known object and emits the extra sight notices.
+    private boolean SendInSight(L1PcInstance viewer) {
+        if (viewer == null || viewer == this || isGmInvis()) return false;
+        final CUserSocket client = viewer.getNetConnection();
+        final int mapId = viewer.getMapId();
+        if (viewer.is_combat_field()) {
+            if (isGm() || viewer.isGm()) return SC_WorldPutObject.get(client, this);
+            final boolean ally = get_current_combat_team_id() == viewer.get_current_combat_team_id();
+            return SC_WorldPutObject.get(client, this, ally ? "   \\aJ아군" : "   \\f3적군", ally);
+        }
+        if (mapId == 5554) {
+            if (isGm() || viewer.isGm()) return SC_WorldPutObject.get(client, this);
+            return SC_WorldPutObject.get(client, this, "ID비공개", false);
+        }
+        if ((SC_WorldPutObject.IS_PRESENTATION_MARK && mapId >= 1708 && mapId <= 1710)
+                || (mapId >= 12852 && mapId <= 12862)
+                || mapId == 521 || mapId == 522 || mapId == 400) {
+            final L1Clan clan = viewer.getClan();
+            return SC_WorldPutObject.get(client, this, clan != null && clan == getClan());
+        }
+        if (isInvisble() && CanBeSeenBy(viewer)) {
+            return SC_WorldPutObject.getDetectedInvis(client, this);
+        }
+        return SC_WorldPutObject.get(client, this);
+    }
+
 	@Override
 	public void onPerceive(L1PcInstance pc) {
-	    if (pc == null || pc == this || isGmInvis() /* || isGhost() || isInvisble() */) {
-	        return;
-	    }
-
-	    boolean admitted;
-
-	    if (pc.is_combat_field()) {
-
-	        if (isGm() || pc.isGm()) {
-
-	            admitted = SC_WorldPutObject.get(
-	                    pc.getNetConnection(),
-	                    this);
-
-	        } else {
-
-	            if (get_current_combat_team_id()
-	                    == pc.get_current_combat_team_id()) {
-
-	                admitted = SC_WorldPutObject.get(
-	                        pc.getNetConnection(),
-	                        this,
-	                        "   \\aJ아군",
-	                        true);
-
-	            } else {
-
-	                admitted = SC_WorldPutObject.get(
-	                        pc.getNetConnection(),
-	                        this,
-	                        "   \\f3적군",
-	                        false);
-	            }
-	        }
-
-	    } else if (pc.getMapId() == 5554) {
-
-	        if (isGm() || pc.isGm()) {
-
-	            admitted = SC_WorldPutObject.get(
-	                    pc.getNetConnection(),
-	                    this);
-
-	        } else {
-
-	            admitted = SC_WorldPutObject.get(
-	                    pc.getNetConnection(),
-	                    this,
-	                    "ID비공개",
-	                    false);
-	        }
-
-	    } else {
-
-	        if ((SC_WorldPutObject.IS_PRESENTATION_MARK
-	                && pc.getMapId() >= 1708
-	                && pc.getMapId() <= 1710)
-	                || (pc.getMapId() >= 12852
-	                        && pc.getMapId() <= 12862)
-	                || pc.getMapId() == 521
-	                || pc.getMapId() == 522
-	                || pc.getMapId() == 400) {
-
-	            if (pc.getClan() != null
-	                    && getClan() != null
-	                    && pc.getClan() == getClan()) {
-
-	                admitted = SC_WorldPutObject.get(
-	                        pc.getNetConnection(),
-	                        this,
-	                        true);
-
-	            } else {
-
-	                admitted = SC_WorldPutObject.get(
-	                        pc.getNetConnection(),
-	                        this,
-	                        false);
-	            }
-
-	        } else {
-
-	            admitted = SC_WorldPutObject.get(
-	                    pc.getNetConnection(),
-	                    this);
-	        }
-	    }
-
-	    if (!admitted) return;
+	    if (!SendInSight(pc)) return;
 	    pc.addKnownObject(this);
 
 	    if (pc.IsGuilty()) {
@@ -1314,7 +1254,52 @@ public class L1PcInstance extends L1Character {
 		}
 	}
 
-    private static final int VITAL_HP = 1, VITAL_MP = 2;
+    // User::ParamChanged. Only the synchronous skill owner can defer these
+    // snapshots. HP/MP, icons, messages and game-state changes stay immediate.
+    public static final int PCB_DEFENSE = 1, PCB_MAGIC = 2, PCB_USER = 4;
+    private transient volatile Thread m_paramOwner;
+    private static final AtomicReferenceFieldUpdater<L1PcInstance, Thread> PARAM_OWNER =
+            AtomicReferenceFieldUpdater.newUpdater(L1PcInstance.class, Thread.class, "m_paramOwner");
+    private transient int m_nParamChanged, m_paramSession;
+
+    /** Nested stops and reapplications share the outermost publication. */
+    public final CUserSocket BeginParamChange() {
+        if (m_paramOwner != null) return null;
+        final int stamp = getSessionStamp();
+        final CUserSocket session = getNetConnection();
+        if (session == null || !session.isCurrentCharacter(this) || isLogoutStarted()) return null;
+        if (!PARAM_OWNER.compareAndSet(this, null, Thread.currentThread())) return null;
+        m_paramSession = stamp;
+        return session;
+    }
+
+    public final boolean ParamChanged(int mask) {
+        if (m_paramOwner != Thread.currentThread()) return false;
+        m_nParamChanged |= mask;
+        return true;
+    }
+
+    public final void EndParamChange(CUserSocket session) {
+        if (session == null || m_paramOwner != Thread.currentThread()) return;
+        final int stamp = m_paramSession;
+        final int changed = m_nParamChanged;
+        m_nParamChanged = 0;
+        m_paramOwner = null;
+        for (int bits = changed; bits != 0; bits &= bits - 1) {
+            if (stamp != getSessionStamp() || !session.isCurrentCharacter(this) || isLogoutStarted()) return;
+            try {
+                switch (Integer.lowestOneBit(bits)) {
+                    case PCB_DEFENSE -> SC_OwnCharAttrDef.send(this);
+                    case PCB_MAGIC -> SC_SPMR.send(this);
+                    case PCB_USER -> SC_OwnCharStatus.send(this);
+                }
+            } catch (RuntimeException failure) {
+                statNoticeFailed("ParamChanged", failure);
+            }
+        }
+    }
+
+    private static final int VITAL_HP = 1, VITAL_MP = 2, VITAL_PARTY = 4;
     private volatile int pendingVitalPublication;
     private static final AtomicIntegerFieldUpdater<L1PcInstance> PENDING_VITAL_PUBLICATION =
             AtomicIntegerFieldUpdater.newUpdater(L1PcInstance.class, "pendingVitalPublication");
@@ -1362,16 +1347,40 @@ public class L1PcInstance extends L1Character {
 
     /** Publish changed limits after validation; never write current HP/MP back. */
     public final void PublishVitalChanges(boolean hp, boolean mp) {
-        if (!hp && !mp) return;
+        SendStatusUpdate(hp, mp);
+    }
+
+    /** Return the lanes handled by this validation only, including frames queued for retry. */
+    public final int SendStatusUpdate(boolean hp, boolean mp) {
+        if (!hp && !mp) return 0;
         final CUserSocket session = getNetConnection();
-        if (session == null || !session.ownsReadyGameSession() || session.getActiveChar() != this) return;
-        sendVitalUpdate(session, (hp ? VITAL_HP : 0) | (mp ? VITAL_MP : 0));
+        if (session == null || !session.ownsReadyGameSession() || session.getActiveChar() != this) return 0;
+        final int mask = (hp ? VITAL_HP : 0) | (mp ? VITAL_MP : 0);
+        sendVitalUpdate(session, mask);
+        return SendPartyStatusUpdate(mask);
+    }
+
+    public final int SendPartyStatusUpdate(int mask) {
+        if ((mask & VITAL_PARTY) != 0) return mask;
         try {
             final CParty party = getParty();
-            if (party != null) party.refreshPartyMemberStatus(this);
+            if (party != null) {
+                party.refreshPartyMemberStatus(this);
+                return mask | VITAL_PARTY;
+            }
         } catch (RuntimeException failure) {
             _log.log(Level.WARNING, "Party vital publication failed: " + getId(), failure);
         }
+        return mask;
+    }
+
+    /** Keep explicit refresh and pre-ready login frames when validation did not send them. */
+    public final void SendUserHPInfo(int handled) {
+        if ((handled & VITAL_HP) == 0) sendVitalUpdate(VITAL_HP);
+    }
+
+    public final void SendUserMPInfo(int handled) {
+        if ((handled & VITAL_MP) == 0) sendVitalUpdate(VITAL_MP);
     }
 
     /** Add only the previously clipped part; retain any damage or cost during world entry. */
@@ -1790,6 +1799,20 @@ public class L1PcInstance extends L1Character {
     private static final AtomicReferenceFieldUpdater<L1PcInstance, Object> LOGOUT_OWNER =
             AtomicReferenceFieldUpdater.newUpdater(L1PcInstance.class, Object.class, "logoutOwner");
     private volatile Object logoutOwner;
+    private static final AtomicReferenceFieldUpdater<L1PcInstance, CLootPlayer> LOOT_PLAYER =
+            AtomicReferenceFieldUpdater.newUpdater(L1PcInstance.class, CLootPlayer.class, "lootPlayer");
+    private transient volatile CLootPlayer lootPlayer;
+
+    public final CLootPlayer lootPlayer() {
+        final CLootPlayer current = lootPlayer;
+        if (current != null) return current;
+        final CLootPlayer created = new CLootPlayer(this);
+        if (!LOOT_PLAYER.compareAndSet(this, null, created)) return lootPlayer;
+        // A queued combat event may first use the handle after logout has completed.
+        if (isLogoutComplete()) created.retire(this);
+        return created;
+    }
+
 	// Serializes in-flight periodic snapshots with logout's final persistence.
 	private final Object _autoSaveLifecycleLock = new Object();
 	public final Object autoSaveLifecycleLock() { return _autoSaveLifecycleLock; }
@@ -1817,6 +1840,12 @@ public class L1PcInstance extends L1Character {
             return;
         }
         if (!claimLogout()) return;
+        _dtInfo.endSession();
+        try {
+            l1j.server.server.datatables.CFriendsDb.getInstance().ReleaseFriends(getId(), getCacheDSessionEpoch());
+        } catch (RuntimeException e) {
+            _log.log(Level.WARNING, "Logout friend cache release failed: " + getId(), e);
+        }
         CWorld.playerDirectoryStateChanged(this);
         abandonTeleport();
         try {
@@ -1875,12 +1904,13 @@ public class L1PcInstance extends L1Character {
                 try { stopAllRegenerations(); }
                 catch (RuntimeException cleanup) { _log.log(Level.SEVERE, "Logout regeneration cleanup failed: " + getId(), cleanup); }
             }
-            // A clan outlives individual sessions; release only this exact PC.
             try {
                 final L1Clan clan = getClan();
-                if (clan != null) clan.releaseClanMemberReference(this);
+                if (clan != null)
+                    l1j.server.server.model.inventory.warehouse.WarehouseManager.getInstance()
+                            .releaseOfflineClanWarehouse(clan);
             } catch (RuntimeException e) {
-                _log.log(Level.SEVERE, "Logout clan reference cleanup failed: " + getId(), e);
+                _log.log(Level.SEVERE, "Logout clan warehouse cleanup failed: " + getId(), e);
             }
             try { CacheD.getInstance().requestCharacterItemOwnerRelease(getId(), getCacheDSessionEpoch()); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout CacheD owner release failed: " + getId(), e); }
@@ -1891,7 +1921,7 @@ public class L1PcInstance extends L1Character {
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout world removal failed: " + getId(), e); }
             try { notifyPlayersLogout(world.getRecognizePlayer(this)); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout visible players notify failed: " + getId(), e); }
-            try { clearSlotChange(); }
+            try { _slotChange.ReleaseInventorySlotIndex(); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout slot cleanup failed: " + getId(), e); }
             try { _inventory.clearItems(); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout inventory cleanup failed: " + getId(), e); }
@@ -1922,6 +1952,8 @@ public class L1PcInstance extends L1Character {
             try { dispose(); }
             catch (RuntimeException e) { _log.log(Level.SEVERE, "Logout dispose failed: " + getId(), e); }
             logoutOwner = LOGOUT_COMPLETE;
+            final CLootPlayer contributor = lootPlayer;
+            if (contributor != null) contributor.retire(this);
             if (session != null) session.onItemTransferFinished(this);
         }
 	}
@@ -1978,15 +2010,32 @@ public class L1PcInstance extends L1Character {
 		return _netConnection;
 	}
 
+    // A detached merchant keeps the session timestamp, never the account or socket.
+    private volatile long m_nStoreLastActive;
+
+    public long GetLastActiveTime() {
+        final CUserSocket socket = getNetConnection();
+        if (socket == null) return m_nStoreLastActive;
+        final Account account = socket.getAccount();
+        final String login = getAccountName();
+        if (account == null || login == null || !login.equalsIgnoreCase(account.getName())) return 0L;
+        final java.sql.Timestamp last = account.getLastActive();
+        return last == null ? 0L : last.getTime();
+    }
+
 	public void setNetConnection(CUserSocket clientthread) {
         final CUserSocket previous = _netConnection;
-		if (previous != clientthread) suspendGroundSight();
+        if (previous != clientthread) {
+            suspendGroundSight();
+            m_nStoreLastActive = clientthread == null && isPrivateShop() ? GetLastActiveTime() : 0L;
+        }
 		_netConnection = clientthread;
         if (previous != clientthread) {
             CWorld.playerDirectoryStateChanged(this);
             retireBossTeleportInvitation();
         }
 		if (previous != null && previous != clientthread) {
+            if (!isLogoutStarted()) _dtInfo.detachShop();
             previous.onItemTransferFinished(this);
             previous.clearNpcShopViewFor(this);
             previous.ClearWarehouseViewFor(this);
@@ -2114,10 +2163,12 @@ public class L1PcInstance extends L1Character {
     public void openPrivateStore(ArrayList<DynamicShopItem> sells, ArrayList<DynamicShopItem> buys, byte[] chat) {
         privateStoreForOpen().open(sells, buys, chat, false,
                 () -> DynamicShopStorage.replacePlayerListings(this, sells, buys));
+        AppCenterService.privateShopChanged(this);
     }
 
     public void openDisplayPrivateStore(byte[] chat) {
         privateStoreForOpen().open(null, null, chat, true, null);
+        AppCenterService.privateShopChanged(this);
     }
 
     private PlayerPrivateStore privateStoreForOpen() {
@@ -2131,18 +2182,23 @@ public class L1PcInstance extends L1Character {
 
     public boolean closePrivateStore() {
         final PlayerPrivateStore store = privateStore;
-        return store != null && store.snapshot().open()
+        final boolean closed = store != null && store.snapshot().open()
                 && store.close(() -> DynamicShopStorage.enqueuePlayerListingRemoval(getId()));
+        if (closed) AppCenterService.privateShopChanged(this);
+        return closed;
     }
 
     public boolean closePrivateStore(int generation) {
         final PlayerPrivateStore store = privateStore;
-        return store != null && store.close(generation, () -> DynamicShopStorage.enqueuePlayerListingRemoval(getId()));
+        final boolean closed = store != null
+                && store.close(generation, () -> DynamicShopStorage.enqueuePlayerListingRemoval(getId()));
+        if (closed) AppCenterService.privateShopChanged(this);
+        return closed;
     }
 
     @Override public void disposeShopInfo() {
         final PlayerPrivateStore store = privateStore;
-        if (store != null) store.close(null);
+        if (store != null && store.close(null)) AppCenterService.privateShopChanged(this);
     }
 
     @Override public ArrayList<DynamicShopItem> getSellings() { return privateStoreState().sellings(); }
@@ -2187,6 +2243,7 @@ public class L1PcInstance extends L1Character {
             if (amount == expectedCount) list.remove(expected);
             else expected.count = expectedCount - amount;
         }
+        AppCenterService.privateShopChanged(this);
     }
 
 	private int _special_size;
@@ -2270,7 +2327,7 @@ public class L1PcInstance extends L1Character {
 	    }
 
 	    // 세이프티 존 등 공격 불가 지역 체크
-	    if (getZoneType() == 1 || attacker.getZoneType() == 1) {
+	    if (AreaBasedRule.eitherInSafetyZone(this, attacker)) {
 	        l1j.server.server.model.character.action.CAttackAction.playSafeZoneAttack(attacker, this);
 	        return;
 	    }
@@ -2286,56 +2343,17 @@ public class L1PcInstance extends L1Character {
 	}
 	
 	public boolean checkNonPvP(L1PcInstance pc, L1Character target) {
-		L1PcInstance targetpc = null;
-		if (target instanceof L1PcInstance) {
-			targetpc = (L1PcInstance) target;
-		} else if (target instanceof L1CompanionInstance) {
-			targetpc = ((L1CompanionInstance) target).get_master();
-		} else if (target instanceof L1SummonInstance) {
-			targetpc = (L1PcInstance) ((L1SummonInstance) target).getMaster();
-		}
-		if (targetpc == null) {
-			return false;
-		}
-		if (!Config.ALT_NONPVP) {
-			if (getMap().isCombatZone(getX(), getY())) {
-				return false;
-			}
-
-			L1Clan clan = pc.getClan();
-			L1Clan enemyclan = targetpc.getClan();
-			if (clan != null && enemyclan != null) {
-				War war = clan.getCurrentWar();
-				War enemyWar = enemyclan.getCurrentWar();
-				if (war != null && enemyWar != null && war.equals(enemyWar))
-					return false;
-			}
-
-			if (target instanceof L1PcInstance) {
-				L1PcInstance targetPc = (L1PcInstance) target;
-				if (isInWarAreaAndWarTime(pc, targetPc)) {
-					return false;
-				}
-			}
-			return true;
-		} else {
-			return false;
-		}
+		return AreaBasedRule.blocksNonPvP(this, pc, target);
 	}
 
 	public boolean isInWarAreaAndWarTime(L1PcInstance pc, L1PcInstance target) {
-		int castleId = L1CastleLocation.getCastleIdByArea(pc);
-		int targetCastleId = L1CastleLocation.getCastleIdByArea(target);
-		if (castleId != 0 && targetCastleId != 0 && castleId == targetCastleId) {
-			if (CCastleSiegeManager.getInstance().isNowWar(castleId)) {
-				return true;
-			}
-		}
-		return false;
+		return AreaBasedRule.isInSameActiveSiege(pc, target);
 	}
 
 	public void setPetTarget(L1Character target) {
-		Object[] petList = getPetList().values().toArray();
+		final var pets = getPetList();
+		if (pets.isEmpty()) return;
+		Object[] petList = pets.values().toArray();
 		L1SummonInstance summon = null;
 		for (Object pet : petList) {
 			if (pet == null)
@@ -2385,13 +2403,7 @@ public class L1PcInstance extends L1Character {
     }
 
 	public boolean isInWarArea() {
-		boolean isNowWar = false;
-		int castleId = L1CastleLocation.getCastleIdByArea(this);
-
-		if (castleId != 0) {
-			isNowWar = CCastleSiegeManager.getInstance().isNowWar(castleId);
-		}
-		return isNowWar;
+		return AreaBasedRule.isInActiveSiege(this);
 	}
 
 	public void receiveCounterBarrierDamage(L1Character attacker, int damage) {
@@ -2615,6 +2627,21 @@ public class L1PcInstance extends L1Character {
                 attackerProcSounds, -1, showDamageMotion) >= 0L;
     }
 
+    public void receiveSpellHpDrain(L1Character attacker, int damage, boolean ordinarySpell,
+            boolean magicStack, boolean showDamageMotion) {
+        if (damage <= 0) return;
+        final boolean directHit = ordinarySpell && _equipment.hasHitDeliveryTriggers();
+        _creatureController.OnSpellHpDrain(attacker, damage, magicStack, directHit, showDamageMotion);
+    }
+
+    public void GotSpellHpDrain(L1Character attacker, int damage, boolean magicStack,
+            boolean directHit, boolean showDamageMotion, long sourceLife) {
+        final long receipt = applyReceivedDamage(attacker, damage, magicStack, false, directHit,
+                false, 0L, 0, showDamageMotion);
+        if (receipt > 0L) l1j.server.server.model.character.skill.CSkillEffect_i_heal.creditSpellDrain(
+                attacker, this, damage, (int) (receipt >>> 32), sourceLife);
+    }
+
     public long GotDirectSpellHit(L1PcInstance attacker, int damage, long sounds) {
         return GotDirectSpellHit(attacker, damage, sounds, false);
     }
@@ -2661,6 +2688,7 @@ public class L1PcInstance extends L1Character {
         CItemTriggerSkill.Snapshot triggerCatalog = null;
         int reductionSound = 0;
         int pumpkinSound = 0;
+        int fafurionSound = 0;
         if ((applyMagicStack || unarmedPhysical) && (hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)
                 || !CCreatureSkillMod.CanGetDamageHP(this))) return -1L;
 		if(get_teleport()) {
@@ -2763,6 +2791,15 @@ public class L1PcInstance extends L1Character {
                 damage = (int) (damage * 9L / 10L);
                 if (weaponProcDamage > 0) baseWithoutProc = (int) (baseWithoutProc * 9L / 10L);
             }
+            if (damage > 0 && armorTriggers != null && armorTriggers.hasFafurionArmor()) {
+                final int session = getSessionStamp();
+                final int life = _deathTaskGeneration;
+                final int teleportEpoch = teleportTimerEpoch;
+                fafurionSound = armorTriggers.recoverFafurionBeforeDamage(triggerCatalog, this, attacker);
+                if (session != getSessionStamp() || life != _deathTaskGeneration
+                        || teleportEpoch != teleportTimerEpoch || isDead() || getCurrentHp() <= 0
+                        || isLogoutStarted() || get_teleport()) return -1L;
+            }
             if (applyMagicStack && damage > 0) {
                 // Attacker-side capping would reduce an overkill spell before
                 // stacking. Cap after attenuation on the victim owner instead.
@@ -2787,6 +2824,7 @@ public class L1PcInstance extends L1Character {
             final long receipt = ((long) hpLoss << 32) | procHpLoss;
             if (reductionSound != 0) CItemTriggerSkills.playSound(this, reductionSound);
             if (pumpkinSound != 0) CItemTriggerSkills.playSound(this, pumpkinSound);
+            if (fafurionSound != 0) CItemTriggerSkills.playSound(this, fafurionSound);
             if ((newHp < oldHp || divine) && attackerProcSounds != 0L && attacker instanceof L1PcInstance player
                     && !isGhost() && !isLogoutStarted() && !hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)
                     && CCreatureSkillMod.CanGetDamageHP(this)) {
@@ -2986,7 +3024,7 @@ public class L1PcInstance extends L1Character {
 	    setCurrentHp(0);
 	    setStatus(ActionCodes.ACTION_Die);
 
-        if (lastAttacker != null && lastAttacker != this) {
+        if (lastAttacker instanceof L1PcInstance && lastAttacker != this) {
             SC_SystemMessage.broadcast("\\aL" + lastAttacker.getName() + "의 공격으로 "
                     + getName() + "(이)가 사망하였습니다.");
         }
@@ -3096,7 +3134,7 @@ public class L1PcInstance extends L1Character {
 			        ActionCodes.ACTION_Die);
 
 			if (lastAttacker != L1PcInstance.this && lastAttacker != null) {
-				L1PcInstance player = getAttackerPlayer(lastAttacker);
+				L1PcInstance player = AreaBasedRule.playerResponsibleFor(lastAttacker);
 				if (player != null && getZoneType() == -1) {
 					return;
 				}
@@ -3106,7 +3144,7 @@ public class L1PcInstance extends L1Character {
 			}
 
 			if (!isCurrentDeath(_generation, _session)) return;
-			if (!getMap().isEnabledDeathPenalty()) {
+			if (!AreaBasedRule.isDeathPenaltyEnabled(L1PcInstance.this)) {
 				return;
 			}
 
@@ -3140,7 +3178,7 @@ public class L1PcInstance extends L1Character {
 				return;
 			}
 			
-			if (getMapId() == 13005 || getZoneType() == 1 || getZoneType() == -1) {
+			if (AreaBasedRule.exemptsExperienceDeathPenalty(L1PcInstance.this)) {
 				SC_ServerMessage.send(L1PcInstance.this, 3798);
 				return;
 			}
@@ -3203,14 +3241,6 @@ public class L1PcInstance extends L1Character {
 				return;
 			}
 		}
-		/** 가해자(소환수/펫 포함)로부터 마스터(PC)를 추출하는 헬퍼 메서드 **/
-		private L1PcInstance getAttackerPlayer(L1Character attacker) {
-			if (attacker instanceof L1PcInstance) return (L1PcInstance) attacker;
-			if (attacker instanceof L1CompanionInstance) return ((L1CompanionInstance) attacker).get_master();
-
-			if (attacker instanceof L1SummonInstance) return (L1PcInstance) ((L1SummonInstance) attacker).getMaster();
-			return null;
-		}
 		/** 라우풀 수치에 따른 아이템 드랍 개수 산출 로직 깔끔하게 압축 **/
 		private int calculateChaosDropCount(int lawful) {
 			if (lawful < -30000) return GameRandom.next(Config.라우풀1) + 1;
@@ -3227,8 +3257,7 @@ public class L1PcInstance extends L1Character {
 
 	private void caoPenaltyResult(int count) {
 		/** 공성존에서 드랍안되도록 **/
-		int castle_id = L1CastleLocation.getCastleIdByArea(this);
-		if (castle_id != 0) {
+		if (AreaBasedRule.isInCastleArea(this)) {
 			return;
 		}
 		/** 로봇시스템 **/
@@ -3287,13 +3316,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 			}
 		}
 
-		int castleId = 0;
-		boolean isNowWar = false;
-		castleId = L1CastleLocation.getCastleIdByArea(this);
-		if (castleId != 0) {
-			isNowWar = CCastleSiegeManager.getInstance().isNowWar(castleId);
-		}
-		return isNowWar;
+		return AreaBasedRule.isInActiveSiege(this);
 	}
 
 	// 군주 죽으면 혈원 자동 베르 //
@@ -3472,9 +3495,21 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 		return _accountName;
 	}
 
+	private record DirectoryName(String text, String key) {}
+
+	private transient volatile DirectoryName directoryName;
+
+	public final String getWorldNameKey() {
+		final String name = getName();
+		final DirectoryName cached = directoryName;
+		if (cached != null && cached.text() == name) return cached.key();
+		return name == null ? null : name.toUpperCase(Locale.ROOT);
+	}
+
 	@Override
 	public void setName(String name) {
 		super.setName(name);
+		directoryName = name == null ? null : new DirectoryName(name, name.toUpperCase(Locale.ROOT));
 		CWorld.playerKeysChanged(this);
 	}
 
@@ -3854,27 +3889,32 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 
 
     public void addExp(int exp) {
+        ExpInc(exp, false);
+    }
+
+    /** Apply an already calculated award. S_STATUS carries EXP and kills in the
+     * same frame, so publish the count with the existing level/status update. */
+    public void ExpInc(int exp, boolean countKill) {
         // Same lock/order as character snapshots: EXP, level, earned growth and
         // totals form one captured state. Do not hold this monitor while waiting
         // for the user lock (snapshot getters also use this monitor).
         lockUserState();
         try {
-	    if (Config.STANDBY_SERVER) {
-	        return;
-	    }
-
-	    final int oldExp = _exp;
-
-	    _exp += exp;
-
-	    if (_exp > ExpTable.MAX_EXP) {
-	        _exp = ExpTable.MAX_EXP;
-	    }
-
-	    if (_exp != oldExp) {
-	        onChangeExp();
-	    }
-
+            if (Config.STANDBY_SERVER) return;
+            final int oldExp = _exp;
+            // A large reward must reach the cap before narrowing to the
+            // unsigned DB range. Integer wraparound would cause a level loss.
+            _exp = Math.clamp((long) oldExp + exp, 0, ExpTable.MAX_EXP);
+            final boolean kill = countKill && exp > 0;
+            if (kill) monsterkill++;
+            if (_exp != oldExp) {
+                // A legacy level-zero row establishes its baseline silently.
+                final boolean silent = getLevel() == 0;
+                onChangeExp();
+                if (kill && silent) SC_OwnCharStatus.send(this);
+            } else if (kill) {
+                SC_OwnCharStatus.send(this);
+            }
         } finally { unlockUserState(); }
     }
 
@@ -4215,20 +4255,12 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
                 addBaseMaxMp(hpMpGrowth.mp(earnedLevel), false);
             } else {
                 int oldHp = getBaseMaxHp(), oldMp = getBaseMaxMp();
-                addBaseMaxHp(CPCParamDB.increaseHp(getType(), GetStatCon()), false);
-                addBaseMaxMp(CPCParamDB.increaseMp(getType(), GetStatWis()), false);
+                addBaseMaxHp(CPCParamDB.increaseHp(getType(), (byte) GetStatCon()), false);
+                addBaseMaxMp(CPCParamDB.increaseMp(getType(), (byte) GetStatWis()), false);
                 hpMpGrowth.record(earnedLevel, getBaseMaxHp() - oldHp, getBaseMaxMp() - oldMp);
             }
             level = target;
         }
-    }
-
-    private void updateLevelAndGrowth(int gap) {
-        lockUserState();
-        try {
-            resetLevel();
-            applyHpMpLevelTransitionOwned(getLevel() - gap, getLevel());
-        } finally { unlockUserState(); }
     }
 
     private void refreshLegacyAdvanceAfterLevelChange() {
@@ -4242,8 +4274,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
         sendVitalUpdate(VITAL_HP | VITAL_MP);
     }
 
-    private void levelUp(int gap) {
-        updateLevelAndGrowth(gap);
+    private void levelUp() {
 
 		SC_REST_EXP_INFO_NOTI.send(this);
 		RankUserLoader.getInstance().onUser(this);
@@ -4357,8 +4388,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 		SC_OwnCharStatus.send(this);
 	}
 
-	private void levelDown(int gap) {
-        updateLevelAndGrowth(gap);
+    private void levelDown() {
 
 		SC_REST_EXP_INFO_NOTI.send(this);
 
@@ -4742,7 +4772,6 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 
 	public void refresh() {
 		CheckChangeExp();
-		resetLevel();
 		resetBaseMr();
 		resetBaseAc();	
 	}
@@ -4771,38 +4800,50 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 		}
 	}
 
-	public void CheckChangeExp() {
-		int level = ExpTable.getLevelByExp(getExp());
-		int char_level = CUserDb.getInstance().PcLevelInDB(getId());
-		if (char_level == 0) {
-			return;
-		}
-		int gap = level - char_level;
-		if (gap == 0) {
-			SC_OwnCharStatus.send(this);
-			int percent = ExpTable.getExpPercentage(char_level, getExp());
-			if (char_level >= 60 && char_level <= 64) {
-				if (percent >= 10)
-					removeSkillEffect(L1SkillId.레벨업보너스);
-			} else if (char_level >= 65) {
-				if (percent >= 5) {
-					removeSkillEffect(L1SkillId.레벨업보너스);
-				}
-			}
-			return;
-		}
+    public void CheckChangeExp() {
+        CheckChangeExp(false);
+    }
 
-		if (gap > 0) {
-			levelUp(gap);
-			if (getLevel() >= 60) {
-				setSkillEffect(L1SkillId.레벨업보너스, 10800000);
-				SC_PacketBox.send(this, 10800, true, true);
-			}
-		} else if (gap < 0) {
-			levelDown(gap);
-			removeSkillEffect(L1SkillId.레벨업보너스);
-		}
-	}
+    // The PC owns the applied level. During load this is the level restored
+    // alongside EXP from the same row. A later CacheD write may still be
+    // pending, so a fresh SQL lookup cannot identify unapplied growth.
+    private void CheckChangeExp(boolean renewStats) {
+        final int from, to, exp;
+        lockUserState();
+        try {
+            from = getLevel();
+            exp = getExp();
+            to = ExpTable.getLevelByExp(exp);
+            if (from == 0) {
+                // Legacy rows without a level have no known growth baseline.
+                setLevel(to);
+                return;
+            }
+            if (from != to) {
+                setLevel(to);
+                applyHpMpLevelTransitionOwned(from, to);
+            }
+        } finally {
+            unlockUserState();
+        }
+        if (from == to) {
+            SC_OwnCharStatus.send(this);
+            int percent = ExpTable.getExpPercentage(from, exp);
+            if ((from >= 60 && from <= 64 && percent >= 10) || (from >= 65 && percent >= 5))
+                removeSkillEffect(L1SkillId.레벨업보너스);
+        } else if (from < to) {
+            levelUp();
+            if (getLevel() >= 60) {
+                setSkillEffect(L1SkillId.레벨업보너스, 10800000);
+                SC_PacketBox.send(this, 10800, true, true);
+            }
+            if (renewStats) RenewStat();
+        } else {
+            levelDown();
+            if (renewStats) RenewStat();
+            removeSkillEffect(L1SkillId.레벨업보너스);
+        }
+    }
 
 	public void LoadCheckStatus() {
 		checkStatus(true);
@@ -5210,20 +5251,26 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 
 	/** 코마버프 끝 **/
 
-	private int monsterkill = 0;
+	private volatile int monsterkill;
 
 	public int getMonsterkill() {
 		return monsterkill;
 	}
 
 	public void setMonsterkill(int monster) {
-		monsterkill = monster;
-		SC_OwnCharStatus.send(this);
+        lockUserState();
+        try {
+            monsterkill = monster;
+            SC_OwnCharStatus.send(this);
+        } finally { unlockUserState(); }
 	}
 
 	public void addMonsterKill(int i) {
-		monsterkill += i;
-		SC_OwnCharStatus.send(this);
+        lockUserState();
+        try {
+            monsterkill += i;
+            SC_OwnCharStatus.send(this);
+        } finally { unlockUserState(); }
 	}
 
 
@@ -5403,18 +5450,29 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
         return TeleportImmediately(x, y, mapId, true);
     }
 
-    public synchronized boolean TeleportImmediately(int x, int y, int mapId, boolean effect) {
-        if (isLogoutStarted()) return false;
-        final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
-        final L1Map map = L1WorldMap.getInstance().findMap(mapId);
-        if (!CCharacterTeleport.isDestination(this, x, y, map)) return false;
-        return teleportImmediately(x, y, map, zone, effect);
+    public boolean TeleportImmediately(int x, int y, int mapId, boolean effect) {
+        final var client = getNetConnection();
+        synchronized (client == null ? this : client) {
+            synchronized (this) {
+                if (client != getNetConnection() || isLogoutStarted()) return false;
+                final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
+                final L1Map map = L1WorldMap.getInstance().findMap(mapId);
+                if (!CCharacterTeleport.isDestination(this, x, y, map)) return false;
+                return teleportImmediately(x, y, map, zone, effect);
+            }
+        }
     }
 
     /** Uses the map and session selected before an admission receipt. */
-    public synchronized boolean CompletePreparedTeleport(PaidTeleport request) {
-        return CanPayForTeleport(request) && teleportImmediately(request.x(), request.y(),
-                request.destination(), request.zone(), true);
+    public boolean CompletePreparedTeleport(PaidTeleport request) {
+        final var client = getNetConnection();
+        if (client == null) return false;
+        synchronized (client) {
+            synchronized (this) {
+                return client == getNetConnection() && CanPayForTeleport(request)
+                        && teleportImmediately(request.x(), request.y(), request.destination(), request.zone(), true);
+            }
+        }
     }
 
     private boolean teleportImmediately(int x, int y, L1Map map, CInstantZone<?> zone, boolean effect) {
@@ -5422,10 +5480,12 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
         pendingFollowerTeleports = 0;
         final int epoch = ++teleportTimerEpoch;
         teleport = true;
+        boolean arrived = false;
         try {
-            return completeTeleport(x, y, map, zone, effect);
+            arrived = completeTeleport(x, y, map, zone, effect);
+            return arrived;
         } finally {
-            finishTeleport(epoch);
+            finishTeleport(epoch, arrived);
         }
     }
 
@@ -5916,14 +5976,22 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 		return (_captcha = Captcha.newInstance(getId()));
 	}
 
-	private DungeonTimeUserInformation _dtInfo = DungeonTimeUserInformation.newInstance();
+	private final DungeonTimeUserInformation _dtInfo = DungeonTimeUserInformation.newInstance();
 
 	public DungeonTimeProgress<?> get_progress(DungeonTimeInformation dtInfo) {
 		return _dtInfo.get_progress(dtInfo);
 	}
 
-	public void dec_dungeon_progress(DungeonTimeInformation dtInfo) {
-		_dtInfo.dec_dungeon_progress(this, dtInfo);
+	public void refreshDungeonTime() {
+		_dtInfo.onMapChanged(this);
+	}
+
+	public void dungeonTransportClosing(CUserSocket socket) {
+		if (getNetConnection() == socket) _dtInfo.transportClosing();
+	}
+
+	public void retryDungeonTime() {
+		_dtInfo.retryAdmission();
 	}
 
 	public Collection<DungeonTimeProgress<?>> get_character_progresses() {
@@ -5942,12 +6010,12 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 		_dtInfo.put_dungeon_progress(timer_id, progress);
 	}
 
-	public void send_dungeon_progress(DungeonTimeInformation dtInfo) {
-		_dtInfo.send_dungeon_progress(this, dtInfo);
+	public synchronized boolean refillDungeonTime(DungeonTimeInformation dtInfo, L1ItemInstance item) {
+		return _dtInfo.refill(this, dtInfo, item);
 	}
 
-	public void initialize_dungeon_progress() {
-		_dtInfo.initialize();
+	public synchronized void initialize_dungeon_progress() {
+		if (!isLogoutStarted()) _dtInfo.initialize(this);
 	}
 
 	public boolean is_ranking_buff() {
@@ -6170,7 +6238,9 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 	}
 
 	
-	private L1CompanionInstance m_companion;
+	private volatile L1CompanionInstance m_companion;
+    private static final AtomicReferenceFieldUpdater<L1PcInstance, L1CompanionInstance> COMPANION =
+            AtomicReferenceFieldUpdater.newUpdater(L1PcInstance.class, L1CompanionInstance.class, "m_companion");
 
 	public void set_companion(L1CompanionInstance companion) {
 		if (companion != null)
@@ -6182,11 +6252,15 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 		return m_companion;
 	}
 
+	public void clear_companion(L1CompanionInstance exactPet) {
+		COMPANION.compareAndSet(this, exactPet, null);
+	}
+
 	public void remove_companion() {
-		if (m_companion != null) {
-			m_companion.deleteMe();
-			m_companion = null;
-		}
+		final L1CompanionInstance companion = m_companion;
+		if (companion == null) return;
+		companion.deleteMe();
+		clear_companion(companion);
 	}
 
 
@@ -6220,6 +6294,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
     private CInstantZone<?> teleportDestinationZone;
     private L1Map teleportDestinationMap;
     private int teleportX, teleportY;
+    private boolean teleportClientNotified, teleportAcknowledged;
     private boolean paidTeleport;
     private boolean observerOutboundTeleport;
     private L1NpcInstance raidRecallBoss;
@@ -6228,6 +6303,10 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
     public int teleportTimerEpoch() { return teleportTimerEpoch; }
 
     public boolean get_teleport() { return teleport; }
+
+    public synchronized boolean IsTeleportingTo(int mapId) {
+        return teleport && teleportDestinationMap != null && teleportDestinationMap.getId() == mapId;
+    }
 
     public boolean isFollowerTeleporting() { return teleport || pendingFollowerTeleports != 0; }
 
@@ -6322,9 +6401,11 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
         teleportDestinationZone = zone;
         teleportDestinationMap = map;
         teleport = true;
+        teleportAcknowledged = false;
         boolean armed = false;
         try {
-            if (!SC_Teleport.send(getNetConnection())) return false;
+            teleportClientNotified = SC_Teleport.send(getNetConnection());
+            if (!teleportClientNotified) return false;
             if (effectCheck && effectId > 0) {
                 long sound = SC_SkillSound.pack(getId(), effectId);
                 SC_SkillSound.sendPacked(this, sound);
@@ -6338,29 +6419,39 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
         }
     }
 
-    /** The legacy client ACK re-arms only the currently pending destination. */
-    public synchronized void RescheduleTeleport(int delayMs) {
-        if (!teleport || teleportDestinationMap == null) return;
+    /** Only the first ACK may change the current request's completion time. */
+    public synchronized void AcknowledgeTeleport(CUserSocket client, int expectedEpoch) {
+        if (!teleport || teleportTimerEpoch != expectedEpoch || teleportDestinationMap == null
+                || teleportAcknowledged || client != getNetConnection() || !client.isCurrentCharacter(this)) return;
+        teleportAcknowledged = true;
         final int epoch = ++teleportTimerEpoch;
-        if (!CIOThreadCallback.getInstance().schedulePcTeleport(this, delayMs, epoch))
+        if (!CIOThreadCallback.getInstance().schedulePcTeleport(this, 200L, epoch))
             finishTeleport(epoch);
     }
 
-    public synchronized void OnTeleport(int session, int epoch) {
+    public void OnTeleport(int session, int epoch) {
         if (!teleport || teleportTimerEpoch != epoch || getSessionStamp() != session) return;
-        try {
-            final var client = getNetConnection();
-            if (!isLogoutStarted() && client != null && client.isCurrentCharacter(this)
-                    && (!isDead() || RaidSpace.getInstance().isInInstance(this))) {
-                if (raidRecallBoss != null) {
-                    completeRaidRecall();
-                } else if (!completeTeleport(teleportX, teleportY, teleportDestinationMap, teleportDestinationZone, false)
-                        && paidTeleport) {
-                    SC_SystemMessage.send(this, "이동 비용은 처리됐지만 목적지에 도착할 수 없습니다.");
+        final var client = getNetConnection();
+        // Relocation closes session-owned shop and warehouse views. Follow the
+        // same socket-then-actor lock order as the other session callbacks.
+        synchronized (client == null ? this : client) {
+            synchronized (this) {
+                if (!teleport || teleportTimerEpoch != epoch || getSessionStamp() != session) return;
+                boolean arrived = false;
+                try {
+                    if (!isLogoutStarted() && client != null && client == getNetConnection()
+                            && client.isCurrentCharacter(this)
+                            && (!isDead() || RaidSpace.getInstance().isInInstance(this))) {
+                        arrived = raidRecallBoss != null ? completeRaidRecall()
+                                : completeTeleport(teleportX, teleportY, teleportDestinationMap, teleportDestinationZone, false);
+                        if (!arrived && paidTeleport) {
+                            SC_SystemMessage.send(this, "이동 비용은 처리됐지만 목적지에 도착할 수 없습니다.");
+                        }
+                    }
+                } finally {
+                    finishTeleport(epoch, arrived);
                 }
             }
-        } finally {
-            finishTeleport(epoch);
         }
     }
 
@@ -6370,13 +6461,13 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
                 () -> CCharacterTeleport.OnTeleport(this, x, y, map, immediateEffect));
     }
 
-    private void completeRaidRecall() {
+    private boolean completeRaidRecall() {
         final L1Map map = teleportDestinationMap;
         final CInstantZone<?> zone = teleportDestinationZone;
         final L1NpcInstance boss = raidRecallBoss;
         if (isDead() || isGhost() || _deathTaskGeneration != raidRecallPlayerLife || getMap() != map
-                || (zone != null && zone.map() != map)) return;
-        CInstantZoneManager.tryEnterDestination(map.getId(), zone,
+                || (zone != null && zone.map() != map)) return false;
+        return CInstantZoneManager.tryEnterDestination(map.getId(), zone,
                 () -> isCurrentRaidRecallBoss(boss, map, teleportX, teleportY, raidRecallBossLife)
                         && CCharacterTeleport.onRaidRecall(this, map, teleportX, teleportY, boss.getHeading()));
     }
@@ -6390,19 +6481,32 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
     }
 
     private void finishTeleport(int epoch) {
+        finishTeleport(epoch, false);
+    }
+
+    private void finishTeleport(int epoch, boolean arrived) {
         if (!teleport || teleportTimerEpoch != epoch) return;
+        final boolean correctPosition = !arrived && teleportClientNotified && !isDead();
+        final CInstantZone<?> targetZone = teleportDestinationZone;
         teleportTimerEpoch++;
         teleportDestinationMap = null;
         teleportDestinationZone = null;
         raidRecallBoss = null;
+        teleportAcknowledged = false;
+        teleportClientNotified = false;
         paidTeleport = false;
         observerOutboundTeleport = false;
+        final var client = getNetConnection();
         try {
-            final var client = getNetConnection();
-            if (client != null && client.isConnected() && client.isCurrentCharacter(this)
-                    && !SC_Paralysis.send(client, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false)) client.kick();
+            if (targetZone != null) targetZone.OnEnterZone(this, arrived);
+            if (correctPosition && client != null && client.isCurrentCharacter(this)
+                    && !SC_PacketBox.send(this, SC_PacketBox.유저빽스탭, this)) client.kick();
         } finally {
+            // The movement filter must see the finished state before the
+            // client can react to the unlock. A walk still commits under this actor monitor.
             teleport = false;
+            if (client != null && client.isCurrentCharacter(this)
+                    && !SC_Paralysis.send(client, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false)) client.kick();
         }
     }
 
@@ -6465,6 +6569,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
         synchronized (this) {
             abandonTeleport();
             if (IsObserving()) clearObserver();
+            skillReuseDelay.clear();
             stamp = ++_sessionStamp;
             previousEquipmentTimer = equipmentTimer;
         }
@@ -6477,12 +6582,15 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
     }
 
     private synchronized void abandonTeleport() {
+        if (teleportDestinationZone != null) teleportDestinationZone.OnEnterZone(this, false);
         if (!teleport && pendingFollowerTeleports == 0) return;
         pendingFollowerTeleports = 0;
         teleportTimerEpoch++;
         teleportDestinationZone = null;
         teleportDestinationMap = null;
         raidRecallBoss = null;
+        teleportAcknowledged = false;
+        teleportClientNotified = false;
         paidTeleport = false;
         observerOutboundTeleport = false;
         teleport = false;
@@ -6526,6 +6634,12 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 		_slotChange.applySlot(slotNum);
 	}
 
+	public void RestoreCharacterSlots(int[] slots) {
+		_slotChange.RestoreCharacterSlots(slots);
+	}
+	public boolean SaveInventorySlotIndex() {
+		return _slotChange.SaveInventorySlotIndex();
+	}
 	public void clearSlotChange() {
 		_slotChange.clear();
 	}
@@ -6552,6 +6666,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 	@Override
 	public void dispose() {
         blockList = null;
+        piersSelection = null;
         setFishing(false);
         postInfo = null;
         communitySession = null;
@@ -6568,6 +6683,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 			_followerlist = null;
 		}
 		sharedReuseDelaysOfItems.RemoveReuseDelayAll();
+		skillReuseDelay.clear();
 
 		try {
 			super.dispose();
@@ -6578,7 +6694,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 		}
 	}
 	
-	private L1SmallIntMap<L1NpcInstance> ensurePetList() {
+	L1SmallIntMap<L1NpcInstance> GetSummonList() {
 	    L1SmallIntMap<L1NpcInstance> list = _petlist;
 
 	    if (list != null) {
@@ -6636,7 +6752,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 	}
 
 	public void addPet(L1NpcInstance npc) {
-	    ensurePetList().put(npc.getId(), npc);
+	    GetSummonList().put(npc.getId(), npc);
 	    sendPetCtrlMenu(npc, true);
 	}
 
@@ -6730,44 +6846,6 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 	    return _multiHitToken.get();
 	}
 	
-	// =====================================================
-	// Fou Slayer WeakExpose
-	// =====================================================
-	private volatile int fouToken;
-	private volatile int fouRemainCharges;   // 0~4 (포우 시작 시 스냅샷)
-	private volatile int fouHitsTotal;       // 보통 3
-	private volatile int fouHitsConsumed;    // 0..hitsTotal
-
-	public void fouBegin(int token, int charges, int hits) {
-	    this.fouToken = token;
-	    this.fouRemainCharges = Math.max(0, Math.min(4, charges));
-	    this.fouHitsTotal = hits;
-	    this.fouHitsConsumed = 0;
-	}
-
-	public boolean fouIsActive(int token) {
-	    return token != 0 && this.fouToken == token && fouHitsConsumed < fouHitsTotal;
-	}
-	public int fouConsumeAddThisHit(int token) {
-	    if (!fouIsActive(token)) return 0;
-
-	    fouHitsConsumed++;
-	    if (fouRemainCharges <= 0) return 0;
-	    fouRemainCharges--;
-	    return 20;
-	}
-
-	public boolean fouIsFinished(int token) {
-	    return token != 0 && this.fouToken == token && fouHitsConsumed >= fouHitsTotal;
-	}
-
-	public void fouClear() {
-	    fouToken = 0;
-	    fouRemainCharges = 0;
-	    fouHitsTotal = 0;
-	    fouHitsConsumed = 0;
-	}
-	
 	private int targetId;
 	public int getTargetId() {
 		return this.targetId;
@@ -6812,23 +6890,15 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 	        if (doll != null) doll.deleteDoll(false);
 	    }
 
-	    final CParty party = isInParty() ? getParty() : null;
+        for (L1PcInstance viewer : CWorld.getInstance().getVisiblePlayerFast(this)) {
+            SendInvisibleInSight(viewer);
+        }
+    }
 
-	    final int clanId = getClanid();
+    private void SendInvisibleInSight(L1PcInstance viewer) {
+        if (SendInSight(viewer)) SC_Invis.send(viewer, getId(), 1);
+    }
 
-	    for (L1PcInstance viewer : CWorld.getInstance() .getVisiblePlayerFast(this)) {
-	        if (viewer == null) {
-	            continue;
-	        }
-
-	        final boolean sameParty = party != null && party.isMember(viewer);
-	        final boolean sameClan = clanId != 0 && clanId == viewer.getClanid();
-	        final boolean showName = sameParty || sameClan || viewer.canDetectInvisible();
-
-	        syncInvisibleObject(viewer, this, showName);
-	    }
-	}
-	
 	public boolean canDetectInvisible() {
 	    return isBlind() && hasSkillEffect(L1SkillId.STATUS_FLOATING_EYE);
 	}
@@ -6881,126 +6951,26 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 	                    .putInt(objectId).put((byte) 0),
 	            Integer.MIN_VALUE, Integer.MAX_VALUE)) {
 	        for (L1PcInstance viewer : CWorld.getInstance().getVisiblePlayerFast(this)) {
-	            if (viewer == null) continue;
-	            SC_WorldPutObject.get(viewer.getNetConnection(), this);
+	            if (!SendInSight(viewer)) continue;
 	            l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipientBestEffort(sharedInvis, viewer);
 	        }
 	    }
 	}
 
-	/**
-	 * 괴물눈 고기 + 눈멀기 상태가 되었을 때 화면 안의 투명 캐릭터를 보여준다.
-	 * (파티원 / 혈맹원은 원래 보이므로 제외)
-	 */
-	public void showFloatingEyeToInvis() {
+    public void showFloatingEyeToInvis() {
+        if (canDetectInvisible()) RefreshInvisibleInSight();
+    }
 
-	    if (!canDetectInvisible()) {
-	        return;
-	    }
+    public void hideBlindToInvis() {
+        if (!canDetectInvisible()) RefreshInvisibleInSight();
+    }
 
-	    final CParty party =
-	            isInParty() ? getParty() : null;
-
-	    final int clanId =
-	            getClanid();
-
-	    for (L1PcInstance target
-	            : CWorld.getInstance()
-	                    .getVisiblePlayerFast(this)) {
-
-	        if (target == null
-	                || !target.isInvisble()) {
-	            continue;
-	        }
-
-	        if (clanId != 0
-	                && clanId == target.getClanid()) {
-	            continue;
-	        }
-
-	        if (party != null
-	                && party.isMember(target)) {
-	            continue;
-	        }
-
-	        syncInvisibleObject(
-	                this,
-	                target,
-	                true);
-	    }
-	}
-
-	/**
-	 * 눈멀기 상태가 해제되어 괴물눈의 투명 감지가 끝났을 때
-	 * 화면의 투명 캐릭터를 다시 감춘다.
-	 */
-	public void hideBlindToInvis() {
-
-	    if (canDetectInvisible()) {
-	        return;
-	    }
-
-	    final CParty party =
-	            isInParty() ? getParty() : null;
-
-	    final int clanId =
-	            getClanid();
-
-	    for (L1PcInstance target
-	            : CWorld.getInstance()
-	                    .getVisiblePlayerFast(this)) {
-
-	        if (target == null
-	                || !target.isInvisble()) {
-	            continue;
-	        }
-
-	        if (clanId != 0
-	                && clanId == target.getClanid()) {
-	            continue;
-	        }
-
-	        if (party != null
-	                && party.isMember(target)) {
-	            continue;
-	        }
-
-	        syncInvisibleObject(
-	                this,
-	                target,
-	                false);
-	    }
-	}
-
-	private static void syncInvisibleObject(
-	        final L1PcInstance viewer,
-	        final L1PcInstance target,
-	        final boolean showName) {
-
-	    if (viewer == null
-	            || target == null) {
-	        return;
-	    }
-
-	    final CUserSocket client = viewer.getNetConnection();
-
-	    if (showName) {
-	        SC_WorldPutObject.getDetectedInvis(
-	                client,
-	                target);
-
-	    } else {
-	        SC_WorldPutObject.getinvis(
-	                client,
-	                target,
-	                true);
-	    }
-
-	    SC_Invis.send(viewer, 
-	                    target.getId(),
-	                    1);
-	}
-
+    private void RefreshInvisibleInSight() {
+        for (L1PcInstance target : CWorld.getInstance().getVisiblePlayerFast(this)) {
+            if (target == null || !target.isInvisble() || target.IsSightAlly(this)) continue;
+            target.SendInvisibleInSight(this);
+        }
+    }
 
 	/**
 	 * User::InSight / OutOfSight 쪽에서 사용할 최종  화면 판정.
@@ -7025,10 +6995,14 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 		return getClusterMapId() >= 0 && !isLogoutStarted();
 	}
 
+	private boolean canSeePublishedObject(CWorldObject object) {
+		return canSeeObject(object) && object.isPublishedIn(getMap());
+	}
+
 	public void inSight(CWorldObject obj) {
 		if (!hasSightPresence() || obj == null || obj == this
 				|| (obj instanceof L1PcInstance pc && !pc.hasSightPresence())
-				|| knownsObject(obj) || !canSeeObject(obj)) {
+				|| knownsObject(obj) || !canSeePublishedObject(obj)) {
 			return;
 		}
 		obj.onPerceive(this);
@@ -7062,6 +7036,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 
 	public void onWorldMove(int oldMap, int oldX, int oldY) {
 		if (!hasSightPresence()) return;
+		refreshDungeonTime();
 
 		final List<L1PcInstance> scannedPlayers = borrowKnownPlayers();
         try {
@@ -7070,7 +7045,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 			if (viewer == null || viewer == this) {
 				continue;
 			}
-			if (!viewer.canSeeObject(this)) {
+			if (!viewer.canSeePublishedObject(this)) {
 				viewer.outOfSight(this);
 			}
 		
@@ -7085,7 +7060,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 			if (known == null || known == this) {
 				continue;
 			}
-			if (!canSeeObject(known)) outOfSight(known);
+			if (!canSeePublishedObject(known)) outOfSight(known);
 		
             }
         } finally {
@@ -7127,7 +7102,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 			return;
 		}
 
-		if (!canSeeObject(obj)) {
+		if (!canSeePublishedObject(obj)) {
 			outOfSight(obj);
 			return;
 		}
@@ -7157,7 +7132,7 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 			if (known instanceof L1ItemInstance item) {
 				if (!L1GroundInventory.isVisibleGroundItem(this, item))
 					L1GroundInventory.forgetItem(this, item);
-			} else if (known != null && !canSeeObject(known)) {
+			} else if (known != null && !canSeePublishedObject(known)) {
 				outOfSight(known);
 			}
 		
@@ -7234,6 +7209,12 @@ for (L1PcInstance pc : CWorld.getInstance().getGameMasters()) {
 	    _trueTargetId = 0;
 	}
 	
+	private final CSkillReuseDelay skillReuseDelay = new CSkillReuseDelay();
+
+	public CSkillReuseDelay getSkillReuseDelay() {
+		return skillReuseDelay;
+	}
+
 	private final SharedReuseDelaysOfItems sharedReuseDelaysOfItems = new SharedReuseDelaysOfItems();
 
 	public SharedReuseDelaysOfItems getSharedReuseDelaysOfItems() {

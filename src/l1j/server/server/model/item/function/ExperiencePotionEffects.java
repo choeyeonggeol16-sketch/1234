@@ -1,6 +1,7 @@
 package l1j.server.server.model.item.function;
 
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 
 import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
@@ -130,7 +131,7 @@ final class ExperiencePotionEffects {
 		long s = SC_SkillSound.pack(pc.getId(), 11308);
 		SC_SkillSound.sendPacked(pc, s);
 		SC_SkillSound.broadcastPacked(pc, s);
-		if (pc.getMap().isSafetyZone(pc.getX(), pc.getY()))
+		if (AreaBasedRule.isRawSafetyTile(pc))
 			SC_InventoryIcon.iconNewUnLimit(pc, EXP_POTION + 1, 4973, true); // 세이프티존
 		else
 			SC_InventoryIcon.icoNew(pc, EXP_POTION, 4973, time, true); // 사냥터

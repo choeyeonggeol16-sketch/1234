@@ -5,6 +5,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.CWorld;
@@ -151,7 +152,7 @@ public final class CS_CharSelect {
         if (pc == null) return;
         final CUserSocket client = pc.getNetConnection();
         if (client == null || !pc.isItemTransferSession(client, pc.getSessionStamp())) return;
-        if (!pc.isPrivateShop() || pc.getMapId() != 800) {
+        if (!pc.isPrivateShop() || !AreaBasedRule.isMarketMap(pc.getMapId())) {
             pc.sendPackets("시장에서 개인상점을 연 뒤 사용할 수 있습니다.");
             return;
         }
@@ -170,7 +171,7 @@ public final class CS_CharSelect {
     /** Caller owns the same reentrant inventory gate as private-store settlement. */
     private static void detachPrivateShop(L1PcInstance pc, CUserSocket client) {
         if (!pc.isItemTransferSession(client, pc.getSessionStamp()) || !pc.isPrivateShop()
-                || pc.getMapId() != 800 || pc.isDead() || pc.isGhost() || pc.get_teleport()
+                || !AreaBasedRule.isMarketMap(pc.getMapId()) || pc.isDead() || pc.isGhost() || pc.get_teleport()
                 || pc.is무인상점() || pc.GetTrade() != null
                 || l1j.server.server.model.inventory.CTrade.HasPendingTradeBlocker(pc)
                 || l1j.server.server.storage.CacheD.getInstance().hasPendingOwnerApply(pc.getId())) return;

@@ -5,6 +5,7 @@ import static l1j.server.server.model.item.proc.CItemTriggerSkill.Kind.MAGIC_CRI
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 import org.jctools.queues.MpmcArrayQueue;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -353,7 +354,7 @@ public final class CEnchantedWeaponMagic {
                 return;
             }
             if (target instanceof L1PcInstance pc) {
-                if (attacker.getZoneType() == 1 || pc.getZoneType() == 1 || pc.checkNonPvP(pc, attacker)) return;
+                if (AreaBasedRule.blocksPcWeaponHit(attacker, pc)) return;
             } else if (L1AttackHelper.isSafeZoneAttackBlocked(attacker, target)) {
                 return;
             }
@@ -388,7 +389,7 @@ public final class CEnchantedWeaponMagic {
     static long resolveCommittedDiceDagger(L1PcInstance attacker, L1Character target, Definition definition) {
         if (!supportsDiceDagger(definition) || !isTargetAdmitted(attacker, target)) return 0L;
         if (target instanceof L1PcInstance pc
-                && (attacker.getZoneType() == 1 || pc.getZoneType() == 1 || pc.checkNonPvP(pc, attacker))) return 0L;
+                && AreaBasedRule.blocksPcWeaponHit(attacker, pc)) return 0L;
         // The dagger has already been consumed, including when Counter Magic wins.
         if (target.consumeWeaponProcCounterMagic()) return 0L;
         int damage = Math.max(0, target.getCurrentHp()) / 2;

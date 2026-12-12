@@ -10,6 +10,20 @@ import l1j.server.server.templates.L1ShopItem;
 
 /** 샵 아이템에 대한 정보를 가진다. **/
 public class DynamicShopItem {
+    // Character-shop rows are an app-center projection. Keep the live buy
+    // order's sample values even if that inventory object changes later.
+    public final int chargeCount;
+    public final int durability;
+
+    public DynamicShopItem() {
+        this(0, 0);
+    }
+
+    DynamicShopItem(int chargeCount, int durability) {
+        this.chargeCount = chargeCount;
+        this.durability = durability;
+    }
+
 	public int 		objId;		// 오브젝트 ID
 	public int 		itemId;		// 아이템 ID
 	public String	name;
@@ -58,7 +72,7 @@ public class DynamicShopItem {
 	}
 	
 	public static DynamicShopItem create(L1ItemInstance item, int count, int price, boolean isPurchase){
-		DynamicShopItem ditem	= new DynamicShopItem();
+		DynamicShopItem ditem	= new DynamicShopItem(item.getChargeCount(), item.get_durability());
 		ditem.objId			= item.getId();
 		ditem.itemId		= item.getItemId();
 		ditem.name			= item.getName();

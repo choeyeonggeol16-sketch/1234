@@ -109,14 +109,16 @@ public final class SC_UseArrowSkill {
 			return false;
 		}
 
-		final int attackerId = pc.getId();
-		final int ox = pc.getX();
-		final int oy = pc.getY();
-		final int oh = pc.getHeading();
-		final int actId =
-				resolveActIdBySprite(
-						pc.getCurrentSpriteId());
+		return sendAndBroadcast(pc, pc.getX(), pc.getY(), pc.getHeading(),
+				resolveActIdBySprite(pc.getCurrentSpriteId()), targetObj, spellGfx, x, y, isHit);
+	}
 
+	/** Send one projectile using the caller's captured attack geometry. */
+	public static boolean sendAndBroadcast(L1PcInstance pc,
+			int ox, int oy, int oh, int actId, int targetObj, int spellGfx,
+			int x, int y, boolean isHit) {
+		if (pc == null) return false;
+		final int attackerId = pc.getId();
 		final int seq = nextSeq();
 
 		final boolean selfSent =
@@ -177,7 +179,7 @@ public final class SC_UseArrowSkill {
         CSharedBroadcast.sendExtended(anchor, CSharedBroadcast.FORMAT_ARROWSKILL, Opcodes.S_ATTACK, attackerId, ox, oy, oh, actId, targetId, spellGfx, tx, ty, (isHit ? 1 : 0), seq, true);
 }
 
-	private static boolean send0(
+	static boolean send0(
 			CUserSocket client,
 			int attackerId,
 			int ox,

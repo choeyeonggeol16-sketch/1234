@@ -532,9 +532,7 @@ public final class CGetItemAction {
         if (creature instanceof L1CompanionInstance) {
             final L1PcInstance master =
                     ((L1CompanionInstance) creature).get_master();
-            if (master == null) return false;
-            final L1PcInstance owner = item.getItemOwner();
-            return owner == null || owner.getId() == master.getId();
+            return master != null && item.canPickByItemOwner(master, false);
         }
         return true;
     }

@@ -1,7 +1,7 @@
-# Doll definitions. UTF-8. Fields are separated by tabs.
-# doll <item-id> <NPC-id> <profile-id> <name> <crystals> <exclusive-max-level>
-# both/runtime <option> <value>; setting <option> <Config key>; magic <mode> <display text>
-# hp-tick/mp-tick <value>; proc <combat-effect>
+# 마법인형 정의 (UTF-8, 탭 구분)
+# doll / 아이템 번호 / NPC 번호 / 프로필 번호 / 이름 / 결정체 수량 / 사용 불가 시작 레벨(상한 미포함)
+# both(표시·실행 공통), runtime(실행 전용) / 옵션 / 값; magic / 유형 / 표시 문구
+# hp-tick(HP 주기 회복), mp-tick(MP 주기 회복) / 값; proc / 전투 발동 효과
 
 doll	210070	200017	1	돌 골렘	50	0
 both	DAMAGE_REDUCTION	1
@@ -255,80 +255,80 @@ both	BOW_DMG	4
 doll	4200030	7420203	87	베히모스	50	0
 mp-tick	15
 proc	BEHE
-setting	AC	베히추방
-setting	ALL_RESIS	베히올레즈
-setting	ALL_PIERCE	베히올적중
-setting	MELEE_DMG	베히근뎀
-setting	MELEE_HIT	베히근명
-setting	SP	베히스펠
-setting	BOW_HIT	베히원명
-setting	BOW_DMG	베히원뎀
-setting	PVP_DMG	베히pvp뎀
-setting	MAX_HP	베히맥스피
-setting	MAX_MP	베히맥스엠피
-setting	MAGIC_HIT	베히마법명중
-setting	PVP_DMG_RED	베히pvp리덕
-setting	BLESS_RATE	베히축복효율
-setting	EXP_RATE	베히추가경험치
+both	AC	5
+both	ALL_RESIS	10
+both	ALL_PIERCE	5
+both	MELEE_DMG	0
+both	MELEE_HIT	0
+both	SP	0
+both	BOW_HIT	10
+both	BOW_DMG	6
+both	PVP_DMG	6
+both	MAX_HP	100
+both	MAX_MP	50
+both	MAGIC_HIT	0
+both	PVP_DMG_RED	4
+both	BLESS_RATE	10
+both	EXP_RATE	25
 magic	MAGIC	베히모스의 질투
 
 doll	4200040	7420204	88	아우라키아	50	0
 mp-tick	15
 proc	AU
-setting	AC	아우라추방
-setting	ALL_RESIS	아우라올레즈
-setting	ALL_PIERCE	아우라올적중
-setting	MELEE_DMG	아우라근뎀
-setting	MELEE_HIT	아우라근명
-setting	SP	아우라스펠
-setting	BOW_HIT	아우라원명
-setting	BOW_DMG	아우라원뎀
-setting	PVP_DMG	아우라pvp뎀
-setting	MAX_HP	아우라맥스피
-setting	MAX_MP	아우라맥스엠피
-setting	MAGIC_HIT	아우라마법명중
-setting	PVP_DMG_RED	아우라pvp리덕
-setting	BLESS_RATE	아우라축복효율
-setting	EXP_RATE	아우라추가경험치
+both	AC	5
+both	ALL_RESIS	10
+both	ALL_PIERCE	5
+both	MELEE_DMG	0
+both	MELEE_HIT	0
+both	SP	6
+both	BOW_HIT	0
+both	BOW_DMG	0
+both	PVP_DMG	6
+both	MAX_HP	50
+both	MAX_MP	100
+both	MAGIC_HIT	10
+both	PVP_DMG_RED	4
+both	BLESS_RATE	10
+both	EXP_RATE	25
 magic	MAGIC	아우라키아의 심판
 
 doll	4200050	7420205	89	할파스	50	0
 mp-tick	15
 proc	HAL
-setting	AC	할파스추방
-setting	ALL_RESIS	할파스올레즈
-setting	ALL_PIERCE	할파스올적중
-setting	MELEE_DMG	할파스근뎀
-setting	MELEE_HIT	할파스근명
-setting	SP	할파스스펠
-setting	BOW_HIT	할파스원명
-setting	BOW_DMG	할파스원뎀
-setting	PVP_DMG	할파스pvp뎀
-setting	MAX_HP	할파스맥스피
-setting	MAX_MP	할파스맥스엠피
-setting	MAGIC_HIT	할파스마법명중
-setting	PVP_DMG_RED	할파스pvp리덕
-setting	BLESS_RATE	할파스축복효율
-setting	EXP_RATE	할파스추가경험치
+both	AC	5
+both	ALL_RESIS	10
+both	ALL_PIERCE	5
+both	MELEE_DMG	6
+both	MELEE_HIT	10
+both	SP	0
+both	BOW_HIT	0
+both	BOW_DMG	0
+both	PVP_DMG	6
+both	MAX_HP	100
+both	MAX_MP	50
+both	MAGIC_HIT	0
+both	PVP_DMG_RED	4
+both	BLESS_RATE	10
+both	EXP_RATE	25
 magic	MAGIC	할파스의 분노
 
 doll	4200060	7420206	90	드래곤슬레이어	50	0
 proc	DESEL
-setting	AC	드슬추방
-setting	ALL_RESIS	드슬올레즈
-setting	ALL_PIERCE	드슬올적중
-setting	MELEE_DMG	드슬근뎀
-setting	MELEE_HIT	드슬근명
-setting	SP	드슬스펠
-setting	BOW_HIT	드슬원명
-setting	BOW_DMG	드슬원뎀
-setting	PVP_DMG	드슬pvp뎀
-setting	MAX_HP	드슬맥스피
-setting	MAX_MP	드슬맥스엠피
-setting	MAGIC_HIT	드슬마법명중
-setting	PVP_DMG_RED	드슬pvp리덕
-setting	BLESS_RATE	드슬축복효율
-setting	EXP_RATE	드슬추가경험치
+both	AC	4
+both	ALL_RESIS	9
+both	ALL_PIERCE	4
+both	MELEE_DMG	4
+both	MELEE_HIT	8
+both	SP	0
+both	BOW_HIT	0
+both	BOW_DMG	0
+both	PVP_DMG	3
+both	MAX_HP	0
+both	MAX_MP	0
+both	MAGIC_HIT	0
+both	PVP_DMG_RED	5
+both	BLESS_RATE	10
+both	EXP_RATE	20
 magic	MAGIC	드래곤슬레이어의 절단
 
 doll	4200051	7420207	95	기르타스	50	0

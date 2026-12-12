@@ -1,7 +1,5 @@
 package l1j.server.server.model.character.action;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -14,6 +12,9 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CTrade;
+import l1j.server.server.model.inventory.warehouse.Warehouse;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.model.CParty;
@@ -95,19 +96,15 @@ public final class CGetItemAction extends CNewAction {
             final boolean picked;
 
             synchronized (pickupGInven) {
-                if (!validatePickupLocked(
-                        owner, x, y, tId, requestedAmount)) {
+                final CParty party = owner.getParty();
+                final boolean partyAuto = party != null && party.GetRoutingType() == 1
+                        && party.getNumOfMembers() > 1;
+                if (!validatePickupLocked(owner, x, y, tId, requestedAmount, partyAuto)) {
                     return true;
                 }
 
-                final CParty party = owner.getParty();
                 final int itemId = pickupItem.getItemId();
                 final int dropMobId = pickupItem.isDropMobId();
-
-                final boolean partyAuto = party != null
-                        && party.getLeader() != null
-                        && party.getLeader().getPartyType() == 1
-                        && party.getNumOfMembers() > 1;
 
                 if (!partyAuto && pickupGInven instanceof L1GroundInventory ground
                         && L1GroundInventory.supportsReceiptPickup(pickupItem)) {
@@ -115,7 +112,7 @@ public final class CGetItemAction extends CNewAction {
                     final int count = (int) effectiveAmount;
                     if (!ground.RequestPickItem(owner, pickedItem, count, () -> {
                         try {
-                            notifySinglePickup(owner, party, pickedItem);
+                            notifySinglePickup(owner, party, pickedItem, count);
                             finalizePickup(owner, tId, count, pickedItem, false);
                         } catch (RuntimeException notificationFailure) {
                             LOG.log(Level.WARNING, "Committed pickup notification failed: " + tId,
@@ -184,7 +181,7 @@ public final class CGetItemAction extends CNewAction {
             int x,
             int y,
             int tId,
-            long requestedAmount) {
+            long requestedAmount, boolean partyAuto) {
 
         if (owner == null
                 || owner.isDead()
@@ -254,13 +251,9 @@ public final class CGetItemAction extends CNewAction {
             return false;
         }
 
-        final L1PcInstance itemOwner = pickupItem.getItemOwner();
-        if (itemOwner != null && itemOwner.getId() != owner.getId()) {
-            final CParty ownerParty = itemOwner.getParty();
-            if (ownerParty == null || !ownerParty.isMember(owner)) {
-                SC_ServerMessage.send(owner, 623);
-                return false;
-            }
+        if (!pickupItem.canPickByItemOwner(owner, true)) {
+            SC_ServerMessage.send(owner, 623);
+            return false;
         }
 
         final long itemCount = pickupItem.getCount();
@@ -289,6 +282,9 @@ public final class CGetItemAction extends CNewAction {
                 return false;
             }
 
+            // Admission applies to each actual share, not the entire ground stack.
+            if (partyAuto && pickupItem.getItemId() == L1ItemId.ADENA) return true;
+
             final L1ItemInstance invItem =
                     pickupInven.GetFirstItemByClassID(pickupItem.getItemId());
 
@@ -314,123 +310,128 @@ public final class CGetItemAction extends CNewAction {
             int dropMobId,
             long amount) {
 
-        final List<L1PcInstance> members = new ArrayList<>();
-
-        for (L1PcInstance m : party.getList()) {
-            if (m == null || m.isDead()) {
-                continue;
-            }
-
-            if (m.getMapId() == owner.getMapId()
-                    && m.getTileLineDistance(owner) <= Config.PARTY_LOOT_RANGE) {
-                members.add(m);
-            }
-        }
-
-        if (members.isEmpty()) {
+        final boolean adena = itemId == L1ItemId.ADENA;
+        if (!adena && dropMobId == 0 && itemId != 4100119)
             return handleSinglePickup(owner, party, amount);
-        }
 
-        final String distTag = isPartyAuto(owner) ? "자동 분배" : "일반 분배";
+        final CParty.Roster snapshot = party.GetAllMember();
+        if (!snapshot.IsMember(owner) || !CheckRouteCond(owner, owner, party)) return false;
+        final L1PcInstance[] members = party.getMembers();
+        int reserved = 0;
+        try {
+            // A temporary reservation conflict must not divert a member's share.
+            // These existing gates are non-blocking and reentrant in tradeItem.
+            for (L1PcInstance member : members) {
+                if (!CheckRouteCond(member, owner, party)) continue;
+                if (member != owner && !member.getInventory().tryBeginEquipmentChange()) return false;
+                members[reserved++] = member;
+            }
 
-        if (itemId == L1ItemId.ADENA) {
             final int total = (int) amount;
-            final int n = members.size();
-            final int each = total / n;
-            final int rem = total % n;
-
-            int remainderReceiverId = members.get(0).getId();
-
-            for (L1PcInstance m : members) {
-                if (m.getId() == owner.getId()) {
-                    remainderReceiverId = owner.getId();
-                    break;
-                }
-            }
-
-            int movedTotal = 0;
-
-            for (L1PcInstance m : members) {
-                final int amt = each
-                        + (m.getId() == remainderReceiverId ? rem : 0);
-
-                if (amt <= 0) {
-                    continue;
-                }
-
-                /*
-                 * source inventory lock은 OnStart()가 이미 소유하고 있다.
-                 * tradeItem()의 synchronized는 reentrant이므로 그대로 호출 가능하다.
-                 */
-                final L1ItemInstance moved =
-                        pickupGInven.tradeItem(
-                                pickupItem,
-                                amt,
-                                m.getInventory());
-
-                if (moved == null) {
-                    return false;
-                }
-
-                movedTotal += amt;
-
-                if (m.RootMent1) {
-                    final String msg = String.format(
-                            "%s 획득 : %s(%s)",
-                            pickupItem.getLogName(),
-                            m.getName(),
-                            distTag);
-
-                    SC_SystemMessage.send(m, msg);
-                }
-            }
-
-            return movedTotal == total;
-        }
-
-        if (dropMobId != 0 || itemId == 4100119) {
-            final L1PcInstance luckyUser;
-
-            if (Config.PARTY_LOOT_MODE == 2) {
-                luckyUser = members.get(
-                        party.NextLootIndex(members.size()));
-            } else {
-                luckyUser = members.get(
-                        GameRandom.nextInt(members.size()));
-            }
-
-            final L1ItemInstance moved =
-                    pickupGInven.tradeItem(
-                            pickupItem,
-                            (int) amount,
-                            luckyUser.getInventory());
-
-            if (moved == null) {
+            final int size = adena ? CheckRouteAdenaCond(members, reserved, owner, total)
+                    : CheckRouteItemCond(members, reserved, total);
+            if (size == 0) {
+                pickupInven.CheckAddableTransfer(pickupItem, total);
                 return false;
             }
+            if (snapshot != party.GetAllMember() || party.GetRoutingType() != 1
+                    || !CheckRouteCond(owner, owner, party)) return false;
+            for (int i = 0; i < size; i++)
+                if (!CheckRouteCond(members[i], owner, party)) return false;
 
-            final String msg = String.format(
-                    "%s 획득 : %s(%s)",
-                    pickupItem.getLogName(),
-                    luckyUser.getName(),
-                    distTag);
-
-            party.broadcastRootMent(msg);
+            if (adena) return RouteAdena(members, size, owner, total);
+            final int index = Config.PARTY_LOOT_MODE == 2
+                    ? party.NextLootIndex(size) : GameRandom.nextInt(size);
+            final L1PcInstance winner = members[index];
+            if (pickupGInven.tradeItem(pickupItem, total, winner.getInventory()) == null) return false;
+            party.broadcastRootMent(pickupItem.getNumberedName(total)
+                    + " 획득 : " + winner.getName() + "(자동 분배)");
             return true;
+        } finally {
+            for (int i = reserved - 1; i >= 0; i--)
+                if (members[i] != owner) members[i].getInventory().endEquipmentChange();
         }
+    }
 
-        return handleSinglePickup(owner, party, amount);
+    private static boolean CheckRouteCond(L1PcInstance member, L1PcInstance owner, CParty party) {
+        return member.getParty() == party && !member.isDead() && !member.isGhost()
+                && !member.get_teleport() && member.getOnlineStatus() == 1
+                && member.isItemTransferSession(member.getNetConnection(), member.getSessionStamp())
+                && member.GetTrade() == null && member.getMapId() == owner.getMapId()
+                && member.getTileLineDistance(owner) <= Config.PARTY_LOOT_RANGE;
+    }
+
+    private boolean CheckRouteItemCond(L1PcInstance member, int count) {
+        final CUserInventory inventory = member.getInventory();
+        final int id = pickupItem.getItemId();
+        synchronized (inventory) {
+            final boolean mergeCharge = !pickupItem.isStackable() && Warehouse.chargeMergeItem(id)
+                    && inventory.GetFirstItemByClassID(id) != null;
+            return (long) inventory.GetItemAmount(id) + (mergeCharge ? 0 : count) <= CInventory.MAX_AMOUNT
+                    && inventory.CheckAddableTransfer(pickupItem, count, false) == CInventory.OK;
+        }
+    }
+
+    // Stable partition: keep rejected entries at the end for gate release in finally.
+    private int CheckRouteItemCond(L1PcInstance[] members, int size, int count) {
+        int admitted = 0;
+        for (int i = 0; i < size; i++) {
+            final L1PcInstance member = members[i];
+            if (!CheckRouteItemCond(member, count)) continue;
+            members[i] = members[admitted];
+            members[admitted++] = member;
+        }
+        return admitted;
+    }
+
+    private int CheckRouteAdenaCond(L1PcInstance[] members, int size, L1PcInstance owner, int total) {
+        // Removing a full recipient changes every remaining share. Recalculate
+        // before the first transfer, including the picker's indivisible remainder.
+        while (size > 0) {
+            final int each = total / size;
+            final int remainder = total % size;
+            int admitted = 0;
+            boolean picker = false;
+            for (int i = 0; i < size; i++) {
+                final L1PcInstance member = members[i];
+                final int share = each + (member == owner ? remainder : 0);
+                if (share > 0 && !CheckRouteItemCond(member, share)) continue;
+                picker |= member == owner;
+                members[i] = members[admitted];
+                members[admitted++] = member;
+            }
+            // Keep the original picker admission rule. A rejected pickup must
+            // not silently award the entire ground stack to somebody else.
+            if (!picker) return 0;
+            if (admitted == size) return size;
+            size = admitted;
+        }
+        return 0;
+    }
+
+    private boolean RouteAdena(L1PcInstance[] members, int size, L1PcInstance owner, int total) {
+        final int each = total / size;
+        final int remainder = total % size;
+        for (int i = 0; i < size; i++) {
+            final L1PcInstance member = members[i];
+            final int share = each + (member == owner ? remainder : 0);
+            if (share == 0) continue;
+            if (pickupGInven.tradeItem(pickupItem, share, member.getInventory()) == null) return false;
+            if (member.RootMent1) {
+                try {
+                    SC_SystemMessage.send(member, pickupItem.getNumberedName(share)
+                            + " 획득 : " + member.getName() + "(자동 분배)");
+                } catch (RuntimeException failure) {
+                    LOG.log(Level.WARNING, "Party adena notification failed", failure);
+                }
+            }
+        }
+        return true;
     }
 
     private static boolean isPartyAuto(L1PcInstance pc) {
-        try {
-            return pc != null
-                    && pc.getParty() != null
-                    && pc.getParty().getLeader() != null
-                    && pc.getParty().getLeader().getPartyType() == 1;
-        } catch (Throwable t) {
-            return false;
-        }
+        final CParty party = pc != null ? pc.getParty() : null;
+        return party != null && party.GetRoutingType() == 1;
     }
 
     private boolean handleSinglePickup(
@@ -448,35 +449,21 @@ public final class CGetItemAction extends CNewAction {
             return false;
         }
 
-        notifySinglePickup(owner, party, pickupItem);
+        notifySinglePickup(owner, party, pickupItem, (int) amount);
         return true;
     }
 
-    private static void notifySinglePickup(L1PcInstance owner, CParty party, L1ItemInstance item) {
-        if (party == null) return;
-
-        final String distTag =
-                isPartyAuto(owner) ? "자동 분배" : "일반 분배";
-
-        final String msg = String.format(
-                "%s 획득 : %s(%s)",
-                item.getLogName(),
-                owner.getName(),
-                distTag);
-
-        try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
-       SC_SystemMessage.nativeWriter(msg),Integer.MIN_VALUE,Integer.MAX_VALUE)) {
-for (L1PcInstance member : party.getList()) {
-            if (member == null || member.getId() == owner.getId()) {
-                continue;
-            }
-
-            if (member.RootMent1) {
-                l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(shared,member);
+    private static void notifySinglePickup(L1PcInstance owner, CParty party, L1ItemInstance item, int count) {
+        if (party == null || party != owner.getParty()) return;
+        final String distTag = isPartyAuto(owner) ? "자동 분배" : "일반 분배";
+        final String msg = item.getNumberedName(count) + " 획득 : " + owner.getName() + "(" + distTag + ")";
+        try (var shared = new CAsyncSendConstBuffer(
+                SC_SystemMessage.nativeWriter(msg), Integer.MIN_VALUE, Integer.MAX_VALUE)) {
+            for (L1PcInstance member : party.getList()) {
+                if (member != owner && member.getParty() == party && member.RootMent1)
+                    CSharedBroadcast.sendRecipientBestEffort(shared, member);
             }
         }
-}
-
     }
 
     private static void finalizePickup(

@@ -1,0 +1,4 @@
+# 한글 항목	아이템 번호	친밀도 게이지	친밀도 구슬	이펙트 번호
+@columns	item_id	friend_ship_guage	friend_ship_marble	effect_id
+@keys	item_id
+4100221	50000	0	0

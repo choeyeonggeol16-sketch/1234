@@ -1,6 +1,5 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 
@@ -133,34 +132,12 @@ public final class CS_PledgeWatch {
             return;
         }
 
-        /*
-         * 원본 파일 검사 semantics 그대로.
-         */
-        final String emblemDir =
-                System.getProperty("user.dir")
-                        + "/emblem/";
-
-        File file =
-                new File(
-                        emblemDir
-                                + clan.getEmblemId());
-
-        if (!file.exists()) {
-
+        if (clan.getEmblemId() == 0) {
             SC_SystemMessage.send(pc, "혈마크 없이는 문장주시를 요청 할 수 없습니다.");
-
             return;
         }
-
-        file =
-                new File(
-                        emblemDir
-                                + targetClan.getEmblemId());
-
-        if (!file.exists()) {
-
+        if (targetClan.getEmblemId() == 0) {
             SC_SystemMessage.send(pc, "상대혈맹에 혈마크가 없습니다.");
-
             return;
         }
 

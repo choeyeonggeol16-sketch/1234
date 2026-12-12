@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.monsterbook.UserMonsterBook.MonsterBookUpdate;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.MonsterBookV2Info.DeckT;
 import l1j.server.server.packets.Protocol.MainServer.Proto.MonsterBook.eMonsterBookV2DeckState;
 import l1j.server.server.shared.GameRandom;
@@ -19,11 +20,11 @@ import l1j.server.server.storage.cached.CTransaction;
 
 public class UserMonsterBookDB {
     private static final String LOCK_SNAPSHOT =
-            "SELECT character_data FROM tb_mbook_characterinfo WHERE character_id=? FOR UPDATE";
+            "SELECT character_data FROM mbook_characterinfo WHERE character_id=? FOR UPDATE";
     private static final String UPDATE_SNAPSHOT =
-            "UPDATE tb_mbook_characterinfo SET character_data=? WHERE character_id=?";
+            "UPDATE mbook_characterinfo SET character_data=? WHERE character_id=?";
     private static final String INSERT_SNAPSHOT =
-            "INSERT INTO tb_mbook_characterinfo (character_id, character_data) VALUES (?, ?) "
+            "INSERT INTO mbook_characterinfo (character_id, character_data) VALUES (?, ?) "
                     + "ON DUPLICATE KEY UPDATE character_id=character_id";
 
     private static final int RESETTING = -1;
@@ -68,7 +69,7 @@ public class UserMonsterBookDB {
         checkReadableGeneration(previousGeneration);
         try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement ps = con.prepareStatement(
-                     "select character_data from tb_mbook_characterinfo where character_id=?")) {
+                     "select character_data from mbook_characterinfo where character_id=?")) {
             ps.setInt(1, characterId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -150,11 +151,11 @@ public class UserMonsterBookDB {
                 }
                 if (bqs.NeedsPersistence()) {
                     final int characterId = bqs.get_object_id();
-                    final byte[] bytes = bqs.save();
+                    final MonsterBookUpdate update = bqs._PrepareUpdateMonsterBookDB(dispose);
                     // Capture and admission are ordered under the book monitor.
                     // CacheD keeps the immutable snapshot on the owner's FIFO across SQL failures.
                     final CacheD cache = CacheD.getInstance();
-                    final Runnable save = () -> saveCurrentSnapshot(characterId, bytes, snapshotGeneration);
+                    final Runnable save = () -> saveCurrentSnapshot(characterId, update, snapshotGeneration);
                     if (logoutEpoch != 0L) {
                         if (!cache.submitLogoutDbJobRetryOrdered(characterId, logoutEpoch, save))
                             throw new RejectedExecutionException("Monster book final save owner is no longer current");
@@ -175,7 +176,7 @@ public class UserMonsterBookDB {
         // Detached bytes, not live card/deck references, cross the CIO/DB boundary.
         // Do not enqueue a separate snapshot before reserving the receipt.
         final byte[] preimage = book.save();
-        tx.requireTables("tb_mbook_characterinfo");
+        tx.requireTables("mbook_characterinfo");
         tx.sql(con -> ApplyOrdinaryReward(con, characterId, criteriaId, achievementId, level, preimage));
     }
 
@@ -234,7 +235,7 @@ public class UserMonsterBookDB {
     public static void stageWeeklyReward(L1InventoryTransaction tx, int characterId, long version, int deckIndex) {
         if (characterId <= 0 || version <= 0 || deckIndex < 0)
             throw new IllegalArgumentException("Invalid weekly Monster Book claim");
-        tx.requireTables("tb_mbook_characterinfo");
+        tx.requireTables("mbook_characterinfo");
         tx.sql(con -> {
             final UserMonsterBook saved = lockSnapshot(con, characterId);
             if (saved == null || saved.get_object_id() != characterId || saved.get_decks_version() != version)
@@ -265,43 +266,29 @@ public class UserMonsterBookDB {
         }
     }
 
-    private static void saveCurrentSnapshot(int characterId, byte[] bytes, int snapshotGeneration) {
+    private static void saveCurrentSnapshot(int characterId, MonsterBookUpdate update, int snapshotGeneration) {
         if (!beginPersistence(snapshotGeneration)) {
             if (snapshotGeneration != generation) return;
             // If the wipe rolls back, CacheD retries this exact image.
             throw new RejectedExecutionException("Monster book system reset is in progress");
         }
         try {
-            saveSnapshot(characterId, bytes);
+            saveSnapshot(characterId, update);
         } finally {
             endPersistence();
         }
     }
 
-    private static void saveSnapshot(int characterId, byte[] bytes) {
+    private static void saveSnapshot(int characterId, MonsterBookUpdate update) {
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
             con.setAutoCommit(false);
             try {
+                final byte[] bytes = update.body();
                 final UserMonsterBook incoming = UserMonsterBook.load(bytes);
                 if (!incoming.has_object_id() || incoming.get_object_id() != characterId)
                     throw new SQLException("Invalid Monster Book snapshot owner: " + characterId);
-                // Establish the key first. Locking a missing row before
-                // INSERT could deadlock other first-time character saves.
-                try (PreparedStatement ps = con.prepareStatement(INSERT_SNAPSHOT)) {
-                    ps.setInt(1, characterId);
-                    ps.setBytes(2, bytes);
-                    ps.executeUpdate();
-                }
-                final UserMonsterBook saved = lockSnapshot(con, characterId);
-                if (saved == null || (saved.has_object_id() && saved.get_object_id() != characterId))
-                    throw new SQLException("Monster Book snapshot owner changed: " + characterId);
-                final long storedVersion = saved.get_decks_version();
-                final long incomingVersion = incoming.get_decks_version();
-                if (incomingVersion >= storedVersion) {
-                    if (incomingVersion == storedVersion && preserveWeeklyClaims(saved, incoming))
-                        bytes = incoming.save();
-                    updateSnapshot(con, characterId, bytes);
-                }
+                if (update.changesOnly()) RequestUpdateUserMonsterBook(con, characterId, incoming);
+                else saveFullSnapshot(con, characterId, incoming, bytes);
                 con.commit();
             } catch (SQLException | RuntimeException failure) {
                 try {
@@ -313,6 +300,42 @@ public class UserMonsterBookDB {
             }
         } catch (SQLException | RuntimeException failure) {
             throw new IllegalStateException("BQS DB save failed: " + characterId, failure);
+        }
+    }
+
+    // Card batches must never be inserted as full books. The owner lane has
+    // already admitted the full base, including any pending weekly rollover.
+    static void RequestUpdateUserMonsterBook(Connection con, int characterId, UserMonsterBook changes)
+            throws SQLException {
+        if (!changes.has_object_id() || changes.get_object_id() != characterId || changes.has_decks())
+            throw new SQLException("Invalid Monster Book change batch: " + characterId);
+        final UserMonsterBook saved = lockSnapshot(con, characterId);
+        if (saved == null || !saved.has_object_id() || saved.get_object_id() != characterId)
+            throw new SQLException("Monster Book change base missing: " + characterId);
+        if (changes.get_decks_version() < saved.get_decks_version()) return;
+        if (changes.get_decks_version() != saved.get_decks_version())
+            throw new SQLException("Missing Monster Book weekly generation: " + characterId);
+        if (saved.MergeChangedCards(changes)) updateSnapshot(con, characterId, saved.save());
+    }
+
+    private static void saveFullSnapshot(Connection con, int characterId, UserMonsterBook incoming, byte[] bytes)
+            throws SQLException {
+        // Establish the key first. Locking a missing row before
+        // INSERT could deadlock other first-time character saves.
+        try (PreparedStatement ps = con.prepareStatement(INSERT_SNAPSHOT)) {
+            ps.setInt(1, characterId);
+            ps.setBytes(2, bytes);
+            ps.executeUpdate();
+        }
+        final UserMonsterBook saved = lockSnapshot(con, characterId);
+        if (saved == null || (saved.has_object_id() && saved.get_object_id() != characterId))
+            throw new SQLException("Monster Book snapshot owner changed: " + characterId);
+        final long storedVersion = saved.get_decks_version();
+        final long incomingVersion = incoming.get_decks_version();
+        if (incomingVersion >= storedVersion) {
+            if (incomingVersion == storedVersion && preserveWeeklyClaims(saved, incoming))
+                bytes = incoming.save();
+            updateSnapshot(con, characterId, bytes);
         }
     }
 
@@ -345,8 +368,8 @@ public class UserMonsterBookDB {
             // No running write or receipt can cross the delete. The ordered
             // workers retire queued images from the old generation on success.
             CTransaction.persistEconomy(GameRandom.receiptId(), 0, 0, new CTransaction.Mutation[] {con -> {
-                CTransaction.requireTransactionalTables(con, "tb_mbook_characterinfo");
-                try (var statement = con.prepareStatement("DELETE FROM tb_mbook_characterinfo")) {
+                CTransaction.requireTransactionalTables(con, "mbook_characterinfo");
+                try (var statement = con.prepareStatement("DELETE FROM mbook_characterinfo")) {
                     statement.executeUpdate();
                 }
             }});

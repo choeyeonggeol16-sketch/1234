@@ -58,7 +58,7 @@ public enum TargetSkillProcessor {
         // =====================================================
         // Handler override reset
         // =====================================================
-        su.hdResetCommitValues();
+        su.hdResetTargetCommit();
 
         // =====================================================
         // Buff icon duration
@@ -75,13 +75,6 @@ public enum TargetSkillProcessor {
         }
 
         // =====================================================
-        // Magic
-        // =====================================================
-        final L1SkillFunc magic = new L1SkillFunc(user, target,
-                su.hdSkillUseType() != L1SkillUse.TYPE_GMBUFF, su.skillSnapshot());
-        magic.setLeverage(su.getLeverage());
-
-        // =====================================================
         // 재시전 전 기존 효과 삭제
         // =====================================================
         SkillUseHelper.deleteRepeatedSkills(target, skillId);
@@ -90,7 +83,7 @@ public enum TargetSkillProcessor {
         // ATTACK Counter Magic
         // =====================================================
         if (isAttack && userId != targetId) {
-            final boolean stackingAttack = magic.isMagicStackEligible(skillId)
+            final boolean stackingAttack = L1SkillFunc.isMagicStackEligible(su, target, skillId)
                     && SkillUseHelper.isMagicStackableAttack(skillId, skillType);
             if (CounterMagicService.INSTANCE.consumeIfPresent(su.exIsCounterMagicEnabled(), target,
                     stackingAttack ? user : null)) {
@@ -110,7 +103,7 @@ public enum TargetSkillProcessor {
         int dmg = 0;
 
         if (isCurseOrProb) {
-            final boolean success = SkillCalc.INSTANCE.calcProbability(su, magic, target);
+            final boolean success = SkillCalc.INSTANCE.calcProbability(su, target);
             if (!success) {
                 return Outcome.REMOVE_AND_CONTINUE;
             } 
@@ -118,7 +111,7 @@ public enum TargetSkillProcessor {
                 return Outcome.REMOVE_AND_CONTINUE;
             }
         } else {
-            dmg = SkillCalc.INSTANCE.calcDamage(su, magic, target);
+            dmg = SkillCalc.INSTANCE.calcDamage(su, target);
         }
 
         // =====================================================
@@ -131,7 +124,7 @@ public enum TargetSkillProcessor {
         // =====================================================
         // Skill Handler
         // =====================================================
-        final int hd = CSkillEffectActivation.dispatch(su, target, magic, undeadType, null);
+        final int hd = CSkillEffectActivation.dispatch(su, target, undeadType, null);
 
         if (hd == CSkillEffectActivation.HD_RETURN) return Outcome.RETURN_ALL;
         if (hd == CSkillEffectActivation.HD_CONTINUE) return Outcome.CONTINUE;
@@ -160,15 +153,13 @@ public enum TargetSkillProcessor {
         // =====================================================
         final int hdDamage = su.hdGetDamage();
         final int hdDrain = su.hdGetDrainMana();
-        final int hdHeal = su.hdGetHeal();
 
         final boolean hasDamageOverride = hdDamage != Integer.MIN_VALUE;
         final int finalDmg = hasDamageOverride ? hdDamage : dmg;
         final int finalDrain = hdDrain != Integer.MIN_VALUE ? hdDrain : 0;
-        final int finalHeal = hdHeal != Integer.MIN_VALUE ? hdHeal : 0;
         final boolean appliesCalculatedAttack = hasDamageOverride ? su.hdHasCalculatedDamage()
                 : isAttack && userId != targetId && (skillId != L1SkillId.HOWL || !(user instanceof L1PcInstance));
-        su.exSetCriticalDamage(appliesCalculatedAttack && magic.isCriticalDamage());
+        su.exSetCriticalDamage(appliesCalculatedAttack && su.exIsCriticalDamage());
 
         // =====================================================
         // 단일 공격 hit/miss GFX
@@ -185,10 +176,9 @@ public enum TargetSkillProcessor {
         // Magic commit
         // =====================================================
         if ((finalDmg != 0 || finalDrain != 0) && !SkillUseHelper.isCommitSkipSkill(skillId)) {
-            magic.applyDamageToTarget(finalDmg, finalDrain, showDamageMotion, appliesCalculatedAttack);
+            L1SkillFunc.applyDamageToTarget(su, target, finalDmg, finalDrain, showDamageMotion, appliesCalculatedAttack,
+                    CSkillEffect_i_heal.isHpDrainSkill(skillId));
         }
-
-        CSkillEffect_i_heal.increaseHpDiff(user, finalHeal);
 
         // =====================================================
         // PC 후처리

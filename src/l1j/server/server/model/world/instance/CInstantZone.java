@@ -8,6 +8,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.function.BooleanSupplier;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.CSetting;
+import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import java.util.concurrent.Future;
@@ -31,6 +33,12 @@ public final class CInstantZone<T> {
     private int entries;
     private Runnable cleanup;
     private int exitX, exitY, exitMap = -1;
+    private volatile long exitPoint = CSetting.NO_RESTART_POINT;
+    // Append-only pairs (character/session stamp, unique CacheD session).
+    // Publish the length last. Saves take no room or player monitor and
+    // never retain a character, its socket or its dungeon after a close.
+    private volatile long[] enteredUserMap;
+    private volatile int enteredLength;
     private long closedAt;
     private Set<Integer> evacuating;
 
@@ -53,6 +61,119 @@ public final class CInstantZone<T> {
         exitX = x;
         exitY = y;
         exitMap = mapId;
+        exitPoint = validLocation(x, y, mapId) ? CSetting.PackRestartPoint(x, y, mapId)
+                : CSetting.NO_RESTART_POINT;
+    }
+
+    /** Encounters with a capacity limit reserve a place before starting the
+     * asynchronous PC teleport. Only actual arrivals become participants. */
+    public interface UserAdmission {
+        boolean RequestEnterZone(L1PcInstance pc);
+        boolean OnEnterZone(L1PcInstance pc, boolean arrived);
+        void LeaveZoneWithoutTeleport(L1PcInstance pc);
+    }
+
+    public boolean EnterZone(L1PcInstance pc) {
+        return tryEnter(() -> {
+            if (!(encounter() instanceof UserAdmission admission)) return false;
+            synchronized (pc) {
+                if (pc.get_teleport() || pc.isLogoutStarted() || !ownsMap()) return false;
+                return admission.RequestEnterZone(pc);
+            }
+        });
+    }
+
+    /** Called with the PC monitor held by finish/cancel/session teardown.
+     * A forced move can supersede an outstanding request to another terrain. */
+    public void OnEnterZone(L1PcInstance pc, boolean arrived) {
+        if (encounter() instanceof UserAdmission admission
+                && admission.OnEnterZone(pc, arrived && pc.getMap() == map && !pc.isLogoutStarted())) {
+            rememberUser(userKey(pc), pc.getCacheDSessionEpoch());
+        }
+    }
+
+    public static void LeaveZoneWithoutTeleport(L1PcInstance pc, L1Map previous) {
+        if (previous == null) return;
+        final var room = CInstantZoneManager.destination(previous.getId());
+        if (room != null && room.map() == previous && room.encounter() instanceof UserAdmission admission)
+            admission.LeaveZoneWithoutTeleport(pc);
+    }
+
+    /** Scripts call this only after party, ticket and encounter checks. Pin
+     * this generation through teleport admission, never through its ACK. */
+    public boolean EnterZoneWithNoCheck(L1PcInstance pc, int x, int y, int heading, int effect, boolean showEffect) {
+        return tryEnter(() -> {
+            synchronized (pc) {
+                if (pc.get_teleport() || pc.isLogoutStarted() || !ownsMap()) return false;
+                pc.TeleportToLocation(x, y, id, heading, effect, showEffect, false);
+                if (!pc.get_teleport()) return false;
+                rememberUser(userKey(pc), pc.getCacheDSessionEpoch());
+                return true;
+            }
+        });
+    }
+
+    private static long userKey(L1PcInstance pc) {
+        return (long) pc.getId() << 32 | Integer.toUnsignedLong(pc.getSessionStamp());
+    }
+
+    private synchronized void rememberUser(long key, long epoch) {
+        if (epoch == 0 || entered(key, epoch)) return;
+        int used = enteredLength;
+        if (enteredUserMap == null) enteredUserMap = new long[2];
+        else if (enteredUserMap.length == used) enteredUserMap = java.util.Arrays.copyOf(enteredUserMap, used * 2);
+        enteredUserMap[used] = key;
+        enteredUserMap[used + 1] = epoch;
+        enteredLength = used + 2;
+    }
+
+    private boolean entered(long key, long epoch) {
+        final int length = enteredLength;
+        final long[] users = enteredUserMap;
+        for (int i = 0; i < length; i += 2) {
+            if (users[i] == key && users[i + 1] == epoch) return true;
+        }
+        return false;
+    }
+
+    private static boolean validLocation(int x, int y, int target) {
+        return x > 0 && y > 0 && x <= 0xffff && y <= 0xffff && target >= 0 && target <= Short.MAX_VALUE;
+    }
+
+    /** Called under user-state ownership, including while a room drains.
+     * Admission alone does not take effect until the actual terrain changes. */
+    public long GetSavingPos(L1PcInstance pc, CSetting settings) {
+        final L1Map terrain = map;
+        if (terrain == null || pc.getMap() != terrain || pc.isDead() || pc.getCurrentHp() <= 0
+                || pc.isGhost() || !entered(userKey(pc), pc.getCacheDSessionEpoch())
+                || !ownsMap()) return CSetting.NO_RESTART_POINT;
+        final L1WorldMap world = L1WorldMap.getInstance();
+        if (world.findMap(id) != terrain) return CSetting.NO_RESTART_POINT;
+        long point = settings.GetRestartPointForMap(id);
+        final int template = terrain.getBaseMapId();
+        if (point == CSetting.NO_RESTART_POINT && template != id)
+            point = settings.GetRestartPointForMap(template);
+        if (point == CSetting.NO_RESTART_POINT) point = exitPoint;
+        if (point == CSetting.NO_RESTART_POINT) return point;
+        final int x = settings.GetRestartX(point), y = settings.GetRestartY(point);
+        final int target = settings.GetRestartMap(point);
+        final L1Map destination = world.findMap(target);
+        if (!validLocation(x, y, target) || destination == null || !destination.isInMap(x, y)
+                || CInstantZoneManager.destination(target) != null) return CSetting.NO_RESTART_POINT;
+
+        if (!CSetting.IsKeepPositionMap(target) || settings.GetRestartPointForMap(target) != CSetting.NO_RESTART_POINT) {
+            // E.g. the ice caves redirect to 622. Saving 622 directly would
+            // trigger a second return during login. Persist the permanent
+            // template key so login applies its configured rule exactly once.
+            if (template == id || settings.GetRestartPointForMap(template) != point)
+                return CSetting.NO_RESTART_POINT;
+            final L1Map base = world.findMap(template);
+            final int tileX = pc.getX(), tileY = pc.getY();
+            if (base == null || !validLocation(tileX, tileY, template) || !base.isInMap(tileX, tileY))
+                return CSetting.NO_RESTART_POINT;
+            point = CSetting.PackRestartPoint(tileX, tileY, template);
+        }
+        return pc.getMap() == terrain && map == terrain && ownsMap() ? point : CSetting.NO_RESTART_POINT;
     }
 
     void evacuateRemaining() {

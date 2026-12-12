@@ -21,10 +21,10 @@ import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.CUserDb;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.network.core.sc.packet.SC_Karma;
-import l1j.server.server.model.network.core.sc.packet.SC_ReturnedStat;
+import l1j.server.server.model.network.core.sc.packet.SC_SlotOpen;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
-final class NpcQuestTransactions {
+public final class NpcQuestTransactions {
     private NpcQuestTransactions() {}
 
     /** NPC 535: a single receipt for the gun debit and garnet grant. */
@@ -128,66 +128,21 @@ final class NpcQuestTransactions {
         CQuestSystem.StageQuestStep(tx, pc.getId(), questId, expectedStep, nextStep, resetQuestId);
     }
 
-    static void requestQuestPage(L1PcInstance pc, CWorldObject npc, int objid,
+    public static void requestQuestPage(L1PcInstance pc, CWorldObject npc, int objid,
             int questId, int expectedStep, int nextStep, String page) {
+        requestQuestPage(pc, npc, objid, questId, expectedStep, nextStep, null, page == null ? "" : page);
+    }
+
+    static void requestQuestPage(L1PcInstance pc, CWorldObject npc, int objid,
+            int questId, int expectedStep, int nextStep, CQuestSystem.ScriptStep[] prerequisites, String page) {
         final CUserSocket client = pc.getNetConnection();
         if (client == null) return;
         final int version = client.npcDialogueVersion();
         final long target = CWorld.getInstance().smartIdOf(npc);
-        if (!pc.getQuest().RequestSetSelectedQuest(questId, expectedStep, nextStep, () -> {
-            if (pc.getNetConnection() == client && client.canReplyToNpcDialogue(pc, target, version))
+        if (!pc.getQuest().RequestSetSelectedQuest(questId, expectedStep, nextStep, prerequisites, () -> {
+            if (page != null && pc.getNetConnection() == client && client.canReplyToNpcDialogue(pc, target, version))
                 SC_NPCTalkReturn.send(pc, objid, page);
         })) SC_SystemMessage.send(pc, "퀘스트 진행 상태를 변경할 수 없습니다.");
-    }
-
-    /** Lukein treasure chests: map debit, reward grant and BOTH quest rows in one receipt.
-     * The reward IDs are shared across requests.
-     */
-    static void lukeinChestReceipt(L1PcInstance pc, L1NpcInstance npc,
-            int expectedStep, int nextFirst, int nextCount, int boxQuestId,
-            int rewardId, String successPage) {
-        final int npcObjectId = npc.getId();
-        final int mainQuest = CQuestSystem.QUEST_LUKEIN1;
-        if (pc.getQuest().get_step(mainQuest) != expectedStep
-                || pc.getQuest().get_step(boxQuestId) != 0
-                || (boxQuestId == CQuestSystem.QUEST_TBOX2
-                        && pc.getQuest().get_step(CQuestSystem.QUEST_TBOX1) != CQuestSystem.QUEST_END)
-                || (boxQuestId == CQuestSystem.QUEST_TBOX3
-                        && pc.getQuest().get_step(CQuestSystem.QUEST_TBOX2) != CQuestSystem.QUEST_END)) {
-            SC_NPCTalkReturn.send(pc, npcObjectId, "maptbox0");
-            return;
-        }
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, mainQuest)) {
-            if (!tx.debit(40701, 1)) {
-                SC_ServerMessage.send(pc, 337, CObjectDB.LoadItem().getTemplate(40701).getName());
-                SC_NPCTalkReturn.send(pc, npcObjectId, successPage);
-                return;
-            }
-            final L1ItemInstance reward = tx.grant(rewardId, 1);
-            if (reward == null) {
-                SC_SystemMessage.send(pc, "보상 아이템을 지급할 수 없습니다.");
-                return;
-            }
-            // Same nextInt range as the old nextbox/nextbox2 arrays.
-            final int nextStep = nextFirst + (nextCount == 1 ? 0 : GameRandom.nextInt(nextCount));
-            CQuestSystem.StageLukeinChest(tx, pc.getId(), expectedStep, nextStep, boxQuestId);
-            tx.onFailure(() -> {
-                SC_SystemMessage.send(pc, "보물지도 교환이 확정되지 않았습니다.");
-                SC_NPCTalkReturn.send(pc, npcObjectId, "maptbox0");
-            });
-            final String npcName = npc.getNpcTemplate().get_name();
-            tx.commitAfterInventoryRelease(() -> {
-                pc.getQuest().applyCommittedStepIfLoaded(mainQuest, nextStep);
-                pc.getQuest().applyCommittedStepIfLoaded(boxQuestId, CQuestSystem.QUEST_END);
-            }, () -> {
-                SC_ServerMessage.send(pc, 143, npcName, reward.getItem().getName());
-                SC_NPCTalkReturn.send(pc, npcObjectId, successPage);
-            });
-        } catch (RuntimeException failure) {
-            SC_SystemMessage.send(pc, "보물지도 교환을 진행할 수 없습니다.");
-            SC_NPCTalkReturn.send(pc, npcObjectId, "maptbox0");
-        }
     }
 
     /** Keplisha horoscope: charge both ingredients and grant the ticket atomically.
@@ -369,38 +324,6 @@ final class NpcQuestTransactions {
             });
         } catch (RuntimeException failure) {
             SC_SystemMessage.send(pc, "퀘스트 아이템 지급을 진행할 수 없습니다.");
-        }
-    }
-
-    /** NPC 71056: all three Simizz clues and the reward share one receipt. */
-    static void simizzReceipt(L1PcInstance pc, L1NpcInstance npc) {
-        final int questId = CQuestSystem.QUEST_SIMIZZ;
-        if (pc.getQuest().get_step(questId) != 1) {
-            SC_NPCTalkReturn.send(pc, npc.getId(), "SIMIZZ9");
-            return;
-        }
-        try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
-                l1j.server.server.model.inventory.L1InventoryTransaction.begin(pc, questId)) {
-            if (!tx.debit(40661, 1) || !tx.debit(40662, 1) || !tx.debit(40663, 1)) {
-                SC_NPCTalkReturn.send(pc, npc.getId(), "SIMIZZ9");
-                return;
-            }
-            final L1ItemInstance reward = tx.grant(20044, 1);
-            if (reward == null) {
-                SC_NPCTalkReturn.send(pc, npc.getId(), "SIMIZZ9");
-                return;
-            }
-            stageQuestStep(tx, pc, questId, 1, 2, 0);
-            tx.onFailure(() -> SC_NPCTalkReturn.send(pc, npc.getId(), "SIMIZZ9"));
-            final String npcName = npc.getNpcTemplate().get_name();
-            tx.commitAfterInventoryRelease(() -> {
-                pc.getQuest().applyCommittedStepIfLoaded(questId, 2);
-            }, () -> {
-                SC_ServerMessage.send(pc, 143, npcName, reward.getItem().getName());
-                SC_NPCTalkReturn.send(pc, npc.getId(), "SIMIZZ8");
-            });
-        } catch (RuntimeException failure) {
-            SC_NPCTalkReturn.send(pc, npc.getId(), "SIMIZZ9");
         }
     }
 
@@ -1144,24 +1067,23 @@ final class NpcQuestTransactions {
 
     /** Slot flag and all costs share the existing quest/inventory receipt. */
     static boolean unlockEquipmentSlot(L1PcInstance pc, String command) {
-        final int quest, level, coupon, discounted, value, sound;
+        final int quest, level, coupon, discounted, sound;
         final String failurePage;
-        final boolean earring;
         if (command.equals("A")) {
             quest = CQuestSystem.QUEST_SLOT76; level = 76; coupon = 3000400;
-            discounted = 5000000; value = 1; sound = 12003; failurePage = "slot6"; earring = false;
+            discounted = 5000000; sound = 12003; failurePage = "slot6";
         } else if (command.equals("B")) {
             quest = CQuestSystem.QUEST_SLOT81; level = 81; coupon = 3000401;
-            discounted = 15000000; value = 2; sound = 12003; failurePage = "slot6"; earring = false;
+            discounted = 15000000; sound = 12003; failurePage = "slot6";
         } else if (command.equals("C") || command.equals("D")) {
             quest = CQuestSystem.QUEST_SLOT59; level = 59; coupon = 3000399;
-            discounted = 1000000; value = 16; sound = 12004; failurePage = "slot11"; earring = true;
+            discounted = 1000000; sound = 12004; failurePage = "slot11";
         } else if (command.equalsIgnoreCase("E")) {
             quest = CQuestSystem.QUEST_SLOT_SHOULD; level = 83; coupon = 3000402;
-            discounted = 15000000; value = SC_ReturnedStat.OPEN_SLOT_SHOULD; sound = 12004; failurePage = "slot11"; earring = false;
+            discounted = 15000000; sound = 12004; failurePage = "slot11";
         } else if (command.equalsIgnoreCase("F")) {
             quest = CQuestSystem.QUEST_SLOT_BADGE; level = 70; coupon = 3000403;
-            discounted = 1000000; value = SC_ReturnedStat.OPEN_SLOT_BADGE; sound = 12004; failurePage = "slot11"; earring = false;
+            discounted = 1000000; sound = 12004; failurePage = "slot11";
         } else return false;
         final int step = pc.getQuest().get_step(quest);
         if (step == CQuestSystem.QUEST_END) {
@@ -1186,9 +1108,8 @@ final class NpcQuestTransactions {
             tx.commitAfterInventoryRelease(() -> {
                 pc.getQuest().applyCommittedStepIfLoaded(quest, CQuestSystem.QUEST_END);
             }, () -> {
-                if (earring) SC_ReturnedStat.sendSlot(pc, 67, 1, value);
+                SC_SlotOpen.sendCurrent(pc);
                 SC_NPCTalkReturn.send(pc, pc.getId(), "slot9");
-                if (!earring) SC_ReturnedStat.sendSlot(pc, SC_ReturnedStat.RING_RUNE_SLOT, SC_ReturnedStat.SUBTYPE_RING, value);
                 SC_SkillSound.send(pc, pc.getId(), sound);
             });
         } catch (RuntimeException failure) {

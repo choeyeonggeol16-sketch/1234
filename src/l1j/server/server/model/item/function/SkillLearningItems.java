@@ -12,9 +12,6 @@ final class SkillLearningItems {
     private static final ItemLearningRule VISION_TELEPORT = exchange(90088, Gate.WIZARD, true, false,
             "이미 스킬이 있으므로 획득할 수 없습니다.", "현재 [비전 텔레포트]를 배울 수 없는 상태입니다");
 
-    private static final ItemLearningRule ETERNITY = exchange(80888, Gate.WIZARD_1, true, false,
-            "이미 이터니티 스킬이 있으므로 획득할 수 없습니다.", "현재 [이터니티]를 배울 수 없는 상태입니다");
-
     private static final ItemLearningRule BERSERK = exchange(70706, Gate.WARRIOR_1, false, false,
             "이미 버서크 스킬이 있으므로 획득할 수 없습니다.", "조건이 맞지 않아 버서크를 획득 할 수 없습니다.");
 
@@ -65,7 +62,6 @@ final class SkillLearningItems {
     static ItemLearningRule ruleFor(int itemId) {
         return switch (itemId) {
             case 90905 -> VISION_TELEPORT;
-            case 80889 -> ETERNITY;
             case 70707 -> BERSERK;
             case 70734 -> MASS_IMMUNE;
             case 70709 -> PRIME;
@@ -88,11 +84,6 @@ final class SkillLearningItems {
         return switch (itemId) {
             case 90905 -> () -> {
                 playLearnSound(pc);
-            };
-            case 80889 -> () -> {
-                playLearnSound(pc);
-                pc.sendPackets("\\f3이터니티를 습득하였습니다.");
-                pc.sendPackets("\\f3[첫번째 공격은 카운터 매직 무시. 확률적 적중 시 홀드 및 2차 데미지]");
             };
             case 70707 -> () -> {
                 pc.sendPackets("\\aH전사의 인장 (버서크)를 획득하였습니다.");

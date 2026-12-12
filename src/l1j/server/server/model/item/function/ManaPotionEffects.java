@@ -103,30 +103,17 @@ final class ManaPotionEffects {
 			// 없습니다.
 			return;
 		}
-		int time = 0; // 시간은 4의 배수로 하는 것
-		switch (item_id) {
-		case 40016:
-		case 30089:
-			time = 300;
-			break;
-		case 140016:
-			time = 360;
-			break;
-		case 210113:
-			time = 1000;
-			break;
-		default:
-			return;
-		}
+		final int time = PotionEffects.GetAbnormalTime(STATUS_WISDOM_POTION, item_id);
+		if (time <= 0) return;
 
 		// Only a recognized potion may cancel an existing barrier.
 		cancelAbsoluteBarrier(pc);
 		// Idempotent refresh; do not mutate the item's base stats directly.
 		pc.applySkillModifierFromOwner(STATUS_WISDOM_POTION, 0);
-		sendWisdomIcon(pc, (int) (time));
+		pc.setSkillEffect(STATUS_WISDOM_POTION, time * 1000);
+		sendWisdomIcon(pc, pc.getSkillEffectTimeSec(STATUS_WISDOM_POTION));
 		sendSound(pc, pc.getId(), 750);
 		broadcastSound(pc, pc.getId(), 750);
-		pc.setSkillEffect(STATUS_WISDOM_POTION, time * 1000);
 
 	}
 

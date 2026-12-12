@@ -42,7 +42,7 @@ public class RaidCompensatorLoader {
 		int col3							= 0;
 		ArrayList<CompensatorElement> list	= null;
 		_compensators						= new HashMap<Integer, ArrayList<CompensatorElement>>();
-		try (var rs = CDefinitionScript.open("tb_mjraid_compensators")) {
+		try (var rs = CDefinitionScript.open("mjraid_compensators")) {
 			while(rs.next()){
 				column	= "raidId";
 				rid		= rs.getInt(column);

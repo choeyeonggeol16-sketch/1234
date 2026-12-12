@@ -178,10 +178,6 @@ public class InnRoom extends AbstractCopyMapObserver implements Runnable{
 			return true;
 		}
 		
-		if (pc.hasSkillEffect(L1SkillId.이터디스)) {
-			SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-			return true;
-		}
 		if (pc.getMapId() >= 1708 && pc.getMapId() <= 1710) {
 			SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 			SC_SystemMessage.send(pc, "여기서는 사용할 수 없습니다.");

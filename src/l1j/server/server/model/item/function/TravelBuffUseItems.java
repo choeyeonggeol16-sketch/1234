@@ -7,11 +7,11 @@ import static l1j.server.server.model.item.function.TravelUseTables.*;
 import l1j.server.Config;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChatPacket;
-import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
@@ -26,7 +26,7 @@ final class TravelBuffUseItems {
 				return;
 			}
 			ItemReceiptOperations.UseDurableConsume(pc, l1iteminstance, () -> {
-				SC_InventoryIcon.icoReset(pc, L1SkillId.TOGO_BUFF, 4992, 1800L, true);
+				CSkillInfo.pumpStartFromOwner(pc, L1SkillId.TOGO_BUFF, CSkillInfo.TOGO_BUFF_SECONDS);
 				SC_SkillSound.send(pc, pc.getId(), 7470);
 				SC_SkillSound.broadcast(pc, pc.getId(), 7470);
 			});

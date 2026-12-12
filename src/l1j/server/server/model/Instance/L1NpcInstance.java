@@ -181,10 +181,7 @@ public class L1NpcInstance extends L1Character {
     private long _sleep_time;
     private static final AtomicReferenceFieldUpdater<L1NpcInstance, HateInfoList> HATE_LIST =
             AtomicReferenceFieldUpdater.newUpdater(L1NpcInstance.class, HateInfoList.class, "hateList");
-    private static final AtomicReferenceFieldUpdater<L1NpcInstance, HateInfoList> DROP_HATE_LIST =
-            AtomicReferenceFieldUpdater.newUpdater(L1NpcInstance.class, HateInfoList.class, "dropHateList");
     private volatile HateInfoList hateList;
-    private volatile HateInfoList dropHateList;
     
     private volatile CInventory _inventory;
     // A transferred or disposed inventory must never be recreated by a late reader.
@@ -266,6 +263,8 @@ public class L1NpcInstance extends L1Character {
     public volatile int _scriptMoveTargetId;
     public int _scriptMoveStopDistance;
     public int _scriptMoveMapId = -1;
+    // Only explicitly configured patrols allocate this owner-local cursor.
+    public transient l1j.server.server.model.npc.ai.CSuperPoint.MoveSuperPointContext _moveSuperPointContext;
 
     /*
      * Native dPAttack() consecutive path-find failure counter.
@@ -380,7 +379,6 @@ public class L1NpcInstance extends L1Character {
     private int _aiEngineWheelBucket = -1;
     private L1NpcInstance _aiEngineWheelPrev;
     private L1NpcInstance _aiEngineWheelNext;
-    private final byte _specialAction;
 
     // NPC-local recovery deadlines share the existing intrusive owner wheel.
     private volatile long _regenSmartId;
@@ -393,12 +391,7 @@ public class L1NpcInstance extends L1Character {
         setDead(false);
         setRespawn(false);
 
-        if (template != null) {
-            _specialAction = CNpcSpecialAction.GetActionId(template.get_npcId());
-            CopyFrom(template);
-        } else {
-            _specialAction = CNpcSpecialAction.NONE;
-        }
+        if (template != null) CopyFrom(template);
     }
 
     @Override
@@ -443,10 +436,11 @@ public class L1NpcInstance extends L1Character {
             ac = (int) (ac + calcRandomVal(ac, template.get_randomac(), rate));
         }
         int bonus = span;
-        CopyBaseParameters(ac, cap127(template.get_str() + bonus),
-                cap127(template.get_con() + bonus), cap127(template.get_dex() + bonus),
-                cap127(template.get_int() + bonus), cap127(template.get_wis() + bonus),
-                cap127(template.get_mr() + bonus));
+        CopyBaseParameters(ac, template.get_str() + bonus,
+                template.get_con() + bonus, template.get_dex() + bonus,
+                template.get_int() + bonus, template.get_wis() + bonus,
+                template.get_mr() + bonus);
+        SetStatCha(template.get_cha());
         SetTemplateAttackBonus(bonus * 2);
         int hp = template.get_hp();
         if (template.get_randomhp() != 0) {
@@ -462,7 +456,11 @@ public class L1NpcInstance extends L1Character {
         setMaxMp(mp);
         setCurrentMp(mp);
         SetDefaultParameters(template, configuredRandomLevel == 0 ? 0 : level, rate);
-        if (previous != null && previous.get_npcId() != template.get_npcId()) requestTimedChatRefresh();
+        if (previous != null && previous.get_npcId() != template.get_npcId()) {
+            if (this instanceof L1MonsterInstance)
+                CNpcSpecialAction.OnTransform(this, previous.get_npcId(), template.get_npcId());
+            requestTimedChatRefresh();
+        }
     }
 
     // Initialize the NPC-specific defaults after the common creature parameters.
@@ -496,10 +494,6 @@ public class L1NpcInstance extends L1Character {
         m_nTemplateAttackBonus = value;
         addHitup(delta);
         addDmgup(delta);
-    }
-
-    private static byte cap127(int v) {
-        return (byte) Math.min(v, 127);
     }
 
     private static final VarHandle CASTING_SKILL;
@@ -617,13 +611,11 @@ public class L1NpcInstance extends L1Character {
     }
 
     public final boolean HasSpecialAction() {
-        return _specialAction != CNpcSpecialAction.NONE;
+        return CNpcSpecialAction.HasSpecialAction(this);
     }
 
     public final void ExecuteSpecialAction() {
-        if (_specialAction != CNpcSpecialAction.NONE) {
-            CNpcSpecialAction.Execute(this, _specialAction);
-        }
+        CNpcSpecialAction.Execute(this);
     }
 
     public void onItemUse() {}
@@ -1221,8 +1213,7 @@ public class L1NpcInstance extends L1Character {
             CDesirePQ.clear(
                     (L1MonsterInstance) this);
         }
-        GetHateInfoListOrEmpty().RemoveAllHateInfo();
-        GetDropHateInfoListOrEmpty().RemoveAllHateInfo();
+        GetHateInfoListOrEmpty().RemoveAllCombatInfo();
         _target = null;
         _targetItem = null;
         clearNativeMoveState();
@@ -1254,27 +1245,22 @@ public class L1NpcInstance extends L1Character {
     /** Writable list. Queries and removals can use the shared empty view. */
     public HateInfoList GetHateInfoList() {
         final HateInfoList list = hateList;
-        return list != null ? list : createHateInfoList(HATE_LIST);
+        return list != null ? list : createHateInfoList();
     }
 
     public final HateInfoList GetHateInfoListOrEmpty() {
         return HateInfoList.orEmpty(hateList);
     }
 
-    public final HateInfoList GetDropHateInfoList() {
-        final HateInfoList list = dropHateList;
-        return list != null ? list : createHateInfoList(DROP_HATE_LIST);
-    }
-
-    protected final HateInfoList GetDropHateInfoListOrEmpty() {
-        return HateInfoList.orEmpty(dropHateList);
+    public final HateInfoList.Snapshot CopyDropContributionSnapshot() {
+        return GetHateInfoListOrEmpty().CopyDropSnapshot();
     }
 
     // Keep the published holder stable so an in-flight writer can never lose
     // its update to a detached list when a target is cleared.
-    private HateInfoList createHateInfoList(AtomicReferenceFieldUpdater<L1NpcInstance, HateInfoList> slot) {
+    private HateInfoList createHateInfoList() {
         final HateInfoList list = new HateInfoList();
-        return slot.compareAndSet(this, null, list) ? list : slot.get(this);
+        return HATE_LIST.compareAndSet(this, null, list) ? list : HATE_LIST.get(this);
     }
 
     private int _paralysisTime = 0;
@@ -1325,25 +1311,33 @@ public class L1NpcInstance extends L1Character {
 
     /** CNPC-style generation: read the captured class definition and populate the owned inventory. */
     public final void DropItemAdenaToInventory(CInventory inventory, DropDefinition definition) {
-        if (Config.STANDBY_SERVER || inventory == null || definition == null
-                || definition.GetAdenaDrop() == null || isResurrect()) return;
-        if (Config.RATE_DROP_ADENA <= 0 || Config.RATE_DROP_ITEMS <= 0) return;
+        if (inventory != null) RollAdenaDrop(inventory, definition);
+    }
+
+    protected final CInventory RollAdenaDrop(CInventory inventory, DropDefinition definition) {
+        if (Config.STANDBY_SERVER || definition == null
+                || definition.GetAdenaDrop() == null || isResurrect()) return inventory;
+        if (Config.RATE_DROP_ADENA <= 0 || Config.RATE_DROP_ITEMS <= 0) return inventory;
         final ItemDropStruct drop = definition.GetAdenaDrop();
         final double amount = DropItemTable.getInstance().getDropAmount(L1ItemId.ADENA);
         final long min = (long) (drop.dropMin() * amount * Config.RATE_DROP_ADENA);
         final long max = (long) (drop.dropMax() * amount * Config.RATE_DROP_ADENA);
         final long count = RollAmount(min, max);
-        if (count > 0) StoreGeneratedItem(inventory, L1ItemId.ADENA, count);
+        return count > 0 ? StoreGeneratedItem(inventory, L1ItemId.ADENA, count) : inventory;
     }
 
     public final void DropItemToInventory(CInventory inventory, DropDefinition definition) {
-        if (Config.STANDBY_SERVER || inventory == null || definition == null
-                || definition.GetItemDropCount() == 0) return;
+        if (inventory != null) RollItemDrops(inventory, definition);
+    }
+
+    protected final CInventory RollItemDrops(CInventory inventory, DropDefinition definition) {
+        if (Config.STANDBY_SERVER || definition == null
+                || definition.GetItemDropCount() == 0) return inventory;
         double droprate = Config.RATE_DROP_ITEMS;
         double adenarate = Config.RATE_DROP_ADENA;
         if (droprate < 0) droprate = 0;
         if (adenarate < 0) adenarate = 0;
-        if (droprate <= 0 && adenarate <= 0) return;
+        if (droprate <= 0 && adenarate <= 0) return inventory;
         final double mapRate = MapsTable.getInstance().getDropRate(getMap().getBaseMapId());
         final int dropCount = definition.GetItemDropCount();
         for (int i = 0; i < dropCount; i++) {
@@ -1367,8 +1361,9 @@ public class L1NpcInstance extends L1Character {
                 DROP_LOG.info("[NPC drop] unknown itemId=" + itemId);
                 continue;
             }
-            StoreGeneratedItem(inventory, itemId, count);
+            inventory = StoreGeneratedItem(inventory, itemId, count);
         }
+        return inventory;
     }
 
     private static long RollAmount(long min, long max) {
@@ -1380,17 +1375,19 @@ public class L1NpcInstance extends L1Character {
 
     /** Retain the existing CreateOrAddItem path and roll semantics. A merged
      * or rejected newly registered object must not remain in CWorld. */
-    private static void StoreGeneratedItem(CInventory inventory, int itemId, long count) {
+    private CInventory StoreGeneratedItem(CInventory inventory, int itemId, long count) {
         final L1ItemInstance item = CObjectDB.CreateItem(itemId, false);
-        if (item == null) return;
+        if (item == null) return inventory;
         item.setCount((int) count);
         try {
-            inventory.CreateOrAddItem(item);
+            if (inventory == null) inventory = getInventory();
+            if (inventory != null) inventory.CreateOrAddItem(item);
         } catch (RuntimeException failure) {
             DROP_LOG.log(java.util.logging.Level.WARNING, "NPC drop insertion failed: " + itemId, failure);
         } finally {
-            if (!inventory.HasItemInstance(item)) CWorld.getInstance().removeObject(item);
+            if (inventory == null || !inventory.HasItemInstance(item)) CWorld.getInstance().removeObject(item);
         }
+        return inventory;
     }
 
     public final void DropItemOnDying(CContributeData contribute, L1PcInstance lastAttacker,
@@ -1426,7 +1423,11 @@ public class L1NpcInstance extends L1Character {
                         item.setNowLighting(false);
                     if (forceGround || !IsAutoLootItem(item.getItemId())) {
                         item.setDropMobId(getNpcId());
-                        if (primary != null && !protectedDrop) item.startItemOwnerTimer(primary);
+                        if (!protectedDrop) {
+                            if (primary != null) item.startItemOwnerTimer(primary);
+                            else if (contribute != null && contribute.GetOfflinePrimaryId() != 0)
+                                item.startItemOwnerTimerForOfflinePlayer(contribute.GetOfflinePrimaryId());
+                        }
                         world.PutNpcDrop(origin, source, item);
                     } else if (!hasRoute) {
                         world.PickNpcDrop(origin, source, item, null);
@@ -1714,6 +1715,12 @@ public class L1NpcInstance extends L1Character {
     }
 
     public void receiveDamage(L1Character attacker, int damage) {
+    }
+
+    /** Inanimate/unsupported NPCs retain their existing damage behavior, without HP credit. */
+    public void receiveSpellHpDrain(L1Character attacker, int damage, boolean showDamageMotion) {
+        if (showDamageMotion) receiveDamageWithMotion(attacker, damage);
+        else receiveDamage(attacker, damage);
     }
     public void onMoveToFinished(final int x, final int y) {
     }
@@ -2439,6 +2446,31 @@ public class L1NpcInstance extends L1Character {
         return hp;
     }
 
+    /** The drain-only path retains both HP values from the actual atomic debit. */
+    protected final int applyNpcHpDelta(long delta, boolean showDamageMotion, L1Character drainCaster) {
+        if (drainCaster == null || delta >= 0L) return applyNpcHpDelta(delta, showDamageMotion);
+        final long sourceLife = l1j.server.server.model.character.skill.CSkillEffect_i_heal.drainLifeOf(drainCaster);
+        final long change;
+        final boolean monster = this instanceof L1MonsterInstance;
+        if (monster || this instanceof L1CompanionInstance) {
+            synchronized (this) {
+                if (_destroyed || isDead() || (monster && dMoveTo.isReturningHome(this))) return -1;
+                change = changeHpAtomicPair(delta);
+            }
+        } else {
+            if (_destroyed || isDead()) return -1;
+            change = changeHpAtomicPair(delta);
+        }
+        if (change < 0L) return -1;
+        final int hp = (int) change;
+        onNpcAtomicHpChanged(hp);
+        if (showDamageMotion) showAcceptedDamageMotion();
+        final int hpLoss = Math.max(0, (int) (change >>> 32) - hp);
+        l1j.server.server.model.character.skill.CSkillEffect_i_heal.creditSpellDrain(drainCaster,
+                this, (int) Math.min(-delta, Integer.MAX_VALUE), hpLoss, sourceLife);
+        return hp;
+    }
+
     @Override
     public synchronized void setCurrentMp(int mp) {
         super.setCurrentMp(mp);
@@ -2841,6 +2873,11 @@ public class L1NpcInstance extends L1Character {
             }
         }
 
+        final L1MobGroupInfo group = getMobGroupInfo();
+        if (group != null) {
+            group.removeMember(this);
+        }
+
         // Retire the owner wheel even when no regen/chat deadline was active.
         CNPCServer.getInstance().unregister(this);
 
@@ -2873,8 +2910,6 @@ public class L1NpcInstance extends L1Character {
             }
         }
         removeAllKnownObjects();
-        // onDecay(false);
-
     }
 
     private boolean _isPassObject = true;

@@ -17,7 +17,7 @@ import l1j.server.server.utils.SQLUtil;
 public class DynamicShopStorage implements Runnable{
 
     public static DynamicShopItem copyListing(DynamicShopItem source) {
-        DynamicShopItem copy = new DynamicShopItem();
+        DynamicShopItem copy = new DynamicShopItem(source.chargeCount, source.durability);
         copy.objId=source.objId; copy.itemId=source.itemId; copy.name=source.name;
         copy.invId=source.invId; copy.count=source.count; copy.price=source.price;
         copy.iden=source.iden; copy.enchant=source.enchant; copy.attr=source.attr;

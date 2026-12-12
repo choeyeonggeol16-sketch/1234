@@ -1,9 +1,7 @@
 package l1j.server.server.model.character.companion;
 
 import l1j.server.server.model.character.companion.basic.buff.CompanionBuffInfo;
-import l1j.server.server.model.character.companion.basic.category.CompanionCategoryInfo;
 import l1j.server.server.model.character.companion.basic.classinfo.CompanionClassInfo;
-import l1j.server.server.model.character.companion.basic.elemental.CompanionElemental;
 import l1j.server.server.model.character.companion.basic.exp.CompanionExpPenalty;
 import l1j.server.server.model.character.companion.basic.friendship.CompanionFriendShipBonus;
 import l1j.server.server.model.character.companion.basic.huntingground.CompanionHuntingGround;
@@ -14,7 +12,7 @@ import l1j.server.server.model.character.companion.basic.skills.CompanionSkillEn
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillInfo;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillTierOpenInfo;
 import l1j.server.server.model.character.companion.basic.stat.CompanionStatEffect;
-import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.character.companion.instance.CompanionRegenerator;
 
 public class CompanionLoader {
@@ -26,16 +24,14 @@ public class CompanionLoader {
 	}
 	
 	private CompanionLoader(){
-		CompanionCategoryInfo.do_load();
 		CompanionSettings.do_load();
-		CompanionElemental.do_load();
 		CompanionClassInfo.do_load();
 		CompanionSkillInfo.do_load();
 		CompanionSkillEnchantInfo.do_load();
 		CompanionSkillTierOpenInfo.do_load();
 		CompanionClassSkillInfo.do_load();
 		CompanionStatEffect.do_load();
-		CompanionInstanceCache.do_load();
+		CPetDB.do_load();
 		CompanionPotionInfo.do_load();
 		CompanionJokeInfo.do_load();
 		CompanionHuntingGround.do_load();

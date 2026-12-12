@@ -100,7 +100,6 @@ public class L1SkillId {
 	public static final int 어벤저대기 = 23445;
 	public static final int 쉐도우제약 = 23444;
 	public static final int 쉐도우대기 = 61615;
-	public static final int 이터니티대기 = 61616;
 	public static final int 이베이젼 = 5285;
 	public static final int 버닝 = 5256;
 	public static final int 어드밴스대기 = 61614;
@@ -115,7 +114,6 @@ public class L1SkillId {
 	public static final int 가드피어 = 7450;
 	public static final int 가드피어효과 = 55662;
 	public static final int 세인트 = 14158;
-	public static final int 이터디스 = 25155;
 	public static final int 네메시스 = 2515; 
 	//public static final int 레이징포스 = 20010;
 	public static final int 레이징포스 = 2793;
@@ -918,6 +916,9 @@ public class L1SkillId {
 	
 	//TODO 지배의 탑 보스 몹스킬
 	public static final int DEATH_HEAL_Mob = 707073;
+	public static final int NPC_DISEASE = 707199; // NPC-only cast; applies canonical DISEASE
+	public static final int NPC_STRIKER_GALE = 707174; // NPC-only cast; applies canonical STRIKER_GALE
+	public static final int NPC_MURYAN_HOLD = 598;
 	public static final int ZENITH_Poison = 707075;
 	public static final int MOB_CURSEPARALYZ1 = 707095; // 커스 18번모션
 	// 서

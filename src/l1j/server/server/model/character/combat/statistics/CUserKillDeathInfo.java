@@ -12,8 +12,8 @@ import l1j.server.server.model.item.pride.PrideLoadManager;
 import l1j.server.server.BuilderCmdHandler;
 import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.datatables.MapsTable;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -23,7 +23,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ShowCmd;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.utils.BytesOutputStream;
 
@@ -192,7 +191,7 @@ public final class CUserKillDeathInfo {
 		
 		int aa = GameRandom.nextInt(100) + 1;
 		final boolean siegeBounty = Config.공성수배;
-		if (siegeBounty && isInWarAreaAndWarTime(killer)) return;
+		if (siegeBounty && AreaBasedRule.isInActiveSiege(killer)) return;
 
 		
 		if (victim.hasSkillEffect(L1SkillId.USER_WANTED)) {
@@ -254,17 +253,6 @@ public final class CUserKillDeathInfo {
 			}		
 			*/
 	}
-	private boolean isInWarAreaAndWarTime(L1PcInstance pc) {
-		int castleId = L1CastleLocation.getCastleIdByArea(pc);
-		
-		if (castleId != 0) {
-			if (CCastleSiegeManager.getInstance().isNowWar(castleId)) {
-				return true;
-			}
-		}
-		return false;
-	}
-	
 	public void notifyKillForGotten(L1PcInstance killer, L1PcInstance victim){
         final int cid = victim.getClanid();
         final byte[] plain = SC_ShowCmd.encode(killer.getName());

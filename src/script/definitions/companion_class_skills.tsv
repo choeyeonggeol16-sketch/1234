@@ -1,0 +1,108 @@
+# 한글 항목	클래스 이름	클래스 NPC 이름	단계	스킬 번호
+@columns	class_name	class_npc_name	tier	skill_id
+@keys	class_name	tier
+companion beagle	비글	1	1,7,15,21
+companion beagle	비글	2	2,8,16,0
+companion beagle	비글	3	0,12,14,24
+companion beagle	비글	4	0,11,0,9
+companion beagle	비글	5	3,0,0,0
+companion bear	곰	1	1,7,15,18
+companion bear	곰	2	2,8,16,0
+companion bear	곰	3	0,12,14,10
+companion bear	곰	4	0,11,0,5
+companion bear	곰	5	3,0,0,0
+companion blue hatchling	블루 해츨링	1	1,7,15,18
+companion blue hatchling	블루 해츨링	2	2,8,16,0
+companion blue hatchling	블루 해츨링	3	0,12,14,17
+companion blue hatchling	블루 해츨링	4	0,11,0,13
+companion blue hatchling	블루 해츨링	5	3,0,0,0
+companion cat	고양이	1	1,7,15,20
+companion cat	고양이	2	2,8,16,0
+companion cat	고양이	3	0,12,14,24
+companion cat	고양이	4	0,11,0,9
+companion cat	고양이	5	3,0,0,0
+companion collie	콜리	1	1,7,15,19
+companion collie	콜리	2	2,8,16,0
+companion collie	콜리	3	0,12,14,23
+companion collie	콜리	4	0,11,0,4
+companion collie	콜리	5	3,0,0,0
+companion dobermann	도베르만	1	1,7,15,21
+companion dobermann	도베르만	2	2,8,16,0
+companion dobermann	도베르만	3	0,12,14,23
+companion dobermann	도베르만	4	0,11,0,4
+companion dobermann	도베르만	5	3,0,0,0
+companion fox	여우	1	1,7,15,19
+companion fox	여우	2	2,8,16,0
+companion fox	여우	3	0,12,14,10
+companion fox	여우	4	0,11,0,5
+companion fox	여우	5	3,0,0,0
+companion gold dragon	골드 드래곤	1	1,7,15,20
+companion gold dragon	골드 드래곤	2	2,8,16,0
+companion gold dragon	골드 드래곤	3	0,12,14,17
+companion gold dragon	골드 드래곤	4	0,11,0,13
+companion gold dragon	골드 드래곤	5	3,0,0,0
+companion griffon	그리폰	1	1,7,15,22
+companion griffon	그리폰	2	2,8,16,0
+companion griffon	그리폰	3	0,12,14,17
+companion griffon	그리폰	4	0,11,0,13
+companion griffon	그리폰	5	3,0,0,0
+companion husky	허스키	1	1,7,15,18
+companion husky	허스키	2	2,8,16,0
+companion husky	허스키	3	0,12,14,23
+companion husky	허스키	4	0,11,0,4
+companion husky	허스키	5	3,0,0,0
+companion jindo dog	진돗개	1	1,7,15,20
+companion jindo dog	진돗개	2	2,8,16,0
+companion jindo dog	진돗개	3	0,12,14,23
+companion jindo dog	진돗개	4	0,11,0,4
+companion jindo dog	진돗개	5	3,0,0,0
+companion kangaroo	캥거루	1	1,7,15,20
+companion kangaroo	캥거루	2	2,8,16,0
+companion kangaroo	캥거루	3	0,12,14,24
+companion kangaroo	캥거루	4	0,11,0,9
+companion kangaroo	캥거루	5	3,0,0,0
+companion panda	판다	1	1,7,15,21
+companion panda	판다	2	2,8,16,0
+companion panda	판다	3	0,12,14,24
+companion panda	판다	4	0,11,0,9
+companion panda	판다	5	3,0,0,0
+companion rabbit	토끼	1	1,7,15,18
+companion rabbit	토끼	2	2,8,16,0
+companion rabbit	토끼	3	0,12,14,24
+companion rabbit	토끼	4	0,11,0,9
+companion rabbit	토끼	5	3,0,0,0
+companion raccoon	너구리	1	1,7,15,19
+companion raccoon	너구리	2	2,8,16,0
+companion raccoon	너구리	3	0,12,14,24
+companion raccoon	너구리	4	0,11,0,9
+companion raccoon	너구리	5	3,0,0,0
+companion red hatchling	레드 해츨링	1	1,7,15,19
+companion red hatchling	레드 해츨링	2	2,8,16,0
+companion red hatchling	레드 해츨링	3	0,12,14,17
+companion red hatchling	레드 해츨링	4	0,11,0,13
+companion red hatchling	레드 해츨링	5	3,0,0,0
+companion saint bernard	세인트버나드	1	1,7,15,18
+companion saint bernard	세인트버나드	2	2,8,16,0
+companion saint bernard	세인트버나드	3	0,12,14,23
+companion saint bernard	세인트버나드	4	0,11,0,4
+companion saint bernard	세인트버나드	5	3,0,0,0
+companion shepherd	세퍼드	1	1,7,15,19
+companion shepherd	세퍼드	2	2,8,16,0
+companion shepherd	세퍼드	3	0,12,14,23
+companion shepherd	세퍼드	4	0,11,0,4
+companion shepherd	세퍼드	5	3,0,0,0
+companion tiger	호랑이	1	1,7,15,21
+companion tiger	호랑이	2	2,8,16,0
+companion tiger	호랑이	3	0,12,14,10
+companion tiger	호랑이	4	0,11,0,5
+companion tiger	호랑이	5	3,0,0,0
+companion unicon	유니콘	1	1,7,15,22
+companion unicon	유니콘	2	2,8,16,0
+companion unicon	유니콘	3	0,12,14,17
+companion unicon	유니콘	4	0,11,0,13
+companion unicon	유니콘	5	3,0,0,0
+companion wolf	늑대	1	1,7,15,20
+companion wolf	늑대	2	2,8,16,0
+companion wolf	늑대	3	0,12,14,10
+companion wolf	늑대	4	0,11,0,5
+companion wolf	늑대	5	3,0,0,0

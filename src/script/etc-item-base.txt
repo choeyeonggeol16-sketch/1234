@@ -1,6 +1,6 @@
-# Base ETC option values. UTF-8 and tab-separated.
-# Every etcitem ID needs a row. Missing keys in a row mean zero.
-# Keys: hit, dmg, min_lvl, max_lvl, max_charge_count, delay_time, food_volume.
+# 기타 아이템 기본 옵션 (UTF-8, 탭 구분)
+# 모든 기타 아이템 번호에 행이 필요하며 생략한 항목은 0입니다.
+# 키: hit=명중, dmg=대미지, min_lvl=최소 레벨, max_lvl=최대 레벨, max_charge_count=최대 충전 횟수, delay_time=사용 딜레이, food_volume=포만도.
 
 694	delay_time=100
 695	delay_time=100

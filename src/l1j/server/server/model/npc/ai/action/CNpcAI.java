@@ -18,6 +18,7 @@ import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.npc.ai.CDesirePQ;
+import l1j.server.server.model.npc.ai.CDesireFactory;
 import l1j.server.server.model.npc.ai.CNPCEvent;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
 import l1j.server.server.model.npc.ai.CNPCServer;
@@ -236,6 +237,16 @@ public final class CNpcAI {
             return PRE_WAIT;
         }
         npc.onItemUse();
+
+        // A hot reload may have enabled a patrol while a long-lived native
+        // wander or guard stand owns cadence. Re-enter normal PQ arbitration.
+        if ((runningAction == CCreatureController.ACTION_MOVE_AROUND_NATIVE
+                || runningAction == CCreatureController.ACTION_STAND)
+                && CDesireFactory.MakeMoveSuperPoint(npc) == CDesirePQ.PS_MOVE_SUPER_PT
+                && CWorld.getInstance().hasRecognizePlayerFast(npc)) {
+            CCreatureController.think(npc);
+            return PRE_RETHINK;
+        }
 
         if (npc instanceof L1MonsterInstance
                 && acceptsCombatRetarget(runningAction)) {
@@ -474,6 +485,7 @@ public final class CNpcAI {
 
             if (desire == CDesirePQ.PS_MOVE_AROUND) {
                 if (moveAroundRunnable) {
+                    if (AddMoveSuperPointDesire(monster)) return;
                     CCreatureController.submit(
                             creature,
                             CCreatureController.ACTION_MOVE_AROUND_NATIVE);
@@ -562,10 +574,9 @@ public final class CNpcAI {
             }
         }
 
-        // guard_stand NO_DESIRE -> MOVE_TO -> MOVE_TO_FINISHED -> DO_NOTHING.
-        // Existing L1 guards are post guards; mobility is the existing template
-        // flag, not a new DB setting or an invented patrol assignment.
+        // guard_stand remains the default unless a mobile post explicitly opts in.
         if (CStandAction.isGuard(creature)) {
+            if (AddMoveSuperPointDesire(creature)) return;
             if (creature.isMovable() && !CStandAction.atHome(creature)) {
                 if (dMoveTo.request(creature, creature.getHomeX(), creature.getHomeY())) {
                     return;
@@ -658,6 +669,13 @@ public final class CNpcAI {
         SetMoving.clear(monster);
         CMoveToTargetWaitAction.clear(monster);
         CDesirePQ.leaveMoveAround(monster);
+    }
+
+    private static boolean AddMoveSuperPointDesire(L1NpcInstance npc) {
+        if (CDesireFactory.MakeMoveSuperPoint(npc) != CDesirePQ.PS_MOVE_SUPER_PT
+                || !CWorld.getInstance().hasRecognizePlayerFast(npc)) return false;
+        CCreatureController.submit(npc, CCreatureController.ACTION_MOVE_SUPER_POINT);
+        return true;
     }
 
     private static void stop(final L1NpcInstance npc) {
@@ -761,6 +779,8 @@ public final class CNpcAI {
 
     private static void ApplyDeathContribution(L1NpcInstance npc, L1Character cha, int value) {
         if (value <= L1NpcInstance.HATE_EVENT_HIDE_DRAGON_FLY
+                || (npc instanceof L1CompanionInstance
+                    && (value == L1CompanionInstance.PET_ATTACK || value == L1CompanionInstance.PET_PULL_BACK))
                 || L1NpcInstance.isClanHateEvent(value)) return;
         final boolean attack = L1NpcInstance.isAttackHateEvent(value);
         AddContribution(npc, cha, attack ? L1NpcInstance.eventDamage(value) : value, attack);
@@ -772,8 +792,12 @@ public final class CNpcAI {
             hate += npc.getMaxHp() / 10;
             npc.setFirstAttack(true);
         }
-        npc.GetHateInfoList().AddHateInfo(cha, hate);
-        npc.GetDropHateInfoList().AddDropContribution(cha, hate, damage);
+        final var contributions = npc.GetHateInfoList();
+        if (npc instanceof L1MonsterInstance || npc instanceof L1GuardianInstance) {
+            contributions.AddCombatContribution(cha, hate, damage);
+        } else {
+            contributions.AddHateInfo(cha, hate);
+        }
     }
 
     private static boolean HandleEvent(
@@ -821,6 +845,17 @@ public final class CNpcAI {
                 // records, but must not start a new action or change targets.
                 if (npc.isDead()) {
                     if (npc.isDeathProcessing()) ApplyDeathContribution(npc, cha, eventValue);
+                    continue;
+                }
+
+                // Keep attack and recall in the same FIFO, including a batch detached
+                // before recall. A later order can select a new target in this batch.
+                if ((eventValue == L1CompanionInstance.PET_ATTACK || eventValue == L1CompanionInstance.PET_PULL_BACK)
+                        && npc instanceof L1CompanionInstance companion) {
+                    if (companion.OnPetCommand(eventValue, cha)) {
+                        changed = true;
+                        realHateChanged = false;
+                    }
                     continue;
                 }
 
@@ -933,8 +968,7 @@ public final class CNpcAI {
                     if (npc instanceof L1MonsterInstance
                             && CDesirePQ.ensureAttackCandidate(
                                     (L1MonsterInstance) npc, cha, nowMs)) {
-                        npc.GetHateInfoList().AddHateInfo(cha, 0);
-                        npc.GetDropHateInfoList().AddHateInfo(cha, 0);
+                        npc.GetHateInfoList().AddCombatContribution(cha, 0, 0);
                         changed = true;
                         attackDesireChanged = true;
                         sightDesireChanged = true;
@@ -1126,6 +1160,14 @@ public final class CNpcAI {
             }
 
             npc.checkTarget();
+        }
+
+        // Interrupt only an actual patrol pause. Do not shorten a walking
+        // deadline and do not disturb casts, return-home, or a replacement action.
+        if (changed && npc.getTarget() != null
+                && CCreatureController.currentAction(npc) == CCreatureController.ACTION_MOVE_SUPER_POINT
+                && dMoveSuperPoint.waiting(npc)) {
+            CCreatureController.rethinkNow(npc);
         }
 
         // A new admitted enemy must not wait for the guard's 40-second idle

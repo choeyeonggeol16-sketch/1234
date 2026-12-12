@@ -74,6 +74,26 @@ public class L1ArmorSets {
 	public int getIntl() {  return _intl;  }
 	public void setIntl(int i) {  _intl = i;  }
 
+	private int meleeDamage;
+	public int getMeleeDamage() { return meleeDamage; }
+	public void setMeleeDamage(int damage) { meleeDamage = damage; }
+
+	private int meleeHit;
+	public int getMeleeHit() { return meleeHit; }
+	public void setMeleeHit(int hit) { meleeHit = hit; }
+
+	private int rangedDamage;
+	public int getRangedDamage() { return rangedDamage; }
+	public void setRangedDamage(int damage) { rangedDamage = damage; }
+
+	private int spellPower;
+	public int getSpellPower() { return spellPower; }
+	public void setSpellPower(int value) { spellPower = value; }
+
+	private int damageReduction;
+	public int getDamageReduction() { return damageReduction; }
+	public void setDamageReduction(int reduction) { damageReduction = reduction; }
+
 	private int _defense_water = 0;
 	public int get_defense_water() {  return _defense_water;  }
 	public void set_defense_water(int i) {  _defense_water = i;  }

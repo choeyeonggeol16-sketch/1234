@@ -33,7 +33,7 @@ public class ElfWarehouse extends Warehouse {
 		try {
             assertWarehouseReadsCurrent(ELF_ROWS);
 			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("SELECT * FROM character_elf_warehouse WHERE account_name = ?");
+			pstm = con.prepareStatement(l1j.server.server.model.character.companion.instance.CPetDB.itemCardSelect("character_elf_warehouse", "account_name"));
 			pstm.setString(1, getName());
 			rs = pstm.executeQuery();
 			loadItemsFromSnapshot(rs);

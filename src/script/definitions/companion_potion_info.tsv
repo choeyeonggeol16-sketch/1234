@@ -1,0 +1,6 @@
+# 한글 항목	물약 번호	물약 이름	물약 최소 회복량	물약 최대 회복량	물약 이펙트
+@columns	potion_id	potion_name	potion_min_hp	potion_max_hp	potion_effect
+@keys	potion_id
+4100214	펫 체력 회복 열매	15	35	17514
+4100215	펫 고급 체력 회복 열매	40	60	17514
+4100216	펫 강력 체력 회복 열매	80	100	17514

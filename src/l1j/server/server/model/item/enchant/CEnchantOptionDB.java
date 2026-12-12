@@ -51,7 +51,7 @@ public final class CEnchantOptionDB {
 
     private static final String[] REQUIRED_RATES = {
         "Insignia", "Roomtis", "Sanpper", "Sentence", "Should", "accessory", "ancient", "ancient1", "ancient2",
-        "armor", "armor1", "bless_orim", "itemQualityBonuses", "itemQualityRollCutoffs",
+        "armor", "armor1", "itemQualityBonuses", "itemQualityRollCutoffs",
         "legacyBlessedAccessoryLevelGain", "legacyBlessedLevelGain", "rareweapon", "weapon", "할파스갑옷인챈",
     };
 

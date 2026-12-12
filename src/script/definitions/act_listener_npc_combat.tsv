@@ -1,0 +1,6 @@
+# 한글 항목	NPC 번호	전투 유형	행동 이름
+@columns	npc_id	combat_type	action_name
+@keys	npc_id	action_name
+197	배틀토너먼트	teleport hidden-velley-arena-in
+199	배틀타워	teleport hidden-velley-arena-in
+7000096	배틀필드	teleport hidden-velley-arena-in

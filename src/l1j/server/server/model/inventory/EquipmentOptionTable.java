@@ -24,8 +24,7 @@ final class EquipmentOptionTable {
         static AccessoryKind forItem(L1Item item) {
             final int type = item.getType();
             if (type < 8 || type > 12) return NON_ACCESSORY;
-            final int grade = item.getGrade();
-            if (grade >= 0 && grade <= 2) {
+            if (EquipmentTraits.usesStandardAccessoryProgression(item)) {
                 return switch (type) {
                     case 8 -> NECKLACE;
                     case 9, 11 -> RING;
@@ -34,8 +33,7 @@ final class EquipmentOptionTable {
                     default -> throw new IllegalArgumentException("Invalid accessory type " + type);
                 };
             }
-            if (grade == 5 && (type == 9 || type == 11)) return RING;
-            return grade == 3 ? GRADE_3 : OTHER_ACCESSORY;
+            return item.getGrade() == 3 ? GRADE_3 : OTHER_ACCESSORY;
         }
     }
 

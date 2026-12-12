@@ -10,8 +10,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.server.IdFactory;
-import l1j.server.server.model.L1CastleLocation;
-import l1j.server.server.model.world.residence.L1HouseLocation;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.map.L1Map;
@@ -126,8 +125,7 @@ public final class CUserBookmark {
     }
 
     public static boolean CanSaveBookmark(L1PcInstance pc) {
-        return active(pc) && !pc.isDead() && pc.getMap() != null
-                && (pc.isGm() || pc.getMap().isMarkable() && !isRestrictedArea(pc));
+        return active(pc) && !pc.isDead() && AreaBasedRule.canMarkCurrentLocation(pc);
     }
 
     public static boolean IsValidLocation(int x, int y, short mapId) {
@@ -216,10 +214,31 @@ public final class CUserBookmark {
         return false;
     }
 
+    // L1 deletes by title. Use the same case-insensitive match as FindSlot,
+    // including the final titles of other slots in a batch rename.
+    private boolean IsDuplicateTitle(BookmarkSlot target, String title, String[] pending) {
+        for (int i = 0, n = slots.size(); i < n; i++) {
+            BookmarkSlot other = slots.get(i);
+            if (other == target) continue;
+            String name = pending != null && pending[i] != null ? pending[i] : other.getName();
+            if (title.equalsIgnoreCase(name)) return true;
+        }
+        return false;
+    }
+
+    private static void RejectDuplicateTitle(L1PcInstance pc) {
+        SC_ServerMessage.send(pc, 1655);
+        resync(pc);
+    }
+
     public void DeleteSlot(L1PcInstance pc, String name) {
         if (!ready(pc)) return;
         final BookmarkSlot b = FindSlot(name);
         if (b == null) return;
+        if (IsDuplicateTitle(b, name, null)) {
+            RejectDuplicateTitle(pc);
+            return;
+        }
         final int owner = pc.getId(), id = b.getId();
         mutate(pc, con -> {
             try (PreparedStatement ps = con.prepareStatement(
@@ -254,16 +273,24 @@ public final class CUserBookmark {
         final int n = wireIds.length, owner = pc.getId();
         final BookmarkSlot[] targets = new BookmarkSlot[n];
         final String[] titles = names.clone();
-        final boolean[] seen = new boolean[slots.size()];
+        final String[] pending = new String[slots.size()];
         boolean changed = false;
         for (int i = 0; i < n; i++) {
             final int index = wireIds[i];
             final BookmarkSlot b = FindWireSlot(index);
-            if (b == null || seen[index] || !validTitle(titles[i])) { resync(pc); return; }
-            seen[index] = true; targets[i] = b;
+            if (b == null || pending[index] != null || !validTitle(titles[i])) { resync(pc); return; }
+            pending[index] = titles[i]; targets[i] = b;
             changed |= !titles[i].equals(b.getName());
         }
         if (!changed) return;
+        // Check only edited titles so a player can repair legacy duplicates
+        // one slot at a time, even when the client sends the entire list.
+        for (int i = 0; i < n; i++) {
+            if (!titles[i].equals(targets[i].getName()) && IsDuplicateTitle(targets[i], titles[i], pending)) {
+                RejectDuplicateTitle(pc);
+                return;
+            }
+        }
         mutate(pc, con -> {
             try (PreparedStatement ps = con.prepareStatement(
                     "UPDATE character_teleport SET name=? WHERE id=? AND char_id=?")) {
@@ -422,145 +449,5 @@ public final class CUserBookmark {
             // Fail closed rather than retain stale client slot indices.
             pc.getNetConnection().close();
         }
-    }
-
-    private static boolean isRestrictedArea(
-            L1PcInstance pc) {
-
-        final int x =
-                pc.getX();
-
-        final int y =
-                pc.getY();
-
-        final int mapId =
-                pc.getMapId();
-
-        if (L1CastleLocation.checkInAllWarArea(
-                x,
-                y,
-                (short) mapId)) {
-
-            return true;
-        }
-
-        if (L1HouseLocation.isInHouse(
-                x,
-                y,
-                (short) mapId)) {
-
-            return true;
-        }
-
-        /*
-         * map 4 전용 지역.
-         * mapId 비교를 매 조건마다 반복하지 않는다.
-         */
-        if (mapId == 4) {
-
-            if (inRect(
-                    x, y,
-                    33514, 33809,
-                    32216, 32457)) {
-
-                return true;
-            }
-
-            if (inRect(
-                    x, y,
-                    34280, 34287,
-                    33103, 33492)) {
-
-                return true;
-            }
-
-            if (inRect(
-                    x, y,
-                    33464, 33532,
-                    32839, 32878)) {
-
-                return true;
-            }
-
-            if (inRect(
-                    x, y,
-                    34207, 34287,
-                    33097, 33515)) {
-
-                return true;
-            }
-
-            // 용뼈
-            if (inRect(
-                    x, y,
-                    33261, 33266,
-                    32397, 32405)) {
-
-                return true;
-            }
-
-            // 용뼈
-            if (inRect(
-                    x, y,
-                    33331, 33339,
-                    32432, 32440)) {
-
-                return true;
-            }
-
-            // 용뼈
-            if (inRect(
-                    x, y,
-                    33388, 33396,
-                    32340, 32348)) {
-
-                return true;
-            }
-
-            // 한국민
-            if (inRect(
-                    x, y,
-                    33449, 33473,
-                    32324, 32347)) {
-
-                return true;
-            }
-
-            // 악어섬
-            if (inRect(
-                    x, y,
-                    33470, 33530,
-                    33177, 33231)) {
-
-                return true;
-            }
-
-            // 샌드웜
-            if (inRect(
-                    x, y,
-                    32707, 32826,
-                    33117, 33229)) {
-
-                return true;
-            }
-        }
-
-        // 정무
-        return mapId == 430
-                || mapId == 15430;
-    }
-
-    private static boolean inRect(
-            int x,
-            int y,
-            int minX,
-            int maxX,
-            int minY,
-            int maxY) {
-
-        return x >= minX
-                && x <= maxX
-                && y >= minY
-                && y <= maxY;
     }
 }

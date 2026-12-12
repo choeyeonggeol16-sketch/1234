@@ -27,6 +27,7 @@ import l1j.server.server.model.gametime.CGameTime;
 import l1j.server.server.model.network.core.sc.packet.SC_RemoveObject;
 import l1j.server.server.model.network.core.sc.packet.SC_Invis;
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
+import l1j.server.server.model.network.core.cs.packet.NpcQuestTransactions;
 import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -1672,8 +1673,9 @@ public class L1MerchantInstance extends L1NpcInstance {
 				} else if (player.getQuest().get_step(CQuestSystem.QUEST_RESTA) == 4) {
 					htmlid = "resta13";
 				} else if (player.getQuest().get_step(CQuestSystem.QUEST_RESTA) == 3) {
-					htmlid = "resta11";
-					player.getQuest().set_step(CQuestSystem.QUEST_RESTA, 4);
+					NpcQuestTransactions.requestQuestPage(player, this, objid,
+							CQuestSystem.QUEST_RESTA, 3, 4, "resta11");
+					return;
 				} else if (player.getQuest().get_step(CQuestSystem.QUEST_RESTA) == 2) {
 					htmlid = "resta16";
 				} else if (player.getQuest().get_step(CQuestSystem.QUEST_SIMIZZ) == 2

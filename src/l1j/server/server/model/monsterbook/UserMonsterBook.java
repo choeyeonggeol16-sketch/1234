@@ -43,7 +43,7 @@ public class UserMonsterBook {
         UserMonsterBook book = load(rs.getBytes("character_data"));
         // The row already exists. Detached loads used by codecs and receipts
         // do not make this promise, and a newly created book still needs an INSERT.
-        book.persistenceDirty = false;
+        book.MarkSnapshotAdmitted();
         return book;
     }
     
@@ -79,6 +79,11 @@ public class UserMonsterBook {
     // Guarded by this book's existing monitor. The client batch and save
     // scheduling flags can be cleared without acknowledging DB changes.
     private transient boolean persistenceDirty;
+    // A detached/new book has no guaranteed base row. Only an existing row
+    // or a full image already owned by CacheD can be followed by a card batch.
+    private transient boolean m_bNeedFullUpdate = true;
+    private transient TIntHashSet m_CardsToDB;
+    private transient TIntHashSet m_AchievementsToDB;
     // Only a reward receipt may advance this stage. Other card kills remain
     // authoritative; their snapshots wait until the receipt's replay.
     private transient int m_PendingAchievementId;
@@ -157,11 +162,7 @@ public class UserMonsterBook {
                 int[] ids = sortedKeys(_achievements);
                 for (int id : ids) {
                     CompletedAchievement a = _achievements.get(id);
-                    w.msg(3);
-                    w.uint32(1, a.get_achievement_id())
-                     .uint64(2, a.get_completed_time())
-                     .bool(3, a.get_get_reward());
-                    w.end();
+                    WriteAchievement(w, a);
                 }
             }
             if(has_decks()){
@@ -175,6 +176,81 @@ public class UserMonsterBook {
                 w.int64(5, _decks_version);
             return w.bodyBytes();
         }
+    }
+
+    private static void WriteAchievement(ProtoWriter w, CompletedAchievement a) {
+        w.msg(3);
+        w.uint32(1, a.get_achievement_id())
+         .uint64(2, a.get_completed_time())
+         .bool(3, a.get_get_reward());
+        w.end();
+    }
+
+    // The serialized body is private to this admission. No live PC, mutable
+    // card, or client notification set is held by a queued save or retry.
+    record MonsterBookUpdate(byte[] body, boolean changesOnly) {}
+
+    synchronized MonsterBookUpdate _PrepareUpdateMonsterBookDB(boolean logout) {
+        final boolean changed = (m_CardsToDB != null && !m_CardsToDB.isEmpty())
+                || (m_AchievementsToDB != null && !m_AchievementsToDB.isEmpty());
+        if (logout || m_bNeedFullUpdate || !changed)
+            return new MonsterBookUpdate(save(), false);
+        try (ProtoWriter w = ProtoWriter.borrow()) {
+            w.uint32(1, _object_id);
+            if (m_CardsToDB != null) {
+                for (var it = m_CardsToDB.iterator(); it.hasNext();) {
+                    w.msg(2);
+                    _progresses.get(it.next()).saveBody(w);
+                    w.end();
+                }
+            }
+            if (m_AchievementsToDB != null) {
+                for (var it = m_AchievementsToDB.iterator(); it.hasNext();)
+                    WriteAchievement(w, _achievements.get(it.next()));
+            }
+            if (has_decks_version()) w.int64(5, _decks_version);
+            return new MonsterBookUpdate(w.bodyBytes(), true);
+        }
+    }
+
+    // Both objects here were decoded by CacheD. The locked row supplies
+    // everything absent from the batch, including the complete weekly deck.
+    // Values are absolute; an ambiguous commit followed by retry cannot add
+    // a kill twice or restore a previously claimed reward.
+    boolean MergeChangedCards(UserMonsterBook changes) {
+        boolean modified = false;
+        if (changes._progresses != null) {
+            for (var it = changes._progresses.iterator(); it.hasNext();) {
+                it.advance();
+                UserCard incoming = it.value();
+                UserCard saved = get_progress(it.key());
+                if (saved != null && (saved.get_current_ahcievement_level() > incoming.get_current_ahcievement_level()
+                        || saved.getCurrentQuantity() >= incoming.getCurrentQuantity())) continue;
+                add_progresses(incoming);
+                modified = true;
+            }
+        }
+        if (changes._achievements != null) {
+            for (var it = changes._achievements.iterator(); it.hasNext();) {
+                it.advance();
+                if (get_achievement(it.key()) != null) continue;
+                add_achievements(it.value());
+                modified = true;
+            }
+        }
+        return modified;
+    }
+
+    private void RequireFullUpdate() {
+        persistenceDirty = true;
+        m_bNeedFullUpdate = true;
+    }
+
+    private void MarkCardChanged(int id) {
+        persistenceDirty = true;
+        if (m_bNeedFullUpdate) return;
+        if (m_CardsToDB == null) m_CardsToDB = new TIntHashSet(4);
+        m_CardsToDB.add(id);
     }
 
     private static int[] sortedKeys(TIntObjectHashMap<?> index) {
@@ -231,10 +307,10 @@ public class UserMonsterBook {
         // publishing the amount packet so send failure cannot hide the change.
         if (progress != null && deck.get_state() == eMonsterBookV2DeckState.DS_IN_PROGRESS
                 && !progress.isCompleted())
-            persistenceDirty = true;
+            RequireFullUpdate();
         if (!deck.onUpdateIsComplete(pc, criteriaId)) return false;
         deck.set_state(eMonsterBookV2DeckState.DS_COMPLETED);
-        persistenceDirty = true;
+        RequireFullUpdate();
         m_NeedCompletionSave = true;
         SC_MONSTER_BOOK_V2_UPDATE_STATE_NOTI.send(pc, deck);
         return true;
@@ -273,7 +349,7 @@ public class UserMonsterBook {
         final long before = progress.getCurrentQuantity();
         final boolean complete = progress.onUpdateIsComplete(card);
         if (progress.getCurrentQuantity() == before) return false;
-        persistenceDirty = true;
+        MarkCardChanged(id);
         if (m_DirtyCriteria == null) m_DirtyCriteria = new TIntHashSet(4);
         m_DirtyCriteria.add(id);
         if (complete) {
@@ -368,7 +444,7 @@ public class UserMonsterBook {
             throw new IllegalStateException("Monster book receipt preimage changed");
         achievement.set_get_reward(true);
         progress.increase_current_achievement_level();
-        persistenceDirty = true;
+        RequireFullUpdate();
         m_PendingAchievementId = 0;
         // Publish before the owner barrier releases. A later save may include
         // kills or a weekly rollover that arrived while the receipt was pending.
@@ -381,8 +457,18 @@ public class UserMonsterBook {
      * can be cleared. CacheD owns retries of the immutable bytes after admission.
      */
     public synchronized void MarkSnapshotAdmitted() {
+        m_bNeedFullUpdate = false;
+        // Do not retain a bulk update's high-water allocation on the PC.
+        m_CardsToDB = ClearBatch(m_CardsToDB);
+        m_AchievementsToDB = ClearBatch(m_AchievementsToDB);
         persistenceDirty = false;
         m_NeedCompletionSave = false;
+    }
+
+    private static TIntHashSet ClearBatch(TIntHashSet ids) {
+        if (ids == null || ids.size() > 32) return null;
+        if (!ids.isEmpty()) ids.clear();
+        return ids;
     }
 
     synchronized void CompleteWeeklyReward(L1PcInstance pc, long version, int index) {
@@ -409,7 +495,7 @@ public class UserMonsterBook {
         if (m_DirtyCriteria != null) m_DirtyCriteria.clear();
         if (m_DirtyAchievements != null) m_DirtyAchievements.clear();
         m_NeedClientUpdate = false;
-        persistenceDirty = true;
+        RequireFullUpdate();
         m_NeedCompletionSave = true;
         return ids;
     }
@@ -452,7 +538,7 @@ public class UserMonsterBook {
         return _object_id;
     }
     public synchronized void set_object_id(int id){
-        if (!has_object_id() || _object_id != id) persistenceDirty = true;
+        if (!has_object_id() || _object_id != id) RequireFullUpdate();
         _bit |= 0x01;
         _object_id = id;
     }
@@ -464,16 +550,25 @@ public class UserMonsterBook {
     }
     public synchronized void add_progresses(UserCard progress){
         if (_progresses == null) _progresses = new TIntObjectHashMap<>();
-        _progresses.put(progress.get_criteria_id(), progress);
-        persistenceDirty = true;
+        // Explicit object replacements can reset a stage. Only insertions
+        // and the monotonic kill path are eligible for incremental merging.
+        if (_progresses.put(progress.get_criteria_id(), progress) != null) RequireFullUpdate();
+        else MarkCardChanged(progress.get_criteria_id());
     }
     public synchronized CompletedAchievement get_achievement(int achievement_id){
         return _achievements != null ? _achievements.get(achievement_id) : null;
     }
     public synchronized void add_achievements(CompletedAchievement achievement){
         if (_achievements == null) _achievements = new TIntObjectHashMap<>();
-        _achievements.put(achievement.get_achievement_id(), achievement);
+        if (_achievements.put(achievement.get_achievement_id(), achievement) != null) {
+            RequireFullUpdate();
+            return;
+        }
         persistenceDirty = true;
+        if (!m_bNeedFullUpdate) {
+            if (m_AchievementsToDB == null) m_AchievementsToDB = new TIntHashSet(2);
+            m_AchievementsToDB.add(achievement.get_achievement_id());
+        }
     }
     public MonsterBookV2Info.DeckT get_deck(int difficulty){
         final var decks = _decks;
@@ -531,7 +626,7 @@ public class UserMonsterBook {
         // Old readers/receipt callbacks may still hold the prior generation.
         // Let GC retire it instead of mutating its cards in place.
         _decks = decks;
-        persistenceDirty = true;
+        RequireFullUpdate();
     }
     public synchronized void add_decks(MonsterBookV2Info.DeckT deck){
         if(!has_decks()){
@@ -540,7 +635,7 @@ public class UserMonsterBook {
         }
         if (deck != null) deck.alignWireIndices(_decks.size());
         _decks.add(deck);
-        persistenceDirty = true;
+        RequireFullUpdate();
     }
     public boolean has_decks(){
         return (_bit & 0x08) == 0x08;
@@ -549,7 +644,7 @@ public class UserMonsterBook {
         return _decks_version;
     }
     public synchronized UserMonsterBook set_decks_version(long val){
-        if (!has_decks_version() || _decks_version != val) persistenceDirty = true;
+        if (!has_decks_version() || _decks_version != val) RequireFullUpdate();
         _bit |= 0x10;
         _decks_version = val;
         return this;
@@ -568,6 +663,9 @@ public class UserMonsterBook {
         _decks = null;
         m_DirtyCriteria = null;
         m_DirtyAchievements = null;
+        m_CardsToDB = null;
+        m_AchievementsToDB = null;
+        m_bNeedFullUpdate = true;
         m_NeedClientUpdate = false;
         m_NeedCompletionSave = false;
         persistenceDirty = false;

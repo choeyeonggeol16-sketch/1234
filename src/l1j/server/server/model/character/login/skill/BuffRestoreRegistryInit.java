@@ -109,7 +109,10 @@ public final class BuffRestoreRegistryInit {
             icon[25] = rt / 4;
             CSkillInfo.applyFixedModifierFromOwner(pc, sid);
         });
-        registerIconDiv(L1SkillId.PATIENCE,        26, 4);
+        BuffRestoreRegistry.register(L1SkillId.PATIENCE, (pc, sid, polyId, rt, icon) -> {
+            icon[26] = rt / 4;
+            CSkillInfo.applyFixedModifierFromOwner(pc, sid);
+        });
         registerIconDiv(L1SkillId.DRAGON_SKIN,     28, 16);
         registerIconDiv(L1SkillId.CONCENTRATION,   20, 16);
         registerIconDiv(L1SkillId.ELEMENTAL_FIRE,  13, 4);
@@ -552,11 +555,12 @@ public final class BuffRestoreRegistryInit {
         { notiWire_bit |= 8; notiWire_durationShowType = eDurationShowType.TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC; }
         { notiWire_bit |= 16; notiWire_onIconId = iconId; }
         { notiWire_bit |= 32; notiWire_offIconId = offIconId; }
+        notiWire_bit |= 64; // icon_priority = 10, same as the live buff packet
         { notiWire_bit |= 128; notiWire_tooltipStrId = tooltipId; }
         { notiWire_bit |= 256; notiWire_newStrId = tooltipId; }
         { notiWire_bit |= 1024; notiWire_isGood = true; }
         SC_SPELL_BUFF_NOTI.sendFields(
                 pc, notiWire_notiType, notiWire_spellId, notiWire_duration, notiWire_durationShowType, notiWire_onIconId,
-                notiWire_offIconId, 0, notiWire_tooltipStrId, notiWire_newStrId, 0, notiWire_isGood, 0, 0, 0, notiWire_bit);
+                notiWire_offIconId, 10, notiWire_tooltipStrId, notiWire_newStrId, 0, notiWire_isGood, 0, 0, 0, notiWire_bit);
     }
 }

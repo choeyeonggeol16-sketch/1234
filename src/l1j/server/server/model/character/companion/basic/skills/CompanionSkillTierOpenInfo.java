@@ -7,7 +7,7 @@ import l1j.server.server.model.item.CDefinitionScript;
 
 
 public class CompanionSkillTierOpenInfo {
-	private static HashMap<Integer, CompanionSkillTierOpenInfo> m_tiers_open_info;
+	private static volatile HashMap<Integer, CompanionSkillTierOpenInfo> m_tiers_open_info;
 	public static void do_load(){
 		HashMap<Integer, CompanionSkillTierOpenInfo> tiers_open_info = new HashMap<Integer, CompanionSkillTierOpenInfo>();
 		try (var rs = CDefinitionScript.open("companion_skills_open")) {

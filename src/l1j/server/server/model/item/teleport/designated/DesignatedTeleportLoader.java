@@ -34,7 +34,7 @@ public class DesignatedTeleportLoader{
 	
 	private HashMap<Integer, DesignatedTeleportElement> load(){
 		HashMap<Integer, DesignatedTeleportElement> elements = new HashMap<Integer, DesignatedTeleportElement>(256);
-		try (var rs = CDefinitionScript.open("tb_designate_teleport_scroll")) {
+		try (var rs = CDefinitionScript.open("designate_teleport_scroll")) {
 			while(rs.next()){
 				DesignatedTeleportElement element = DesignatedTeleportElement.newInstance(rs);
 				elements.put(element.get_item_id(), element);
@@ -61,10 +61,6 @@ public class DesignatedTeleportLoader{
 			return false;
 		}
 		
-		if (pc.hasSkillEffect(L1SkillId.이터디스)) {
-			SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-			return false;
-		}
 		
 		element.use(pc, item);
 		return true;

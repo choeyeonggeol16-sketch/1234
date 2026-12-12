@@ -33,6 +33,13 @@ public final class CItemAssemblerSendToCLNT {
         }
     }
 
+    /** Summon-icon tooltip: render the full item, using text option 39 for doll proc descriptions. */
+    public static byte[] AssembleDollIcon(L1ItemInstance item) {
+        try (ItemPresentOutStream out = borrowItemInfo(item, item._cha, TooltipView.DOLL_ICON, false)) {
+            return out == null ? EMPTY : out.getBytes();
+        }
+    }
+
     public static byte[] AssembleBriefItemInfo(L1ItemInstance item) {
         try (ItemPresentOutStream out = borrowItemInfo(item, item._cha, TooltipView.BRIEF, false)) {
             return out == null ? EMPTY : out.getBytes();

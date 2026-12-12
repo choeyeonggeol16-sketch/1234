@@ -1,5 +1,6 @@
 package l1j.server.server.model.character.skill.helper;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.world.door.CDoor;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -71,7 +72,7 @@ public enum SkillTargetFilter {
         if (isAttackSkill && calcType == su.tfCalcTypeNpcPc()) {
             final int userMasterId = su.tfGetMasterIdOrZero(user);
             if (userMasterId != 0 && cha.getId() == userMasterId) return false;
-            if (cha instanceof L1PcInstance && cha.getZoneType() == 1) return false;
+            if (cha instanceof L1PcInstance && AreaBasedRule.isSafetyZone(cha)) return false;
         }
 
         // 공격스킬 자기 자신 타겟 금지
@@ -106,7 +107,7 @@ public enum SkillTargetFilter {
             // 카운터 디텍션 예외
             if (skillId == L1SkillId.COUNTER_DETECTION
             		&& player.getId() != enemy.getId()
-                    && enemy.getZoneType() != 1
+                    && !AreaBasedRule.isSafetyZone(enemy)
                     && (enemy.hasSkillEffect(L1SkillId.INVISIBILITY) || enemy.hasSkillEffect(L1SkillId.BLIND_HIDING))) {
                 return true;
             }

@@ -13,6 +13,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import it.unimi.dsi.fastutil.ints.Int2DoubleOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.utils.GameUtils;
@@ -153,7 +155,7 @@ public final class PathNodeWorld {
         }
 
         final SearchWorkspace ws = workspaces.get();
-        ws.begin(graph.nodeCount());
+        ws.begin();
 
         if (DEBUG_PATH_TRACE) {
             System.out.println(
@@ -907,17 +909,13 @@ public final class PathNodeWorld {
     }
 
     private static final class SearchWorkspace {
-        private static final int VISITED = 1;
-        private static final int GOAL = 2;
-        int searchId;
-        private int visitedStamp;
-        private int goalStamp;
         int openSize;
         byte failReason;
         int expandedCount;
 
-        int[] seen = new int[0];
-        double[] bestG = new double[0];
+        // Workspace capacity follows visited nodes, even on large terrain graphs.
+        private final Int2DoubleOpenHashMap bestG = new Int2DoubleOpenHashMap(64);
+        private final IntOpenHashSet goalNodes = new IntOpenHashSet(CANDIDATE_SECTORS);
 
         int[] openNode = new int[0];
         int[] openFirst = new int[0];
@@ -940,51 +938,31 @@ public final class PathNodeWorld {
         final int[] diagCandidate = new int[CANDIDATE_SECTORS];
         final int[] diagCandidateDist = new int[CANDIDATE_SECTORS];
 
-        void begin(int nodes) {
-            ensureNodes(nodes);
+        SearchWorkspace() {
+            bestG.defaultReturnValue(Double.POSITIVE_INFINITY);
+        }
+
+        void begin() {
+            bestG.clear();
+            goalNodes.clear();
             openSize = 0;
             failReason = FAIL_NONE;
             expandedCount = 0;
             reachedNode = -1;
             resultFirst = -1;
-
-            // Reserve two low bits for independent visit and goal flags.
-            if ((++searchId & 0x3fffffff) == 0) {
-                Arrays.fill(seen, 0);
-                searchId = 1;
-            }
-            visitedStamp = (searchId << 2) | VISITED;
-            goalStamp = (searchId << 2) | GOAL;
         }
 
         void markGoal(int node) {
-            // Called before the first visit of this search. Marking a
-            // candidate as a goal does not register a distance.
-            seen[node] = goalStamp;
+            goalNodes.add(node);
         }
 
         boolean isPoppedGoal(int node) {
-            // Only nodes registered in this search can enter the heap.
-            return (seen[node] & GOAL) != 0;
+            return goalNodes.contains(node);
         }
 
         boolean visit(final int node, final double newG, final boolean update) {
-            int stamp = seen[node];
-            if ((stamp & ~GOAL) != visitedStamp) {
-                if (update) {
-                    seen[node] = stamp == goalStamp ? visitedStamp | GOAL : visitedStamp;
-                    bestG[node] = newG;
-                }
-                return true;
-            }
-
-            if (!(newG < bestG[node])) {
-                return false;
-            }
-
-            if (update) {
-                bestG[node] = newG;
-            }
+            if (!(newG < bestG.get(node))) return false;
+            if (update) bestG.put(node, newG);
             return true;
         }
 
@@ -1098,20 +1076,6 @@ public final class PathNodeWorld {
             openDepth[index] = depth;
             openG[index] = g;
             openH[index] = h;
-        }
-
-        private void ensureNodes(final int nodes) {
-            if (seen.length >= nodes) {
-                return;
-            }
-
-            int cap = Math.max(256, seen.length);
-            while (cap < nodes) {
-                cap <<= 1;
-            }
-
-            seen = Arrays.copyOf(seen, cap);
-            bestG = Arrays.copyOf(bestG, cap);
         }
 
         private void ensureOpen(final int required) {

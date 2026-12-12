@@ -21,6 +21,6 @@ public final class CS_ReturnSummon {
             return;
         }
 
-        pc.RescheduleTeleport(200);
+        pc.AcknowledgeTeleport(client, pc.teleportTimerEpoch());
     }
 }

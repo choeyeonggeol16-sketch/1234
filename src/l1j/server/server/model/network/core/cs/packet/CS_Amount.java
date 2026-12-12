@@ -47,7 +47,10 @@ public final class CS_Amount {
             catch (NumberFormatException invalid) { return; }
             if (houseId <= 0) return;
             if (bid) {
-                if (npc instanceof L1AuctionBoardInstance) L1AuctionTransaction.bid(pc, houseId, amount);
+                if (npc instanceof L1AuctionBoardInstance) {
+                    long round = client.takeAuctionOffer(pc, objectId, houseId);
+                    if (round > 0) L1AuctionTransaction.bid(pc, houseId, amount, round);
+                }
             } else {
                 if (amount < 100000) return; // SC_SellHouse advertised minimum
                 L1House house = HouseTable.getInstance().getHouseTable(houseId);

@@ -10,6 +10,8 @@ import java.util.Objects;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.CSetting;
+import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.world.town.CResidenceSettlement;
 import l1j.server.server.model.world.town.CTownMembership;
 
@@ -78,6 +80,13 @@ public final class CUser extends CPendingState {
     }
 
     public static void SaveSlots(int charId, int[] ids, int firstSlotCount) throws SQLException {
+        SaveSlots(charId, ids, firstSlotCount, 3);
+    }
+
+    public static void SaveSlots(int charId, int[] ids, int firstSlotCount, int mask) throws SQLException {
+        if (mask < 1 || mask > 3 || firstSlotCount < 0 || firstSlotCount > ids.length
+                || (mask == 1 && firstSlotCount != ids.length) || (mask == 2 && firstSlotCount != 0))
+            throw new IllegalArgumentException("Invalid character slot snapshot");
         CTransaction.persistEconomy(l1j.server.server.shared.GameRandom.receiptId(), charId, 0,
                 new CTransaction.Mutation[] {con -> {
                     CTransaction.requireTransactionalTables(con, "characters", "character_slot_items");
@@ -87,7 +96,7 @@ public final class CUser extends CPendingState {
                             if (!row.next()) throw new SQLException("Character slot owner missing: " + charId);
                         }
                     }
-                    DeleteSlots(con, charId);
+                    DeleteSlots(con, charId, mask);
                     if (ids.length == 0) return;
                     try (var insert = con.prepareStatement(
                             "INSERT INTO character_slot_items (item_objid,char_id,slot_number) VALUES (?,?,?)")) {
@@ -105,7 +114,18 @@ public final class CUser extends CPendingState {
     /** Caller holds the character row lock. Delete only existing primary keys:
      * a range DELETE on an empty owner can block another owner's INSERT. */
     public static void DeleteSlots(Connection con, int charId) throws SQLException {
-        try (var find = con.prepareStatement("SELECT id FROM character_slot_items WHERE char_id=?");
+        DeleteSlots(con, charId, 0);
+    }
+
+    private static void DeleteSlots(Connection con, int charId, int mask) throws SQLException {
+        // Only character deletion (mask 0) may also remove unknown legacy slots.
+        final String filter = switch (mask) {
+            case 1 -> " AND slot_number=0";
+            case 2 -> " AND slot_number=1";
+            case 3 -> " AND slot_number IN (0,1)";
+            default -> "";
+        };
+        try (var find = con.prepareStatement("SELECT id FROM character_slot_items WHERE char_id=?" + filter);
              var delete = con.prepareStatement("DELETE FROM character_slot_items WHERE id=? AND char_id=?")) {
             find.setInt(1, charId);
             delete.setInt(2, charId);
@@ -121,6 +141,24 @@ public final class CUser extends CPendingState {
             }
             if (found) delete.executeBatch();
         }
+    }
+
+    /** Store a logout/restart position without relocating the live player. */
+    private static void GetSavingPos(L1PcInstance pc, int[] values, int slot) {
+        final var zone = CInstantZoneManager.destination(pc.getMapId());
+        if (zone != null) {
+            final CSetting settings = CSetting.getInstance();
+            final long point = zone.GetSavingPos(pc, settings);
+            if (point != CSetting.NO_RESTART_POINT) {
+                values[slot] = settings.GetRestartX(point);
+                values[slot + 1] = settings.GetRestartY(point);
+                values[slot + 2] = settings.GetRestartMap(point);
+                return;
+            }
+        }
+        values[slot] = pc.getX();
+        values[slot + 1] = pc.getY();
+        values[slot + 2] = pc.getMapId();
     }
 
     public static final class CharacterSnapshot {
@@ -174,9 +212,8 @@ public final class CUser extends CPendingState {
             values[ni++] = pc.get_sex();
             values[ni++] = pc.getType();
             values[ni++] = pc.getHeading();
-            values[ni++] = pc.getX();
-            values[ni++] = pc.getY();
-            values[ni++] = pc.getMapId();
+            GetSavingPos(pc, values, ni);
+            ni += 3;
             values[ni++] = pc.get_food();
             values[ni++] = pc.getLawful();
             strings[si++] = pc.getTitle();

@@ -194,7 +194,7 @@ public final class CResidenceSettlement implements CTimeListener {
         try {
             var result = new ObjectWrapper<Map<Integer, L1Town>>();
             CTransaction.persistEconomy(GameRandom.receiptId(), DB_LANE, 0, new CTransaction.Mutation[]{con -> {
-                CTransaction.requireTransactionalTables(con, "town", "tb_index_stamp");
+                CTransaction.requireTransactionalTables(con, "town", "index_stamp");
                 if (monthly) {
                     if (!advanceStamp(con, StampIndex.SIDX_TOWN_MONTHLY_SETTLEMENT, date.withDayOfMonth(1))) return;
                     advanceStamp(con, StampIndex.SIDX_TOWN_DAILY_CLOSE, date);
@@ -228,7 +228,7 @@ public final class CResidenceSettlement implements CTimeListener {
     private static boolean advanceStamp(Connection con, StampIndex index, LocalDate date) throws SQLException {
         index.ensureRow(con);
         try (var update = con.prepareStatement(
-                "UPDATE tb_index_stamp SET stamp=? WHERE idx=? AND (stamp IS NULL OR stamp<?)")) {
+                "UPDATE index_stamp SET stamp=? WHERE idx=? AND (stamp IS NULL OR stamp<?)")) {
             // Legacy Connector/J serializes unsupported java.time values in setObject.
             var boundary = java.sql.Timestamp.valueOf(date.atStartOfDay());
             update.setTimestamp(1, boundary);

@@ -1,0 +1,175 @@
+# 한글 항목	NPC 번호	행동 이름	설명	개방 여부	필요 레벨	필요 버프	필요 PC 버프	필요 아이템 번호	필요 아이템 수량	성공 시 액션	미개방 시 액션	레벨 부족 시 액션	버프 부족 시 액션	PC 버프 부족 시 액션	아이템 부족 시 액션
+@columns	npc_id	action_name	description	is_opened	need_level	need_buff	need_pc_buff	need_item_id	need_item_amount	SUCCESS	UN_OPENED	SHORT_LEVEL	NO_BUFF	NO_PC_BUFF	SHORT_ITEM
+@keys	npc_id	action_name
+197	teleport hidden-velley-arena-in	배틀 토너먼트	false	0	0	false	0	0						
+199	teleport hidden-velley-arena-in	배틀타워	false	80	0	false	0	0						
+536	a	오토감옥	true	0	0	false	40308	1000000		nagayo	nagayo			nagayo
+5062	lava_kent	라스타바드 폐허	true	0	0	false	40308	20000						
+50023	1	켄트 내성 던전	true	0	0	false	40308	1000						
+50099	a	텔레포터^베르예드호레(기란)	true	0	0	false	40308	10000						
+50099	b	텔레포터^베르예드호레(기란)	true	0	0	false	40308	5000						
+50099	c	텔레포터^베르예드호레(기란)	true	0	0	false	40308	10000						
+70086	a	잊혀진 섬	true	80	0	false	0	0			fg_isval_fl1			fg_isval_fl2
+70751	a0	얼음 수정 동굴(군주)	true	0	0	false	0	0						
+70751	a1	얼음 수정 동굴(기사)	true	0	0	false	0	0						
+70751	a2	얼음 수정 동굴(요정)	true	0	0	false	0	0						
+70751	a3	얼음 수정 동굴(마법사)	true	0	0	false	0	0						
+70751	a4	얼음 수정 동굴(다크엘프)	true	0	0	false	0	0						
+70751	a5	얼음 수정 동굴(용기사)	true	0	0	false	0	0						
+70751	a6	얼음 수정 동굴(환술사)	true	0	0	false	0	0						
+70751	a7	얼음 수정 동굴(전사)	true	0	0	false	0	0						
+70751	b	얼음 여왕의 성 입구	true	0	0	false	700019	1						newbrad3
+70751	c	혹한의 신전	true	0	0	false	700019	1						
+70751	d	얼음 수정 동굴(통합)	true	0	0	false	0	0						
+77103	1	고대 정령의 무덤(PC) 입구	true	0	0	false	0	0						
+77104	4	상아탑:발록진영(PC) 4층	true	0	0	false	0	0						
+77104	7	상아탑:발록진영(PC) 7층	true	0	0	false	0	0						
+77105	1	지옥	true	0	0	false	0	0						
+77107	a	지배의탑 정상	true	0	0	false	0	0						
+77108	1	라스타바드	true	0	0	false	0	0						
+80082	a	낚시터 가이드	true	0	0	false	0	0						
+80083	a	낚시 꼬마(퇴장)	true	0	0	false	0	0						
+80083	b	낚시 꼬마(중앙)	true	0	0	false	0	0						
+80083	c	낚시 꼬마(동쪽)	true	0	0	false	0	0						
+80083	d	낚시 꼬마(서쪽)	true	0	0	false	0	0						
+80083	e	낚시 꼬마(남쪽)	true	0	0	false	0	0						
+80083	f	낚시 꼬마(북쪽)	true	0	0	false	0	0						
+454512	a	자유결투장	true	0	0	false	0	0						
+454513	a		true	0	0	false	0	0						
+454514	a		true	0	0	false	0	0						
+594401	teleport giranD	기감테스트	false	0	0	false	0	0						
+999564	a	악마왕의 영토	true	0	0	false	0	0						
+1010594	albino	신규 사냥터	true	0	0	false	0	0						
+1010594	beliefcen	신규 사냥터	true	0	0	false	0	0						
+1010594	eodin	신규 사냥터	true	0	0	false	0	0						
+1010594	newmon	신규 사냥터	true	0	0	false	0	0						
+1010594	rowendel	신규 사냥터	true	0	0	false	0	0						
+1010594	uncharted	신규 사냥터	true	0	0	false	0	0						
+1010595	nagvas1	나그바스의 예배당^1 구역	true	0	0	false	40308	500000						
+1010596	nagvas2	나그바스의 예배당^2 구역	true	0	0	false	40308	500000						
+1010597	nagvas3	나그바스의 예배당^3 구역	true	0	0	false	40308	500000						
+1010607	nagvas4	나그바스의 예배당 입구	true	0	0	false	0	0						
+1010627	belief	신념의 탑 입구	true	0	0	false	40308	100000						
+1010627	belief2	신념의 탑 2층	true	0	0	false	40308	200000						
+1010627	belief3	신념의 탑 3층	true	0	0	false	40308	200000						
+1010627	belief4	신념의 탑 4층	true	0	0	false	40308	200000						
+5100017	b	악마왕의 영토	true	0	0	false	0	0						
+5922444	agag	잊섬 에이션트	true	0	0	false	0	0						
+6000014	a	기란 내성 던전	true	0	0	false	0	0		GiantTomb_1				
+6320101	teleport umine	버경 이동	true	0	0	false	0	0						
+7000020	D_giran	기란 감옥	true	50	0	false	0	0						
+7000020	teleport giranD	기란 감옥	true	50	0	false	0	0						
+7000076	A	칠흑의 수정	true	0	0	false	0	0						
+7000076	B	칠흑의 수정	true	0	0	false	0	0						
+7000076	C	칠흑의 수정	true	0	0	false	0	0						
+7000076	D	칠흑의 수정	true	0	0	false	0	0						
+7000076	E	칠흑의 수정	true	0	0	true	0	0						
+7000076	F	칠흑의 수정	true	0	0	false	0	0						
+7000096	teleport hidden-velley-arena-in	배틀필드	false	80	0	false	0	0						
+7210041	a_giant	고대 거인의 무덤	false	0	0	true	0	0						
+7210041	a_soul	고대 정령의 무덤(PC) 입구	true	0	0	true	0	0						
+7210041	a_soul_center	고대 정령의 무덤(PC) 중앙	true	0	0	true	0	0						
+7210041	icequeen	냉한의 던전(PC)	true	0	0	true	0	0						
+7210041	orentower_4	상아탑:야히진영(PC) 4층	true	0	0	true	0	0						
+7210041	orentower_5	상아탑:야히진영(PC) 5층	true	0	0	true	0	0						
+7210041	orentower_6	상아탑:야히진영(PC) 6층	true	0	0	true	0	0						
+7210041	orentower_7	상아탑:야히진영(PC) 7층	true	0	0	true	0	0						
+7210041	orentower_8	상아탑:야히진영(PC) 8층	true	0	0	true	0	0						
+7310085	a	말하는 섬 던전 1층	true	0	0	false	0	0						
+7310088	4	상아탑:발록진영(PC) 4층	true	0	0	false	0	0			newbieddw2			
+7310088	7	상아탑:발록진영(PC) 7층	true	0	0	false	0	0			newbieddw2			
+7310089	1	상아탑:발록진영(PC) 4층	true	0	0	false	0	0			newbieddw2			
+7320004	Tel_A_AREA	서쪽 지역	true	0	0	false	40308	10000						
+7320004	Tel_B_AREA	남쪽 지역	true	0	0	false	40308	10000						
+7320004	Tel_C_AREA	동쪽 지역	true	0	0	false	40308	10000						
+7320004	Tel_D_AREA	코카킹	true	0	0	false	40308	10000						
+7320004	Tel_E_AREA	하피퀸	true	0	0	false	40308	10000						
+7320004	Tel_F_AREA	오우거킹	true	0	0	false	40308	10000						
+7320054	a	말하는 섬 던전 2층	true	0	0	false	0	0						
+7320148	control	지배의 결계	true	0	0	false	0	0						
+7320177	a	풍룡의 둥지	true	75	0	false	0	0						
+7320179	a	오렌 설벽	true	75	0	false	0	0						
+7320181	a	용의 계곡	true	75	0	false	0	0						
+7320181	b	오렌 설벽	true	75	0	false	0	0						
+7320181	c	화룡의 둥지	true	75	0	false	0	0						
+7320181	d	풍룡의 둥지	true	75	0	false	0	0						
+7320183	a	화룡의 둥지	true	75	0	false	0	0						
+7320190	a	용의 계곡	true	73	0	false	0	0						
+7320196	a	고대거인의 무덤	false	0	0	false	0	0		GiantTomb_2	GiantTomb_2			GiantTomb_2
+7320204	A	신규 사냥터	true	70	0	false	0	0						
+7320204	B	신규 사냥터	true	70	0	false	0	0						
+7320204	C	신규 사냥터	true	70	0	false	0	0						
+7320214	1	그림자 신전	false	0	0	false	0	0		entgate3	entgate3			entgate3
+7320214	2	그림자 신전	false	0	0	false	0	0		entgate3	entgate3			entgate3
+7320234	b	북쪽 문으로 나간다	true	0	0	false	0	0						
+7320234	c	서쪽(위) 문으로 나간다	true	0	0	false	0	0						
+7320234	d	서쪽(아래) 문으로 나간다	true	0	0	false	0	0						
+7320234	e	남쪽 문으로 나간다	true	0	0	false	0	0						
+7320235	a	말하는 섬 출입 관리병	true	0	0	false	0	0						
+7330500	a	본던7층	true	0	0	false	0	0						
+8000000	21	오르타무(지배의 탑 1층)	true	0	0	false	0	0						
+8000001	22	오르타무(지배의 탑 2층)	true	0	0	false	0	0						
+8000002	23	오르타무(지배의 탑 3층)	true	0	0	false	0	0						
+8000003	24	오르타무(지배의 탑 4층)	true	0	0	false	0	0						
+8000004	25	오르타무(지배의 탑 5층)	true	0	0	false	0	0						
+8000005	26	오르타무(지배의 탑 6층)	true	0	0	false	0	0						
+8000006	27	오르타무(지배의 탑 7층)	true	0	0	false	0	0						
+8000007	28	오르타무(지배의 탑 8층)	true	0	0	false	0	0						
+8000008	29	오르타무(지배의 탑 9층)	true	0	0	false	0	0						
+8000009	30	오르타무(지배의 탑 10층)	true	0	0	false	0	0						
+8000010	14	오르타무(지배의 탑 정상) 시작	true	0	0	false	0	0						
+8000010	15	오르타무(지배의 탑 정상) 중간	true	0	0	false	0	0						
+8000010	16	오르타무(지배의 탑 정상) 중간	true	0	0	false	0	0						
+8000011	a	레지	true	0	0	false	0	0						
+8320101	teleport umine	겜블 이동 엔피씨	true	0	0	false	0	0						
+8500028	1	지배의 균열 1층	true	68	0	false	830022	-1			inter_o_enf			
+8500028	a	지배의 균열 1층(이벤트)	true	68	0	false	830001	1			inter_o_enf			
+8500029	2	지배의 균열 2층	true	68	0	false	830023	-1			inter_o_enf			
+8500029	a	지배의 균열 2층(이벤트)	true	68	0	false	830002	1			inter_o_enf			
+8500030	3	지배의 균열 3층	true	68	0	false	830024	-1			inter_o_enf3			
+8500030	a	지배의 균열 3층(이벤트)	true	68	0	false	830003	1			inter_o_enf3			
+8500031	4	지배의 균열 4층	true	68	0	false	830025	-1			inter_o_enf			
+8500031	a	지배의 균열 4층(이벤트)	true	68	0	false	830004	1			inter_o_enf			
+8500032	5	지배의 균열 5층	true	68	0	false	830026	-1			inter_o_enf			
+8500032	a	지배의 균열 5층(이벤트)	true	68	0	false	830005	1			inter_o_enf			
+8500033	6	지배의 균열 6층	true	68	0	false	830027	-1			inter_o_enf			
+8500033	a	지배의 균열 6층(이벤트)	true	68	0	false	830006	1			inter_o_enf			
+8500034	7	지배의 균열 7층	true	68	0	false	830028	-1			inter_o_enf			
+8500034	a	지배의 균열 7층(이벤트)	true	68	0	false	830007	1			inter_o_enf			
+8500035	8	지배의 균열 8층	true	68	0	false	830029	-1			inter_o_enf			
+8500035	a	지배의 균열 8층(이벤트)	true	68	0	false	830008	1			inter_o_enf			
+8500036	9	지배의 균열 9층	true	68	0	false	830030	-1			inter_o_enf			
+8500036	a	지배의 균열 9층(이벤트)	true	68	0	false	830009	1			inter_o_enf			
+8500037	10	지배의 균열 10층	true	68	0	false	830031	-1			inter_o_enf			
+8500037	a	지배의 균열 10층(이벤트)	true	68	0	false	830010	1			inter_o_enf			
+8500038	11	지배의 균열 정상	true	68	0	false	4100135	-1			inter_o_enf			
+8500038	12	지배의 균열 최상층	true	68	0	false	4100135	-1			inter_o_enf			
+8500149	earth	생명의 숲 - 땅	true	0	0	false	40308	1000						
+8500149	fire	생명의 숲 - 불	true	0	0	false	40308	1000						
+8500149	pet island	성장의 섬	true	0	0	false	40308	5000						
+8500149	water	생명의 숲 - 물	true	0	0	false	40308	1000						
+8500149	wind	생명의 숲 - 바람	true	0	0	false	40308	1000						
+8500152	T_orc	화전민 마을로 이동	true	0	0	false	40308	1000						
+9320101	teleport umine	후원이동	true	0	0	false	0	0						
+50000020	a	테베라스	true	0	0	false	0	0						
+50000021	a	지배의 탑 정상	true	55	0	false	0	0						
+50000022	a	훈련 교관^그레이브	true	0	0	false	0	0						
+50000023	a	훈련 교관^워든	true	0	0	false	0	0						
+50000024	a	말하는 섬 출구^도아만	true	0	0	false	0	0						
+50000025	a	군터의 집 이동^훈련 교관	true	0	0	false	0	0						
+50000040	a	훈련 교관^테온	true	0	0	false	0	0						
+50000040	b	훈련 교관^테온	true	0	0	false	0	0						
+50000040	c	훈련 교관^테온	true	0	0	false	0	0						
+50000040	d	훈련 교관^테온	true	0	0	false	0	0						
+50000040	e	훈련 교관^테온	true	0	0	false	0	0						
+50000040	f	훈련 교관^테온	true	0	0	false	0	0						
+50000041	a	전함 관리인^와슨	true	50	0	false	0	0			battleshipno			
+50000042	a	전함 관리인^와슨	true	0	0	false	0	0						
+50000055	a	군터의 집 이동^훈련 교관	true	0	0	false	0	0						
+50000056	a	군터의 집 이동^훈련 교관	true	0	0	false	0	0						
+50000057	a	군터의 집 이동^훈련 교관	true	0	0	false	0	0						
+50000058	a	군터의 집 이동^훈련 교관	true	0	0	false	0	0						
+460000358	teleport gludinD1f	1층	true	1	0	false	40308	1000						
+460000358	teleport gludinD6f	6층	true	1	0	false	40308	10000						
+460000378	control	결계	true	72	0	false	40308	10000						
+460000379	lava_giran	라던입장	true	72	0	false	0	0						

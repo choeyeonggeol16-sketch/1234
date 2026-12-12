@@ -218,7 +218,7 @@ public class CaptchaLoadManager implements Command{
 			@Override
 			protected void to_handle_command(CommandArgs args) throws Exception{
 				CaptchaDataLoader.reload();
-				args.notify("tb_captcha 테이블을 리로드 하였습니다.");
+				args.notify("captcha 테이블을 리로드 하였습니다.");
 			}
 		})
 		.add_command(new CommandTree("컨피그", "", null){

@@ -34,7 +34,7 @@ public class DungeonTimePotionLoader{
 	
 	private HashMap<Integer, DungeonTimePotion> load(){
 		HashMap<Integer, DungeonTimePotion> potions = new HashMap<Integer, DungeonTimePotion>(16);
-		try (var rs = CDefinitionScript.open("tb_dungeon_time_potion")) {
+		try (var rs = CDefinitionScript.open("dungeon_time_potion")) {
 			while(rs.next()){
 				DungeonTimePotion potion = DungeonTimePotion.newInstance()
                         .set_item_id(rs.getInt("item_id"))

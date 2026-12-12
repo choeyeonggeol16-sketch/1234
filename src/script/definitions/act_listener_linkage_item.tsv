@@ -1,0 +1,5 @@
+# 한글 항목	NPC 번호	행동 이름	아이템 번호
+@columns	npc_id	action_name	item_id
+@keys	npc_id	action_name
+7000076	D_gludin	3000120
+7310088	4	3000108

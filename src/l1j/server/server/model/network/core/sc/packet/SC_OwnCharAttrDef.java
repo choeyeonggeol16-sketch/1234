@@ -12,6 +12,7 @@ public final class SC_OwnCharAttrDef {
 
     public static boolean send(L1PcInstance pc) {
         if (CUserEquipment.deferPresetUi(pc, CUserEquipment.PRESET_UI_DEFENSE)) return true;
+        if (pc != null && pc.ParamChanged(L1PcInstance.PCB_DEFENSE)) return true;
         int ac = 0, fire = 0, water = 0, wind = 0, earth = 0, dg = 0, er = 0;
         if (pc != null) {
             try { if (true) ac = pc.getAc(); } catch (Throwable ignored) {}

@@ -19,7 +19,7 @@ final class AttributeEnchantScrollEffects {
 	static void AttrEnchant(L1PcInstance pc, L1ItemInstance scroll, L1ItemInstance weapon,
 			CEnchantOptionDB options) {
 		if (!isOwnedScrollTarget(pc, scroll, weapon) || scroll.isEquipped()
-				|| weapon.isEquipped() || weapon.getItem().getType2() != 1) return;
+				|| weapon.getItem().getType2() != 1) return;
 		final int scrollId = scroll.getItemId();
 		final int base;
 		switch (scrollId) {
@@ -56,7 +56,7 @@ final class AttributeEnchantScrollEffects {
 		final String weaponName = weapon.getLogName();
 		try (var tx = ItemReceiptOperations.beginEnchantReceipt(pc, scroll, weapon)) {
 			if (!tx.debit(scroll, 1)) return;
-			if (success) tx.change(weapon, image -> image.setAttrEnchantLevel(next));
+			if (success) tx.changeAttributeEnchantLevel(weapon, attr, next);
 			tx.onFailure(() -> SC_SystemMessage.send(pc, "속성 강화 주문서 저장에 실패했습니다."));
 			CDB.RequestUseItem(pc, tx, () -> {
                 ItemActionCompletion.finishCommittedConsumable(pc, scroll);

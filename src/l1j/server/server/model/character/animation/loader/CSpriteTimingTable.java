@@ -52,7 +52,7 @@ public final class CSpriteTimingTable {
 
     private TIntLongMap loadSpellDelayInformation() throws SQLException {
         final TIntLongMap sps = new TIntLongHashMap(320);
-        try (var rs = CDefinitionScript.open("tb_magicdelay")) {
+        try (var rs = CDefinitionScript.open("magicdelay")) {
             while (rs.next()) {
                 sps.put(rs.getInt("skill_id"), rs.getLong("delay"));
             }

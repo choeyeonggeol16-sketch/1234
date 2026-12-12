@@ -7,7 +7,7 @@ import l1j.server.server.model.item.CDefinitionScript;
 
 
 public class CompanionHuntingGround {
-	private static HashMap<Integer, CompanionHuntingGround> m_hunting_grounds;
+	private static volatile HashMap<Integer, CompanionHuntingGround> m_hunting_grounds;
 	public static void do_load(){
 		HashMap<Integer, CompanionHuntingGround> hunting_grounds = new HashMap<Integer, CompanionHuntingGround>();
 		try (var rs = CDefinitionScript.open("companion_hunting_ground")) {

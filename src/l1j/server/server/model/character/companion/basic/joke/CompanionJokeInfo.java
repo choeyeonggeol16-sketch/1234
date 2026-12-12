@@ -8,7 +8,7 @@ import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.utils.IntRange;
 
 public class CompanionJokeInfo {
-	private static HashMap<String, ArrayList<CompanionJokeInfo>> m_joke_info;
+	private static volatile HashMap<String, ArrayList<CompanionJokeInfo>> m_joke_info;
 	public static void do_load(){
 		final HashMap<String, ArrayList<CompanionJokeInfo>> joke_info = new HashMap<String, ArrayList<CompanionJokeInfo>>();
 		try (var rs = CDefinitionScript.open("companion_joke_effect")) {

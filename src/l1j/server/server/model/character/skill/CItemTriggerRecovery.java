@@ -16,8 +16,9 @@ public final class CItemTriggerRecovery {
         final int delta;
         final boolean consumedWaterLife;
         if (legacyPumpkin) {
-            consumedWaterLife = false;
-            delta = (int) GameUtils.calcHealing(target, amount);
+            consumedWaterLife = target.hasSkillEffect(L1SkillId.WATER_LIFE);
+            if (consumedWaterLife) target.killSkillEffectTimer(L1SkillId.WATER_LIFE);
+            delta = (int) GameUtils.calcHealing(target, consumedWaterLife ? amount * 2 : amount);
         } else {
             final int base = (int) amount;
             if (base == 0) return false;

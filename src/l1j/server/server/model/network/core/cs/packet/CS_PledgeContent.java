@@ -101,10 +101,10 @@ public final class CS_PledgeContent {
                 final String name =
                         pc.getName();
 
-                if (!clan.UpdateMemberMemo(pc.getId(), content)) return;
+                if (clan.GetDbMember(pc.getId()) == null) return;
 
-                pc.setClanMemberNotes(
-                        content);
+                pc.setClanMemberNotes(content);
+                clan.invalidateRosterDetails();
 
                 SC_Pledge.sendWriteNotes(pc, name, content);
 

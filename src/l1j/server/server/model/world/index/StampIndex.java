@@ -19,7 +19,7 @@ public enum StampIndex {
 
 	public void ensureRow(Connection connection) throws SQLException {
 		try (var insert = connection.prepareStatement(
-				"INSERT INTO tb_index_stamp (idx) VALUES (?) ON DUPLICATE KEY UPDATE idx=idx")) {
+				"INSERT INTO index_stamp (idx) VALUES (?) ON DUPLICATE KEY UPDATE idx=idx")) {
 			insert.setInt(1, _val);
 			insert.executeUpdate();
 		}

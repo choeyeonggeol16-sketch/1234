@@ -7,7 +7,7 @@ import l1j.server.server.model.item.CDefinitionScript;
 
 
 public class CompanionStatEffect {
-	private static HashMap<Integer, HashMap<Integer, CompanionStatEffect>> m_stat_effects;
+	private static volatile HashMap<Integer, HashMap<Integer, CompanionStatEffect>> m_stat_effects;
 	public static void do_load(){
 		HashMap<Integer, HashMap<Integer, CompanionStatEffect>> stat_effects = new HashMap<Integer, HashMap<Integer, CompanionStatEffect>>();
 		try (var rs = CDefinitionScript.open("companion_stat_effects")) {

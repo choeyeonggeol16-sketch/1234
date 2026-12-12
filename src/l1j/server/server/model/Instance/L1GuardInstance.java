@@ -83,7 +83,16 @@ public class L1GuardInstance extends L1GuardNpcInstance {
         receiveDamage(attacker, damage, true);
     }
 
+    @Override
+    public void receiveSpellHpDrain(L1Character attacker, int damage, boolean showDamageMotion) {
+        receiveDamage(attacker, damage, showDamageMotion, true);
+    }
+
     private void receiveDamage(L1Character attacker, int damage, boolean showDamageMotion) {
+        receiveDamage(attacker, damage, showDamageMotion, false);
+    }
+
+    private void receiveDamage(L1Character attacker, int damage, boolean showDamageMotion, boolean spellHpDrain) {
 		if (attacker == null || isDead()) {
 			return;
 		}
@@ -112,7 +121,7 @@ public class L1GuardInstance extends L1GuardNpcInstance {
 			((L1PcInstance) attacker).set_pet_target(this);
 		}
 
-		final int newHp = applyNpcHpDelta(-(long) damage, showDamageMotion);
+		final int newHp = applyNpcHpDelta(-(long) damage, showDamageMotion, spellHpDrain ? attacker : null);
 
         if (newHp == 0) onDeath(attacker);
 	}

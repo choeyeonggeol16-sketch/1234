@@ -1,10 +1,10 @@
-# EtcItem tooltip definitions, UTF-8, tab-separated.
-# PHASE<TAB>ITEM_IDS<TAB>OPTION<TAB>VALUE
-# ITEM_IDS accepts single IDs, comma lists and inclusive ranges (e.g. 45001..45007).
-# TEXT@0 through TEXT@7 selects the viewer class. ${KEY} reads the current Config value.
-# Use \s for a deliberate space at the end of a text value.
-# SKILL_STEP is the displayed tier (1–10); old tier-1 rows with 0 are equivalent.
-# EFFECT_DURATION uses seconds. SKILL_DURATION and COOKING_DURATION read the effect definition.
+# 기타 아이템 툴팁 정의 (UTF-8, 탭 구분)
+# 표시 단계 / 아이템 번호 목록 / 옵션 / 값
+# 아이템 번호는 단일 번호, 쉼표 목록, 양끝을 포함하는 범위(예: 45001..45007)를 지원합니다.
+# TEXT@0~TEXT@7은 보는 캐릭터의 직업을 선택합니다. ${KEY}는 현재 Config 설정값을 읽습니다.
+# 문구 끝에 공백을 남기려면 \s를 사용합니다.
+# SKILL_STEP은 표시 마법 단계(1~10)입니다. 기존 1단계의 0도 동일하게 처리됩니다.
+# EFFECT_DURATION은 초 단위입니다. SKILL_DURATION과 COOKING_DURATION은 효과 정의에서 지속 시간을 읽습니다.
 
 BEFORE_DOLL	145001..145009	EFFECT_DURATION	${혈맹버프지속시간}분
 BEFORE_DOLL	145010	TEXT	\fH랜덤획득: ${혈맹포인트최소}~${혈맹포인트최대}
@@ -204,10 +204,6 @@ BEFORE_POTENTIAL	707779	TEXT	\fH대기시간: \aA${어벤저대기}초
 BEFORE_POTENTIAL	707779	TEXT	\fH소모: \aAMP(25)흑요석(2)
 BEFORE_POTENTIAL	707779	TEXT	대상에게 물리대미지
 BEFORE_POTENTIAL	707779	TEXT	체력 30% 이하 확률적 즉사
-BEFORE_POTENTIAL	80888	TEXT	\fH대기시간: \aA${이터니티대기}초
-BEFORE_POTENTIAL	80888	TEXT	\fH소모: \aAMP(80)
-BEFORE_POTENTIAL	80888	TEXT	확률적 이동,귀환 불가
-BEFORE_POTENTIAL	80888	TEXT	추가 마법 대미지
 BEFORE_POTENTIAL	220012	TEXT	\fH대기시간: \aA${매직실드대기}초
 BEFORE_POTENTIAL	220012	TEXT	\fH소모: \aAMP(20)정령옥(5)
 BEFORE_POTENTIAL	220012	TEXT	첫번째 디버프 마법 면역
@@ -337,7 +333,7 @@ DETAIL	40068,140068,210110	CLASS_MASK	4
 DETAIL	713,210036	CLASS_MASK	64
 DETAIL	712,40031	CLASS_MASK	1
 DETAIL	40016,140016,210113	CLASS_MASK	72
-DETAIL	3000129,3000130	COOKING_DURATION
+DETAIL	30051..30054,41277..41292,42650..42653,49049..49064,210048..210063,3000129,3000130,4100156..4100159	COOKING_DURATION
 BRIEF	875640331..875640335	TEXT	구분: \fB조우
 BRIEF	875640336..875640338	TEXT	구분: \fF크리스터
 BRIEF	875640339..875640341	TEXT	구분: \fD이실로테

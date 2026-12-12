@@ -17,10 +17,6 @@ final class WeaponEnchantTargetRules {
         L1ItemInstance targetItem = use.targetItem();
         int itemId = use.itemId();
         // BEGIN_ORIGINAL_WEAPONENCHANTTARGETRULES
-                            if (targetItem == null || targetItem.isEquipped()) {
-                                SC_ServerMessage.send(pc, 4302);
-                                return ItemActionResult.STOP;
-                            }
                             if (targetItem == null || targetItem.getItem().getType2() != 1) {
                                 SC_ServerMessage.send(pc, 79);
                                 return ItemActionResult.STOP;

@@ -1,5 +1,6 @@
 package l1j.server.server.model.network.core.cs.packet;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.item.function.TeleportItemPayment;
 
 import l1j.server.server.model.network.core.sc.packet.SC_NPCTalkReturn;
@@ -88,7 +89,7 @@ final class NpcTravelCommands {
 						htmlid = "pc_tell2";
 						return htmlid;
 					}
-					if (pc.getMap().isEscapable() || pc.isGm()) {
+					if (AreaBasedRule.canEscapeOrGm(pc)) {
 						int rx = _random.nextInt(7);
 						int ux = 32768 + rx;
 						int uy = 32834 + rx; // 상아탑

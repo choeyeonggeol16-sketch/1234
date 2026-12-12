@@ -8,12 +8,10 @@ import java.util.List;
 
 import l1j.server.Config;
 import l1j.server.server.Account;
-import l1j.server.server.datatables.CFriendsDb;
 import l1j.server.server.datatables.ExpTable;
 import l1j.server.server.model.character.transform.CTransformDB;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.CFriends;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.CReplyChecker;
 import l1j.server.server.model.inventory.CTrade;
@@ -108,7 +106,7 @@ public final class CS_Attr {
                 try (L1InventoryTransaction tx = L1InventoryTransaction.beginOrderedResource(
                         pc, CUserKillDeathDB.orderKey())) {
                     if (!tx.debit(item, 1)) return;
-                    tx.requireTables("tb_kda");
+                    tx.requireTables("kda");
                     tx.sql(con -> resetKillDeathRow(con, pc.getId(), beforeKill, beforeDeath, resetKill, resetDeath));
                     tx.onConfirmedRollback(() -> db.abortPaidReset(record));
                     tx.commitAfterInventoryRelease(
@@ -125,7 +123,7 @@ public final class CS_Attr {
     public static void resetKillDeathRow(Connection con, int owner, int beforeKill, int beforeDeath,
             boolean resetKill, boolean resetDeath) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement(
-                "UPDATE tb_kda SET killing=?, death=? WHERE objid=? AND killing=? AND death=?")) {
+                "UPDATE kda SET killing=?, death=? WHERE objid=? AND killing=? AND death=?")) {
             ps.setInt(1, resetKill ? 0 : beforeKill); ps.setInt(2, resetDeath ? 0 : beforeDeath);
             ps.setInt(3, owner); ps.setInt(4, beforeKill); ps.setInt(5, beforeDeath);
             if (ps.executeUpdate() != 1) throw new SQLException("K/D reset before-image changed: " + owner);
@@ -246,6 +244,9 @@ public final class CS_Attr {
 				SurveySystemLoader.getInstance().submitSurvey(pc, msgIdx, c == 1);
 				return;
 			}
+            // No active friend-confirmation producer uses this retired dialog.
+            // Unknown 622 replies must not consume another action's temp ID.
+            return;
 		}
 
 		switch (attrcode) {
@@ -383,25 +384,6 @@ public final class CS_Attr {
                 } else {
                     l1j.server.server.model.world.residence.L1AuctionTransaction.renameHouse(pc, houseId, name);
                 }
-			}
-			break;
-		case 622:
-			CFriendsDb buddyTable = CFriendsDb.getInstance();
-			CFriends buddyList = buddyTable.GetFriends(pc.getId());
-			L1PcInstance target2 = (L1PcInstance) CWorld.getInstance().findObject(pc.getTempID());
-			pc.setTempID(0);
-			String name2 = pc.getName();
-			if (c == 0) {
-				if (target2 != null) {
-					SC_SystemMessage.send(target2, pc.getName() + "님이 친구 요청을 거절하였습니다.");
-				}
-			} else if (c == 1) {
-				if (target2 != null) {
-					buddyList.AddFriend(pc.getId(), name2);
-					buddyTable.EstablishFriendship(target2.getId(), pc.getId(), name2);
-					SC_SystemMessage.send(target2, pc.getName() + "님이 친구 등록 되었습니다.");
-					SC_SystemMessage.send(pc, target2.getName() + "님에게 친구 등록이 되었습니다.");
-				}
 			}
 			break;
 		case 630:

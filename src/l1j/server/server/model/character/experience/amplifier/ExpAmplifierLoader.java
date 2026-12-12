@@ -37,7 +37,7 @@ public class ExpAmplifierLoader {
 		int							magnifier= 0;
 		int							id			= 0;
 		_amps									= new HashMap<Integer, ExpAmplifier>(32);
-		try (var rs = CDefinitionScript.open("tb_mjexpampsystem")) {
+		try (var rs = CDefinitionScript.open("mjexpampsystem")) {
 			while(rs.next()){
 				String s 	= rs.getString("maps");
 				msgid 		= rs.getInt("msgid");
@@ -58,7 +58,7 @@ public class ExpAmplifierLoader {
 					_amps.put(i, amp);
 				}
 			}
-		} catch (Exception e) { throw new IllegalStateException("Cannot load tb_mjexpampsystem definitions", e); }
+		} catch (Exception e) { throw new IllegalStateException("Cannot load mjexpampsystem definitions", e); }
 	}
 	
 	public void set(L1PcInstance pc){

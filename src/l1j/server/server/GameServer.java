@@ -31,6 +31,8 @@ import l1j.server.server.auth.captcha.loader.CaptchaLoadManager;
 import l1j.server.server.datatables.AlchemyProbability;
 import l1j.server.server.datatables.AlchemyProbabilityBox;
 import l1j.server.server.datatables.CObjectDB;
+import l1j.server.server.model.npc.ai.CNPCAIManager;
+import l1j.server.server.model.npc.ai.CSuperPointManager;
 import l1j.server.server.model.world.residence.AuctionBoardTable;
 import l1j.server.server.storage.CUserDb;
 import l1j.server.server.datatables.ClanBuffTable;
@@ -101,6 +103,7 @@ import l1j.server.server.model.item.enchant.CEnchantOptionDB;
 import l1j.server.server.model.item.function.L1HealingPotion;
 import l1j.server.server.model.character.combat.attack.CChaoticWeaponDamage;
 import l1j.server.server.model.item.proc.CItemTriggerSkill;
+import l1j.server.server.model.network.core.cs.packet.NpcQuestScriptActions;
 import l1j.server.server.model.item.teleport.designated.DesignatedTeleportLoader;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.network.safe.CPacketFilter;
@@ -205,6 +208,20 @@ public class GameServer {
 		if (!CObjectDB.LoadNPC().isInitialized()) {
 			throw new Exception("Could not initialize the npc table");
 		}
+        // Resolve NPC identities before publishing a spawn. Optional definitions
+        // must not disable the original special actions or start unverified routes.
+        try {
+            CNPCAIManager.LoadNPCAI();
+        } catch (RuntimeException invalid) {
+            java.util.logging.Logger.getLogger(GameServer.class.getName()).log(
+                    java.util.logging.Level.WARNING, "NPC 행동 정의를 읽지 못해 기존 동작을 유지합니다.", invalid);
+        }
+        try {
+            CSuperPointManager.Load();
+        } catch (RuntimeException invalid) {
+            java.util.logging.Logger.getLogger(GameServer.class.getName()).log(
+                    java.util.logging.Level.WARNING, "NPC 순찰 경로를 읽지 못해 기존 설정을 유지합니다.", invalid);
+        }
         MobSkillTable.getInstance();
 		l1j.server.server.model.world.instance.dungeon.gludio.GludioInstanceDungeon.getInstance().initialize();
 
@@ -237,6 +254,7 @@ public class GameServer {
 		CSetting.loadRestartPoints();
 		CDoorDB.getInstance().Reload();
 		NpcActionTable.load();
+        NpcQuestScriptActions.initialize();
 		BuilderCmdConfig.load();
 		CSetting.loadGetBack();
 		L1TreasureBox.load();

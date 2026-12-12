@@ -5,6 +5,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_RetrieveList;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 public final class CS_WarehouseControl {
 
@@ -28,13 +29,13 @@ public final class CS_WarehouseControl {
             return;
         }
 
-        if (client.getAccount() == null) {
+        final Account account = client.getAccount();
+        if (account == null) return;
+        if (account.isGamePasswordChanging()) {
+            SC_SystemMessage.send(pc, "창고 비밀번호를 변경 중입니다.");
             return;
         }
-
-        final int gamePassword =
-                client.getAccount()
-                        .getGamePassword();
+        final int gamePassword = account.getGamePassword();
 
         switch (type) {
 
@@ -50,9 +51,8 @@ public final class CS_WarehouseControl {
                     || gamePassword == value1) {
 
                 client.ClearWarehouseView();
-                Account.setGamePassword(
-                        client,
-                        value2);
+                if (!account.requestGamePassword(client, pc, gamePassword, value2))
+                    SC_SystemMessage.send(pc, "창고 비밀번호 변경에 실패했습니다.");
 
             } else {
 

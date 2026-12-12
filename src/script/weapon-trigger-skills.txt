@@ -1,25 +1,25 @@
-# Weapon trigger catalog. UTF-8, one tab-separated record per enabled item ID.
-# Each record starts with weapon and item ID, then typed key=value properties.
-# Unspecified numeric fields are zero, hits defaults to one, and unspecified flags are false.
-# Chance uses whole percentages. A +N minimum defaults to chance_origin=N-1 (the first step already applies at +N).
-# All four +10 families use the 3% interim rate and no enhancement step or chance stat.
-# BALANCE_ESTIMATE identifies report tuning proposals. SUPPLIED_DB identifies prior RKern data, not certified 2018 formulas.
-# Counter Magic, Erase Magic (APPLY or NONE), character critical, and independent doll/earring eligibility are per definition.
-# V52: RANGE includes dice and repeated HP impacts. Status timing uses status_ms, status_min_ms/status_max_ms, and poison_interval_ms.
-# Drain maxima model the former exclusive RNG upper bound; explicit equal endpoints are fixed values.
-# V39 physical HP_DRAIN: 75% on admitted hit; 1 + floor((weapon roll + actual enchant damage + weapon modifier + resisted attribute-enchant damage) / 8).
-# 2014 PC experiment (Doom Sword; Blood Sucker extrapolation): https://www.inven.co.kr/board/lineage/348/1489?p=4 ; other weapons use a provisional shared balance rule.
-# 2017 PC-reference discussion quotes ~80%: https://www.inven.co.kr/board/lineagem/5056/1533 ; choose 75% from the 2014 PowerBook reference, not a certified per-item rate.
-# Keep existing recovery credit bounded by committed target HP loss; no extra-damage settlement or magical drain changes.
-# Pure MP_DRAIN drain_divisor > 0 divides the actual MP debit when crediting the attacker.
-# V43: mana-staff absorption = min(9, inclusive random 1..max(1,enchant+3)); halve on effective MR% resistance success.
-# Historical KR/JP/TW experimental reconstruction; shared balance estimate for Hero Staff, Eva and Knight Staff per user approval.
-# Hell Fire is one delayed owner hit. Chaser, Evil Trick and Evil Reverse use three scheduled hits.
-# The enabled weapon definitions above the ledger supply the executed configuration.
-# V13: weapon proc admission ignores actor stat weighting for all definitions; base/enchant and target resistance are retained. Legacy audit rows below are archival. Xeros 10+E% retained (2014 Taiwan +0 99/1000, +7 183/1000; Korean 2015 +1% per enchant; blessed parity provisional).
-# V12: provisional remaining proc rates from Taiwan PC Lineage item archive and prior historical research; archive snapshot dates and Korean 2018 parity are unverified. Devil King axe/chain sword use series parity estimates. No INT/STR/DEX chance weighting on these edited rows. Doom Blade and eight post-2018 dragon weapons retain existing rates. Alice 202 remains disabled; 203 is the enabled stage-8 profile.
-# 12: Weapon roll + raw enchant + innate weapon bonus + effective element, divided by 8.
-# Apply on each landed hit as the server's initial configuration.
+# 무기 발동 스킬 정의 (UTF-8, 탭 구분, 활성 아이템 번호마다 한 행)
+# 각 행은 weapon과 아이템 번호로 시작하고, 뒤에 형식이 지정된 키=값 속성을 나열합니다.
+# 생략한 숫자 필드는 0, hits(타격 횟수)는 기본 1, 생략한 플래그는 false입니다.
+# 확률은 정수 백분율입니다. 최소 +N이면 기본 chance_origin=N-1로, +N에서 첫 증가분이 적용됩니다.
+# 네 종류의 +10 무기 계열은 잠정 3% 확률을 사용하며 강화별 증가나 스탯 확률 보정은 없습니다.
+# BALANCE_ESTIMATE는 보고서의 밸런스 제안, SUPPLIED_DB는 기존 RKern 값이며 검증된 2018년 공식이 아닙니다.
+# 카운터 매직, 이레이즈 매직(APPLY 또는 NONE), 캐릭터 치명타, 독립 인형·귀걸이 발동 허용은 정의별로 지정합니다.
+# V52: RANGE에는 주사위와 반복 HP 타격을 포함합니다. 상태 지속은 status_ms, status_min_ms/status_max_ms, poison_interval_ms로 지정합니다.
+# 흡수 최대값은 기존 난수의 상한 미포함 방식을 반영하며, 양끝 값이 같으면 고정값입니다.
+# V39 물리 HP_DRAIN: 명중 시 75%; 1 + 내림((무기 난수 대미지 + 실제 강화 대미지 + 무기 보정 + 저항 적용 속성 강화 대미지) / 8).
+# 2014년 PC 실험(둠 소드, 블러드서커 추정): https://www.inven.co.kr/board/lineage/348/1489?p=4 ; 나머지 무기는 잠정 공통 밸런스를 사용합니다.
+# 2017년 PC 참고 논의의 약 80%: https://www.inven.co.kr/board/lineagem/5056/1533 ; 2014년 파워북 참고값 75%를 선택했으며 아이템별 확정 확률은 아닙니다.
+# 기존 회복 지급은 확정된 대상 HP 손실을 상한으로 유지하며 추가 피해 정산이나 마법 흡수 방식은 변경하지 않습니다.
+# 순수 MP_DRAIN의 drain_divisor > 0이면 실제 차감된 MP를 해당 값으로 나눠 공격자에게 지급합니다.
+# V43: 마나 지팡이 흡수 = min(9, 1~max(1,강화+3) 균등 난수); 유효 MR% 저항 성공 시 절반으로 감소합니다.
+# 한국·일본·대만 과거 실험을 이용한 복원입니다. 영웅·에바·기사단 지팡이는 사용자 승인 공통 밸런스 추정값을 사용합니다.
+# 헬파이어는 소유자의 지연 타격 1회입니다. 체이서, 이블 트릭, 이블 리버스는 예약 타격 3회입니다.
+# 아래 기록부 위의 활성 무기 정의가 실제 실행 설정입니다.
+# V13: 모든 무기 발동은 시전자 스탯 확률 보정을 무시하며 기본·강화 확률 및 대상 저항은 유지합니다. 아래 과거 감사 기록은 참고용입니다. 제로스는 10+E% 유지(2014년 대만 +0 99/1000, +7 183/1000; 한국 2015년 강화당 +1%; 축복 동등성은 잠정).
+# V12: 대만 PC 리니지 아이템 자료와 과거 조사에 따른 잠정 확률입니다. 자료 시점과 한국 2018년 일치 여부는 미검증입니다. 악마왕 도끼·체인소드는 계열 공통 추정값입니다. 수정 행에 INT/STR/DEX 확률 가중치는 없습니다. 둠 블레이드와 2018년 이후 8개 용 무기는 기존 확률을 유지합니다. 앨리스 202는 비활성, 203은 활성 8단계 프로필입니다.
+# 12: 무기 난수 대미지 + 원래 강화값 + 무기 고유 추가 대미지 + 유효 속성 대미지의 합을 8로 나눕니다.
+# 명중한 각 타격에 적용하는 서버 초기 설정입니다.
 weapon	12	name=HP 흡수	source=BALANCE_ESTIMATE	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=75	drain_divisor=8
 # 13: V35 user-approved legacy L1J comparison: fixed 3000 ms poison interval, 5 damage per tick, 30000 ms lifetime. Not certified official measurements.
 weapon	13	name=커스 포이즌	source=BALANCE_ESTIMATE	base_chance=2	poison_interval_ms=3000	element=WATER	magic=true	counter_magic=true	erase_mode=APPLY	kind=STATUS	formula=RAW_RANGE	status_skill=1006	status_ms=30000	fixed_damage=5
@@ -54,6 +54,8 @@ weapon	203	name=미티어	source=BALANCE_ESTIMATE	effect=762	base_chance=5	min_d
 weapon	202	name=미티어	source=BALANCE_ESTIMATE	effect=762	base_chance=5	min_damage=40	max_damage=120	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=APPLY	doll=true	earring=true	kind=AREA	formula=STAT_SP	radius=2
 # 204 V35: fixed 5000 ms hold, based on reported Taiwanese player observation; retain existing activation and status checks.
 weapon	204	name=홀드	source=BALANCE_ESTIMATE	effect=4184	base_chance=1	element=EARTH	magic=true	counter_magic=true	erase_mode=APPLY	kind=STATUS	formula=RAW_RANGE	status_skill=10071	status_ms=5000
+# 2017 파워북: 축복 진홍의 크로스보우도 기존 홀드 발동을 적용합니다.
+weapon	100204	name=홀드	source=BALANCE_ESTIMATE	effect=4184	base_chance=1	element=EARTH	magic=true	counter_magic=true	erase_mode=APPLY	kind=STATUS	formula=RAW_RANGE	status_skill=10071	status_ms=5000
 weapon	205	name=문라이트 이럽션	source=SUPPLIED_DB	kind=FIXED	formula=RAW_RANGE	effect=6288	base_chance=4	min_damage=5	max_damage=10
 # V47: user-approved 283 damage parity with 123008; reuse its +10 gate and 3% chance as an explicit balance estimate, retaining Lightning Strike name/graphic.
 weapon	283	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	min_enchant=10	effect=10405	effect_target=TARGET	base_chance=3	min_damage=47	max_damage=66	magic=true	formula=STAT_SP	counter_magic=true	erase_mode=APPLY
@@ -99,7 +101,7 @@ weapon	618	name=섬멸	min_enchant=10	effect=13987	effect_target=TARGET	base_cha
 # 619 Blessed Kurtz uses the same 85..109 range and chance as normal 54 (V21).
 weapon	619	name=라이트닝 스트라이크	source=BALANCE_ESTIMATE	effect=10405	base_chance=1	chance_per_enchant=1	min_damage=85	max_damage=109	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=APPLY	doll=true	earring=true	formula=STAT_SP
 # Critical Sun Burst: 2014-15 Korean/Taiwan reverse estimate 86-121; 10%+E provisional for both variants.
-weapon	620	name=크리티컬 선 버스트	source=BALANCE_ESTIMATE	effect=11760	base_chance=10	chance_per_enchant=1	min_damage=86	max_damage=121	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=APPLY	doll=true	earring=true	formula=STAT_SP
+weapon	620	name=크리티컬 선 버스트	source=BALANCE_ESTIMATE	effect=11760	base_chance=9	chance_per_enchant=1	min_damage=80	max_damage=100	element=FIRE	magic=true	critical=false	counter_magic=true	erase_mode=APPLY	doll=true	earring=true	formula=STAT_SP
 weapon	621	name=마인드 브레이크	source=BALANCE_ESTIMATE	effect=6553	base_chance=1	chance_per_enchant=1	element=NONE	magic=true	critical=false	counter_magic=true	erase_mode=APPLY	doll=true	earring=true	kind=MP_DRAIN_DAMAGE	formula=MIND_BREAK	drain_divisor=5
 # 622: master 5.2/5.3 flat rate; historical INT/SP dependence; supplied DB damage range is an estimate
 weapon	622	name=악몽	min_enchant=10	effect=13541	effect_target=TARGET	base_chance=3	min_damage=65	max_damage=85	element=WIND	magic=true	source=BALANCE_ESTIMATE	kind=RANGE	formula=STAT_SP	critical=true	counter_magic=true	erase_mode=APPLY	doll=true	earring=true
@@ -151,6 +153,8 @@ weapon	1120	name=마인드 브레이크	source=BALANCE_ESTIMATE	effect=6553	base
 weapon	1123	name=HP 흡수	source=BALANCE_ESTIMATE	kind=HP_DRAIN	formula=RAW_RANGE	base_chance=75	drain_divisor=8
 weapon	1124	name=베놈 블레이즈	source=BALANCE_ESTIMATE	effect=9359	base_chance=1	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=APPLY	doll=true	earring=true	formula=STAT_SP	chance_per_enchant=1
 weapon	1125	name=베놈 블레이즈	source=BALANCE_ESTIMATE	effect=9359	base_chance=1	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=APPLY	doll=true	earring=true	formula=STAT_SP	chance_per_enchant=1
+# 2017 파워북: 드롭용 파괴의 이도류도 동일한 베놈 블레이즈 정의를 사용합니다.
+weapon	11125	name=베놈 블레이즈	source=BALANCE_ESTIMATE	effect=9359	base_chance=1	min_damage=20	max_damage=40	element=EARTH	magic=true	critical=true	counter_magic=true	erase_mode=APPLY	doll=true	earring=true	formula=STAT_SP	chance_per_enchant=1
 # 1135 Phantom Shock: 2016 model base mean about 45; 35-55 estimate, STAT_SP, 1+E%, 1s delay.
 weapon	1135	name=팬텀 쇼크	source=BALANCE_ESTIMATE	effect=5201	base_chance=1	chance_per_enchant=1	min_damage=32	max_damage=51	element=WIND	magic=true	critical=true	counter_magic=true	erase_mode=APPLY	doll=true	earring=true	formula=STAT_SP	delay_ms=1000
 # 1136: master 5.2/5.3 flat rate; historical INT/SP dependence; supplied DB damage range is an estimate
@@ -171,7 +175,7 @@ weapon	123001	name=발라카스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchan
 weapon	123002	name=발라카스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7562	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	counter_magic=true	erase_mode=APPLY
 weapon	123003	name=파푸리온의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7583	effect_target=ATTACKER	effect_type=ATTACK_SKILL	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	counter_magic=true	erase_mode=APPLY
 weapon	123004	name=파푸리온의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7583	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	counter_magic=true	erase_mode=APPLY
-weapon	123005	name=안타라스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7569	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	counter_magic=true	erase_mode=APPLY
+weapon	123005	name=안타라스의 혼	source=BALANCE_ESTIMATE	effect=7569	effect_target=ATTACKER	base_chance=10	chance_per_enchant=1	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	counter_magic=true	erase_mode=APPLY
 weapon	123006	name=안타라스의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7569	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	counter_magic=true	erase_mode=APPLY
 weapon	123007	name=린드비오르의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7576	effect_target=ATTACKER	base_chance=3	min_damage=30	max_damage=60	magic=true	formula=STAT_SP	counter_magic=true	erase_mode=APPLY
 weapon	123008	name=린드비오르의 혼 (+10~)	source=BALANCE_ESTIMATE	min_enchant=10	effect=7576	effect_target=ATTACKER	base_chance=3	min_damage=47	max_damage=66	magic=true	formula=STAT_SP	counter_magic=true	erase_mode=APPLY
@@ -183,7 +187,7 @@ weapon	123999	name=웨폰 어택	source=BALANCE_ESTIMATE	kind=RANGE	formula=STAT
 # Resonance Shock: 2014 Taiwan reverse estimate 24-50; uniform range approximation.
 weapon	202001	name=레져넌스 쇼크	source=BALANCE_ESTIMATE	effect=7398	base_chance=1	min_damage=24	max_damage=50	element=WATER	magic=true	critical=true	counter_magic=true	erase_mode=APPLY	doll=true	earring=true	formula=STAT_SP	chance_per_enchant=1
 # Critical Sun Burst: same provisional range/rate as 620.
-weapon	202003	name=크리티컬 선 버스트	source=BALANCE_ESTIMATE	effect=11760	base_chance=10	chance_per_enchant=1	min_damage=86	max_damage=121	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=APPLY	doll=true	earring=true	formula=STAT_SP
+weapon	202003	name=크리티컬 선 버스트	source=BALANCE_ESTIMATE	effect=11760	base_chance=9	chance_per_enchant=1	min_damage=80	max_damage=100	element=FIRE	magic=true	critical=false	counter_magic=true	erase_mode=APPLY	doll=true	earring=true	formula=STAT_SP
 # 202012: 2021 comparable event-weapon estimate 95-105 and 5% base; STAT_SP and +1% per enchant.
 weapon	202012	name=다크 미티어	source=BALANCE_ESTIMATE	effect=12248	base_chance=5	chance_per_enchant=1	min_damage=95	max_damage=105	element=FIRE	magic=true	critical=true	counter_magic=true	erase_mode=APPLY	doll=true	earring=true	formula=STAT_SP	kind=RANGE
 # 203003: Jin Hell Fire is a single area hit centered on the wielder, with a 60–100 starting range.

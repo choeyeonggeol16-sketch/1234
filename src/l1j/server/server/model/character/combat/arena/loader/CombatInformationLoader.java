@@ -1,7 +1,6 @@
 
 package l1j.server.server.model.character.combat.arena.loader;
 
-import l1j.server.server.model.item.CDefinitionScript;
 import java.util.ArrayList;
 import java.util.HashMap;
 
@@ -10,6 +9,7 @@ import l1j.server.server.model.character.combat.arena.CombatInformation;
 import l1j.server.server.model.character.combat.arena.games.BattleFieldInformation;
 import l1j.server.server.model.character.combat.arena.games.BattleTournamentInformation;
 import l1j.server.server.model.character.combat.arena.games.BattleTowerInformation;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.shared.GameRandom;
 
 public class CombatInformationLoader{
@@ -36,7 +36,7 @@ public class CombatInformationLoader{
 	
 	private HashMap<Integer, ArrayList<CombatInformation>> load(){
 		HashMap<Integer, ArrayList<CombatInformation>> combats = new HashMap<Integer, ArrayList<CombatInformation>>(CombatEGameType.values().length);
-		try (var rs = CDefinitionScript.open("tb_combat_informations")) {
+		try (var rs = CDefinitionScript.open("combat_informations")) {
 			while(rs.next()){
 				CombatInformation cInfo = CombatInformation.newInstance(rs);
 				CombatEGameType g_type = cInfo.get_game_type();

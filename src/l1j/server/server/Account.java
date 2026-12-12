@@ -18,7 +18,9 @@ import l1j.server.server.model.item.tam.L1Tam;
 import l1j.server.server.model.item.Card.CTransformCardDB;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
+import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.config.CIOConfig;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.packets.Protocol.MainServer.Pledge.Proto.SC_REST_EXP_INFO_NOTI;
 import l1j.server.server.storage.CacheD;
 
@@ -30,7 +32,7 @@ public class Account {
 	/** 접속자 IP주소 */
 	private String _ip;
 	/** 패스워드(암호화 됨) */
-	private String _password;
+	private volatile String _password;
 	/** 최근 접속일 */
 	private Timestamp _lastActive;
 	/** 최근 접속종료일 */
@@ -48,7 +50,8 @@ public class Account {
 	private int _charslot;
 	private boolean _is_changed_slot = false;
 	/** 창고 비밀번호 */
-	private int _GamePassword;
+	private volatile int _GamePassword;
+	private volatile boolean gamePasswordChanging;
 	/** 케릭비번 */
 	private String _CharPassword;
 	private byte[] _waitpacket = null;
@@ -491,18 +494,57 @@ public class Account {
 		executeUpdate("UPDATE accounts SET BUFF_PCROOM_Time=? WHERE login = ?", _Buff_PC방);
 	}
 
-	public static void setGamePassword(CUserSocket client, int pass) {
-		String sql = "UPDATE accounts SET gamepassword=? WHERE login =?";
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql)) {
-			pstm.setInt(1, pass);
-			pstm.setString(2, client.getAccount().getName());
-			pstm.execute();
-			client.getAccount()._GamePassword = pass;
-		} catch (Exception e) {
-			_log.log(Level.SEVERE, "setGamePassword error", e);
-		}
-	}
+    public boolean requestGamePassword(CUserSocket client, L1PcInstance pc, int expected, int password) {
+        final int session = pc.getSessionStamp();
+        if (!pc.isItemTransferSession(client, session) || client.getAccount() != this) return false;
+        synchronized (this) {
+            if (gamePasswordChanging || _GamePassword != expected) return false;
+            if (password == expected) return true;
+            gamePasswordChanging = true;
+        }
+        try {
+            CacheD.getInstance().submitDbJobOrdered(_name,
+                    () -> persistGamePassword(client, pc, session, expected, password));
+            return true;
+        } catch (RuntimeException failure) {
+            gamePasswordChanging = false;
+            return false;
+        }
+    }
+
+    private void persistGamePassword(CUserSocket client, L1PcInstance pc, int session, int expected, int password) {
+        boolean committed = false;
+        boolean requiresReload = false;
+        try {
+            if (!pc.isItemTransferSession(client, session) || client.getAccount() != this) return;
+            try (Connection con = DatabaseFactory.getInstance().getConnection();
+                 PreparedStatement ps = con.prepareStatement(
+                         "UPDATE accounts SET gamepassword=? WHERE login=? AND COALESCE(gamepassword,0)=?")) {
+                ps.setInt(1, password);
+                ps.setString(2, _name);
+                ps.setInt(3, expected);
+                // Until the affected-row result arrives the old password cannot be trusted.
+                requiresReload = true;
+                if (ps.executeUpdate() == 1) {
+                    _GamePassword = password;
+                    committed = true;
+                    requiresReload = false;
+                }
+            } catch (SQLException | RuntimeException failure) {
+                _log.warning("Warehouse password update failed: " + failure.getClass().getSimpleName());
+            }
+            if (requiresReload && client.getAccount() == this && client.isConnected()) {
+                client.close();
+            } else if (!committed) {
+                CIOThreadCallback.getInstance().completeSession(client, () -> {
+                    if (pc.isItemTransferSession(client, session) && client.getAccount() == this)
+                        SC_SystemMessage.send(pc, "창고 비밀번호 변경에 실패했습니다.");
+                });
+            }
+        } finally {
+            gamePasswordChanging = false;
+        }
+    }
 
 	// --- 통합 헬퍼로 간소화된 update 메서드들  ---
 
@@ -767,6 +809,7 @@ public class Account {
 
 	public int getGamePassword() { return _GamePassword; }
 	public void setGamePassword(int gamePassword) { _GamePassword = gamePassword; }
+    public boolean isGamePasswordChanging() { return gamePasswordChanging; }
 
 	public Timestamp getDragonRaid() { return _raidBuff; }
 	public void setDragonRaid(Timestamp ts) { _raidBuff = ts; }

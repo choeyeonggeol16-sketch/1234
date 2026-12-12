@@ -13,8 +13,11 @@ public final class SC_Buddy {
     private static final Charset NAME_CHARSET = Charset.forName("MS949");
 
     public static boolean send(CUserSocket client, CFriends buddy) {
+        return sendSnapshot(client, buddy == null ? null : buddy.Snapshot());
+    }
+
+    public static boolean sendSnapshot(CUserSocket client, CFriends.FriendSnapshot friends) {
         if (client == null || !client.isConnected()) return false;
-        final CFriends.FriendSnapshot friends = buddy == null ? null : buddy.Snapshot();
         final int count = friends == null ? 0 : friends.ids().length;
         final byte[][] names = new byte[count][];
         int size = 9;

@@ -113,7 +113,7 @@ public final class CFishingController {
         }
 
         try {
-            return processPlayer(pc, nowMs);
+            return AsyncTimerExpired(pc, nowMs);
         } catch (RuntimeException failure) {
             _log.log(Level.WARNING, "Fishing timer failed for " + pc.getId(), failure);
             EndFishing(pc);
@@ -137,7 +137,7 @@ public final class CFishingController {
     // player processing
     // ---------------------------------------------------------------------
 
-    private long processPlayer(final L1PcInstance pc, final long nowMs) {
+    private long AsyncTimerExpired(final L1PcInstance pc, final long nowMs) {
         if (!pc.isFishing()) {
             return -1L;
         }
@@ -171,13 +171,13 @@ public final class CFishingController {
             EndFishing(pc);
             return -1L;
         }
-        prepareRodCycle(pc, rod, spec);
+        PrepareRodCycle(pc, rod, spec);
 
         if (!pc.isFishing()) return -1L;
         return pc.isItemTransferBusy() ? TICK_MS : nextDelayMs(pc, nowMillis());
     }
 
-    private void prepareRodCycle(final L1PcInstance pc, final L1ItemInstance rod, RodSpec spec) {
+    private void PrepareRodCycle(final L1PcInstance pc, final L1ItemInstance rod, RodSpec spec) {
         final long generation = pc.getFishingGeneration();
         final long cycleTime = pc.getFishingTime();
         final int nextSeconds = spec.seconds();
@@ -194,9 +194,9 @@ public final class CFishingController {
         final int rolled = exchange ? 0 : rollFishingDrop(mode, spec.expType());
         final int drop = rolled != 0 && slots > FISHING_MAX_SLOTS ? DROP_FULL : rolled;
 
-        final var experience = exchange ? FishingExperienceReward.NONE : FishingExperienceReward.prepare(pc, spec, drop);
+        final var experience = exchange ? CFishingExpReward.NONE : CFishingExpReward.Prepare(pc, spec, drop);
         if (spec.unlimited() && drop <= 0 && experience.credit() == 0) {
-            finishRodCycle(pc, rod, generation, cycleTime, nextSeconds, mode, false, drop, null, experience);
+            FinishRodCycle(pc, rod, generation, cycleTime, nextSeconds, mode, false, drop, null, experience);
             return;
         }
 
@@ -225,14 +225,14 @@ public final class CFishingController {
                 } else specialName = null;
             }
 
-            experience.stage(tx, pc.getId());
+            experience.Stage(tx, pc.getId());
             tx.onFailure(() -> {
                 if (sameCycle(pc, rod, generation, cycleTime)) {
                     EndFishing(pc);
                     SC_SystemMessage.send(pc, "낚시 보상을 저장하지 못했습니다.");
                 }
             });
-            final Runnable finish = () -> finishRodCycle(pc, rod, generation, cycleTime, nextSeconds, mode,
+            final Runnable finish = () -> FinishRodCycle(pc, rod, generation, cycleTime, nextSeconds, mode,
                     exchange, drop, specialName, experience);
             if (experience.credit() > 0) {
                 tx.commitAfterInventoryRelease(() -> pc.publishCommittedExperience(experience.credit()), finish);
@@ -245,8 +245,8 @@ public final class CFishingController {
         }
     }
 
-    private void finishRodCycle(L1PcInstance pc, L1ItemInstance rod, long generation, long cycleTime,
-            int nextSeconds, int mode, boolean exchange, int drop, String specialName, FishingExperienceReward experience) {
+    private void FinishRodCycle(L1PcInstance pc, L1ItemInstance rod, long generation, long cycleTime,
+            int nextSeconds, int mode, boolean exchange, int drop, String specialName, CFishingExpReward experience) {
         final boolean active = sameCycle(pc, rod, generation, cycleTime);
         if (exchange) {
             if (active) EndFishing(pc);
@@ -254,7 +254,7 @@ public final class CFishingController {
         }
 
         if (active) setNextFishing(pc, nowMillis(), nextSeconds);
-        experience.finish(pc);
+        experience.Finish(pc);
 
         if (active) {
             if (drop == DROP_FULL) SC_ServerMessage.send(pc, 263);

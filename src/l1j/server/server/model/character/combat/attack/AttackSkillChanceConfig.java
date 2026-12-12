@@ -1,15 +1,13 @@
 package l1j.server.server.model.character.combat.attack;
 
 import java.io.IOException;
-import java.io.BufferedReader;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import l1j.server.server.model.item.ItemScript;
 
 /**
  * Attack skill chances live only in SkillChance.properties.
@@ -18,7 +16,7 @@ import java.util.logging.Logger;
  */
 public final class AttackSkillChanceConfig {
     private static final Logger LOG = Logger.getLogger(AttackSkillChanceConfig.class.getName());
-    private static final Path FILE = Path.of("./config/SkillChance.properties");
+    private static final String FILE = "SkillChance.properties";
 
     public record Settings(
             int doubleBreakChance, int doubleBreakBonusStartLevel, int doubleBreakBonusStepLevel,
@@ -48,7 +46,7 @@ public final class AttackSkillChanceConfig {
         try {
             reload();
         } catch (IOException | IllegalArgumentException ex) {
-            LOG.log(Level.WARNING, "SkillChance.properties not loaded; keeping defaults", ex);
+            LOG.log(Level.WARNING, "script/SkillChance.properties not loaded; keeping defaults", ex);
         }
     }
 
@@ -63,26 +61,32 @@ public final class AttackSkillChanceConfig {
         // Parsing runs only on reload, never in the combat hot path.
         final Properties props = new Properties();
         final Set<String> seen = new HashSet<>();
-        try (BufferedReader reader = Files.newBufferedReader(FILE, StandardCharsets.UTF_8)) {
-            String raw;
-            int line = 0;
-            while ((raw = reader.readLine()) != null) {
-                ++line;
-                final String entry = raw.trim();
-                if (entry.isEmpty() || entry.charAt(0) == '#' || entry.charAt(0) == '!') continue;
-                final int separator = entry.indexOf('=');
-                if (separator <= 0) {
-                    throw new IllegalArgumentException("SkillChance line " + line + " must use Key=Value");
+        try {
+            ItemScript.load(FILE, "rkern.skill.chance.path", (source, reader) -> {
+                String raw;
+                int line = 0;
+                while ((raw = reader.readLine()) != null) {
+                    ++line;
+                    final String entry = (line == 1 && raw.startsWith("\uFEFF") ? raw.substring(1) : raw).trim();
+                    if (entry.isEmpty() || entry.charAt(0) == '#' || entry.charAt(0) == '!') continue;
+                    final int separator = entry.indexOf('=');
+                    if (separator <= 0) {
+                        throw new IllegalArgumentException("SkillChance line " + line + " must use Key=Value");
+                    }
+                    final String key = entry.substring(0, separator).trim();
+                    if (!knownKey(key)) {
+                        throw new IllegalArgumentException("Unknown SkillChance key on line " + line + ": " + key);
+                    }
+                    if (!seen.add(key)) {
+                        throw new IllegalArgumentException("Duplicate SkillChance key on line " + line + ": " + key);
+                    }
+                    props.setProperty(key, entry.substring(separator + 1).trim());
                 }
-                final String key = entry.substring(0, separator).trim();
-                if (!knownKey(key)) {
-                    throw new IllegalArgumentException("Unknown SkillChance key on line " + line + ": " + key);
-                }
-                if (!seen.add(key)) {
-                    throw new IllegalArgumentException("Duplicate SkillChance key on line " + line + ": " + key);
-                }
-                props.setProperty(key, entry.substring(separator + 1).trim());
-            }
+                return Boolean.TRUE;
+            });
+        } catch (IllegalStateException ex) {
+            throw new IOException("Cannot load " + Path.of("script", FILE).toAbsolutePath().normalize()
+                    + ": " + ex.getMessage(), ex);
         }
         final Settings next = new Settings(
                 number(props,"DoubleBreakChance",1,0,100),

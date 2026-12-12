@@ -4,11 +4,10 @@ import l1j.server.server.shared.GameRandom;
 
 
 
-import l1j.server.server.model.Instance.L1CompanionInstance;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -174,12 +173,7 @@ public final class L1AttackHelper {
 	}
 
 	public static boolean isSafeZoneAttackBlocked(L1PcInstance atk, L1Character target) {
-		if (atk == null || target == null) return false;
-
-		final int atkZone = atk.getZoneType();
-		final int tarZone = target.getZoneType();
-
-		return (atkZone == 1 && (tarZone == 0 || tarZone == -1));
+		return AreaBasedRule.blocksAttackFromSafetyZone(atk, target);
 	}
 
 	public static boolean isSlayerDualAxe(L1PcInstance pc, L1ItemInstance left, L1ItemInstance right) {
@@ -314,14 +308,11 @@ public final class L1AttackHelper {
 		return CGameTime.isNight();
 	}
 	public static boolean blockPetSummonCompanionHitInSafeZone(L1Character attacker, L1PcInstance targetPc) {
-		if (attacker == null || targetPc == null) return false;
-		if (targetPc.getZoneType() != 1) return false;
-		return isPetSummonOrCompanion(attacker);
+		return AreaBasedRule.blocksFollowerHitInSafetyZone(attacker, targetPc);
 	}
 
 	public static boolean isPetSummonOrCompanion(L1Character attacker) {
-		return (attacker instanceof L1SummonInstance)
-				|| (attacker instanceof L1CompanionInstance);
+		return AreaBasedRule.isPlayerFollower(attacker);
 	}
 
 

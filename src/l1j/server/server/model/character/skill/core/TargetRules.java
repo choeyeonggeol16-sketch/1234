@@ -1,6 +1,7 @@
 
 package l1j.server.server.model.character.skill.core;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.world.door.CDoor;
@@ -27,7 +28,7 @@ public enum TargetRules {
             if (isPcSummonPet(su, cha)) {
                 final L1PcInstance p = su.hdPlayer();
                 if (p != null) {
-                    if (p.getZoneType() == 1 || cha.getZoneType() == 1 || p.checkNonPvP(p, cha)) {
+                    if (AreaBasedRule.blocksHostileSkill(p, cha)) {
                         return false;
                     }
                 }

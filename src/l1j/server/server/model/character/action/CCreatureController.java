@@ -17,6 +17,7 @@ import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.CNpcDeathExplosion;
 import l1j.server.server.model.character.skill.CItemTriggerRecovery;
+import l1j.server.server.model.character.skill.CSkillEffect_i_heal;
 import l1j.server.server.model.character.skill.CSkillInfo;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ChangeHeading;
@@ -71,6 +72,7 @@ public final class CCreatureController {
     private static final int EXEC_SIGHT = 9;
     private static final int SIGHT_REFRESH_DOPPELGANGER = 1;
     private static final int EXEC_WHEEL_PC = 10;
+    private static final int WHEEL_DEFERRED = 1;
     private static final int EXEC_REGEN_RESET = 11;
     private static final int EXEC_STOP_PSS_AUTO = 12;
     private static final int EXEC_DAMAGE = 13;
@@ -85,6 +87,7 @@ public final class CCreatureController {
     private static final int EXEC_OBSERVER_TIMER = 22;
     private static final int EXEC_WEAPON_PROC_HIT = 23;
     private static final int EXEC_NPC_DEATH_EXPLOSION = 24;
+    private static final int EXEC_TELEPORT_RESET = 25;
     private static final int EXEC_CANCELLED = 0;
     private static final int DAMAGE_DIRECT = 1;
     private static final int DAMAGE_PERIODIC = 2;
@@ -92,6 +95,8 @@ public final class CCreatureController {
     private static final int DAMAGE_MOTION = 8;
     private static final int DAMAGE_COUNTERED_SPELL = 16;
     private static final int DAMAGE_WEAPON_HP_RECOVERY = 32;
+    private static final int DAMAGE_SPELL_HP_DRAIN = 64;
+    private static final int DAMAGE_SPELL_HP_RECOVERY = 128;
 
     private static final VarHandle EXEC_TAIL;
     private static final VarHandle EXEC_WORK;
@@ -135,6 +140,16 @@ public final class CCreatureController {
         }
 
         abstract void apply(CCreatureController owner, L1PcInstance pc);
+    }
+
+    private static final class TeleportResetOverflow extends OverflowEvent {
+        TeleportResetOverflow(int session, int epoch, long afterTicket) {
+            super(session, epoch, afterTicket);
+        }
+
+        @Override void apply(CCreatureController owner, L1PcInstance pc) {
+            owner.resetDirect(false);
+        }
     }
 
     private static final class DamageOverflow extends OverflowEvent {
@@ -212,6 +227,21 @@ public final class CCreatureController {
         @Override void apply(CCreatureController owner, L1PcInstance pc) {
             CWeaponProcHit.settlePc(attacker, pc, definition, enchant, damage,
                     sounds, attackerSession, attackerLife, victimLife, weaponObjectId, events);
+        }
+    }
+
+    /** A cast on another busy PC must not block its own controller. */
+    private static final class DispelOverflow extends OverflowEvent {
+        final int flags;
+
+        DispelOverflow(int flags, int session, int epoch, long afterTicket) {
+            super(session, epoch, afterTicket);
+            this.flags = flags;
+        }
+
+        @Override void apply(CCreatureController owner, L1PcInstance pc) {
+            CIOThreadCallback.getInstance().applyCharacterSkillFromController(
+                    pc, CIOThreadCallback.SKILL_OP_DISPEL, flags, 0);
         }
     }
 
@@ -318,6 +348,29 @@ public final class CCreatureController {
                 life, 0L, DAMAGE_WEAPON_HP_RECOVERY, source, null, session, epoch);
     }
 
+    /** Reuse the caster's existing HP/damage FIFO, with the original life token. */
+    public boolean OnSpellHpRecovery(L1PcInstance recipient, L1Character source, int amount, long sourceLife) {
+        if (recipient == null || source == null || amount <= 0) return false;
+        final int epoch = actorEpoch;
+        final int session = recipient.getSessionStamp();
+        if (actor != recipient || (epoch & 1) != 0 || actorEpoch != epoch
+                || CSkillEffect_i_heal.drainLifeOf(recipient) != sourceLife
+                || recipient.isDead() || recipient.getCurrentHp() <= 0 || recipient.isLogoutStarted()) return false;
+        return executeOrPublish(EXEC_DAMAGE, 0, amount, 0, 0, 0,
+                sourceLife, 0L, DAMAGE_SPELL_HP_RECOVERY, source, null, session, epoch);
+    }
+
+    public boolean OnSpellHpDrain(L1Character attacker, int damage, boolean magicStack,
+            boolean directHit, boolean showDamageMotion) {
+        if (attacker == null || damage <= 0) return false;
+        final int flags = DAMAGE_SPELL_HP_DRAIN | (directHit ? DAMAGE_DIRECT : 0)
+                | (showDamageMotion ? DAMAGE_MOTION : 0);
+        // The existing damage event (including overflow) carries the source life
+        // in its payload. There are no weapon sounds on this fallback spell path.
+        return publishDamage(attacker, damage, false, magicStack, false, flags,
+                CSkillEffect_i_heal.drainLifeOf(attacker));
+    }
+
     public boolean OnPeriodicDamage(L1Character attacker, int damage, boolean showBleedMotion) {
         final int flags = DAMAGE_PERIODIC | (showBleedMotion ? DAMAGE_BLEED_MOTION : 0);
         return publishDamage(attacker, damage, false, false, false, flags, 0L);
@@ -404,11 +457,43 @@ public final class CCreatureController {
 
     /** CIO wheel only provides the due-time signal; PC state runs on this FIFO. */
     public boolean AddExecutableWheelTask(CIOThreadCallback.WheelTask task) {
+        return addExecutableWheelTask(task, false);
+    }
+
+    /** A strike started by a cast must wait for that cast's consumption and packets. */
+    boolean AddDeferredExecutableWheelTask(CIOThreadCallback.WheelTask task) {
+        return addExecutableWheelTask(task, true);
+    }
+
+    private boolean addExecutableWheelTask(CIOThreadCallback.WheelTask task, boolean defer) {
         final int epoch = actorEpoch;
         final L1PcInstance pc = actor;
         if (task == null || pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return false;
-        return executeOrPublish(EXEC_WHEEL_PC, 0, 0, 0, 0, 0,
+        return executeOrPublish(EXEC_WHEEL_PC, defer ? WHEEL_DEFERRED : 0, 0, 0, 0, 0,
                 0L, 0L, 0, task, null, pc.getSessionStamp(), epoch);
+    }
+
+    private CActiveMultiHit executingMultiHit;
+
+    void executeMultiHitStrike(CActiveMultiHit chain, L1PcInstance pc, L1Character target) {
+        final CActiveMultiHit previous = executingMultiHit;
+        executingMultiHit = chain;
+        try {
+            target.onAction(pc);
+        } finally {
+            executingMultiHit = previous;
+        }
+    }
+
+    public int ConsumeFouStrikeBonus(L1PcInstance pc, L1Character target) {
+        final CActiveMultiHit strike = executingMultiHit;
+        if (strike == null || !IsExecutingActor(pc)) return CActiveMultiHit.NO_FOU_BONUS;
+        return strike.consumeFouBonus(pc, target);
+    }
+
+    boolean isCurrentMultiHitStrike(L1PcInstance pc, L1Character target) {
+        final CActiveMultiHit strike = executingMultiHit;
+        return strike == null || !IsExecutingActor(pc) || !strike.isTarget(target) || strike.matches(pc, target);
     }
 
     public boolean SetBuilderParameter(L1PcInstance recipient, L1PcInstance gm, int parameter, int value) {
@@ -576,7 +661,7 @@ public final class CCreatureController {
             long l0, long d0Bits, int flags, Object o0, Object o1,
             int expectedSession, int expectedEpoch) {
         // Reentry is immediate, but never execute a stale actor or session.
-        if (Thread.currentThread() == executionThread) {
+        if (Thread.currentThread() == executionThread && (kind != EXEC_WHEEL_PC || action != WHEEL_DEFERRED)) {
             final L1PcInstance pc = actor;
             if (actorEpoch != expectedEpoch || (pc == null
                     ? kind != EXEC_RESET || expectedSession != 0
@@ -618,13 +703,17 @@ public final class CCreatureController {
                 }
                 if (kind == EXEC_DAMAGE || kind == EXEC_COUNTER_DAMAGE
                         || kind == EXEC_MAGIC_DAMAGE || kind == EXEC_UNARMED_DAMAGE || kind == EXEC_CAST_BUFF
-                        || kind == EXEC_WEAPON_PROC_HIT || kind == EXEC_NPC_DEATH_EXPLOSION) {
+                        || (kind == EXEC_SKILL_EFFECT && a0 == CIOThreadCallback.SKILL_OP_DISPEL)
+                        || kind == EXEC_WEAPON_PROC_HIT || kind == EXEC_NPC_DEATH_EXPLOSION
+                        || kind == EXEC_TELEPORT_RESET) {
                     // Cross-controller producers must not wait for a full ring. Drain
                     // their work after the tickets already reserved on this controller.
                     final L1PcInstance current = actor;
                     if (actorEpoch != expectedEpoch || current == null
                             || current.getSessionStamp() != expectedSession) return false;
                     final OverflowEvent overflow = switch (kind) {
+                        case EXEC_TELEPORT_RESET -> new TeleportResetOverflow(expectedSession, expectedEpoch, tail);
+                        case EXEC_SKILL_EFFECT -> new DispelOverflow(a1, expectedSession, expectedEpoch, tail);
                         case EXEC_CAST_BUFF -> new BuffOverflow(a0, a1, a2, (int) a3, (CParty) o0,
                                 expectedSession, expectedEpoch, tail);
                         case EXEC_WEAPON_PROC_HIT -> new WeaponProcOverflow((L1PcInstance) o0,
@@ -807,6 +896,11 @@ public final class CCreatureController {
                     && CWorld.getInstance().findObject(victim.getId()) == victim) {
                 CItemTriggerRecovery.ApplyHp(victim, attacker, damage, false);
             }
+        } else if ((flags & DAMAGE_SPELL_HP_RECOVERY) != 0) {
+            CSkillEffect_i_heal.applySpellHpRecovery(victim, damage, damagePayload);
+        } else if ((flags & DAMAGE_SPELL_HP_DRAIN) != 0) {
+            victim.GotSpellHpDrain(attacker, damage, kind == EXEC_MAGIC_DAMAGE,
+                    (flags & DAMAGE_DIRECT) != 0, showDamageMotion, damagePayload);
         } else if ((flags & DAMAGE_COUNTERED_SPELL) != 0) {
             victim.GotCounteredSpell(attacker, damagePayload);
         } else if (kind == EXEC_COUNTER_DAMAGE) {
@@ -879,7 +973,8 @@ public final class CCreatureController {
             TimerExpired(a0, a1);
             break;
         case EXEC_RESET:
-            resetDirect();
+        case EXEC_TELEPORT_RESET:
+            resetDirect(kind == EXEC_RESET);
             break;
         case EXEC_STOP_PSS_AUTO:
             stopPssAutoDirect();
@@ -1089,12 +1184,12 @@ public final class CCreatureController {
         final long receivedNanos = System.nanoTime();
         final L1PcInstance pc = actor;
         final int epoch = actorEpoch;
-        if (pc == null || (epoch & 1) != 0 || ownerShardIndex() < 0) return;
+        if (pc == null || pc.get_teleport() || (epoch & 1) != 0 || ownerShardIndex() < 0) return;
         final int stamp = pc.getSessionStamp();
         final int teleportEpoch = pc.teleportTimerEpoch();
         final int mapId = pc.getMapId();
         if (actor != pc || actorEpoch != epoch || pc.getSessionStamp() != stamp
-                || pc.teleportTimerEpoch() != teleportEpoch) return;
+                || pc.get_teleport() || pc.teleportTimerEpoch() != teleportEpoch) return;
         // MOVE's unused flags word carries the map; l0 carries the complete
         // monotonic receive timestamp. No boxing or extra ring storage.
         if (!executeOrPublish(EXEC_ACTION, ACTION_MOVE, x, y, heading & 7,
@@ -1179,6 +1274,8 @@ public final class CCreatureController {
 
         final L1PcInstance pc = actor;
         if (pc == null) return;
+        if (type == ACTION_MOVE && (pc.get_teleport() || pc.teleportTimerEpoch() != a3
+                || pc.getMapId() != flags)) return;
         // An open store occupies the actor, including ground-item pickup.
         if (pc.isPrivateShop() && switch (type) {
             case ACTION_MOVE, ACTION_MOVE_TO_TARGET, ACTION_MOVE_TO_TARGET_WAIT,
@@ -1261,10 +1358,13 @@ public final class CCreatureController {
         if (currentType != ACTION_NONE) EndCurrent(false, false);
     }
 
-    /** Stop actions admitted on the previous map after its movement is committed. */
-    public void Disappear() {
-        final int owner = ownerShardIndex();
-        if (owner >= 0 && owner == CIOThreadCallback.currentShardIndex()) stopActions();
+    /** The teleport may hold the actor monitor while an in-flight walk needs it. */
+    public void ResetAfterTeleport() {
+        final int epoch = actorEpoch;
+        final L1PcInstance pc = actor;
+        if (pc == null || (epoch & 1) != 0 || actorEpoch != epoch) return;
+        executeOrPublish(EXEC_TELEPORT_RESET, 0, 0, 0, 0, 0,
+                0L, 0L, 0, null, null, pc.getSessionStamp(), epoch);
     }
 
     private void ClearAutoResume() {
@@ -1515,11 +1615,13 @@ public final class CCreatureController {
         }
     }
 
-    private void resetDirect() {
+    private void resetDirect(boolean clearItemReuse) {
         ++timerGeneration;
         timerArmed = false;
         final L1PcInstance pc = actor;
-        if (pc != null) pc.getSharedReuseDelaysOfItems().RemoveReuseDelayAll();
+        // A landing ends pending actions, but the item group deadline survives
+        // normal, forced and overflow teleports. Full controller resets keep their old policy.
+        if (clearItemReuse && pc != null) pc.getSharedReuseDelaysOfItems().RemoveReuseDelayAll();
         ClearAutoResume();
 
         final CNewAction current = actionOf(currentType);

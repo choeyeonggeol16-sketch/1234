@@ -16,7 +16,7 @@ import l1j.server.server.shared.GameRandom;
 import l1j.server.server.templates.L1Npc;
 
 public class RaidNpcSpawn {
-	public static final String TB_NAME 		= "tb_mjraid_spawns";
+	public static final String TB_NAME 		= "mjraid_spawns";
 	
 	/** st is spawn type. **/
 	public static final int ST_NORMAL	= 1;

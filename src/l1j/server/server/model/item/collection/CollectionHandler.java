@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
@@ -18,6 +19,7 @@ import l1j.server.server.model.network.core.cs.packet.CS_CharSelect;
 import l1j.server.server.model.network.core.cs.packet.User;
 import l1j.server.server.model.network.core.sc.packet.SC_ItemName;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
+import l1j.server.server.storage.CUserDb;
 import l1j.server.server.storage.CacheD;
 
 /** Character marble ownership and inventory changes share one durable receipt. */
@@ -30,7 +32,7 @@ public final class CollectionHandler {
         if (pc == null || item == null || item.getItemId() != expected
                 || pc.getInventory().GetByServerID(item.getId()) != item || pc.getAccount() == null
                 || pc.getAccountName() == null || ESCROW.equalsIgnoreCase(pc.getAccountName())) return false;
-        if (!pc.getMap().isSafetyZone(pc.getX(), pc.getY())) {
+        if (!AreaBasedRule.isRawSafetyTile(pc)) {
             SC_SystemMessage.send(pc, "마을에서만 사용하실 수 있습니다.");
             return false;
         }
@@ -46,10 +48,11 @@ public final class CollectionHandler {
         final TradeResult result = new TradeResult();
         try (L1InventoryTransaction tx = User.CheckAndSetPendingUseETCItem(pc, CacheD.accountOrderKey(account))) {
             if (!tx.debit(item, 1)) return false;
-            tx.requireTables("accounts", "characters", "tb_mjct_mapping");
+            tx.requireTables("accounts", "characters", "mjct_mapping");
             tx.sql(con -> redeem(con, account, callerId, marbleId, result));
             tx.onFailure(() -> SC_SystemMessage.send(pc, result.message));
             tx.onDurableCommit(() -> {
+                publishOwnership(result, ESCROW, account);
                 CollectionSystemLoader.removeCommitted(marbleId);
                 tam.invalidateCache();
             });
@@ -87,10 +90,11 @@ public final class CollectionHandler {
             L1ItemInstance reward = tx.grant(CollectionLoadManager.CTSYSTEM_LOAD_ID, 1);
             if (reward == null || reward.isStackable()) return false;
             final int marbleId = reward.getId();
-            tx.requireTables("accounts", "characters", "tam", "tb_mjct_mapping");
+            tx.requireTables("accounts", "characters", "tam", "mjct_mapping");
             tx.sql(con -> encase(con, account, callerId, objid, marbleId, result));
             tx.onFailure(() -> SC_SystemMessage.send(pc, result.message));
             tx.onDurableCommit(() -> {
+                publishOwnership(result, account, ESCROW);
                 CollectionSystemLoader.publishCommitted(result.object);
                 tam.invalidateCache();
             });
@@ -112,9 +116,19 @@ public final class CollectionHandler {
     private static final class TradeResult {
         String message = CollectionLoadManager._invalidCharacter;
         CollectionObject object;
+        int clanId;
     }
 
-    // All helpers below execute on the existing receipt's DB worker. No direct
+    private static void publishOwnership(TradeResult result, String from, String to) {
+        final CollectionObject character = result.object;
+        CUserDb.getInstance().publishIdentity(character.charId, character.name, to);
+        if (result.clanId > 0 && ("MJBOT".equals(from) || "MJBOT".equals(to))) {
+            final var clan = CWorld.getInstance().getClan(result.clanId);
+            if (clan != null) clan.invalidateRosterDetails();
+        }
+    }
+
+    // All SQL helpers below execute on the existing receipt's DB worker. No direct
     // commit, connection acquisition or inventory mutation is allowed here.
     private static int lockAccount(Connection con, String account) throws SQLException {
         try (PreparedStatement ps = con.prepareStatement("SELECT charslot FROM accounts WHERE login=? FOR UPDATE")) {
@@ -139,9 +153,10 @@ public final class CollectionHandler {
         return count;
     }
 
-    private static CollectionObject readCharacter(Connection con, String owner, int id) throws SQLException {
+    private static CollectionObject readCharacter(Connection con, String owner, int id, TradeResult result)
+            throws SQLException {
         try (PreparedStatement ps = con.prepareStatement(
-                "SELECT char_name, Str, Dex, Con, Wis, Intel, Cha, Class, level, MaxHp, MaxMp, OnlineStatus "
+                "SELECT char_name, Str, Dex, Con, Wis, Intel, Cha, Class, level, MaxHp, MaxMp, OnlineStatus, ClanID "
                 + "FROM characters WHERE account_name=? AND objid=? FOR UPDATE")) {
             ps.setString(1, owner);
             ps.setInt(2, id);
@@ -155,6 +170,7 @@ public final class CollectionHandler {
                 o.ints = rs.getInt("Intel"); o.cha = rs.getInt("Cha");
                 o.classn = rs.getInt("Class"); o.level = rs.getInt("level");
                 o.hp = rs.getInt("MaxHp"); o.mp = rs.getInt("MaxMp");
+                result.clanId = rs.getInt("ClanID");
                 return o;
             }
         }
@@ -184,12 +200,12 @@ public final class CollectionHandler {
         if (id == callerId) throw new SQLException("Cannot box caller");
         lockAccount(con, account);
         lockCharacters(con, account, callerId);
-        CollectionObject o = readCharacter(con, account, id);
+        CollectionObject o = readCharacter(con, account, id, result);
         requireOffline(o);
         if (o.value1 == 0 || o.dex == 0 || o.con == 0 || o.wis == 0 || o.ints == 0 || o.cha == 0
                 || o.level == 0 || o.hp == 0 || o.mp == 0) throw new SQLException("Invalid character stats");
         o.marbleId = marbleId;
-        try (PreparedStatement ps = con.prepareStatement("SELECT marble_id FROM tb_mjct_mapping WHERE char_id=? FOR UPDATE")) {
+        try (PreparedStatement ps = con.prepareStatement("SELECT marble_id FROM mjct_mapping WHERE char_id=? FOR UPDATE")) {
             ps.setInt(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) throw new SQLException("Character already mapped");
@@ -200,7 +216,7 @@ public final class CollectionHandler {
         try (PreparedStatement ps = con.prepareStatement("DELETE FROM tam WHERE objid=? ORDER BY id ASC LIMIT 1")) {
             ps.setInt(1, id); ps.executeUpdate();
         }
-        try (PreparedStatement ps = con.prepareStatement("INSERT INTO tb_mjct_mapping "
+        try (PreparedStatement ps = con.prepareStatement("INSERT INTO mjct_mapping "
                 + "(marble_id,char_id,char_str,char_dex,char_con,char_wis,char_int,char_cha,char_potion,char_hp,char_mp,char_class,char_level,char_name) "
                 + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
             ps.setInt(1, marbleId); ps.setInt(2, id); ps.setInt(3, o.value1); ps.setInt(4, o.dex);
@@ -222,7 +238,7 @@ public final class CollectionHandler {
             throw new SQLException("Character slots exhausted");
         }
         int id;
-        try (PreparedStatement ps = con.prepareStatement("SELECT char_id FROM tb_mjct_mapping WHERE marble_id=? FOR UPDATE")) {
+        try (PreparedStatement ps = con.prepareStatement("SELECT char_id FROM mjct_mapping WHERE marble_id=? FOR UPDATE")) {
             ps.setInt(1, marbleId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) throw new SQLException("Marble mapping missing");
@@ -230,13 +246,14 @@ public final class CollectionHandler {
                 if (rs.next()) throw new SQLException("Duplicate marble mapping");
             }
         }
-        CollectionObject o = readCharacter(con, ESCROW, id);
+        CollectionObject o = readCharacter(con, ESCROW, id, result);
         requireOffline(o);
         moveCharacter(con, ESCROW, account, id);
-        try (PreparedStatement ps = con.prepareStatement("DELETE FROM tb_mjct_mapping WHERE marble_id=? AND char_id=?")) {
+        try (PreparedStatement ps = con.prepareStatement("DELETE FROM mjct_mapping WHERE marble_id=? AND char_id=?")) {
             ps.setInt(1, marbleId); ps.setInt(2, id);
             requireOne(ps.executeUpdate());
         }
+        result.object = o;
     }
 
     private static void requireOne(int count) throws SQLException {

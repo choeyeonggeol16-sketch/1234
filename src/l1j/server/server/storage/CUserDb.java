@@ -5,14 +5,14 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.TreeMap;
+import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.DatabaseFactory;
+import l1j.server.server.model.CWorld;
 import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
@@ -25,6 +25,8 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import l1j.server.Config;
 import l1j.server.server.model.network.core.cs.packet.CDB.LoginVitals;
 import l1j.server.server.model.world.town.CResidenceSettlement;
@@ -49,19 +51,32 @@ public final class CUserDb {
 
 	private final Object nameLock = new Object();
 	private Names names = new Names();
-	private long nameRevision;
+	private volatile long nameRevision;
 
-	// Most folded keys have one row. A list is needed only for legacy collisions.
+    /** Published after a complete identity change under nameLock. */
+    public long GetNameRevision() { return nameRevision; }
+
+	// Hash buckets hold existing identities, without a tree node or a second name per row.
 	private static final class Names {
 		final TIntObjectMap<L1CharName> ids = new TIntObjectHashMap<>();
-		final TreeMap<String, Object> folded = new TreeMap<>(
-				Comparator.comparingInt(String::length).thenComparing(String.CASE_INSENSITIVE_ORDER));
+		final Long2ObjectOpenHashMap<Object> folded = new Long2ObjectOpenHashMap<>();
+
+		/** The JDK comparator uses simple Unicode case folding, including supplementary letters. */
+		private static long foldedHash(String name) {
+			long hash = 0xcbf29ce484222325L ^ name.length();
+			for (int i = 0; i < name.length();) {
+				final int point = name.codePointAt(i);
+				hash = (hash ^ Character.toLowerCase(Character.toUpperCase(point))) * 0x100000001b3L;
+				i += Character.charCount(point);
+			}
+			return hash;
+		}
 
 		void add(L1CharName value) {
+			final long key = foldedHash(value.getName());
 			final L1CharName byId = ids.get(value.getId());
 			if (byId != null) remove(byId);
 			ids.put(value.getId(), value);
-			final String key = value.getName();
 			final Object previous = folded.get(key);
 			if (previous == null) folded.put(key, value);
 			else if (previous instanceof L1CharName first) {
@@ -73,21 +88,20 @@ public final class CUserDb {
 		}
 
 		void remove(L1CharName value) {
-			final String key = value.getName();
+			final long key = foldedHash(value.getName());
 			ids.remove(value.getId());
 			final Object group = folded.get(key);
 			if (group instanceof L1CharName) folded.remove(key);
 			else {
 				final var rows = group(group);
 				rows.remove(value);
-				folded.remove(key);
-				if (rows.size() == 1) folded.put(rows.getFirst().getName(), rows.getFirst());
-				else if (!rows.isEmpty()) folded.put(rows.getFirst().getName(), rows);
+				if (rows.size() == 1) folded.put(key, rows.getFirst());
+				else if (rows.isEmpty()) folded.remove(key);
 			}
 		}
 
 		L1CharName exact(String key) {
-			Object value = folded.get(key);
+			Object value = folded.get(foldedHash(key));
 			if (value == null) return null;
 			if (value instanceof L1CharName name) return name.getName().equals(key) ? name : null;
 			L1CharName match = null;
@@ -97,6 +111,21 @@ public final class CUserDb {
 				match = row;
 			}
 			return match;
+		}
+
+		L1CharName uniqueIgnoringCase(String key) {
+			final Object value = folded.get(foldedHash(key));
+			if (value == null) return null;
+			if (value instanceof L1CharName row) return key.equalsIgnoreCase(row.getName()) ? row : null;
+			L1CharName match = null;
+			for (L1CharName row : group(value)) {
+				// A hash collision alone does not make the folded name ambiguous.
+				final String name = row.getName();
+				if (name.length() != key.length() || String.CASE_INSENSITIVE_ORDER.compare(name, key) != 0) continue;
+				if (match != null) return null;
+				match = row;
+			}
+			return match != null && key.equalsIgnoreCase(match.getName()) ? match : null;
 		}
 
 		@SuppressWarnings("unchecked")
@@ -112,7 +141,16 @@ public final class CUserDb {
 
 	public void publishIdentity(int id, String name, String accountName) {
 		synchronized (nameLock) {
-			names.add(new L1CharName(id, name, accountName));
+			final L1CharName current = names.ids.get(id);
+			if (current == null) names.add(new L1CharName(id, name, accountName));
+			else {
+				final String retainedName = current.getName().equals(name) ? current.getName() : name;
+				final String retainedAccount = Objects.equals(current.getAccountName(), accountName)
+						? current.getAccountName() : accountName;
+				if (retainedName != current.getName() || retainedAccount != current.getAccountName()) {
+					names.add(new L1CharName(id, retainedName, retainedAccount));
+				}
+			}
 			nameRevision++;
 		}
 	}
@@ -130,17 +168,47 @@ public final class CUserDb {
         try (var ps = con.prepareStatement(
                 "UPDATE characters AS src LEFT JOIN characters AS existing "
                 + "ON existing.char_name=? AND existing.objid<>src.objid "
-                + "SET src.char_name=? WHERE src.objid=? AND BINARY src.char_name=? AND existing.objid IS NULL")) {
+                + "SET src.char_name=? WHERE src.objid=? "
+                // The legacy column may be EUC-KR while JDBC supplies UTF-8.
+                + "AND BINARY CONVERT(src.char_name USING utf8mb4)=BINARY CONVERT(? USING utf8mb4) "
+                + "AND existing.objid IS NULL")) {
             ps.setString(1, newName);
             ps.setString(2, newName);
             ps.setInt(3, id);
             ps.setString(4, oldName);
             if (ps.executeUpdate() != 1) throw new SQLException("Character name changed or is already taken", "23000");
         }
-        try (var ps = con.prepareStatement("UPDATE tb_kda SET name=? WHERE objid=?")) {
+        try (var ps = con.prepareStatement("UPDATE kda SET name=? WHERE objid=?")) {
             ps.setString(1, newName);
             ps.setInt(2, id);
             ps.executeUpdate();
+        }
+        // Incoming relationships are one-way; the owner is not the renamed user.
+        try (var ps = con.prepareStatement("UPDATE character_buddys SET buddy_name=? WHERE buddy_id=?")) {
+            ps.setString(1, newName);
+            ps.setInt(2, id);
+            ps.executeUpdate();
+        }
+    }
+
+    private record AccountChangeIdentity(String name, int clanId) {}
+
+    /** Read the locked account's purchased capacity, never the session's copy.
+     * A legacy NULL reads as zero. Existing characters remain selectable. */
+    private static int GetUsableCharacterSlotCount(ResultSet account) throws SQLException {
+        return Math.clamp(account.getInt("charslot"), 0, 8);
+    }
+
+    /** Called only after locking the destination account in this receipt.
+     * A locking read sees the latest count even under repeatable read. */
+    private static boolean CanCreateCharacter(Connection con, String account, int slots) throws SQLException {
+        if (slots == 0) return false;
+        try (var count = con.prepareStatement(
+                "SELECT COUNT(*) FROM characters WHERE account_name=? FOR UPDATE")) {
+            count.setString(1, account);
+            try (var rows = count.executeQuery()) {
+                return rows.next() && rows.getLong(1) < slots;
+            }
         }
     }
 
@@ -149,41 +217,40 @@ public final class CUserDb {
         if (currentAccount == null || currentAccount.isEmpty() || newAccount == null || newAccount.isEmpty()
                 || currentAccount.equals(newAccount)) throw new IllegalArgumentException("Invalid account change");
         final CompletableFuture<Void> completion = new CompletableFuture<>();
-        final var changedName = new ObjectWrapper<String>();
+        final var changedIdentity = new ObjectWrapper<AccountChangeIdentity>();
         try (var move = CacheD.getInstance().beginOfflineAccountChange(id,
                 CacheD.accountOrderKey(currentAccount), CacheD.accountOrderKey(newAccount))) {
             move.onError(completion::completeExceptionally);
             move.stageWarehouseSql(con -> {
                 CTransaction.requireTransactionalTables(con, "accounts", "characters");
+                final int destinationSlots;
                 try (var lock = con.prepareStatement(
-                        "SELECT login FROM accounts WHERE login IN (?,?) ORDER BY login FOR UPDATE")) {
+                        "SELECT login,charslot FROM accounts WHERE login IN (?,?) ORDER BY login FOR UPDATE")) {
                     lock.setString(1, currentAccount);
                     lock.setString(2, newAccount);
                     try (var rows = lock.executeQuery()) {
                         if (!rows.next()) throw new SQLException("Source or destination account is missing");
                         final String first = rows.getString(1);
+                        final int firstSlots = GetUsableCharacterSlotCount(rows);
                         if (!rows.next()) throw new SQLException("Source or destination account is missing");
                         final String second = rows.getString(1);
                         if (!(currentAccount.equals(first) && newAccount.equals(second)
                                 || currentAccount.equals(second) && newAccount.equals(first)))
                             throw new SQLException("Account identity changed");
+                        destinationSlots = newAccount.equals(first) ? firstSlots : GetUsableCharacterSlotCount(rows);
                     }
                 }
                 try (var select = con.prepareStatement(
-                        "SELECT char_name FROM characters WHERE objid=? AND account_name=? AND OnlineStatus=0 FOR UPDATE")) {
+                        "SELECT char_name,ClanID FROM characters WHERE objid=? AND account_name=? AND OnlineStatus=0 FOR UPDATE")) {
                     select.setInt(1, id);
                     select.setString(2, currentAccount);
                     try (var rows = select.executeQuery()) {
                         if (!rows.next()) throw new SQLException("Character is online or its account changed");
-                        changedName.value = rows.getString(1);
+                        changedIdentity.value = new AccountChangeIdentity(rows.getString(1), rows.getInt(2));
                     }
                 }
-                try (var count = con.prepareStatement("SELECT COUNT(*) FROM characters WHERE account_name=?")) {
-                    count.setString(1, newAccount);
-                    try (var rows = count.executeQuery()) {
-                        if (!rows.next() || rows.getInt(1) >= 8) throw new SQLException("Destination account character slot limit");
-                    }
-                }
+                if (!CanCreateCharacter(con, newAccount, destinationSlots))
+                    throw new CTransaction.ReceiptRejectedException("Destination account character slot limit");
                 try (var update = con.prepareStatement("UPDATE characters SET account_name=? WHERE objid=?")) {
                     update.setString(1, newAccount);
                     update.setInt(2, id);
@@ -192,7 +259,13 @@ public final class CUserDb {
             });
             move.commit(() -> {
                 try {
-                    publishIdentity(id, changedName.value, newAccount);
+                    final AccountChangeIdentity identity = changedIdentity.value;
+                    publishIdentity(id, identity.name(), newAccount);
+                    if (identity.clanId() > 0 && ("MJBOT".equals(currentAccount) || "MJBOT".equals(newAccount))) {
+                        // An offline rank-zero member's displayed rank depends on this account.
+                        final var clan = CWorld.getInstance().getClan(identity.clanId());
+                        if (clan != null) clan.invalidateRosterDetails();
+                    }
                     move.finishOwnerApply(null, failure -> {
                         if (failure == null) completion.complete(null);
                         else completion.completeExceptionally(failure);
@@ -224,10 +297,7 @@ public final class CUserDb {
 	/** Includes offline characters. A folded key shared by multiple IDs is ambiguous. */
 	public L1CharName getUniqueCharNameIgnoringCase(String name) {
 		if (name == null || name.isEmpty()) return null;
-		synchronized (nameLock) {
-			Object value = names.folded.get(name);
-			return value instanceof L1CharName cn && name.equalsIgnoreCase(cn.getName()) ? cn : null;
-		}
+		synchronized (nameLock) { return names.uniqueIgnoringCase(name); }
 	}
 
 	public static void clearOnlineStatus() {
@@ -264,13 +334,16 @@ public final class CUserDb {
         try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement ps = con.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
+            // Share exact account strings across characters, then discard the temporary pool.
+            final ObjectOpenHashSet<String> accounts = new ObjectOpenHashSet<>();
             while (rs.next()) {
                 int id = rs.getInt("objid");
                 String name = rs.getString("char_name");
                 if (id <= 0 || name == null || name.isEmpty()
                         || loaded.exact(name) != null || loaded.ids.containsKey(id))
                     throw new SQLException("Invalid or duplicate character name/ID in DB");
-                loaded.add(new L1CharName(id, name, rs.getString("account_name")));
+                final String account = rs.getString("account_name");
+                loaded.add(new L1CharName(id, name, account == null ? null : accounts.addOrGet(account)));
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Character name index load failed", e);
@@ -283,25 +356,6 @@ public final class CUserDb {
         }
         _log.config("캐릭터 이름 및 ID 목록 " + loaded.ids.size() + "건 로드 완료");
     }
-
-	public int PcLevelInDB(int pcid) {
-		int result = 0;
-		String sql = "SELECT level FROM characters WHERE objid = ?";
-
-		try (Connection con = DatabaseFactory.getInstance().getConnection();
-			 PreparedStatement pstm = con.prepareStatement(sql)) {
-			pstm.setInt(1, pcid);
-
-			try (ResultSet rs = pstm.executeQuery()) {
-				if (rs.next()) {
-					result = rs.getInt(1);
-				}
-			}
-		} catch (SQLException e) {
-			_log.warning("could not check existing charname: " + e.getMessage());
-		}
-		return result;
-	}
 
 	public L1CharName[] getCharNameList() {
 		synchronized (nameLock) { return names.ids.valueCollection().toArray(L1CharName[]::new); }
@@ -423,6 +477,26 @@ public final class CUserDb {
         }
     }
 
+    private static final class CUserDbHelper {
+        // Use one row image. A durable EXP credit may legitimately be ahead
+        // of its level after a restart, so never infer the saved level here.
+        static L1PcInstance MakeInitialState(ResultSet row) throws SQLException {
+            final L1PcInstance pc = new L1PcInstance();
+            pc.setAccountName(row.getString("account_name"));
+            pc.setId(row.getInt("objid"));
+            pc.restoreHalphasDivineDeadline(CHalphasDivineReuse.load(row));
+            pc.setName(row.getString("char_name"));
+            final int classId = row.getInt("Class");
+            pc.setClassId(classId);
+            pc.setCurrentSprite(classId);
+            pc.setType(row.getInt("Type"));
+            pc.setLevel(row.getInt("level"));
+            pc.setHighLevel(row.getInt("HighLevel"));
+            pc.setExp(row.getInt("Exp"));
+            return pc;
+        }
+    }
+
     public L1PcInstance GetUser(String charName) throws SQLException {
         return GetUser(charName, null);
     }
@@ -444,17 +518,7 @@ public final class CUserDb {
 					return null;
 				}
 
-				pc = new L1PcInstance();
-				pc.setAccountName(rs.getString("account_name"));
-				pc.setId(rs.getInt("objid"));
-                pc.restoreHalphasDivineDeadline(CHalphasDivineReuse.load(rs));
-				pc.setName(rs.getString("char_name"));
-				int classId = rs.getInt("Class");
-				pc.setClassId(classId);
-				pc.setCurrentSprite(classId);
-				pc.setType(rs.getInt("Type"));
-				pc.setHighLevel(rs.getInt("HighLevel"));
-				pc.setExp(rs.getInt("Exp"));
+                pc = CUserDbHelper.MakeInitialState(rs);
 				pc.addBaseMaxHp(rs.getShort("MaxHp"));
 				int currentHp = rs.getInt("CurHp");
 				if (currentHp < 1) {
@@ -559,18 +623,16 @@ public final class CUserDb {
     /** Caller owns the receipt transaction; never open/commit another connection. */
     public void CreateUser(Connection con, L1PcInstance pc) throws SQLException {
         final String account = pc.getAccountName();
-        try (var lock = con.prepareStatement("SELECT login FROM accounts WHERE login=? FOR UPDATE")) {
+        final int slots;
+        try (var lock = con.prepareStatement("SELECT charslot FROM accounts WHERE login=? FOR UPDATE")) {
             lock.setString(1, account);
             try (var rows = lock.executeQuery()) {
                 if (!rows.next()) throw new SQLException("Creation account missing");
+                slots = GetUsableCharacterSlotCount(rows);
             }
         }
-        try (var count = con.prepareStatement("SELECT COUNT(*) FROM characters WHERE account_name=?")) {
-            count.setString(1, account);
-            try (var rows = count.executeQuery()) {
-                if (!rows.next() || rows.getInt(1) >= 8) throw new SQLException("Character slot limit");
-            }
-        }
+        if (!CanCreateCharacter(con, account, slots))
+            throw new CTransaction.ReceiptRejectedException("Character slot limit");
         try (var name = con.prepareStatement("SELECT objid FROM characters WHERE char_name=? FOR UPDATE")) {
             name.setString(1, pc.getName());
             try (var rows = name.executeQuery()) {
@@ -676,7 +738,6 @@ public final class CUserDb {
 	}
 
 	public void DeleteChar(String accountName, String charName) throws Exception {
-        CacheD cache=CacheD.getInstance();
         final int characterId;
         try(Connection con=DatabaseFactory.getInstance().getConnection();PreparedStatement ps=con.prepareStatement(
                 "SELECT objid FROM characters WHERE account_name=? AND char_name=?")) {
@@ -685,6 +746,25 @@ public final class CUserDb {
                 if(!rows.next())throw new SQLException("Character missing for deletion");characterId=rows.getInt(1);
             }
         }
+        DeleteChar(accountName, charName, characterId, false);
+    }
+
+    public boolean DeleteExpiredChar(String accountName, CAccount.CharacterInfo candidate) throws Exception {
+        if (!candidate.expired() || candidate.objectId() <= 0 || !CAccount.IsStillExpired(accountName, candidate))
+            return false;
+        // Keep the identity for which the account + character lanes were reserved.
+        try {
+            DeleteChar(accountName, candidate.name(), candidate.objectId(), true);
+            return true;
+        } catch (CTransaction.ReceiptRejectedException cancelled) {
+            // A cancellation won the row lock. The receipt rolled back, so the
+            // refreshed list must retain the character and its clan membership.
+            return false;
+        }
+    }
+
+    private void DeleteChar(String accountName, String charName, int characterId, boolean expiredOnly) throws Exception {
+        final CacheD cache = CacheD.getInstance();
         if(!cache.beginCharacterDelete(charName,characterId,30000L))
             throw new IllegalStateException("Character delete barrier incomplete: "+charName);
         final CUserKillDeathDB killDeath = CUserKillDeathDB.getLoadedInstance();
@@ -703,10 +783,12 @@ public final class CUserDb {
                     "characters","character_items","character_buddys","character_buff",
                     "character_config","character_quests","character_level_gifts","character_skills","passive_user_info",
                     "character_teleport","character_slot_items","board_auction");
-                try(PreparedStatement ps=con.prepareStatement("SELECT objid FROM characters WHERE account_name=? AND char_name=? FOR UPDATE")) {
+                try(PreparedStatement ps=con.prepareStatement("SELECT objid,DeleteTime FROM characters WHERE account_name=? AND char_name=? FOR UPDATE")) {
                     ps.setString(1,accountName);ps.setString(2,charName);
                     try(ResultSet rows=ps.executeQuery()) {
                         if(!rows.next() || rows.getInt(1)!=characterId)throw new SQLException("Character changed during delete");
+                        if (expiredOnly && !CAccount.IsExpired(rows.getTimestamp(2), System.currentTimeMillis()))
+                            throw new CTransaction.ReceiptRejectedException("Character deletion was cancelled");
                     }
                 }
                 try(PreparedStatement ps=con.prepareStatement("SELECT house_id FROM board_auction "
@@ -731,7 +813,7 @@ public final class CUserDb {
                 // its row must retire in the same receipt as the character.
                 final boolean monsterBookTable;
                 try (PreparedStatement ps = con.prepareStatement("SELECT ENGINE FROM information_schema.TABLES "
-                        + "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='tb_mbook_characterinfo'");
+                        + "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='mbook_characterinfo'");
                      ResultSet rows = ps.executeQuery()) {
                     monsterBookTable = rows.next();
                     if (monsterBookTable && !"InnoDB".equalsIgnoreCase(rows.getString(1)))
@@ -739,7 +821,7 @@ public final class CUserDb {
                 }
                 if (monsterBookTable) {
                     try (PreparedStatement ps = con.prepareStatement(
-                            "DELETE FROM tb_mbook_characterinfo WHERE character_id=?")) {
+                            "DELETE FROM mbook_characterinfo WHERE character_id=?")) {
                         ps.setInt(1, characterId);
                         ps.executeUpdate();
                     }

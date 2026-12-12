@@ -56,10 +56,6 @@ final class IslandReturnScrollUse {
 				SC_SystemMessage.send(pc, "\\fY버닝샷중에는 이동 및 귀환이 불가합니다.");
 				return;
 			}
-			if (pc.hasSkillEffect(L1SkillId.이터디스)) {
-				SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-				return;
-			}
 			if (pc.hasSkillEffect(L1SkillId.DESPERADO)) {
 				return;
 			}
@@ -95,10 +91,6 @@ final class IslandReturnScrollUse {
         	return;
         }
 
-        if (pc.hasSkillEffect(L1SkillId.이터디스)) {
-        	SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-        	return;
-        }
         if (pc.hasSkillEffect(L1SkillId.DESPERADO)) {
         	return;
         }

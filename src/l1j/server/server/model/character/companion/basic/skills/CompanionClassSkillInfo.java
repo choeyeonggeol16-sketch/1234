@@ -8,9 +8,9 @@ import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.utils.GameUtils;
 
 public class CompanionClassSkillInfo {
-	private static HashMap<String, HashMap<Integer, CompanionClassSkillInfo>> m_companion_class_skills;
-	private static HashMap<Integer, Integer> m_companion_id_to_tier;
-	public static void do_load(){
+	private record Catalog(HashMap<String, HashMap<Integer, CompanionClassSkillInfo>> classes, HashMap<Integer, Integer> tiers) {}
+    private static volatile Catalog catalog;
+    public static synchronized void do_load(){
 		final HashMap<String, HashMap<Integer, CompanionClassSkillInfo>> companion_class_skills = new HashMap<String, HashMap<Integer, CompanionClassSkillInfo>>();
 		final HashMap<Integer, Integer> companion_id_to_tier = new HashMap<Integer, Integer>();
 		try (var rs = CDefinitionScript.open("companion_class_skills")) {
@@ -30,17 +30,16 @@ public class CompanionClassSkillInfo {
 		} catch (Exception failure) {
 			throw new IllegalStateException("Cannot load companion_class_skills definition", failure);
 		}
-		m_companion_class_skills = companion_class_skills;
-		m_companion_id_to_tier = companion_id_to_tier;
+        catalog = new Catalog(companion_class_skills, companion_id_to_tier);
 	}
 	
 	public static CompanionClassSkillInfo get_companion_skills(String class_name, int tier){
-		HashMap<Integer, CompanionClassSkillInfo> skills = m_companion_class_skills.get(class_name);
+		HashMap<Integer, CompanionClassSkillInfo> skills = catalog.classes().get(class_name);
 		return skills == null ? null : skills.get(tier);
 	}
 	
 	public static int id_to_tier(int skill_id){
-		return m_companion_id_to_tier.containsKey(skill_id) ? m_companion_id_to_tier.get(skill_id) : -1;
+		return catalog.tiers().getOrDefault(skill_id, -1);
 	}
 	
 	private static CompanionClassSkillInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{

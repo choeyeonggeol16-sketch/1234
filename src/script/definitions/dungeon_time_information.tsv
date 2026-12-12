@@ -1,0 +1,7 @@
+# 한글 항목	타이머 번호	비고	맵 번호 목록	계정 공유 여부	표시 여부	일련번호	설명	시간(초)
+@columns	timer_id	note	map_ids	is_account_share	is_presentation	serial_id	description	amount_seconds
+@keys	timer_id
+1	기감	53,54,15403,15404	true	true	1	기란 감옥/지배의 결계	36000
+8	버땅	777	true	true	3	버림받은 자의 땅	36000
+9	악영	5167	false	true	4	악마왕의 영토	3600
+14	라던	479	true	true	2	라스타바드 던전	3600

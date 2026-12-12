@@ -1,12 +1,10 @@
 package l1j.server.server.model.network.core.sc.packet;
 
 import java.util.Calendar;
-import java.util.Iterator;
 import java.util.List;
 import java.util.TimeZone;
 
 import l1j.server.Config;
-import l1j.server.server.Account;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -227,6 +225,7 @@ public static void broadcastGreen(String message) {
     }
 
     public static boolean send(L1PcInstance receiver, int subCode) {
+        if (subCode == CALL_SOMETHING) return SendConnectedUserList(receiver, 1) > 0;
         return sendEncoded(receiver,
                 1, subCode, 0, 0, 0, 0, false, null, null, null, null, null, null, null);
     }
@@ -445,7 +444,7 @@ public static void broadcastGreen(String message) {
 			case MINIGAME_TIME2:
 				break;
 			case CALL_SOMETHING:
-				callSomething(buffer);
+				WriteConnectedUserList(buffer, _objs, _val1);
 				break;
 			case MINIGAME_10SECOND_COUNT:
 				buffer.writeC(10); buffer.writeC(109); buffer.writeC(85); buffer.writeC(208); buffer.writeC(2); buffer.writeC(220);
@@ -1036,29 +1035,44 @@ public static void broadcastGreen(String message) {
 	}
 
 
-	private static void callSomething(Assemble buffer) {
-		Iterator<L1PcInstance> itr = CWorld.getInstance().getAllPlayers().iterator();
+    private static final int USER_PAGE_SIZE = 0xff; // S_EVENT 45 carries an unsigned byte count.
 
-		buffer.writeC(CWorld.getInstance().getAllPlayers().size());
-		L1PcInstance targetPc = null;
-		Account acc = null;
-		Calendar cal = null;
-		while (itr.hasNext()) {
-			targetPc = itr.next();
-			acc = Account.load(targetPc.getAccountName());
-			if (acc == null) {
-				buffer.writeD(0);
-			} else {
-				cal = Calendar.getInstance(TimeZone.getTimeZone(Config.TIME_ZONE));
-				long lastactive = acc.getLastActive().getTime();
-				cal.setTimeInMillis(lastactive);
-				cal.set(Calendar.YEAR, 1970);
-				int time = (int) (cal.getTimeInMillis() / 1000);
-				buffer.writeD(time);
-			}
+    /** One requested page per native window. Returns total pages, zero on send
+     * failure, or the negative page count for an out-of-range request. */
+    public static int SendConnectedUserList(L1PcInstance receiver, int page) {
+        if (receiver == null || page < 1) return 0;
+        final L1PcInstance[] users = new L1PcInstance[USER_PAGE_SIZE];
+        final long skip = (long) (page - 1) * USER_PAGE_SIZE;
+        int total = 0, count = 0;
+        // Capture before reserving FIFO. Count the same iteration that supplies the rows.
+        for (L1PcInstance user : CWorld.getInstance().getAllPlayers()) {
+            if (total >= skip && count < users.length) users[count++] = user;
+            total++;
+        }
+        final int pages = Math.max(1, Math.ceilDiv(total, USER_PAGE_SIZE));
+        if (page > pages) return -pages;
+        return sendEncoded(receiver, 1, CALL_SOMETHING, count, 0, 0, 0, false,
+                null, null, null, null, users, null, null) ? pages : 0;
+    }
 
-			buffer.writeS(targetPc.getName());
-			buffer.writeS(targetPc.getClanname());
-		}
-	}
+    private static void WriteConnectedUserList(Assemble buffer, Object[] users, int count) {
+        final String zone = Config.TIME_ZONE;
+        final Calendar clock = Calendar.getInstance(zone == null
+                ? TimeZone.getDefault() : TimeZone.getTimeZone(zone));
+        buffer.writeC(count);
+        for (int i = 0; i < count; i++) {
+            final L1PcInstance pc = (L1PcInstance) users[i];
+            final long last = pc.GetLastActiveTime();
+            int time = 0;
+            if (last != 0L) {
+                // Keep the client's original year-1970 representation.
+                clock.setTimeInMillis(last);
+                clock.set(Calendar.YEAR, 1970);
+                time = (int) (clock.getTimeInMillis() / 1000);
+            }
+            buffer.writeD(time);
+            buffer.writeS(pc.getName());
+            buffer.writeS(pc.getClanname());
+        }
+    }
 }

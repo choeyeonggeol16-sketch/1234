@@ -1,6 +1,5 @@
 package l1j.server.server.model;
 
-import java.io.File;
 import java.lang.ref.WeakReference;
 import java.sql.Timestamp;
 import java.util.AbstractList;
@@ -20,7 +19,10 @@ import javolution.util.FastTable;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.ClanTable;
+import l1j.server.server.datatables.CPledgeCrestDB;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
+import l1j.server.server.model.network.core.broadcast.CPledgeMemberService;
 import l1j.server.server.model.inventory.warehouse.ClanWarehouse;
 import l1j.server.server.model.inventory.warehouse.WarehouseManager;
 import l1j.server.server.model.world.siege.War;
@@ -30,23 +32,14 @@ public class L1Clan {
 	static public class ClanMember {
 		public volatile String name;
 		public volatile int rank;
-		public volatile int level;
-		public volatile String notes;
-		public int memberId;
-		public volatile int type;
-		public volatile boolean online;
-		public volatile L1PcInstance player;
+		public final int memberId;
+        // Temporary position in the online index, guarded by the owning list.
+        private int m_nOnlineIndex;
 
-		public ClanMember(String name, int rank, int level, String notes, int memberId, int type, boolean online,
-				L1PcInstance pc) {
+		public ClanMember(String name, int rank, int memberId) {
 			this.name = name;
 			this.rank = rank;
-			this.level = level;
-			this.notes = notes;
 			this.memberId = memberId;
-			this.type = type;
-			this.online = online;
-			this.player = pc;
 		}
 	}
 
@@ -88,15 +81,17 @@ public class L1Clan {
 	private int _maxuser;
 	private int _curuser;
 
-	private int _emblemId = 0;
+	private volatile long _emblemIds; // high: persisted ID, low: validated visible ID
+    private volatile long _lastCrestAttempt;
 
 	private int _emblemStatus = 0;
 
 	// private int _clan_exp; // 클랜경험치
 
-	// 혈맹가입 설정
-	private int _join_setting;
-	private int _join_type;
+    public record JoinPolicy(int setting, int type, String password) {}
+    private static final JoinPolicy DEFAULT_JOIN_POLICY = new JoinPolicy(0, 0, null);
+    private static final JoinPolicy UNAVAILABLE_JOIN_POLICY = new JoinPolicy(0, -1, null);
+    private volatile JoinPolicy joinPolicy = DEFAULT_JOIN_POLICY;
 
 	// public int getClanExp() { return _clan_exp; } // 클랜경험치
 	// public synchronized void setClanExp(int clanexp) { _clan_exp = clanexp; }
@@ -117,35 +112,25 @@ public class L1Clan {
 	private String _announcement;
 
 	public int getEmblemId() {
-		String name = _clanName;
-		if (name == null) {
-			return 0;
-		}
-		
-		int id = _emblemId;
-		if (name.equalsIgnoreCase(Config.신규혈맹이름)) {
-			id = ClanTable.CLAN_TUTORIAL_EMB;
-		}
-		
-		if (id != 0) {
-			//-- 서버팩 폴더 안에 emblem 폴더 안에 해당 번호가 존재 하는지 체크 
-			//-- 있다면 해당 엠블럼 호출값 주고, 없다면 0처리.
-			File file = new File(String.format("emblem/%s", id));
-			return file.exists() ? id : 0;
-		} else {
-			return 0;
-		}
-		/*
-		if (_clanName.equalsIgnoreCase(Config.신규혈맹이름)) {
-			_emblemId = ClanTable.CLAN_TUTORIAL_EMB;
-		}
-		return _emblemId;
-		*/
-	}
+        final String name = _clanName;
+        if (name == null) return 0;
+        if (name.equalsIgnoreCase(Config.신규혈맹이름)) return CPledgeCrestDB.GetTutorialId();
+        return (int) _emblemIds;
+    }
 
-	public void setEmblemId(int emblemId) {
-		this._emblemId = emblemId;
-	}
+    public int getStoredEmblemId() { return (int) (_emblemIds >> 32); }
+
+    public void setEmblemId(int emblemId) {
+        _emblemIds = ((long) emblemId << 32) | Integer.toUnsignedLong(CPledgeCrestDB.GetVisibleId(emblemId));
+    }
+
+    /** CPledgeCrestDB admits only one pending request for this clan. */
+    public boolean TryAdmitCrestChange(long now, long intervalNs) {
+        final long last = _lastCrestAttempt;
+        if (last != 0 && now - last < intervalNs) return false;
+        _lastCrestAttempt = now == 0 ? 1 : now;
+        return true;
+    }
 
 	public int getEmblemStatus() {
 		if (_clanName.equalsIgnoreCase(Config.신규혈맹이름))
@@ -171,9 +156,79 @@ public class L1Clan {
         private ClanMember[] entries = EMPTY_MEMBERS;
         private int count;
         private volatile ClanMember[] published = EMPTY_MEMBERS;
+        private volatile long rosterRevision;
         private long countedClanRevision = Long.MIN_VALUE;
         private int countedClanId;
         private long countedMembers;
+
+        // Bucket order is login order, but client-facing pledge operations use
+        // roster order. Keep only offsets, never PCs, sockets or a stale bucket.
+        private record OnlineOrder(long revision, long roster, int clanId, int[] positions) {}
+        private volatile OnlineOrder onlineOrder;
+
+        private synchronized OnlineOrder PrepareOnlineOrder(CWorld world, int clanId, CWorldUsers.OnlineClanPlayers index) {
+            OnlineOrder current = onlineOrder;
+            if (current != null && current.revision == index.revision() && current.roster == rosterRevision
+                    && current.clanId == clanId) return current;
+
+            final L1PcInstance[] players = index.players();
+            for (int i = 0; i < players.length; i++) {
+                final L1PcInstance pc = players[i];
+                if (pc == null) continue;
+                final ClanMember member = memberById.get(pc.getId());
+                if (member != null) member.m_nOnlineIndex = i;
+            }
+            final int[] order = new int[Math.min(count, players.length)];
+            int selected = 0;
+            // Once per changed roster/bucket, check the secondary index against
+            // world identity. A partial or racing publication uses the uncached path.
+            for (int i = 0; i < count; i++) {
+                final ClanMember member = entries[i];
+                final L1PcInstance pc = FindOnlineMember(world, clanId, member);
+                final int position = member.m_nOnlineIndex;
+                final L1PcInstance candidate = position < players.length ? players[position] : null;
+                if (pc == null) {
+                    if (candidate != null && candidate.getId() == member.memberId) return null;
+                    continue;
+                }
+                if (candidate != pc || selected == order.length) return null;
+                order[selected++] = position;
+            }
+            if (world.getOnlineClanCandidates(clanId) != index) return null;
+            current = new OnlineOrder(index.revision(), rosterRevision, clanId,
+                    selected == order.length ? order : Arrays.copyOf(order, selected));
+            onlineOrder = current;
+            return current;
+        }
+
+        void ServeForAllMember(L1Clan clan, CPledgeMemberService service, L1PcInstance speaker,
+                int channel, CAsyncSendConstBuffer shared) {
+            final CWorld world = CWorld.getInstance();
+            final int clanId = clan.getClanId();
+            if (clanId == 0 || clan.IsDismissed() || world.getClan(clanId) != clan) return;
+            final CWorldUsers.OnlineClanPlayers index = world.getOnlineClanCandidates(clanId);
+            OnlineOrder order = onlineOrder;
+            if (index.revision() == 0) order = null;
+            else if (order == null || order.revision != index.revision() || order.roster != rosterRevision
+                    || order.clanId != clanId) order = PrepareOnlineOrder(world, clanId, index);
+
+            // Never call a service with a roster lock held, or restart a
+            // partially served audience when membership changes mid-send.
+            if (order == null) {
+                for (ClanMember member : snapshot()) {
+                    final L1PcInstance pc = FindOnlineMember(world, clanId, member);
+                    if (pc != null && GetDbMember(member.memberId) == member)
+                        service.Serve(clan, pc, speaker, channel, shared);
+                }
+                return;
+            }
+            final L1PcInstance[] players = index.players();
+            for (int position : order.positions) {
+                final L1PcInstance pc = players[position];
+                if (clan.isOnlineMember(pc)) service.Serve(clan, pc, speaker, channel, shared);
+            }
+        }
+
 
         // Only structural writers use the monitor. A published array is never
         // mutated, including while another shard holds an old iterator.
@@ -243,30 +298,21 @@ public class L1Clan {
             return memberById.size();
         }
 
-        synchronized void AddDbMember(String name, int rank, int level, String notes, int memberId,
-                                      int type, boolean online, L1PcInstance player) {
+        synchronized void AddDbMember(String name, int rank, int memberId) {
             countedClanRevision = Long.MIN_VALUE;
             ClanMember member = memberById.get(memberId);
             if (member != null) {
-                synchronized (member) {
-                    member.name = name;
-                    member.rank = rank;
-                    member.level = level;
-                    member.notes = notes;
-                    member.type = type;
-                    if (online && player != null) {
-                        member.player = player;
-                        member.online = true;
-                    }
-                }
+                member.name = name;
+                member.rank = rank;
+                rosterRevision++;
                 return;
             }
-            member = new ClanMember(name, rank, level, notes, memberId, type,
-                    online && player != null, online ? player : null);
+            member = new ClanMember(name, rank, memberId);
             ensureWritable(count + 1);
             memberById.put(memberId, member);
             entries[count++] = member;
             published = null;
+            rosterRevision++;
         }
 
         synchronized ClanMember RemoveDbMember(int memberId) {
@@ -284,10 +330,7 @@ public class L1Clan {
             if (count == 0) entries = EMPTY_MEMBERS;
             memberById.remove(memberId);
             published = null;
-            synchronized (member) {
-                member.player = null;
-                member.online = false;
-            }
+            rosterRevision++;
             return member;
         }
 
@@ -299,40 +342,23 @@ public class L1Clan {
             return null;
         }
 
-        synchronized boolean UpdateMemberMemo(int memberId, String notes) {
-            ClanMember member = memberById.get(memberId);
-            if (member == null) return false;
-            member.notes = notes;
-            return true;
+        synchronized void invalidateRosterDetails() {
+            rosterRevision++;
         }
 
-        synchronized void SetMemberRank(String name, int rank) {
-            for (int i = 0; i < count; i++) {
-                final ClanMember member = entries[i];
-                if (member.name.equals(name)) {
-                    member.rank = rank;
-                    return;
-                }
+        synchronized void setMemberRank(int memberId, int rank) {
+            final ClanMember member = memberById.get(memberId);
+            if (member != null && member.rank != rank) {
+                member.rank = rank;
+                rosterRevision++;
             }
         }
 
-        synchronized void UpdateMemberSession(int clanId, L1PcInstance pc, boolean online) {
-            if (pc == null) return;
-            ClanMember member = memberById.get(pc.getId());
-            if (member == null) return;
-            synchronized (member) {
-                if (online) {
-                    if (pc.getClanid() != clanId
-                            || CWorld.getInstance().findObject(pc.getId()) != pc
-                            || CWorld.getInstance().getPlayer(pc.getName()) != pc) return;
-                    member.player = pc;
-                    member.online = true;
-                    countedClanRevision = Long.MIN_VALUE;
-                } else if (member.player == pc) {
-                    member.player = null;
-                    member.online = false;
-                    countedClanRevision = Long.MIN_VALUE;
-                }
+        synchronized void renameMember(int memberId, String oldName, String newName) {
+            final ClanMember member = memberById.get(memberId);
+            if (member != null && oldName.equals(member.name) && !oldName.equals(newName)) {
+                member.name = newName;
+                rosterRevision++;
             }
         }
 
@@ -344,12 +370,7 @@ public class L1Clan {
                 return countedMembers;
             int online = 0;
             for (int i = 0; i < count; i++) {
-                final ClanMember member = entries[i];
-                synchronized (member) {
-                    member.player = FindOnlineMember(world, clanId, member);
-                    member.online = member.player != null;
-                    if (member.online) online++;
-                }
+                if (FindOnlineMember(world, clanId, entries[i]) != null) online++;
             }
             final long result = ((long) count << 32) | Integer.toUnsignedLong(online);
             // Empty buckets reuse revision zero. A scan against changing live
@@ -398,6 +419,10 @@ public class L1Clan {
 
     public List<ClanMember> getClanMemberList() { return clanMemberList.view; }
 
+    public List<ClanMember> getClanMemberSnapshot() {
+        return Collections.unmodifiableList(Arrays.asList(clanMemberList.snapshot()));
+    }
+
     public ClanMember GetDbMember(int memberId) {
         return clanMemberList.GetDbMember(memberId);
     }
@@ -406,23 +431,14 @@ public class L1Clan {
         return clanMemberList.GetDbMemberCount();
     }
 
-    public void addClanMember(String name, int rank, int level, String notes, int memberId,
-                              int type, int online, L1PcInstance pc) {
-        clanMemberList.AddDbMember(name, rank, level, notes, memberId, type, online == 1, pc);
+    public void addClanMember(String name, int rank, int memberId) {
+        clanMemberList.AddDbMember(name, rank, memberId);
         ClanTable.updateOnlineUser(this);
     }
 
     /** DB load never enqueues a roster-count write. */
-    public void addLoadedClanMember(String name, int rank, int level, String notes,
-                                    int memberId, int type) {
-        clanMemberList.AddDbMember(name, rank, level, notes, memberId, type, false, null);
-    }
-
-    public void addClanMember(ClanMember member) {
-        if (member == null) return;
-        clanMemberList.AddDbMember(member.name, member.rank, member.level, member.notes, member.memberId,
-                member.type, member.online, member.player);
-        ClanTable.updateOnlineUser(this);
+    public void addLoadedClanMember(String name, int rank, int memberId) {
+        clanMemberList.AddDbMember(name, rank, memberId);
     }
 
     /** Memory-only detach, shared with the committed lifecycle. */
@@ -445,14 +461,21 @@ public class L1Clan {
         FinishMemberRemoval(clanMemberList.RemoveDbMember(name));
     }
 
-    /** Updating a memo is not a membership removal or warehouse release. */
-    public boolean UpdateMemberMemo(int memberId, String notes) {
-        return clanMemberList.UpdateMemberMemo(memberId, notes);
+    public long getRosterRevision() {
+        return clanMemberList.rosterRevision;
+    }
+
+    public void invalidateRosterDetails() {
+        clanMemberList.invalidateRosterDetails();
     }
 
 	/////////// 혈맹리뉴얼//////////////
-    public void setClanRank(String name, int data) {
-        clanMemberList.SetMemberRank(name, data);
+    public void setClanMemberRank(int memberId, int rank) {
+        clanMemberList.setMemberRank(memberId, rank);
+    }
+
+    public void renameRosterMember(int memberId, String oldName, String newName) {
+        clanMemberList.renameMember(memberId, oldName, newName);
     }
 
 	/////////// 혈맹리뉴얼//////////////
@@ -472,21 +495,9 @@ public class L1Clan {
 		_curuser = i;
 	}
 
-	// 실시간 변경
-    public void UpdataClanMember(String name, int rank) {
-        setClanRank(name, rank);
-    }
-
     public void updateClanMemberOnline(L1PcInstance pc) {
         if (pc == null) return;
-        clanMemberList.UpdateMemberSession(getClanId(), pc, pc.getOnlineStatus() == 1);
         ClanTable.updateOnlineUser(this);
-    }
-
-    /** Logout fallback must not retain a retired session or perform extra SQL. */
-    public void releaseClanMemberReference(L1PcInstance pc) {
-        clanMemberList.UpdateMemberSession(getClanId(), pc, false);
-        WarehouseManager.getInstance().releaseOfflineClanWarehouse(this);
     }
 
     /** Total and online count from one ordered structural snapshot. */
@@ -615,7 +626,7 @@ public class L1Clan {
                 && pc.getClanid() == clanId
                 && pc.getOnlineStatus() == 1
                 && !pc.isLogoutStarted()
-                && world.getPlayer(pc.getName()) == pc) return pc;
+                && world.isOnlinePlayer(pc)) return pc;
         return null;
     }
 
@@ -634,21 +645,19 @@ public class L1Clan {
         return clanMemberList.countOnlineMembers(getClanId(), minimum) == minimum;
     }
 
-    private boolean refreshOnlineMember(ClanMember member) {
-        // Structural writers use roster -> member order. A removed entry in an
-        // older snapshot must never reacquire a player reference.
+    private boolean isOnlineMember(ClanMember member) {
         synchronized (clanMemberList) {
-            if (clanMemberList.GetDbMember(member.memberId) != member) return false;
-            synchronized (member) {
-                member.player = FindOnlineMember(member);
-                member.online = member.player != null;
-                return member.online;
-            }
+            return clanMemberList.GetDbMember(member.memberId) == member && FindOnlineMember(member) != null;
         }
     }
 
     public int getOnlineMemberCount() {
         return clanMemberList.countOnlineMembers(getClanId(), Integer.MAX_VALUE);
+    }
+
+    public void ServeForAllMember(CPledgeMemberService service, L1PcInstance speaker,
+            int channel, CAsyncSendConstBuffer shared) {
+        clanMemberList.ServeForAllMember(this, service, speaker, channel, shared);
     }
 
     public L1PcInstance[] getOnlineClanMember() {
@@ -772,36 +781,66 @@ public class L1Clan {
     }
 
 	public int getJoinSetting() {
-		return _join_setting;
+		return joinPolicy.setting();
 	}
 
 	public void setJoinSetting(int i) {
-		_join_setting = i;
+        final JoinPolicy policy = joinPolicy;
+        joinPolicy = new JoinPolicy(i, policy.type(), policy.password());
 	}
 
 	public int getJoinType() {
-		return _join_type;
+		return joinPolicy.type();
 	}
 
 	public void setJoinType(int i) {
-		_join_type = i;
+        final JoinPolicy policy = joinPolicy;
+        joinPolicy = new JoinPolicy(policy.setting(), i, policy.password());
 	}
 
 	/** 혈맹버프 포인트 **/
 	private volatile int _bless;
 	private volatile int _blesscount;
 	private final int[] buffTimes = new int[4];
+	// Only the active stance runs. Persist whole seconds, never a JVM clock value.
+	private static final long SECOND_NS = 1_000_000_000L;
+	private long m_nBlessingEndTime;
 	private long blessingGeneration;
 	private int expiryClanId;
 
 	public record Blessing(int number, int time, long generation) {}
 
-	public synchronized int[] getBuffTime() { return buffTimes.clone(); }
+	/** Called under the clan monitor. Round up like the character skill timer. */
+	private int GetAbnormalTime() {
+		if (_bless == 0) return 0;
+		final long remaining = m_nBlessingEndTime - System.nanoTime();
+		return remaining <= 0 ? 0 : (int) (1 + (remaining - 1) / SECOND_NS);
+	}
 
-	public synchronized int getBuffTime(int slot) { return buffTimes[slot]; }
+	public synchronized int[] getBuffTime() {
+		final int[] times = buffTimes.clone();
+		if (_bless != 0) times[_bless - 1] = GetAbnormalTime();
+		return times;
+	}
+
+	public synchronized int getBuffTime(int slot) {
+		return _bless != 0 && slot == _bless - 1 ? GetAbnormalTime() : buffTimes[slot];
+	}
+
+	/** Reload candidates are detached. Do not restart a live stance from a stale SQL checkpoint. */
+	public void RestoreBlessingTime(L1Clan live) {
+		if (live == null || _bless == 0 || live == this) return;
+		synchronized (live) {
+			if (live._clanId == _clanId && live._bless == _bless
+					&& live.m_nBlessingEndTime - m_nBlessingEndTime < 0) {
+				m_nBlessingEndTime = live.m_nBlessingEndTime;
+			}
+		}
+	}
 
 	public synchronized void setBuffTime(int slot, int time) {
 		buffTimes[slot] = IntRange.ensure(time, 0, 172800);
+		if (_bless == slot + 1) m_nBlessingEndTime = System.nanoTime() + buffTimes[slot] * SECOND_NS;
 	}
 
 	public synchronized void setBuffTime(int a, int b, int c, int d) {
@@ -812,7 +851,7 @@ public class L1Clan {
 	}
 
 	public synchronized Blessing getBlessing() {
-		return new Blessing(_bless, _bless == 0 ? 0 : buffTimes[_bless - 1], blessingGeneration);
+		return new Blessing(_bless, GetAbnormalTime(), blessingGeneration);
 	}
 
 	public synchronized boolean hasPendingBlessingExpiry() {
@@ -820,7 +859,7 @@ public class L1Clan {
 	}
 
 	public synchronized long beginBlessingExpiry(int number) {
-		if (_bless != number || number == 0 || hasPendingBlessingExpiry() || buffTimes[number - 1] != 0) return 0;
+		if (_bless != number || number == 0 || hasPendingBlessingExpiry() || GetAbnormalTime() != 0) return 0;
 		expiryClanId = getClanId();
 		return blessingGeneration;
 	}
@@ -865,22 +904,25 @@ public class L1Clan {
 	}
 
 	public synchronized void setBless(int i) {
-		_bless = i >= 1 && i <= 4 ? i : 0;
+		final int next = i >= 1 && i <= 4 ? i : 0;
+		if (next != _bless) {
+			if (_bless != 0) buffTimes[_bless - 1] = GetAbnormalTime();
+			m_nBlessingEndTime = next == 0 ? 0L : System.nanoTime() + buffTimes[next - 1] * SECOND_NS;
+			_bless = next;
+		}
 		blessingGeneration++;
 		expiryClanId = 0;
 		CClanRegistry.blessingChanged(this);
 	}
 
 	/** 2016.11.25 server 앱센터 혈맹 **/
-	private String _joinPassword;
-
 	public String getJoinPassword() {
-		return _joinPassword;
+		return joinPolicy.password();
 	}
 
-	public void setJoinPassword(String s) {
-		_joinPassword = s;
-	}
+    public JoinPolicy getJoinPolicy() { return joinPolicy; }
+    public void setJoinPolicy(JoinPolicy policy) { joinPolicy = policy; }
+    public void suspendJoinPolicy() { joinPolicy = UNAVAILABLE_JOIN_POLICY; }
 
 	/** 2016.11.25 server 앱센터 혈맹 **/
 
@@ -920,7 +962,7 @@ public class L1Clan {
 	}
 
 	public Stream<ClanMember> createOnlineMembers() {
-		return createMembersStream().filter(this::refreshOnlineMember);
+		return createMembersStream().filter(this::isOnlineMember);
 	}
 
 	

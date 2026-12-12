@@ -12,6 +12,7 @@ import l1j.server.server.model.L1Character;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.ai.core.WorldCollisionHash;
+import l1j.server.server.model.npc.CIceMan;
 import l1j.server.server.model.npc.ai.action.CCreatureController;
 
 /**
@@ -151,6 +152,18 @@ public final class CDesirePQ {
 
     private CDesirePQ(final long nowMs) {
         lastDecayAt = nowMs;
+    }
+
+    /** A patrol can specialize an idle walk only after the normal PQ has picked
+     * it. Never insert a second movement key that could outlive the route. */
+    public static boolean canMoveSuperPoint(L1NpcInstance npc) {
+        return npc != null && npc.getTarget() == null && npc.getMaster() == null
+                && npc.isMovable() && !npc.isRest() && !npc.HasSpecialAction()
+                && npc.getMobGroupInfo() == null && !npc.isDestroyed() && !npc.isDead()
+                && npc.getCurrentHp() > 0 && npc.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_NONE
+                && (npc instanceof L1MonsterInstance monster && !hasBlockedAttack(monster)
+                    || npc instanceof l1j.server.server.model.Instance.L1GuardInstance
+                    || npc instanceof l1j.server.server.model.Instance.L1CastleGuardInstance);
     }
 
     public static boolean isActive(final L1MonsterInstance npc) {
@@ -746,7 +759,9 @@ public final class CDesirePQ {
         final CDesirePQ pq = npc._desirePQ;
         final L1Character original = npc.getTarget();
         if (pq == null || pq.cloakOriginal != null || original == wearer
-                || npc.isCastingSkill() || !canResumeCloakOriginal(npc, original)
+                || npc.isCastingSkill()
+                || (npc instanceof CIceMan iceMan && iceMan.isCastAnimationActive())
+                || !canResumeCloakOriginal(npc, original)
                 || !NpcEventFactory.isCloakFocusCandidate(npc, wearer)) return false;
         if (!CCreatureController.isCombatAction(CCreatureController.currentAction(npc))
                 && pq.activateTop(npc, nowMs) != PS_ATTACK) return false;

@@ -1,8 +1,9 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.item.ItemCondition;
+import l1j.server.server.model.item.ItemTime;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -44,20 +45,18 @@ final class ItemActionAdmission {
     }
 
     static boolean canUseEtc(L1PcInstance pc, L1ItemInstance item) {
-        final int itemId=item.getItem().getItemId();
-        int item_minlvl = ((L1EtcItem) item.getItem()).getMinLevel();
-        int item_maxlvl = ((L1EtcItem) item.getItem()).getMaxLevel();
-        if (item_minlvl != 0 && item_minlvl > pc.getLevel() && !pc.isGm()) {
-            SC_SystemMessage.send(pc, item_minlvl + "레벨 이상이 되면 사용할 수 있는 아이템입니다.");
-            SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-            return false;
-        } else if (item_maxlvl != 0 && item_maxlvl < pc.getLevel() && !pc.isGm()) {
-            SC_SystemMessage.send(pc, item_maxlvl + "레벨 이하일 때만 사용할 수 있는 아이템입니다.");
+        final L1EtcItem template = (L1EtcItem) item.getItem();
+        final int minimum = template.getMinLevel();
+        final int maximum = template.getMaxLevel();
+        final int rejection = ItemCondition.levelRejection(pc.getLevel(), minimum, maximum);
+        if (rejection != ItemCondition.LEVEL_ALLOWED && !pc.isGm()) {
+            SC_SystemMessage.send(pc, rejection == ItemCondition.LEVEL_TOO_LOW
+                    ? minimum + "레벨 이상이 되면 사용할 수 있는 아이템입니다."
+                    : maximum + "레벨 이하일 때만 사용할 수 있는 아이템입니다.");
             SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
             return false;
         }
-        if ((itemId == 40576 && !pc.isElf()) || (itemId == 40577 && !pc.isWizard())
-                || (itemId == 40578 && !pc.isKnight())) {
+        if (!ItemCondition.canUseEtcByClass(pc, template.getItemId())) {
             SC_ServerMessage.send(pc, 264);
             return false;
         }

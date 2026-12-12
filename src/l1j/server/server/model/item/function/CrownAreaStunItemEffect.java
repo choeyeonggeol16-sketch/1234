@@ -28,6 +28,7 @@ import static l1j.server.server.model.item.function.TransformationItems.*;
 
 
 import l1j.server.server.ActionCodes;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -59,7 +60,7 @@ final class CrownAreaStunItemEffect {
                 SC_SystemMessage.send(pc, "광역 스턴은 투명상태로 시전이 불가능합니다.");
                 return;
             }
-            if (pc.getMapId() == 800) {
+            if (AreaBasedRule.isMarketMap(pc.getMapId())) {
                 SC_SystemMessage.send(pc, "광역 스턴은 시장에서 시전이 불가능합니다.");
                 return;
             }

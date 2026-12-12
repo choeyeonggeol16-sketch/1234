@@ -1,0 +1,8 @@
+# 한글 항목	스킬 번호	설명	최소 대미지	최대 대미지	공격자 행동	공격자 이펙트	대상 이펙트
+@columns	skill_id	description	min_dmg	max_dmg	attacker_action	attacker_effect	target_effect
+@keys	skill_id
+0	콤보이펙트	100	120	30	0	17326
+1	1단계스킬	100	125	30	0	17318
+2	2단계스킬	105	125	30	0	17319
+3	3단계스킬	105	130	30	0	17322
+4	4단계스킬	110	130	30	0	17324

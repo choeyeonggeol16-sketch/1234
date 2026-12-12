@@ -1,11 +1,17 @@
 package l1j.server.server.model.npc.ai;
 
 import l1j.server.server.model.Instance.L1MonsterInstance;
+import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.L1Character;
 
 public final class CDesireFactory {
     private CDesireFactory() { }
+
+    public static byte MakeMoveSuperPoint(L1NpcInstance npc) {
+        return CSuperPointManager.Active() && CSuperPointManager.Find(npc) != null
+                && CDesirePQ.canMoveSuperPoint(npc) ? CDesirePQ.PS_MOVE_SUPER_PT : CDesirePQ.PS_IDLE;
+    }
 
     /**
      * CDesireFactory::MakeAttack (0x0041B520), represented by primitive

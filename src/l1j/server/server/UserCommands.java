@@ -4,12 +4,14 @@ import static l1j.server.server.model.character.skill.L1SkillId.CURSE_PARALYZE;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.Objects;
 import java.util.StringTokenizer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.DatabaseFactory;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.L1NeigeSaveChar;
@@ -28,9 +30,11 @@ import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ShowHelp;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_War;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeInformation;
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeInformationLoader;
 import l1j.server.server.model.world.instance.dungeon.time.progress.DungeonTimeProgress;
+import l1j.server.server.storage.CacheD;
 
 public class UserCommands {
     private static final UserCommands INSTANCE = new UserCommands();
@@ -253,7 +257,7 @@ public class UserCommands {
 			 * if (CharPosUtil.getZoneType(pc) == 0 && castle_id != 0) { // 공성장 주변에서 불가능
 			 * pc.sendPackets("사용할 수 없는 장소입니다."); return; }
 			 */
-			if (pc.IsGuilty() || pc.isDead() || CCreatureSkillMod.IsParalyzedOrAsleep(pc) || pc.getMapId() == 800
+			if (pc.IsGuilty() || pc.isDead() || CCreatureSkillMod.IsParalyzedOrAsleep(pc) || AreaBasedRule.isMarketMap(pc.getMapId())
 					|| pc.getMapId() == 12150 || pc.getMapId() == 12154 || pc.getMapId() == 5302
 					|| pc.getMapId() == 5153 || pc.getMapId() == 5490) {
 				pc.sendPackets("사용할 수 없는 상태입니다.");
@@ -288,6 +292,8 @@ public class UserCommands {
         final String notice = korean ? "\\fQ자동분배는 한 화면에 파티원들이 있을 경우 분배됩니다."
                 : "\\fQAuto-loot only works when party members are on the same screen.";
         pc.setPartyType(1);
+        final var party = pc.getParty();
+        if (party != null) party.SetRoutingType(pc, 1);
         SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, korean ? "\\f:혈맹원들에게 혈맹파티를 신청하였습니다."
                 : "\\f:Clan party invitation has been sent to online members.");
         pc.sendPackets(notice);
@@ -372,32 +378,69 @@ public class UserCommands {
             pc.sendPackets("계정 정보를 확인할 수 없습니다.");
             return;
         }
-        // Respect the existing account password representation and update only
-        // the authenticated account. Publish the local password after SQL succeeds.
-        if (param.equals(account.get_Password())) {
+        final String previous = account.get_Password();
+        if (param.equals(previous)) {
             pc.sendPackets("현재와 동일한 암호입니다.");
             return;
         }
+        final int session = pc.getSessionStamp();
+        try {
+            CacheD.getInstance().submitDbJobOrdered(account.getName(),
+                    () -> persistPassword(pc, connection, account, session, previous, param));
+        } catch (RuntimeException failure) {
+            pc.sendPackets("계정 암호 변경에 실패했습니다.");
+        }
+    }
 
+    private static void persistPassword(L1PcInstance pc, CUserSocket client, Account account,
+            int session, String previous, String replacement) {
+        if (!isPasswordSession(pc, client, account, session)) return;
+        if (pc.get_lastPasswordChangeTime() + 600_000L > System.currentTimeMillis()) {
+            passwordReply(pc, client, account, session, "암호를 변경하신지 10분이 지나지 않았습니다. 잠시후 다시 변경하세요.");
+            return;
+        }
+        if (!Objects.equals(previous, account.get_Password())) {
+            passwordReply(pc, client, account, session, "계정 암호 변경에 실패했습니다.");
+            return;
+        }
+        boolean committed = false;
+        boolean uncertain = false;
         try (Connection db = DatabaseFactory.getInstance().getConnection();
              PreparedStatement statement = db.prepareStatement(
-                     "UPDATE accounts SET password=? WHERE login=?")) {
-            statement.setString(1, param);
+                     "UPDATE accounts SET password=? WHERE login=? AND BINARY password <=> BINARY ?")) {
+            statement.setString(1, replacement);
             statement.setString(2, account.getName());
-            if (statement.executeUpdate() != 1) {
-                pc.sendPackets("계정 암호 변경에 실패했습니다.");
-                return;
+            statement.setString(3, previous);
+            uncertain = true;
+            committed = statement.executeUpdate() == 1;
+            uncertain = false;
+            if (committed) {
+                account.setPassword(replacement);
+                pc.update_lastPasswordChangeTime();
             }
         } catch (SQLException | RuntimeException failure) {
             // JDBC exception messages may contain bound parameter values.
             LOG.warning("Password update failed: characterId=" + pc.getId()
                     + " exception=" + failure.getClass().getSimpleName());
-            pc.sendPackets("계정 암호 변경에 실패했습니다.");
-            return;
         }
-        account.setPassword(param);
-        pc.update_lastPasswordChangeTime();
-        pc.sendPackets("계정 암호가 변경되었습니다.");
+        if (uncertain && client.getAccount() == account && client.isConnected()) {
+            client.close();
+        } else {
+            passwordReply(pc, client, account, session,
+                    committed ? "계정 암호가 변경되었습니다." : "계정 암호 변경에 실패했습니다.");
+        }
+    }
+
+    private static boolean isPasswordSession(L1PcInstance pc, CUserSocket client, Account account, int session) {
+        return pc.isItemTransferSession(client, session) && client.getAccount() == account
+                && account.getName().equals(pc.getAccountName());
+    }
+
+    private static void passwordReply(L1PcInstance pc, CUserSocket client, Account account, int session,
+            String message) {
+        CIOThreadCallback.getInstance().completeSession(client, () -> {
+            if (isPasswordSession(pc, client, account, session)) pc.sendPackets(message);
+        });
     }
 
     private static void showClanPoints(L1PcInstance pc) {

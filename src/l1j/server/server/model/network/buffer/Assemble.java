@@ -82,6 +82,7 @@ public class Assemble {
 
     private static final Charset MS949 = Charset.forName("MS949");
     private static final int MAX_RETAINED_STRING_CHARS = 4096;
+    private static final byte[] ZERO_PADDING = new byte[64];
 
     private static final ThreadLocal<StringCodec> STRING_CODEC =
             ThreadLocal.withInitial(StringCodec::new);
@@ -567,6 +568,12 @@ public class Assemble {
      */
     private int writeMs949Direct(String text, int trailingBytes) {
         final int start = _position;
+        if (text.length() > MAX_RETAINED_STRING_CHARS) {
+            final byte[] bytes = text.getBytes(MS949);
+            ensureSize(start + bytes.length + trailingBytes);
+            writeBytes(bytes, 0, bytes.length);
+            return bytes.length;
+        }
         final StringCodec codec = STRING_CODEC.get();
 
         if ((long) start + ((long) text.length() << 1) + trailingBytes > _capacity) {
@@ -607,7 +614,7 @@ public class Assemble {
      *
      * @return scratch에 기록된 MS949 byte 길이
      */
-    private int encodeMs949Scratch(String text, StringCodec codec) {
+    private static int encodeMs949Scratch(String text, StringCodec codec) {
         final CharBuffer chars = codec.prepareChars(text);
         final int maxBytes = text.length() << 1;
         final ByteBuffer target = codec.prepareBytes(maxBytes);
@@ -626,6 +633,13 @@ public class Assemble {
         }
 
         return target.position();
+    }
+
+    /** Exact wire size of writeS, including its terminating NUL. */
+    public static int GetStringSize(String text) {
+        if (text == null || text.isEmpty()) return 1;
+        if (text.length() > MAX_RETAINED_STRING_CHARS) return text.getBytes(MS949).length + 1;
+        return encodeMs949Scratch(text, STRING_CODEC.get()) + 1;
     }
 
     // -------------------------------------------------------------------------
@@ -790,6 +804,32 @@ public class Assemble {
         return _position - start;
     }
 
+    /** Truncates the encoded bytes to width and pads the rest with zeroes. */
+    public void writeFixedMs949(String text, int width) {
+        if (width < 0) throw new IllegalArgumentException("Negative string field width");
+        ensureSize(_position + width);
+        if (width > 0 && text != null && !text.isEmpty()) {
+            final byte[] bytes;
+            final int length;
+            if (text.length() > MAX_RETAINED_STRING_CHARS) {
+                bytes = text.getBytes(MS949);
+                length = bytes.length;
+            } else {
+                final StringCodec codec = STRING_CODEC.get();
+                length = encodeMs949Scratch(text, codec);
+                bytes = codec.bytes;
+            }
+            final int written = Math.min(width, length);
+            writeBytes(bytes, 0, written);
+            width -= written;
+        }
+        while (width > 0) {
+            final int chunk = Math.min(width, ZERO_PADDING.length);
+            writeBytes(ZERO_PADDING, 0, chunk);
+            width -= chunk;
+        }
+    }
+
     public void writeByte(byte[] text) {
         if (text != null && text.length > 0) {
             writeBytes(text);
@@ -879,9 +919,16 @@ public class Assemble {
      */
     public void writeSS(String text) {
         if (text != null && !text.isEmpty()) {
-            final StringCodec codec = STRING_CODEC.get();
-            final int encodedLength = encodeMs949Scratch(text, codec);
-            final byte[] bytes = codec.bytes;
+            final byte[] bytes;
+            final int encodedLength;
+            if (text.length() > MAX_RETAINED_STRING_CHARS) {
+                bytes = text.getBytes(MS949);
+                encodedLength = bytes.length;
+            } else {
+                final StringCodec codec = STRING_CODEC.get();
+                encodedLength = encodeMs949Scratch(text, codec);
+                bytes = codec.bytes;
+            }
 
             ensureSize(_position + (encodedLength << 1) + 2);
 

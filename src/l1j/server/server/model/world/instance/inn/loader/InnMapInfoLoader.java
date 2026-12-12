@@ -8,13 +8,13 @@ import l1j.server.server.model.world.instance.inn.InnMapInfo;
 public class InnMapInfoLoader {
 	public static InnMapInfo[] getMapInfo(int innId){
 		InnMapInfo[] 		infos 	= new InnMapInfo[2];
-		try (var rs = CDefinitionScript.open("tb_inn_mapinfo")) {
+		try (var rs = CDefinitionScript.open("inn_mapinfo")) {
 			while(rs.next()){
                 if (rs.getInt("inn_id") != innId) continue;
                 InnMapInfo mInfo = InnMapInfo.create(rs);
 				infos[parseHall(mInfo.isHall)] = mInfo;
 			}
-		} catch (Exception e) { throw new IllegalStateException("Cannot load tb_inn_mapinfo definitions", e); }
+		} catch (Exception e) { throw new IllegalStateException("Cannot load inn_mapinfo definitions", e); }
 		return infos;
 	}
 		

@@ -1,79 +1,47 @@
 package l1j.server.server.model.network.core.sc.packet;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-
-import l1j.server.DatabaseFactory;
+import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.world.residence.AuctionBoardTable;
+import l1j.server.server.model.world.residence.L1AuctionBoard;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 
-import l1j.server.server.Account;
-
-import l1j.server.server.storage.CacheD;
-
-import l1j.server.server.model.network.thread.CIOThreadCallback;
-
 public final class SC_ApplyAuction {
 
     private SC_ApplyAuction() {}
 
-    private static long loadAuctionPrice(String houseNumber) {
-        int price = 0;
-        int bidder = 0;
-        try (Connection con = DatabaseFactory.getInstance().getConnection();
-             PreparedStatement ps = con.prepareStatement("SELECT * FROM board_auction WHERE house_id=?")) {
-            ps.setInt(1, Integer.parseInt(houseNumber));
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    price = rs.getInt(5);
-                    bidder = rs.getInt(10);
-                }
-            }
-        } catch (SQLException | NumberFormatException e) {
-            e.printStackTrace();
-        }
-        return (((long) bidder) << 32) | (price & 0xFFFFFFFFL);
-    }
-
     public static boolean send(L1PcInstance receiver, int objectId, String houseNumber) {
         if (receiver == null) return false;
         final CUserSocket client = receiver.getNetConnection();
-        if (client == null || !client.isConnected()) return false;
-        final CUserSocket conn = client;
-        final Account account = client.getAccount();
-        if (conn == null || !conn.isClientConnected() || account == null
-                || client.getActiveChar() != receiver) return false;
-        final int ownerShard = conn.affinityShard();
-        try {
-            CacheD.getInstance().submitDbJobOrdered(receiver.getId(),
-                    CacheD.accountOrderKey(account.getName()), () -> {
-                final long auctionValues;
-                try {
-                    auctionValues = loadAuctionPrice(houseNumber);
-                } catch (Throwable e) {
-                    java.util.logging.Logger.getLogger(SC_ApplyAuction.class.getName())
-                            .log(java.util.logging.Level.SEVERE, "SC_ApplyAuction DB load failed", e);
-                    return;
-                }
-                CIOThreadCallback.getInstance().completeSessionReply(client, () -> {
-                    if (client.isConnected() && client == conn
-                            && conn.isClientConnected() && client.getAccount() == account
-                            && client.getActiveChar() == receiver
-                            && receiver.getNetConnection() == client) {
-                        sendPrepared(client, conn, objectId, houseNumber, auctionValues);
-                    }
-                });
-            });
-            return true;
-        } catch (RuntimeException e) {
-            java.util.logging.Logger.getLogger(SC_ApplyAuction.class.getName())
-                    .log(java.util.logging.Level.WARNING, "SC_ApplyAuction CacheD submit failed", e);
-            return false;
+        if (client == null || !client.isCurrentCharacter(receiver)) return false;
+        final int houseId;
+        try { houseId = Integer.parseInt(houseNumber); }
+        catch (NumberFormatException invalid) { return false; }
+        final L1AuctionBoard board = AuctionBoardTable.getInstance().getAuctionBoardTable(houseId);
+        if (board == null) return false;
+        final long round;
+        final long deadline;
+        final int price;
+        synchronized (board) {
+            if (board.getDeadline() == null || board.getPrice() >= CInventory.MAX_AMOUNT) return false;
+            price = board.getPrice() + 1; // Every bid must exceed the current price.
+            round = board.getAuctionId();
+            deadline = board.getDeadline().getTimeInMillis();
+        }
+        // Use the same committed board image for the packet and its one-use
+        // acknowledgement. A delayed SQL response cannot replace a later offer.
+        synchronized (client) {
+            if (!client.offerAuction(receiver, objectId, houseId, round, deadline)) return false;
+            boolean sent = false;
+            try {
+                sent = sendPrepared(client, objectId, houseNumber, price);
+                return sent;
+            } finally {
+                if (!sent) client.takeAuctionOffer(receiver, objectId, houseId);
+            }
         }
     }
 
@@ -81,11 +49,7 @@ public final class SC_ApplyAuction {
         return (s == null ? 0 : s.getBytes(java.nio.charset.Charset.forName("MS949")).length) + 1;
     }
 
-    private static boolean sendPrepared(CUserSocket client, CUserSocket conn,
-            int objectId, String houseNumber, long auctionValues) {
-        final int price = (int) auctionValues;
-        final int bidder = (int) (auctionValues >> 32);
-        final int targetPrice = bidder == 0 ? price : price + 1;
+    private static boolean sendPrepared(CUserSocket conn, int objectId, String houseNumber, int targetPrice) {
         final String label = "agapply " + houseNumber;
         final long needed = 2L + 1L + 4L * 5L + 2L + bytesOf("agapply") + bytesOf(label);
         if (needed > Integer.MAX_VALUE) return false;
@@ -99,7 +63,7 @@ public final class SC_ApplyAuction {
             buffer.writeD(0);
             buffer.writeD(targetPrice);
             buffer.writeD(targetPrice);
-            buffer.writeD(2000000000);
+            buffer.writeD(CInventory.MAX_AMOUNT);
             buffer.writeH(0);
             buffer.writeS("agapply");
             buffer.writeS(label);

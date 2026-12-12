@@ -20,7 +20,7 @@ public class InnHelperLoader {
 	
 	private final HashMap<Integer, InnHelper> _helpers = new HashMap<>(32);
 	private InnHelperLoader(){
-		try (var rs = CDefinitionScript.open("tb_inn_helper")) {
+		try (var rs = CDefinitionScript.open("inn_helper")) {
 			HashMap<Integer, InnMapInfo[]> maps = new HashMap<>();
 			while(rs.next()){
 				InnHelper helper = InnHelper.create();
@@ -29,7 +29,7 @@ public class InnHelperLoader {
 				helper.setMapInfo(maps.computeIfAbsent(helper.getInnId(), InnMapInfoLoader::getMapInfo));
 				_helpers.put(helper.getHelperId(), helper);
 			}
-		} catch (Exception e) { throw new IllegalStateException("Cannot load tb_inn_helper definitions", e); }
+		} catch (Exception e) { throw new IllegalStateException("Cannot load inn_helper definitions", e); }
 	}
 	
 	public InnHelper get(int helperId){

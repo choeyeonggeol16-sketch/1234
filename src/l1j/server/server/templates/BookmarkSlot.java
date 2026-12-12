@@ -148,6 +148,14 @@ public class BookmarkSlot {
     public static void UseBookmarkItem(L1PcInstance pc, L1ItemInstance useItem, int obj_id, boolean isChange) {
         if (pc == null || useItem == null || obj_id != useItem.getItemId()
                 || pc.isItemTransferBusy() || pc.getTradeID() != 0 || pc.isTradeResolving()) return;
+        // A template orb appends all destinations. Refuse a collision before
+        // debiting the item and verify the locked rows again in InsertItemSlots.
+        for (Beginner.OrbDefinition row : Beginner.getInstance().orbDefinitions(obj_id)) {
+            if (pc.getUserBookmark().FindSlot(row.name()) != null) {
+                SC_ServerMessage.send(pc, 1655);
+                return;
+            }
+        }
         final int charId = pc.getId(), markLimit = pc.getMark_count();
         final ArrayList<BookmarkSlot> prepared = new ArrayList<>();
         try (l1j.server.server.model.inventory.L1InventoryTransaction tx =
@@ -186,12 +194,15 @@ public class BookmarkSlot {
             }
         }
         int count = 0, nextNumber = 0;
+        final var titles = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
         try (PreparedStatement ps = con.prepareStatement(
-                "SELECT id,num_id FROM character_teleport WHERE char_id=? FOR UPDATE")) {
+                "SELECT id,num_id,name FROM character_teleport WHERE char_id=? FOR UPDATE")) {
             ps.setInt(1, charId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     count++;
+                    String title = rs.getString("name");
+                    if (title != null) titles.add(title);
                     int number = rs.getInt("num_id");
                     if (number == Integer.MAX_VALUE) throw new SQLException("Bookmark slot overflow");
                     nextNumber = Math.max(nextNumber, number + 1);
@@ -200,6 +211,8 @@ public class BookmarkSlot {
         }
         ArrayList<BookmarkSlot> prepared = new ArrayList<>();
         for (Beginner.OrbDefinition row : Beginner.getInstance().orbDefinitions(templateId)) {
+            if (!CUserBookmark.validTitle(row.name()) || !titles.add(row.name()))
+                throw new SQLException("Invalid or duplicate bookmark orb title");
             if ((long) count + prepared.size() >= capacity || nextNumber == Integer.MAX_VALUE)
                 throw new SQLException("Bookmark capacity exceeded");
             BookmarkSlot book = new BookmarkSlot();

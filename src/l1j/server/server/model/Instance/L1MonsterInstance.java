@@ -6,7 +6,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
-import l1j.server.server.model.HateInfoList;
 
 import l1j.server.server.model.world.door.CDoor;
 
@@ -41,7 +40,6 @@ import l1j.server.server.model.character.skill.CNpcDeathExplosion;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.MagicBalance;
 import l1j.server.server.model.character.skill.L1SkillUse;
-import l1j.server.server.model.item.Exp.CalcExp;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_Karma;
 import l1j.server.server.model.network.core.sc.packet.SC_Liquor;
@@ -60,6 +58,7 @@ import l1j.server.server.model.npc.ai.CNpcSpecialAction;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.shared.L1Type;
 import l1j.server.server.model.npc.CDoppelganger;
+import l1j.server.server.model.npc.CIceMan;
 import l1j.server.server.model.npc.CTripleArrowArcher;
 import l1j.server.server.shared.listener.MonsterDeathHandler;
 import l1j.server.server.shared.listener.MonsterTransformHandler;
@@ -225,21 +224,21 @@ public class L1MonsterInstance extends L1NpcInstance {
 
     /** Generate both reward lanes once on the existing death worker. */
     private synchronized boolean BeforeDropItemOnDying(DeathSettlement job) {
-        if (!isCurrentDeath(job.epoch)) return false;
-        final CInventory source = getInventory();
-        if (source == null) return false;
-        if (job.dropPrepared) return true;
-        job.dropPrepared = true;
-        final DropDefinition definition = getNpcTemplate().GetDropDefinition();
-        if (m_DropState != DROP_PREPARED) {
-            m_DropState = DROP_PREPARED;
-            if (!isResurrect()) {
-                DropItemToInventory(source, definition);
-                source.shuffle();
+        if (!isCurrentDeath(job.epoch) || isInventoryRetired()) return false;
+        CInventory source = getInventoryIfPresent();
+        if (!job.dropPrepared) {
+            job.dropPrepared = true;
+            final DropDefinition definition = getNpcTemplate().GetDropDefinition();
+            if (m_DropState != DROP_PREPARED) {
+                m_DropState = DROP_PREPARED;
+                if (!isResurrect()) {
+                    source = RollItemDrops(source, definition);
+                    if (source != null) source.shuffle();
+                }
             }
+            source = RollAdenaDrop(source, definition);
         }
-        DropItemAdenaToInventory(source, definition);
-        return true;
+        return source != null && source.getSize() != 0;
     }
 
     /** The committed pickup amount excludes pre-existing merged loot. */
@@ -329,6 +328,17 @@ public class L1MonsterInstance extends L1NpcInstance {
 
     private boolean receiveDamage(L1Character attacker, int damage, long itemSounds, Definition definition,
             int enchant, int events, boolean weaponEvent, MagicBalance balance) {
+        return receiveDamage(attacker, damage, itemSounds, definition, enchant, events, weaponEvent, balance, false);
+    }
+
+    @Override
+    public void receiveSpellHpDrain(L1Character attacker, int damage, boolean showDamageMotion) {
+        receiveDamage(attacker, damage, 0L, null, 0,
+                showDamageMotion ? CWeaponProcHit.SHOW_DAMAGE_MOTION : 0, false, null, true);
+    }
+
+    private boolean receiveDamage(L1Character attacker, int damage, long itemSounds, Definition definition,
+            int enchant, int events, boolean weaponEvent, MagicBalance balance, boolean spellHpDrain) {
         final boolean showDamageMotion = (events & CWeaponProcHit.SHOW_DAMAGE_MOTION) != 0;
 		int _npcId = getNpcTemplate().get_npcId();
 		if (attacker == null || dMoveTo.isReturningHome(this))
@@ -342,6 +352,9 @@ public class L1MonsterInstance extends L1NpcInstance {
             if (weaponEvent) {
                 final L1PcInstance player = (L1PcInstance) attacker;
                 final int baseDamage = damage;
+                final boolean drainSpell = CWeaponProcHit.isSpellHpDrain(events);
+                final long sourceLife = drainSpell
+                        ? l1j.server.server.model.character.skill.CSkillEffect_i_heal.drainLifeOf(player) : 0L;
                 final long result, baseEarring, baseDoll, procEarring, procDoll, hpChange;
                 final L1DollInstance doll;
                 // Share the monster's existing lethal-HP monitor with ordinary attacks.
@@ -367,6 +380,8 @@ public class L1MonsterInstance extends L1NpcInstance {
                 onNpcAtomicHpChanged(earlyHp);
                 itemSounds = CWeaponProcHit.combineSounds(itemSounds, baseEarring, procEarring);
                 final int hpLoss = (int) (hpChange >>> 32) - earlyHp;
+                if (drainSpell) l1j.server.server.model.character.skill.CSkillEffect_i_heal.creditSpellDrain(
+                        player, this, baseDamage, hpLoss, sourceLife);
                 if (showDamageMotion && hpLoss > 0) showAcceptedDamageMotion();
                 final int drainDamage = CWeaponProcHit.drainDamage(definition, result);
                 final int procLoss = Math.clamp(hpLoss - (damage - drainDamage), 0, drainDamage);
@@ -444,7 +459,8 @@ public class L1MonsterInstance extends L1NpcInstance {
 				
 
 			}
-            final int newHp = weaponEvent ? earlyHp : applyNpcHpDelta(-(long) damage, showDamageMotion);
+            final int newHp = weaponEvent ? earlyHp : applyNpcHpDelta(-(long) damage, showDamageMotion,
+                    spellHpDrain ? attacker : null);
             if (newHp < 0) return false;
             if (damage > 0 && itemSounds != 0L && attacker instanceof L1PcInstance player) {
                 CItemTriggerSkills.playAttackSounds(player, itemSounds);
@@ -771,7 +787,8 @@ public class L1MonsterInstance extends L1NpcInstance {
     public static boolean UsesStandardMonsterLifecycle(L1NpcInstance npc) {
         if (npc == null) return false;
         final Class<?> type = npc.getClass();
-        return type == L1MonsterInstance.class || type == CDoppelganger.class || type == CTripleArrowArcher.class;
+        return type == L1MonsterInstance.class || type == CDoppelganger.class
+                || type == CTripleArrowArcher.class || type == CIceMan.class;
     }
 
 	@Override
@@ -849,7 +866,7 @@ public class L1MonsterInstance extends L1NpcInstance {
                 }
                 CNpcDeathExplosion.onDeath(L1MonsterInstance.this);
                 if (!isCurrentDeath(epoch)) return;
-                if (lastAttacker != null) rewardPc = distributeExp(lastAttacker);
+                if (lastAttacker != null) rewardPc = CContributeData.DistributeExperience(L1MonsterInstance.this, lastAttacker);
                 if (!isCurrentDeath(epoch)) return;
                 if (rewardPc != null) {
                     if (distributeDrop(this, rewardPc)) return;
@@ -1120,60 +1137,13 @@ public class L1MonsterInstance extends L1NpcInstance {
 	    }
 	}
 
-	private L1PcInstance distributeExp(L1Character lastAttacker) {
-		if (lastAttacker == null) {
-			return null;
-		}
-		L1PcInstance pc = null;
-		if (lastAttacker instanceof L1PcInstance) {
-			pc = (L1PcInstance) lastAttacker;
-		} else if(lastAttacker instanceof L1CompanionInstance){
-			pc = ((L1CompanionInstance) lastAttacker).get_master();
-		} else if (lastAttacker instanceof L1SummonInstance) {
-			pc = (L1PcInstance) ((L1SummonInstance) lastAttacker).getMaster();
-		}
-		if (pc != null && !pc.isNoPlayerCK() && !pc.isNoPlayerck2() && !pc.isDead()) {
-			final HateInfoList.Snapshot hate = GetHateInfoListOrEmpty().CopySnapshot();
-			
-			int exp = getExp();
-			CalcExp.calcExp(pc, getId(), hate, exp);
-					
-			if (isDead()) return pc;
-
-		} else if (lastAttacker instanceof L1EffectInstance)
-
-		{
-			final HateInfoList.Snapshot hate = GetHateInfoListOrEmpty().CopySnapshot();
-			if (hate.GetCount() != 0) {
-				int maxHate = 0;
-				for (int i = hate.GetCount() - 1; i >= 0; i--) {
-					if (maxHate < hate.GetHateValue(i)) {
-						maxHate = hate.GetHateValue(i);
-						lastAttacker = hate.GetCreature(i);
-					}
-				}
-				if (lastAttacker instanceof L1PcInstance) {
-					pc = (L1PcInstance) lastAttacker;
-				} else if(lastAttacker instanceof L1CompanionInstance){
-					pc = ((L1CompanionInstance) lastAttacker).get_master();
-				} else if (lastAttacker instanceof L1SummonInstance) {
-					pc = (L1PcInstance) ((L1SummonInstance) lastAttacker).getMaster();
-				}
-				int exp = getExp();
-				CalcExp.calcExp(pc, getId(), hate, exp);
-				if (isDead()) return pc;
-			}
-		}
-		return null;
-	}
-
     /** Returns true when party settlement has taken ownership of death completion. */
     private boolean distributeDrop(DeathSettlement job, L1PcInstance pc) {
         try {
             int npcId = getNpcTemplate().get_npcId();
             if (npcId == 45640 && getCurrentSpriteId() != 2332) return false;
             if (!BeforeDropItemOnDying(job)) return false;
-            final CContributeData snap = CContributeData.Distribute(this, GetDropHateInfoListOrEmpty().CopySnapshot(), true);
+            final CContributeData snap = CContributeData.Distribute(this, true);
             if (TrySettlePartyDrop(job, pc, snap)) return true;
             if (isCurrentDeath(job.epoch)) DropItemOnDying(snap, pc, null, null, job);
         } catch (Exception failure) {

@@ -17,23 +17,13 @@ public final class CIOConfig {
     public static final int MAX_WIRE_PACKET_SIZE = 0xFFFF;
 
     /**
-     * 현재 단일 receive frame 파이프라인의 최대 프레임 공간.
-     * 16-bit packet length 전체를 받을 수 있도록 기본 64 KiB를 유지한다.
+     * UserPacketCallbackMap의 스레드별 문자열 파싱용 임시 byte[] 크기.
+     * 커넥션별 직접 수신 버퍼 크기가 아니다.
      */
     public static int READ_BUFFER_SIZE;
 
     public SocketAddress address;
-
-    public long shutdownWaitTime;
     public boolean useNagle;
-    public boolean dropPackets;
-    public int dropPacketThreshold;
-    public int threadPriority;
-
-    public static int PENDING_CLIENTS_QUEUE_SIZE;
-    public static int PACKET_QUEUE_SIZE;
-
-    public static int MAX_DRAIN_SIZE;
 
     public static int NETWORK_CLIENT_PERMISSION;
     public static int NETWORK_ADDRESS2ACCOUNT;
@@ -57,8 +47,6 @@ public final class CIOConfig {
     /** 0이면 CPU 수 기준 자동 결정, 1 이상이면 고정 shard 수. */
     public int packetExecutorShardCount;
 
-    /** RingBuffer 포화 drop 로그 출력 간격. */
-    public long packetExecutorDropLogInterval;
 
 
     public CIOConfig(SocketAddress socketAddress) {
@@ -67,32 +55,11 @@ public final class CIOConfig {
         final ConfigReader networkConfig =
                 new ConfigReader("config/Network.ini");
 
-        shutdownWaitTime =
-                networkConfig.getInt("ShutdownWaitTime", 5) * 1000L;
-
-        threadPriority =
-                networkConfig.getInt("ThreadPriority", Thread.NORM_PRIORITY);
-
-        dropPackets =
-                networkConfig.getBoolean("DropPackets", true);
-
-        dropPacketThreshold =
-                networkConfig.getInt("DropPacketThreshold", 2000);
-
         MAX_PACKETS_PER_COMPLETION =
                 networkConfig.getInt("MaxPacketsPerCompletion", 32);
 
         READ_BUFFER_SIZE =
                 networkConfig.getInt("ReadBufferSize", 65536);
-
-        PENDING_CLIENTS_QUEUE_SIZE =
-                networkConfig.getInt("PendingClientsQueueSize", 8192);
-
-        PACKET_QUEUE_SIZE =
-                networkConfig.getInt("PacketQueueSize", 2048);
-
-        MAX_DRAIN_SIZE =
-                networkConfig.getInt("MaxDrainSize", 16);
 
         NETWORK_CLIENT_PERMISSION =
                 networkConfig.getInt("NetworkClientPermission", 2);
@@ -114,11 +81,6 @@ public final class CIOConfig {
 
         packetExecutorShardCount =
                 networkConfig.getInt("DisruptorShardCount", 0);
-
-        packetExecutorDropLogInterval =
-                networkConfig.getInt("DisruptorDropLogInterval", 1024);
-
-
     }
 
     public static int loginTimeoutMs() { return TransportSettings.LOGIN_TIMEOUT_MS; }

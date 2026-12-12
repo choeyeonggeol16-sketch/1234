@@ -62,14 +62,13 @@ public final class MapsTable {
     private volatile Map<Integer, MapData> _maps = new HashMap<>();
 
     private MapsTable() {
-        loadMapsFromScript();
+        _maps = readMapsFromScript();
     }
 
     public static MapsTable getInstance() {
         MapsTable inst = _instance;
         if (inst == null) {
             synchronized (MapsTable.class) {
-                inst = _instance;
                 inst = _instance;
                 if (inst == null) {
                     inst = new MapsTable();
@@ -80,26 +79,47 @@ public final class MapsTable {
         return inst;
     }
 
-    private void loadMapsFromScript() {
-        final Map<Integer, MapData> tmp = new HashMap<>(512); // 대충 넉넉히
-
+    private static Map<Integer, MapData> readMapsFromScript() {
+        final Map<Integer, MapData> tmp = new HashMap<>(512);
         try (var rs = CDefinitionScript.open("mapids")) {
-
             while (rs.next()) {
                 final int mapId = rs.getInt("mapid");
                 final MapData data = new MapData(rs);
-                tmp.put(Integer.valueOf(mapId), data);
+                if (data.startX > data.endX || data.startY > data.endY
+                        || !Double.isFinite(data.monster_amount) || data.monster_amount < 0
+                        || !Double.isFinite(data.dropRate) || data.dropRate < 0
+                        || tmp.putIfAbsent(mapId, data) != null)
+                    throw new SQLException("Invalid map definition " + mapId);
             }
-
-            // 한 방에 교체해서 부분 로딩 상태가 보이지 않게
-            _maps = tmp;
-
-            _log.config("Maps " + tmp.size());
-
+            if (tmp.isEmpty()) throw new SQLException("Empty map definitions");
+            return java.util.Collections.unmodifiableMap(tmp);
         } catch (SQLException e) {
-            _log.log(Level.SEVERE, "MapsTable loadMapsFromScript() failed", e);
-            // 실패 시 기존 _maps 유지(운영 안정성)
+            throw new IllegalStateException("맵 정의 로드 실패", e);
         }
+    }
+
+    /** Existing terrain and instance policy are copied at map creation. Only live metadata can be swapped. */
+    public static synchronized void reload() {
+        final MapsTable current = getInstance();
+        final Map<Integer, MapData> old = current._maps;
+        final Map<Integer, MapData> next = readMapsFromScript();
+        if (!old.keySet().equals(next.keySet()))
+            throw new IllegalStateException("맵 ID 추가·삭제는 서버 재시작이 필요합니다.");
+        for (var e : old.entrySet()) {
+            if (!sameTerrainPolicy(e.getValue(), next.get(e.getKey())))
+                throw new IllegalStateException("맵 " + e.getKey() + " 좌표 범위·속성 변경은 서버 재시작이 필요합니다.");
+        }
+        current._maps = next;
+    }
+
+    private static boolean sameTerrainPolicy(MapData a, MapData b) {
+        return a.startX == b.startX && a.endX == b.endX && a.startY == b.startY && a.endY == b.endY
+                && a.isUnderwater == b.isUnderwater && a.markable == b.markable
+                && a.teleportable == b.teleportable && a.escapable == b.escapable
+                && a.isUseResurrection == b.isUseResurrection && a.isUsePainwand == b.isUsePainwand
+                && a.isEnabledDeathPenalty == b.isEnabledDeathPenalty && a.isTakePets == b.isTakePets
+                && a.isRecallPets == b.isRecallPets && a.isUsableItem == b.isUsableItem
+                && a.isUsableSkill == b.isUsableSkill && a.is_ruler == b.is_ruler;
     }
 
 	public Map<Integer, MapData> getMaps() {

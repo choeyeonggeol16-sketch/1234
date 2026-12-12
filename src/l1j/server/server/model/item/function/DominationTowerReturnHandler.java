@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.function;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 
 import l1j.server.server.model.CSetting;
@@ -55,7 +56,7 @@ public class DominationTowerReturnHandler {
             case 12862 -> { destX = 32639; destY = 32797; destMap = 12862; }
             default -> {
                 // Check whether this floor allows a scroll to use its ordinary escape point.
-                if (!(pc.getMap().isEscapable() || pc.isGm())) {
+                if (!AreaBasedRule.canEscapeOrGm(pc)) {
                     SC_ServerMessage.send(pc, 647);
                     return false;
                 }
@@ -77,7 +78,6 @@ public class DominationTowerReturnHandler {
      */
     private boolean isTeleportBlocked(L1PcInstance pc) {
         return pc.hasSkillEffect(L1SkillId.쉐도우제약) || 
-               pc.hasSkillEffect(L1SkillId.이터디스) || 
                pc.hasSkillEffect(L1SkillId.버닝샷);
     }
 }

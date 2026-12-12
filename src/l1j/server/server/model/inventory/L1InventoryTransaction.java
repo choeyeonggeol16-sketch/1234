@@ -111,6 +111,7 @@ public final class L1InventoryTransaction implements AutoCloseable, Consumer<Thr
     private boolean closed;
     private boolean invalidated;
     private Runnable failureAction;
+    private Runnable failureReplayUnavailable;
     private Runnable durableCommitAction;
     private Runnable terminalFailureAction;
     private CTransaction.Mutation beforeItemWrites;
@@ -274,7 +275,7 @@ public final class L1InventoryTransaction implements AutoCloseable, Consumer<Thr
         final int id = item.getId();
         final int template = item.getItemId();
         if (template >= 49016 && template <= 49025) {
-            final String receiver = primary.getName();
+            final int receiver = primary.getId();
             requireTables("character_items", "letter", "characters");
             sql(con -> PostUtil.deleteOwnedItemLetter(con, id, receiver));
         } else {
@@ -554,6 +555,25 @@ public final class L1InventoryTransaction implements AutoCloseable, Consumer<Thr
         target.image.setEnchantLevel(nextLevel);
     }
 
+    /** Attribute scrolls modify only the detached weapon's attribute grade.
+     * Keep its object identity, owner and equipped flag through durable replay.
+     * Do not relax the generic change() restriction for other item mutations.
+     */
+    public void changeAttributeEnchantLevel(L1ItemInstance item, int expectedLevel, int nextLevel) {
+        if (item == null || item.getItem() == null || item.getItem().getType2() != 1
+                || expectedLevel < 0 || expectedLevel > 20 || nextLevel < 0 || nextLevel > 20
+                || item.getAttrEnchantLevel() != expectedLevel) {
+            invalidated = true;
+            throw new IllegalArgumentException("Invalid attribute enchant target/state");
+        }
+        final Entry target = enchantTarget(item, item.getEnchantLevel());
+        if (target.image.getAttrEnchantLevel() != expectedLevel) {
+            invalidated = true;
+            throw new IllegalStateException("Invalid prepared attribute enchant state");
+        }
+        target.image.setAttrEnchantLevel(nextLevel);
+    }
+
     public void stageEnchantFailure(L1ItemInstance item, int expectedLevel, boolean reset) {
         final Entry target = enchantTarget(item, expectedLevel);
         if (!AccessoryEnchantCap.canStrengthen(item.getItemId(), expectedLevel)) {
@@ -650,6 +670,12 @@ public final class L1InventoryTransaction implements AutoCloseable, Consumer<Thr
         String[] names=tables.clone();sql(con->CTransaction.requireTransactionalTables(con,names));
     }
     public void onFailure(Runnable callback) { open();failureAction=callback; }
+
+    /** A confirmed rollback whose original owner could not receive the completion. */
+    public void onFailureReplayUnavailable(Runnable callback) {
+        open();
+        failureReplayUnavailable = Objects.requireNonNull(callback);
+    }
 
     /** Recheck mutable gameplay admission after the receipt locks its item preimages. */
     public void checkBeforeItemWrites(CTransaction.Mutation check) {
@@ -780,18 +806,7 @@ public final class L1InventoryTransaction implements AutoCloseable, Consumer<Thr
             post(()->{
                 validateLiveRows();
                 if (beforeInventoryReplay != null) beforeInventoryReplay.run();
-                CacheD.applyCommittedWarehouseMove(move,()->{
-                    for (int i = 0; i < orderedCount; i++) {
-                        final Entry e = singleton != null ? singleton : commitOrder[i];
-                        if (e.original != null && (e.owner != e.originalOwner || e.image.getCount() == 0))
-                            e.originalOwner.getInventory().applyEconomyImage(e.original, null);
-                    }
-                    for (int i = 0; i < orderedCount; i++) {
-                        final Entry e = singleton != null ? singleton : commitOrder[i];
-                        if (e.image.getCount() > 0)
-                            e.owner.getInventory().applyEconomyImage(e.originalOwner == e.owner ? e.original : null, e.image);
-                    }
-                });
+                CacheD.applyCommittedWarehouseMove(move, () -> SendItemList(singleton, commitOrder, orderedCount));
                 if (releaseBeforeEffects) {
                     try {
                         if (publish != null) publish.run();
@@ -815,6 +830,31 @@ public final class L1InventoryTransaction implements AutoCloseable, Consumer<Thr
             }, failure -> finishReplay(releaseBeforeEffects ? afterCommitted : null, failure));
         });
         submitted=true;
+    }
+
+    /** OFF SendItemList ordering with L1's individual item frames. Keep all
+     * removals before installs, then publish weight once per touched owner.
+     * No per-row list or new work item is needed to group recipients.
+     */
+    private void SendItemList(Entry singleton, Entry[] commitOrder, int orderedCount) {
+        if (orderedCount == 0) return;
+        boolean applied = false;
+        try {
+            for (int i = 0; i < orderedCount; i++) {
+                final Entry e = singleton != null ? singleton : commitOrder[i];
+                if (e.original != null && (e.owner != e.originalOwner || e.image.getCount() == 0))
+                    e.originalOwner.getInventory().applyEconomyImage(e.original, null);
+            }
+            for (int i = 0; i < orderedCount; i++) {
+                final Entry e = singleton != null ? singleton : commitOrder[i];
+                if (e.image.getCount() > 0)
+                    e.owner.getInventory().applyEconomyImage(e.originalOwner == e.owner ? e.original : null, e.image);
+            }
+            applied = true;
+        } finally {
+            for (int i = 0; i < owners.size(); i++)
+                owners.get(i).getInventory().EndInventoryUpdate(owners, applied);
+        }
     }
 
     private void finishReplay(Runnable afterCommitted, Throwable failure) {
@@ -1031,8 +1071,9 @@ public final class L1InventoryTransaction implements AutoCloseable, Consumer<Thr
         post(()->{
             releaseGates();
             if (failureAction != null) failureAction.run();
-        },ignored->{
+        },rejected->{
             releaseGates();
+            if (rejected != null && failureReplayUnavailable != null) failureReplayUnavailable.run();
         });
     }
     private static boolean unknown(Throwable t) {

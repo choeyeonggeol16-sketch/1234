@@ -5,6 +5,7 @@ import java.util.logging.Level;
 import java.util.stream.IntStream;
 import java.util.logging.Logger;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.classinfo.EClassesType;
@@ -70,7 +71,7 @@ public final class ClassChange {
         int targetType = item.getItemId() - 51093;
         if (targetType < 0 || targetType >= CLASS_NAMES.length) return;
         
-        if (!pc.getMap().isSafetyZone(pc.getX(), pc.getY())) {
+        if (!AreaBasedRule.isRawSafetyTile(pc)) {
             SC_SystemMessage.send(pc, "이 아이템은 마을에서 사용 할 수 있습니다.");
             return;
         }

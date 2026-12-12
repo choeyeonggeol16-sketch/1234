@@ -1,0 +1,6 @@
+# 한글 항목	시작 레벨	완료 비율
+@columns	start_level	completion_rate
+@keys	start_level
+0	100
+80	130
+83	150

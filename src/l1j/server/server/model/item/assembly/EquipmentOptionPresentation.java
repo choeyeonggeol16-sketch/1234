@@ -4,8 +4,10 @@ import java.util.Arrays;
 
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.combat.titan.TitanProcEngine;
 import l1j.server.server.model.character.effect.poison.PoisonEffect;
+import l1j.server.server.model.character.scheduler.CRegenController;
 import l1j.server.server.model.inventory.CSetItem;
 import l1j.server.server.model.inventory.EquipmentEnchantOptions;
 import l1j.server.server.model.inventory.EquipmentTraits;
@@ -26,6 +28,7 @@ import l1j.server.server.utils.eKind;
 final class EquipmentOptionPresentation {
     private static final int WINDBLADE_DAGGER_ID = 12;
     private static final int LIFE_DAGGER_ID = 203020;
+    private static final int NO_MAX_LEVEL_MARKER = 99;
 
     private enum Line {
         STR(8),
@@ -54,6 +57,7 @@ final class EquipmentOptionPresentation {
         PVP_DAMAGE(59, ItemStat.PVP_DMG),
         PVP_REDUCTION(60, ItemStat.PVP_DMG_RED),
         REDUCTION(63, ItemStat.DMG_RED),
+        ABSOLUTE_MP_RECOVERY(88),
         MAGIC_DODGE(89, ItemStat.MAGIC_DODGE),
         WEIGHT(90, ItemStat.WEIGHT),
         EVASION(93, ItemStat.EVASION),
@@ -107,6 +111,8 @@ final class EquipmentOptionPresentation {
                 case EARTH -> template.get_defense_earth();
                 case EXP -> ItemBonusHooks.equipmentExperiencePercent(item);
                 case REDUCTION -> template.get_damage_reduction();
+                case ABSOLUTE_MP_RECOVERY -> CItemTriggerSkills.isValakasArmorItem(item.getItemId())
+                        ? CRegenController.VALAKAS_MP_REGEN_AMOUNT : 0;
                 case WEIGHT -> template.getWeightReduction();
                 case MAGIC_HIT -> template.getMagicHitup();
                 case MAGIC_DODGE, EVASION, REDUCTION_IGNORE, MAGIC_CRITICAL -> 0;
@@ -210,7 +216,7 @@ final class EquipmentOptionPresentation {
         final int minLevel = template.getMinLevel();
         final int maxLevel = template.getMaxLevel();
         if (minLevel != 0 || maxLevel != 0) {
-            out.writeLimitLevel(minLevel, maxLevel == 0 ? 100 : maxLevel);
+            out.writeLimitLevel(minLevel, maxLevel == 0 ? NO_MAX_LEVEL_MARKER : maxLevel);
         }
         if (!compact) {
             writeDetails(item, out, registered, describedTrigger, nativeHpDrain);
@@ -274,11 +280,13 @@ final class EquipmentOptionPresentation {
             int enchant, int enchantAc, int bonusAc, int weaponEnchantDamage) {
         final L1Item template = item.getItem();
         final long displayedEnchant;
+        final int baseDefense;
         if (weapon) {
             out.writeDMG(template.getDmgSmall(), template.getDmgLarge());
             displayedEnchant = enchant;
+            baseDefense = 0;
         } else {
-            final int baseDefense = CUserEquipment.armorDefense(item, 0);
+            baseDefense = CUserEquipment.armorDefense(item, 0);
             out.writeC(19);
             out.writeC(-baseDefense);
             displayedEnchant = (long) baseDefense - CUserEquipment.armorDefense(item, enchant) - enchantAc;
@@ -287,9 +295,22 @@ final class EquipmentOptionPresentation {
         if (!weapon) out.writeH(-1);
         out.writeD(item.getWeight());
 
-        // Keep the separate weapon damage pair directly after the raw enchant.
-        out.writeNativeOption(2, displayedEnchant);
-        if (weaponEnchantDamage != 0) out.writeWeaponDmg(weaponEnchantDamage, weaponEnchantDamage);
+        // Record 2 is signed-byte enchant/armor AC, not an unsigned byte.
+        // Legacy or GM test gear can exceed that range. Preserve the exact value
+        // using a required text record instead of wrapping or dropping it.
+        if (ItemPresentOutStream.isNativeOptionValue(2, displayedEnchant)) {
+            out.writeNativeOption(2, displayedEnchant);
+            // Keep the separate weapon damage pair directly after the raw enchant.
+            if (weaponEnchantDamage != 0) out.writeWeaponDmg(weaponEnchantDamage, weaponEnchantDamage);
+        } else if (weapon) {
+            final long damage = weaponEnchantDamage != 0 ? weaponEnchantDamage : displayedEnchant;
+            out.writeRequiredText("강화 단계 " + signedValue(displayedEnchant)
+                    + " (강화 대미지 " + signedValue(damage) + ")");
+        } else {
+            final long totalAc = (long) baseDefense - displayedEnchant + bonusAc;
+            out.writeRequiredText("강화 AC " + signedValue(-displayedEnchant)
+                    + " (총 AC " + signedValue(totalAc) + ")");
+        }
         out.writeNativeOption(56, -(long) bonusAc);
         if (template.isTwohandedWeapon()) out.writeTwoHand();
         if (item.get_durability() != 0) out.writeDurability(item.get_durability());
@@ -306,6 +327,10 @@ final class EquipmentOptionPresentation {
             out.writeC(114);
             out.writeD(1);
         }
+    }
+
+    private static String signedValue(long value) {
+        return value > 0 ? "+" + value : Long.toString(value);
     }
 
     private static int classMask(L1Item item) {

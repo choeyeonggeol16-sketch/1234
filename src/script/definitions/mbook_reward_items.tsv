@@ -1,0 +1,4 @@
+# 한글 항목	보상 등급	보상 아이템 번호	보상 수량
+@columns	reward_grade	reward_item_id	reward_amount
+@keys	reward_grade	reward_item_id
+3	800112	5

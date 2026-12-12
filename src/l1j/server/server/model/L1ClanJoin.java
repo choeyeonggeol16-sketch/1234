@@ -5,7 +5,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_ClanName;
 
 
 import l1j.server.server.model.network.core.sc.packet.SC_CharTitle;
-import java.io.File;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -134,6 +133,12 @@ public class L1ClanJoin {
 
     private boolean joinClanAtomic(L1Clan clan, L1PcInstance joinPc, int capacity,
                                    boolean tutorial, Consumer<Boolean> result, String account) {
+        return joinClanAtomic(clan, joinPc, capacity, tutorial, result, account, null);
+    }
+
+    private boolean joinClanAtomic(L1Clan clan, L1PcInstance joinPc, int capacity,
+                                   boolean tutorial, Consumer<Boolean> result, String account,
+                                   L1Clan.JoinPolicy expectedPolicy) {
         if (clan == null || clan.IsDismissed() || joinPc == null || joinPc.getClanid() != 0) return false;
         final int clanId = clan.getClanId(), characterId = joinPc.getId();
         final String clanName = clan.getClanName();
@@ -147,11 +152,15 @@ public class L1ClanJoin {
             tx.requireTables("clan_data", "characters", "character_quests");
             tx.sql(con -> {
                 try (PreparedStatement ps = con.prepareStatement(
-                        "SELECT clan_name FROM clan_data WHERE clan_id=? FOR UPDATE")) {
+                        "SELECT clan_name,join_type,join_password FROM clan_data WHERE clan_id=? FOR UPDATE")) {
                     ps.setInt(1, clanId);
                     try (ResultSet rs = ps.executeQuery()) {
                         if (!rs.next() || !clanName.equals(rs.getString(1)))
                             throw new SQLException("Clan no longer exists");
+                        if (expectedPolicy != null && (rs.getInt(2) != expectedPolicy.type()
+                                || (expectedPolicy.type() == 2
+                                    && !expectedPolicy.password().equalsIgnoreCase(rs.getString(3)))))
+                            throw new SQLException("Clan admission policy changed");
                     }
                 }
                 if (account != null && !CheckAccountPledge(con, account, characterId, 0, clanId, true))
@@ -195,8 +204,7 @@ public class L1ClanJoin {
                 joinPc.setClanRank(rank);
                 joinPc.setClanMemberNotes("");
                 joinPc.setTitle(tutorial ? Config.GAME_SERVER_NAME : "");
-                clan.addClanMember(joinPc.getName(), rank, joinPc.getLevel(), "",
-                        characterId, joinPc.getType(), joinPc.getOnlineStatus(), joinPc);
+                clan.addClanMember(joinPc.getName(), rank, characterId);
                 try {
                     // Preserve the old notice recipients (exclude the new member).
                     try (var notice = new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
@@ -212,7 +220,7 @@ public class L1ClanJoin {
                 SC_PacketBox.send(joinPc, SC_PacketBox.MSG_RANK_CHANGED, rank, joinPc.getName());
                 SC_ServerMessage.send(joinPc, 95, clanName);
                 SC_ClanName.send(joinPc, joinPc, clan.getEmblemId(), rank);
-                SC_ReturnedStat.sendEmblem(joinPc, characterId, clanId);
+                SC_ReturnedStat.sendEmblem(joinPc, characterId, clan.getEmblemId());
                 SC_PacketBox.send(joinPc, SC_PacketBox.PLEDGE_EMBLEM_STATUS, clan.getEmblemStatus());
                 SC_ActionUI.send(joinPc, clanName, rank);
                 for (L1PcInstance other : clan.getOnlineClanMember()) {
@@ -401,16 +409,14 @@ public class L1ClanJoin {
                             online.setClanMemberNotes("");
                             online.setTitle("");
                         } else online = null;
-                        target.addClanMember(member.name, L1Clan.수련, member.level, "",
-                                member.memberId, member.type,
-                                online == null ? 0 : online.getOnlineStatus(), online);
+                        target.addClanMember(member.name, L1Clan.수련, member.memberId);
                         if (online != null) {
                             try {
                             SC_PacketBox.send(online, SC_PacketBox.MSG_RANK_CHANGED,
                                     L1Clan.수련, online.getName());
                             SC_ServerMessage.send(online, 95, targetName);
                             SC_ClanName.send(online, online, target.getEmblemId(), L1Clan.수련);
-                            SC_ReturnedStat.sendEmblem(online, online.getId(), targetId);
+                            SC_ReturnedStat.sendEmblem(online, online.getId(), target.getEmblemId());
                             SC_PacketBox.send(online, SC_PacketBox.PLEDGE_EMBLEM_STATUS,
                                     target.getEmblemStatus());
                             SC_ActionUI.send(online, targetName, L1Clan.수련);
@@ -423,8 +429,6 @@ public class L1ClanJoin {
                     // SQL has already deleted the old row. Do not issue a
                     // second asynchronous deletion of the former warehouse.
                     ClanTable.getInstance().forgetCommittedClanMerge(source);
-                    if (!new File("emblem/" + sourceId).delete())
-                        _log.fine("Old clan emblem absent or not removable: " + sourceId);
                     if (result != null) result.accept(true);
                 });
                 return true;
@@ -434,6 +438,13 @@ public class L1ClanJoin {
                 return false;
             }
         }
+    }
+
+    public boolean ClanJoinUsingPolicy(L1Clan clan, L1PcInstance joinPc, L1Clan.JoinPolicy policy,
+            Consumer<Boolean> result) {
+        if (clan == null || policy == null || clan.getJoinPolicy() != policy
+                || (policy.type() != 0 && (policy.type() != 2 || policy.password() == null))) return false;
+        return joinClanAtomic(clan, joinPc, -1, false, result, null, policy);
     }
 
     public boolean ClanJoin(L1Clan clan, L1PcInstance joinPc) throws Exception {
@@ -862,12 +873,6 @@ public class L1ClanJoin {
                 for (L1Clan.ClanMember member : roster) clan.RemoveDbMember(member.memberId);
                 table.forgetCommittedClanDisband(clan, vault);
                 clan.CommitDismiss();
-                try {
-                    if (!new File("emblem/" + clanId).delete())
-                        _log.fine("Pledge emblem absent or not removable: " + clanId);
-                } catch (RuntimeException notification) {
-                    _log.log(Level.WARNING, "Pledge emblem cleanup failed: " + clanId, notification);
-                }
             }, tx::finishOwnerApply);
         };
         for (int i = 0; i < live.length; i++) {

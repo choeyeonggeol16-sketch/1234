@@ -26,7 +26,7 @@ public class BattleTowerInformation extends CombatInformation{
 	}
 	
 	public BattleTowerInformation load_tower_informations(){
-		try (var rs = CDefinitionScript.open("tb_combat_towers")) {
+		try (var rs = CDefinitionScript.open("combat_towers")) {
             {
 				_t_builders = new HashMap<Integer, TowerBuilder>();
                 rs.orderByInt(false, "team_id");

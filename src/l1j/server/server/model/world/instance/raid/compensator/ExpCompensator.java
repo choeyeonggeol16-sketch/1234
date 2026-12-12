@@ -18,10 +18,12 @@ public class ExpCompensator implements CompensatorElement{
 
 		try{
 			L1PcInstance pc = (L1PcInstance)obj;
-			double penalty	= ExpTable.getPenaltyRate(pc.getLevel());
-			pc.addExp((int)(_exp * Config.RATE_XP * penalty));
+            final double credit = _exp * Config.RATE_XP * ExpTable.getPenaltyRate(pc.getLevel());
+            if (!Double.isFinite(credit) || credit < 1.0) return;
+            // addExp applies the level transition. Save the resulting state
+            // without a second login-style reconciliation.
+            pc.addExp((int) credit);
 			pc.save();
-			pc.refresh();
 		}catch(Exception e){
 			e.printStackTrace();
 		}

@@ -14,10 +14,10 @@ import l1j.server.server.model.character.companion.basic.huntingground.Companion
 import l1j.server.server.model.character.companion.basic.joke.CompanionJokeInfo;
 import l1j.server.server.model.character.companion.basic.potion.CompanionPotionInfo;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillEnchantInfo;
+import l1j.server.server.model.character.companion.basic.skills.CompanionClassSkillInfo;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillInfo;
 import l1j.server.server.model.character.companion.basic.skills.CompanionSkillTierOpenInfo;
 import l1j.server.server.model.character.companion.basic.stat.CompanionStatEffect;
-import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
 import l1j.server.server.model.character.companion.instance.CompanionRegenerator;
 import l1j.server.server.model.character.companion.instance.CompanionUpdateFlag;
 import l1j.server.server.packets.Protocol.MainServer.Companion.Proto.SC_COMPANION_SKILL_NOTI;
@@ -130,7 +130,10 @@ public class CompanionCommandExecutor implements Command{
 			if(companion == null)
 				return;
 			
-			companion.do_oblivion(true);
+			if (!companion.do_oblivion(true)) {
+                args.notify("펫 망각 저장에 실패했습니다.");
+                return;
+            }
 			args.notify(String.format("%s의 펫 %s(%d)을 망각시켰습니다.", name, companion.getName(), companion.getId()));
 		}catch(Exception e){
 			args.notify(".펫 4(망각) [펫주인이름]");
@@ -166,8 +169,14 @@ public class CompanionCommandExecutor implements Command{
 	}
 	
 	private void do_traning_initialized(CommandArgs args){
-		CompanionRegenerator.getInstance().do_traning_initialized();
-		args.notify("모든 펫의 훈련을 초기화하였습니다.");
+		final L1PcInstance caller = args.getOwner();
+		final int session = caller == null ? 0 : caller.getSessionStamp();
+		CompanionRegenerator.getInstance().do_traning_initialized(success -> {
+			if (caller != null && !caller.isLogoutStarted() && caller.getSessionStamp() == session) {
+				caller.sendPackets(success ? "모든 펫의 훈련을 초기화하였습니다."
+						: "펫 훈련 초기화를 완료하지 못했습니다.");
+			}
+		});
 	}
 	
 	private void do_enchant_skill(CommandArgs args){
@@ -194,18 +203,13 @@ public class CompanionCommandExecutor implements Command{
 	private void do_reload_commands(CommandArgs args){
 		try{
 			switch(args.nextInt()){
-			case 1:{
-				CompanionClassInfo.do_load();
-				for(L1CompanionInstance companion : CWorld.getInstance().getAllCompanions()){
-					if(companion == null)
-						continue;
-						
-					CompanionInstanceCache.update_cache(companion, true);
-					SC_COMPANION_STATUS_NOTI.send(companion.get_master(), companion, CompanionUpdateFlag.UPDATE_CLASS_ID);
-				}
-				args.notify("companion_class 테이블이 리로드 되었습니다.");
-				break;
-			}
+            case 1:
+            case 13:
+            case 14: {
+                CompanionClassInfo.do_load();
+                args.notify("펫 클래스·분류·속성 정의 리로드 완료. 기존 소환 펫은 재소환 후 적용됩니다.");
+                break;
+            }
 			case 2:{
 				CompanionSettings.do_load();
 				args.notify("companion_settings 테이블이 리로드 되었습니다.");
@@ -272,9 +276,14 @@ public class CompanionCommandExecutor implements Command{
 			}
 			case 12:{
 				CompanionExpPenalty.do_load();
-				args.notify("companion_penalty 테이블이 리로드 되었습니다.");	
-				
-			}
+				args.notify("companion_penalty 스크립트 리로드 완료");
+                break;
+            }
+            case 15: {
+                CompanionClassSkillInfo.do_load();
+                args.notify("펫 클래스별 스킬 목록 리로드 완료");
+                break;
+            }
 			default:
 				throw new Exception();
 			}
@@ -284,6 +293,7 @@ public class CompanionCommandExecutor implements Command{
 			args.notify(".펫 1(리로드) [4.조크][5.스킬효과][6.스킬인챈트]");
 			args.notify(".펫 1(리로드) [7.스킬단계][8.스탯효과][9.포션효과]");
 			args.notify(".펫 1(리로드) [10.버프정보][11.프랜드쉽][12.패널티]");
+            args.notify("[13.분류][14.속성][15.클래스스킬]");
 		}
 	}
 }

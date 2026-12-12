@@ -8,12 +8,14 @@ import java.util.function.Consumer;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.combat.statistics.CUserKillDeathDB;
+import l1j.server.server.model.character.slot.SwapSlotItems;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.inventory.warehouse.WarehouseManager;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.CUserDb;
+import l1j.server.server.storage.cached.CAccount;
 import l1j.server.server.storage.cached.CUser;
 import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 import l1j.server.server.storage.cached.CWareHouse;
@@ -65,20 +67,18 @@ public final class CDB {
         return CWareHouse.loadItemSnapshot(characterId);
     }
 
-    /** Reserves this session's lane before capturing the two existing slot ID lists. */
     public static boolean SaveCharacterSlotInfo(L1PcInstance pc) {
+        return pc.SaveInventorySlotIndex();
+    }
+
+    public static boolean RequestSaveInventorySlotIndex(L1PcInstance pc, SwapSlotItems slots, int mask) {
         final int id = pc.getId();
         return CacheD.getInstance().submitSessionDbJobRetryOrdered(id, pc.getCacheDSessionEpoch(), () -> {
-            final List<Integer> first = pc.getSlotItems(0);
-            final List<Integer> second = pc.getSlotItems(1);
-            final int firstCount = first.size();
-            final int[] ids = new int[firstCount + second.size()];
-            int index = 0;
-            for (int item : first) ids[index++] = item;
-            for (int item : second) ids[index++] = item;
+            final int firstCount = (mask & 1) == 0 ? 0 : slots.getSlotRaw(0).size();
+            final int[] ids = slots.MakeSlotIndexPacket(mask);
             return () -> {
                 try {
-                    CUser.SaveSlots(id, ids, firstCount);
+                    CUser.SaveSlots(id, ids, firstCount, mask);
                 } catch (SQLException failure) {
                     throw new IllegalStateException("Character slot save failed: " + id, failure);
                 }
@@ -87,10 +87,7 @@ public final class CDB {
     }
 
     public static void RestoreCharacterSlots(L1PcInstance pc, int[] slots) {
-        if (pc == null || slots == null) return;
-        for (int i = 0; i + 1 < slots.length; i += 2) {
-            pc.addSlotItem(slots[i], slots[i + 1], false);
-        }
+        if (pc != null) pc.RestoreCharacterSlots(slots);
     }
 
     static void RequestCreateCharacter(L1PcInstance pc, CTransaction.Mutation initialState,
@@ -110,6 +107,11 @@ public final class CDB {
 
     public static void RequestDeleteCharacter(String accountName, String name) throws Exception {
         CUserDb.getInstance().DeleteChar(accountName, name);
+    }
+
+    public static boolean RequestDeleteExpiredCharacter(String accountName, CAccount.CharacterInfo candidate)
+            throws Exception {
+        return CUserDb.getInstance().DeleteExpiredChar(accountName, candidate);
     }
 
     public static boolean RequestRenameCharacter(L1PcInstance pc, String newName,
@@ -138,10 +140,12 @@ public final class CDB {
                 killDeathFenced = true;
                 tx.onConfirmedRollback(() -> killDeath.finishRename(id, null));
             }
-            tx.requireTables("characters", "character_items", "tb_kda");
+            tx.requireTables("characters", "character_items", "kda", "character_buddys");
             tx.sql(con -> users.RenameCharacter(con, id, oldName, newName));
             tx.onDurableCommit(() -> {
                 users.publishIdentity(id, newName, account);
+                final var clan = pc.getClan();
+                if (clan != null) clan.renameRosterMember(id, oldName, newName);
                 if (killDeath != null) killDeath.finishRename(id, newName);
             });
             tx.onFailure(failed);

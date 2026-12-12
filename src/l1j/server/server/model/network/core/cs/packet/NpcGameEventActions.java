@@ -19,7 +19,6 @@ import l1j.server.server.model.world.instance.dungeon.fanstasyisland.FantasyIsla
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.datatables.UBTable;
 import l1j.server.server.model.L1HauntedHouse;
-import l1j.server.server.model.L1Location;
 import l1j.server.server.model.L1Racing;
 import l1j.server.server.model.L1UltimateBattle;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -47,20 +46,9 @@ final class NpcGameEventActions {
 
 	static String enterUb(L1PcInstance pc, int npcId) {
 		L1UltimateBattle ub = UBTable.getInstance().getUbForNpcId(npcId);
-		if (ub == null || !ub.isActive() || !ub.canPcEnter(pc)) {
-			return "colos2";
-		}
-		if (ub.isNowUb()) {
-			return "colos1";
-		}
-		if (ub.getMembersCount() >= ub.getMaxPlayer()) {
-			return "colos4";
-		}
-
-		ub.addMember(pc);
-		L1Location loc = ub.getLocation().randomLocation(10, false);
-		pc.TeleportToLocation(loc.getX(), loc.getY(), ub.getMapId(), pc.getHeading(), 169, true, false);
-		return "";
+		if (ub == null || !ub.isActive()) return "colos2";
+		if (ub.isNowUb()) return "colos1";
+		return ub.EnterEventMatch(pc);
 	}
 
 	static String enterHauntedHouse(L1PcInstance pc) {
@@ -103,7 +91,7 @@ final class NpcGameEventActions {
 
 	static String[] makeUbInfoStrings(int npcId) {
 		L1UltimateBattle ub = UBTable.getInstance().getUbForNpcId(npcId);
-		return ub.makeUbInfoStrings();
+		return ub == null ? null : ub.makeUbInfoStrings();
 	}
 
 	static String enterPe(L1PcInstance pc, int npcId) {

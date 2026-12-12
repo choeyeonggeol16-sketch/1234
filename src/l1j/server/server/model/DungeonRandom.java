@@ -18,14 +18,13 @@
  */
 package l1j.server.server.model;
 
-import l1j.server.server.model.item.CDefinitionScript;
-import java.sql.SQLException;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import gnu.trove.map.hash.TLongObjectHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.shared.GameRandom;
 
 // Referenced classes of package l1j.server.server.model:
@@ -33,12 +32,12 @@ import l1j.server.server.shared.GameRandom;
 
 public class DungeonRandom {
 
-	private static Logger _log = Logger.getLogger(DungeonRandom.class
-			.getName());
+	private static final Logger _log = Logger.getLogger(DungeonRandom.class.getName());
 
     private static volatile DungeonRandom _instance = null;
 
-    private static Map<String, NewDungeonRandom> _dungeonMap = new HashMap<String, NewDungeonRandom>();
+    private final Int2ObjectOpenHashMap<TLongObjectHashMap<NewDungeonRandom>> portalsByMap =
+            new Int2ObjectOpenHashMap<>();
 
     public static DungeonRandom getInstance() {
         DungeonRandom current = _instance;
@@ -50,15 +49,15 @@ public class DungeonRandom {
         return current;
     }
 
+    public static synchronized void reload() { _instance = new DungeonRandom(); }
+
 	private DungeonRandom() {
 		try (var rs = CDefinitionScript.open("dungeon_random")) {
-			NewDungeonRandom newDungeonRandom = null;
 			while (rs.next()) {
 				int srcMapId = rs.getInt("src_mapid");
 				int srcX = rs.getInt("src_x");
 				int srcY = rs.getInt("src_y");
-				String key = new StringBuilder().append(srcMapId).append(srcX)
-						.append(srcY).toString();
+				final long key = tileKey(srcX, srcY);
 				int[] newX = new int[5];
 				int[] newY = new int[5];
 				short[] newMapId = new short[5];
@@ -78,46 +77,29 @@ public class DungeonRandom {
 				newY[4] = rs.getInt("new_y5");
 				newMapId[4] = rs.getShort("new_mapid5");
 				int heading = rs.getInt("new_heading");
-				newDungeonRandom = new NewDungeonRandom(newX, newY,
-						newMapId, heading);
-				if (_dungeonMap.containsKey(key)) {
-					_log.log(Level.WARNING, "같은 키의 dungeon 데이터가 있습니다. key=" + key);
+				final var portals = portalsByMap.computeIfAbsent(srcMapId, ignored -> new TLongObjectHashMap<>());
+				if (portals.put(key, new NewDungeonRandom(newX, newY, newMapId, heading)) != null) {
+					_log.log(Level.WARNING, "같은 키의 dungeon 데이터가 있습니다. map=" + srcMapId
+							+ ", x=" + srcX + ", y=" + srcY);
 				}
-				_dungeonMap.put(key, newDungeonRandom);
 			}
 		} catch (Exception e) { throw new IllegalStateException("Cannot load dungeon_random definitions", e); }
 	}
 
-	private static class NewDungeonRandom {
-		int[] _newX = new int[5];
-		int[] _newY = new int[5];
-		short[] _newMapId = new short[5];
-		int _heading;
-
-		private NewDungeonRandom(int[] newX, int[] newY, short[] newMapId,
-				int heading) {
-			for (int i = 0; i < 5; i++) {
-				_newX[i] = newX[i];
-				_newY[i] = newY[i];
-				_newMapId[i] = newMapId[i];
-			}
-			_heading = heading;
-		}
+	private static long tileKey(int x, int y) {
+		return ((long) x << 32) | Integer.toUnsignedLong(y);
 	}
 
+	private record NewDungeonRandom(int[] x, int[] y, short[] mapId, int heading) {}
+
 	public boolean dg(int locX, int locY, int mapId, L1PcInstance pc) {
-		String key = new StringBuilder().append(mapId).append(locX)
-				.append(locY).toString();
-		if (_dungeonMap.containsKey(key)) {
-			int rnd = GameRandom.nextInt(5);
-			NewDungeonRandom newDungeonRandom = _dungeonMap.get(key);
-			short newMap = newDungeonRandom._newMapId[rnd];
-			int newX = newDungeonRandom._newX[rnd];
-			int newY = newDungeonRandom._newY[rnd];
-			int heading = newDungeonRandom._heading;
-			pc.TeleportToLocation(newX, newY, newMap, heading, 169, false, false);
-			return true;
-		}
-		return false;
+		final var portals = portalsByMap.get(mapId);
+		if (portals == null) return false;
+		final var portal = portals.get(tileKey(locX, locY));
+		if (portal == null) return false;
+		final int destination = GameRandom.nextInt(5);
+		pc.TeleportToLocation(portal.x()[destination], portal.y()[destination], portal.mapId()[destination],
+				portal.heading(), 169, false, false);
+		return true;
 	}
 }

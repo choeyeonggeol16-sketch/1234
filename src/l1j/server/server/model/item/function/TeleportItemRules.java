@@ -1,40 +1,25 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
-
-import l1j.server.server.model.L1Location;
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.map.L1Map;
-import l1j.server.server.model.map.L1WorldMap;
-import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.templates.BookmarkSlot;
-import l1j.server.server.packets.Protocol.MainServer.PlaySupport.ClientAutomationSession;
-
 
 /** Item and skill teleport restrictions. Original ordering/message behavior retained. */
 final class TeleportItemRules {
-    private TeleportItemRules() {}
-private static final int[] TOWER_KEYS = {
-        830022,830023,830024,830025,830026,830027,830028,830029,830030,830031
+    private static final int[] TOWER_KEYS = {
+        830022, 830023, 830024, 830025, 830026, 830027, 830028, 830029, 830030, 830031
     };
-    
-    static boolean canBypassMapRestrictions(L1PcInstance pc) {
-        if (pc == null || !pc.isGm()) return false;
-        final var client = pc.getNetConnection();
-        final var session = client == null ? null : client.getAutomationSession();
-        return client == null || !client.requiresPlayerTeleportRules()
-                && (session == null || session == ClientAutomationSession.SERVER);
-    }
+
+    private TeleportItemRules() {}
 
     static boolean preCheckTeleportState(L1PcInstance pc) {
         try {
 
-    		if (pc.hasSkillEffect(L1SkillId.이터디스) || pc.hasSkillEffect(L1SkillId.쉐도우제약)) {
+    		if (pc.hasSkillEffect(L1SkillId.쉐도우제약)) {
             pc.RejectTeleportRequest();
     			return false;
     		}
@@ -55,33 +40,26 @@ private static final int[] TOWER_KEYS = {
 
     static boolean canRandomTeleportHere(L1PcInstance pc) {
         final int mapId = pc.getMapId();
-
-        if (mapId >= 101 && mapId <= 110) {
-            L1ItemInstance need = pc.getInventory().GetFirstItemByClassID(TOWER_KEYS[mapId - 101]);
-            L1ItemInstance alt  = pc.getInventory().GetFirstItemByClassID(560028);
+        final int towerBase = AreaBasedRule.randomTeleportTowerBase(mapId);
+        if (towerBase != 0) {
+            final L1ItemInstance need = pc.getInventory().GetFirstItemByClassID(TOWER_KEYS[mapId - towerBase]);
+            final L1ItemInstance alt = pc.getInventory().GetFirstItemByClassID(towerBase == 101 ? 560028 : 4100135);
             if (need != null || alt != null) return true;
             SC_ServerMessage.send(pc, 276);
             pc.RejectTeleportRequest();
             return false;
         }
 
-        if (mapId >= 12852 && mapId <= 12861) {
-            L1ItemInstance need = pc.getInventory().GetFirstItemByClassID(TOWER_KEYS[mapId - 12852]);
-            L1ItemInstance alt  = pc.getInventory().GetFirstItemByClassID(4100135);
-            if (need != null || alt != null) return true;
-            SC_ServerMessage.send(pc, 276);
-            pc.RejectTeleportRequest();
-            return false;
-        }
-
-        if (mapId >= 1708 && mapId <= 1709 && !TeleportUseService.canBypassMapRestrictions(pc)) {
+        if (AreaBasedRule.isRestrictedRandomTeleportMap(mapId)
+                && !AreaBasedRule.canBypassTeleportMapRestrictions(pc)) {
             pc.RejectTeleportRequest();
             SC_ServerMessage.send(pc, 276);
             return false;
         }
 
         L1Map map = pc.getMap();
-        if (map.isTeleportable() || TeleportUseService.canBypassMapRestrictions(pc) || (pc.getInventory().HaveItemByClassId(900111) && map.isRuler())) {
+        if (AreaBasedRule.canRandomTeleportByMap(pc, map)
+                || (pc.getInventory().HaveItemByClassId(900111) && map.isRuler())) {
             return true;
         }
         pc.RejectTeleportRequest();

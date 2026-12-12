@@ -1,5 +1,6 @@
 package l1j.server.server.model.character.scheduler;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 
 import l1j.server.Config;
@@ -250,7 +251,7 @@ public final class CRegenController {
         }
 
         if (((pc.getMapId() == 4 && pc.getX() >= 33339 && pc.getX() <= 33543 && pc.getY() >= 32651 && pc.getY() <= 32926)
-                || pc.getMapId() == 800)) {
+                || AreaBasedRule.isMarketMap(pc.getMapId()))) {
             baseMpr += 20;
         }
 
@@ -428,9 +429,10 @@ public final class CRegenController {
     }
 
     private static boolean isUnderwater(L1PcInstance pc) {
-        if (pc.hasSkillEffect(L1SkillId.STATUS_UNDERWATER_BREATH)) return false;
-        if (pc.getInventory().IsEquippedByClassIDCached(22207)) return false;
-        return pc.getMap().isUnderwater();
+        return pc.getMap().isUnderwater()
+                && !pc.hasSkillEffect(L1SkillId.STATUS_UNDERWATER_BREATH)
+                && !pc.getInventory().IsEquippedByClassIDCached(22207)
+                && !pc.getEquipment().hasWaterBreathingEquipment();
     }
 
     private static boolean isOverWeight(L1PcInstance pc) {

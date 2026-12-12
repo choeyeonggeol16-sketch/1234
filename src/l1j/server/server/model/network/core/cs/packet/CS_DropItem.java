@@ -3,13 +3,14 @@ package l1j.server.server.model.network.core.cs.packet;
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.Config;
 import l1j.server.server.datatables.NoDropItem;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
@@ -213,7 +214,7 @@ public final class CS_DropItem {
         if (mapId == 350
                 || mapId == 340
                 || mapId == 370
-                || mapId == 800) {
+                || AreaBasedRule.isMarketMap(mapId)) {
 
             SC_SystemMessage.send(pc, "시장에서는 아이템을 버릴수 없습니다.");
             return false;
@@ -235,7 +236,7 @@ public final class CS_DropItem {
             return false;
         }
 
-        if (!CompanionInstanceCache.is_companion_oblivion(item.getId())) {
+        if (!CPetDB.is_companion_oblivion(item.getId())) {
             SC_ServerMessage.send(pc, 210, template.getName());
             return false;
         }

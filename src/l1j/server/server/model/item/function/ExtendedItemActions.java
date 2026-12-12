@@ -24,6 +24,8 @@ public final class ExtendedItemActions {
     public static void use(CUserSocket client, L1PcInstance pc, L1ItemInstance item,
             int itemObjectId, int targetId, int x, int y, String name, int skillId) {
         int itemId = item.getItem().getItemId();
+        // Retired legacy spell items: keep stored inventory templates loadable, but never execute or consume them.
+        if (itemId == 80888 || itemId == 80889 || itemId == 800889 || itemId == 880889) return;
         if (itemId == l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.ITEM_ID) {
             if (item.getId() != itemObjectId) return;
             l1j.server.server.packets.Protocol.MainServer.PlaySupport.window.PlaySupportWindow.tryOpenItem(client, pc, item);

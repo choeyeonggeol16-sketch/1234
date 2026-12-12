@@ -26,6 +26,7 @@ final class EnchantScrollActions {
         final CEnchantOptionDB options = CEnchantOptionDB.current();
         ItemActionResult result = ArmorEnchantTargetRules.validate(use, options);
         if (result == ItemActionResult.STOP) return result;
+        if (OrimProtectionScrolls.isOrimScroll(use.itemId())) return OrimProtectionScrolls.apply(use, options);
         result = ArmorEnchantLevelLimits.validate(use, options);
         if (result == ItemActionResult.STOP) return result;
         return ArmorEnchantScrollResolution.apply(use, options);

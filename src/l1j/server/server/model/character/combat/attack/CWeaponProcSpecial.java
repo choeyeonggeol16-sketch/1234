@@ -1,5 +1,6 @@
 package l1j.server.server.model.character.combat.attack;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -128,7 +129,7 @@ public final class CWeaponProcSpecial {
             if (undead != 1 && undead != 3) return false;
         }
         if (target instanceof L1PcInstance pc) {
-            return attacker.getZoneType() != 1 && pc.getZoneType() != 1 && !pc.checkNonPvP(pc, attacker);
+            return !AreaBasedRule.blocksPcWeaponHit(attacker, pc);
         }
         // The managed Disease modifiers and retirement are implemented for player targets only.
         return skill != L1SkillId.DISEASE && target instanceof L1MonsterInstance monster
@@ -181,7 +182,7 @@ public final class CWeaponProcSpecial {
     static boolean admitsAreaTarget(L1PcInstance attacker, boolean admitsPlayers, Definition definition,
             L1Map terrain, int x, int y, L1Character target) {
         if (!CEnchantedWeaponMagic.isTargetAdmitted(attacker, target) || target.getMap() != terrain
-                || target.getZoneType() == 1) return false;
+                || AreaBasedRule.isSafetyZone(target)) return false;
         final int targetX = target.getX();
         final int targetY = target.getY();
         if (GameUtils.getDistance(x, y, targetX, targetY) > definition.areaRadius()
@@ -189,7 +190,7 @@ public final class CWeaponProcSpecial {
         if (target instanceof L1PcInstance pc) {
             final int clan = attacker.getClanid();
             final var party = attacker.getParty();
-            return admitsPlayers && attacker.getZoneType() != 1 && !pc.checkNonPvP(pc, attacker)
+            return admitsPlayers && !AreaBasedRule.isSafetyZone(attacker) && !pc.checkNonPvP(pc, attacker)
                     && (clan == 0 || clan != pc.getClanid()) && (party == null || party != pc.getParty());
         }
         return target instanceof L1MonsterInstance monster && !CAttackAction.isSpecialNpcImmune(attacker, monster)

@@ -1,0 +1,8 @@
+# 한글 항목	아이템 번호	마법 번호	지속 시간	설명	중복 제한 스킬 번호	추가 경험치 비율(%)	친밀도 게이지 비율(%)	PVP 근거리 공격	PVP 근거리 방어	이펙트 번호	발동 이펙트 번호
+@columns	item_id	spell_id	duration	description	deduplications_spell_id	exp_added_percent	friend_ship_guage_percent	pvp_melee_offense	pvp_melee_defense	effect_id	trigger_effect_id
+@keys	item_id
+4100217	3919	1800	성장의 나뭇잎: EXP 획득 30% 증가	3919,3920,3921	30	0	0	0	0	0
+4100218	3920	1800	아인의 나뭇잎: EXP 획득 50% 증가	3919,3920,3921	50	0	0	0	0	0
+4100219	3921	1800	천상의 나뭇잎: EXP 획득 100% 증가	3919,3920,3921	100	0	0	0	0	0
+4100220	3922	1800	핏볼의 예거밤: 투지 포인트 획득 30% 증가	3922	0	30	0	0	0	0
+4100282	4001	1200	광견의 혈흔: 대인 공격력 상승 / 방어력 감소	4001	0	0	10	-2	0	17421

@@ -14,6 +14,7 @@ public final class SC_OwnCharStatus {
 
     public static boolean send(L1PcInstance pc) {
         if (pc == null) return false;
+        if (pc.ParamChanged(L1PcInstance.PCB_USER)) return true;
         final CUserSocket connection = pc.getNetConnection();
         if (connection == null || !connection.isConnected() || !connection.isClientConnected()) return false;
 

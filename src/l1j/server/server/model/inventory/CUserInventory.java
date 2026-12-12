@@ -12,7 +12,7 @@ import l1j.server.server.model.Instance.CItemList;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CWorld;
-import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_Ability;
@@ -113,6 +113,32 @@ public class CUserInventory extends CInventory {
 		return _owner;
 	}
 
+    // Only this caller's row notifications (including nested equipment
+    // callbacks) share a final weight frame. Other threads remain immediate.
+    // The transaction clears this marker in finally, before any continuation.
+    private transient volatile Thread m_weightUpdateOwner;
+
+    public final boolean IsInventoryUpdatePending() {
+        return m_weightUpdateOwner == Thread.currentThread();
+    }
+
+    final void EndInventoryUpdate(InventoryTransactionOwners owners, boolean applied) {
+        if (!IsInventoryUpdatePending()) return;
+        m_weightUpdateOwner = null;
+        if (!applied) return;
+        try {
+            // Send only to the original active participant, never to a later
+            // connection or an offline shop. The transfer gate is still held.
+            final var session = owners.session(_owner);
+            if (!_owner.isItemTransferSession(session, owners.stamp(_owner))) return;
+            final int weight = GetCarryingWeight();
+            final int maximum = _owner.getMaxWeight();
+            SC_Weight.send(session, calcWeight100(weight, maximum), weight, maximum);
+        } catch (RuntimeException failure) {
+            receiptNoticeFailed("weight", failure);
+        }
+    }
+
     /** Only the receipt-confirmed owner replay may install prepared images.
      * Do not call insertItem/deleteItem here: they contain independent SQL and
      * initialization side effects which are not part of the prepared image.
@@ -120,6 +146,7 @@ public class CUserInventory extends CInventory {
     void applyEconomyImage(L1ItemInstance original, L1ItemInstance image) {
         if (!l1j.server.server.storage.CacheD.isWarehouseApplying())
             throw new IllegalStateException("Economy replay scope required");
+        if (m_weightUpdateOwner == null) m_weightUpdateOwner = Thread.currentThread();
         if (original != null) {
             if (GetByServerID(original.getId()) != original)
                 throw new IllegalStateException("Economy source object changed");
@@ -146,8 +173,6 @@ public class CUserInventory extends CInventory {
                         _owner.removeSkillEffect(L1SkillId.POLY_RING_MASTER);
                     }
                 }
-                try { SC_Weight.send(_owner); }
-                catch (RuntimeException failure) { receiptNoticeFailed("weight", failure); }
                 return;
             }
             // Preserve an existing object's identity for timers/equipment refs.
@@ -245,12 +270,15 @@ public class CUserInventory extends CInventory {
                         .getInstance().scheduleItem(_owner, image);
             }
         }
-        try { SC_Weight.send(_owner); }
-        catch (RuntimeException failure) { receiptNoticeFailed("weight", failure); }
     }
 
     private void retireCommittedEquipment(L1ItemInstance item) {
-        if (item.isEquipped()) _owner.UnequipItem(item);
+        if (!item.isEquipped()) return;
+        // The committed receipt already owns the equipped flag/delete. Retire
+        // the original item's options before changing its enchant or unlinking it.
+        _owner.getEquipment().retireDeletedEquipment(item);
+        if (item.isEquipped())
+            throw new IllegalStateException("Committed equipment retirement failed: " + item.getId());
     }
 
     private void notifyEconomyBookmark(L1ItemInstance image) {
@@ -306,7 +334,11 @@ public class CUserInventory extends CInventory {
 	}
 
 	public int calcWeight100(int weight) {
-		return (int) Math.clamp((long) weight * 100L / _owner.getMaxWeight(),
+		return calcWeight100(weight, _owner.getMaxWeight());
+	}
+
+	private static int calcWeight100(int weight, int maximum) {
+		return (int) Math.clamp((long) weight * 100L / maximum,
 				Integer.MIN_VALUE, Integer.MAX_VALUE);
 	}
 
@@ -334,7 +366,12 @@ public class CUserInventory extends CInventory {
 
     /** Transfer admission uses the same compatible stack as the committed replay. */
     public int CheckAddableTransfer(L1ItemInstance item, int count) {
-        return CheckAddable(item, count, true, true);
+        return CheckAddableTransfer(item, count, true);
+    }
+
+    /** Candidate selection must not send a rejection to every potential recipient. */
+    public int CheckAddableTransfer(L1ItemInstance item, int count, boolean message) {
+        return CheckAddable(item, count, message, true);
     }
 
     private int CheckAddable(L1ItemInstance item, int count, boolean message, boolean transfer) {
@@ -365,7 +402,7 @@ public class CUserInventory extends CInventory {
 		}
 
 		if (itemExist != null && (itemExist.getCount() < 0 || (long) itemExist.getCount() + count > 1_800_000_000L)) {
-			SC_ServerMessage.send(getOwner(), 166, "소지하고 있는 아데나", "2,000,000,000을 초과하고 있습니다.");
+			if (message) SC_ServerMessage.send(getOwner(), 166, "소지하고 있는 아데나", "2,000,000,000을 초과하고 있습니다.");
 			return AMOUNT_OVER;
 		}
 
@@ -592,6 +629,32 @@ public class CUserInventory extends CInventory {
 	private static final int MASK_COLOR   = COL_BLESS | COL_BLESS2 | COL_IS_ID | COL_ITEMID;
 
 	private static final int MASK_ENCHANT = COL_ENCHANTLVL | COL_ATTRENCHANTLVL;
+
+    /** Combat damage must not mutate a row while an equipped enchant (or another
+     * receipt) owns its durable preimage. Use the existing inventory gate.
+     * A refused mutation returns null before touching either item or armor AC.
+     */
+    @Override
+    public L1ItemInstance receiveDamage(L1ItemInstance item, int count) {
+        if (item == null || !tryBeginEquipmentChange()) return null;
+        try {
+            if (GetByServerID(item.getId()) != item || item.getCount() <= 0) return null;
+            return super.receiveDamage(item, count);
+        } finally {
+            endEquipmentChange();
+        }
+    }
+
+    @Override
+    public L1ItemInstance recoveryDamage(L1ItemInstance item) {
+        if (item == null || !tryBeginEquipmentChange()) return null;
+        try {
+            if (GetByServerID(item.getId()) != item || item.getCount() <= 0) return null;
+            return super.recoveryDamage(item);
+        } finally {
+            endEquipmentChange();
+        }
+    }
 
 	@Override
 	public void updateDurability(L1ItemInstance item, int previousDurability) {
@@ -988,7 +1051,7 @@ public class CUserInventory extends CInventory {
 						|| penaltyItem.getItem().getItemId() == 70708|| penaltyItem.getItem().getItemId() == 80500 || !penaltyItem.getItem().isTradable()) {
 			return null;
 		}
-		if(!CompanionInstanceCache.is_companion_oblivion(penaltyItem.getId()))			
+		if(!CPetDB.is_companion_oblivion(penaltyItem.getId()))			
 			return null;
 		
         final var companion = _owner.get_companion();

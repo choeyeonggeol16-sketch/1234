@@ -141,7 +141,7 @@ public final class NpcEventFactory {
 	 * NpcAiTicker worker별로 사실상 하나씩 생성되어 계속 재사용.
 	 * 조회할 때마다 ArrayList 만드는 GC 제거.
 	 */
-	private static final ThreadLocal<ArrayList<CWorldObject>> OBJECT_BUFFER = ThreadLocal.withInitial(() -> new ArrayList<>(64));
+    private static final int RETAINED_HATE_TARGETS = 512;
     private static final ThreadLocal<ArrayList<L1Character>> HATE_TARGET_BUFFER = ThreadLocal.withInitial(() -> new ArrayList<>(16));
 
     private static final int RETAIL_CLAN_HELP_RANGE_WORLD = 500;
@@ -840,7 +840,10 @@ public final class NpcEventFactory {
 	    }
 
 	    return best;
-        } finally { retained.clear(); }
+        } finally {
+            if (retained == cached && retained.size() > RETAINED_HATE_TARGETS) HATE_TARGET_BUFFER.remove();
+            retained.clear();
+        }
 	}
 
 	/**
@@ -1019,15 +1022,16 @@ public final class NpcEventFactory {
     private static void DispatchClanHelp(final L1NpcInstance source,
             final L1Character attacker, final int damage) {
         final L1Npc sourceTemplate = source.getNpcTemplate();
-        if (sourceTemplate == null || sourceTemplate.get_family() <= 0) return;
+        if (sourceTemplate == null) return;
+        final int family = sourceTemplate.get_family();
+        if (!CClanHelpTable.mayHaveHelper(family)) return;
 
         final int sx = source.getX();
         final int sy = source.getY();
         final int mapId = source.getMapId();
-        final ArrayList<CWorldObject> nearby = OBJECT_BUFFER.get();
+        final var grid = CWorld.getInstance().getClusterGrid();
+        final var nearby = grid.borrowClanHelpers(source, CLAN_HELP_RANGE_TILES, family, damage == 0);
         try {
-            CWorld.getInstance().getClusterGrid().queryNearby(
-                    source, CLAN_HELP_RANGE_TILES, nearby);
             for (int i = 0, n = nearby.size(); i < n; i++) {
                 final CWorldObject object = nearby.get(i);
                 if (!(object instanceof L1NpcInstance helper)
@@ -1042,7 +1046,7 @@ public final class NpcEventFactory {
                 }
             }
         } finally {
-            nearby.clear();
+            grid.releaseNearby(nearby);
         }
     }
 
@@ -1087,15 +1091,8 @@ public final class NpcEventFactory {
         if (groupId == 0) return;
 
         // Legacy ID-only links have no group object; retain the original query.
-        final ArrayList<CWorldObject> nearby =
-                OBJECT_BUFFER.get();
-
-        CWorld.getInstance()
-                .getClusterGrid()
-                .queryNearby(
-                        source,
-                        -1,
-                        nearby);
+        final var grid = CWorld.getInstance().getClusterGrid();
+        final var nearby = grid.borrowNearby(source, -1);
 
         try {
             for (int i = 0, size = nearby.size();
@@ -1130,7 +1127,7 @@ public final class NpcEventFactory {
             }
 
         } finally {
-            nearby.clear();
+            grid.releaseNearby(nearby);
         }
     }
 
@@ -1419,8 +1416,8 @@ public final class NpcEventFactory {
 			return;
 		}
 
-		final ArrayList<CWorldObject> nearby = OBJECT_BUFFER.get();
-		CWorld.getInstance().getClusterGrid().queryNearby(moved, -1, nearby);
+		final var grid = CWorld.getInstance().getClusterGrid();
+		final var nearby = grid.borrowNearby(moved, -1);
 
 		try {
 			for (int i = 0, size = nearby.size(); i < size; i++) {
@@ -1499,7 +1496,7 @@ public final class NpcEventFactory {
 				}
 			}
 		} finally {
-			nearby.clear();
+			grid.releaseNearby(nearby);
 		}
 	}
 
@@ -1666,9 +1663,8 @@ public final class NpcEventFactory {
 			return null;
 		}
 
-		final ArrayList<CWorldObject> nearby = OBJECT_BUFFER.get();
-
-		CWorld.getInstance().getClusterGrid().queryNearby(npc, -1, nearby);
+		final var grid = CWorld.getInstance().getClusterGrid();
+		final var nearby = grid.borrowNearby(npc, -1);
 
 		L1MonsterInstance factionTarget = null;
 
@@ -1733,7 +1729,7 @@ public final class NpcEventFactory {
 			return factionTarget;
 
 		} finally {
-			nearby.clear();
+			grid.releaseNearby(nearby);
 		}
 	}
 
@@ -1887,21 +1883,13 @@ public final class NpcEventFactory {
 	        return;
 	    }
 
-	    final ArrayList<CWorldObject> nearby =
-	            OBJECT_BUFFER.get();
-
-	    CWorld.getInstance()
-	            .getClusterGrid()
-	            .queryNearby(
-	                    source,
-	                    GUARD_HELP_RANGE,
-	                    nearby);
-
-	    final int sx = source.getX();
-	    final int sy = source.getY();
-	    final int mapId = source.getMapId();
+	    final var grid = CWorld.getInstance().getClusterGrid();
+	    final var nearby = grid.borrowNearby(source, GUARD_HELP_RANGE);
 
 	    try {
+	        final int sx = source.getX();
+	        final int sy = source.getY();
+	        final int mapId = source.getMapId();
 	        for (int i = 0, size = nearby.size();
 	                i < size;
 	                i++) {
@@ -1952,7 +1940,7 @@ public final class NpcEventFactory {
 	            helper.onNpcAI();
 	        }
 	    } finally {
-	        nearby.clear();
+	        grid.releaseNearby(nearby);
 	    }
 	}
 

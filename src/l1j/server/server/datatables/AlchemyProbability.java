@@ -36,7 +36,7 @@ public class AlchemyProbability{
 	
 	private HashMap<Integer, AlchemyProbStruct> load(){
 		HashMap<Integer, AlchemyProbStruct> sequences = new HashMap<Integer, AlchemyProbStruct>(8);
-		try (var rs = CDefinitionScript.open("tb_alchemy_probability")) {
+		try (var rs = CDefinitionScript.open("alchemy_probability")) {
 			while(rs.next()){
 				AlchemyProbStruct struct = AlchemyProbStruct.newInstance(rs);
 				sequences.put(struct.get_alchemy_id(), struct);

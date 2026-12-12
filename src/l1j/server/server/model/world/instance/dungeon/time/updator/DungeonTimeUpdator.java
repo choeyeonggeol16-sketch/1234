@@ -6,7 +6,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import gnu.trove.set.hash.TIntHashSet;
 import l1j.server.Config;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -30,9 +29,7 @@ public final class DungeonTimeUpdator implements CTimeListener {
     private static final int KST_OFFSET_SECONDS = 9 * 3600;
     private static final int DAY_SECONDS = 24 * 3600;
 
-    private final Object progression = new Object();
-    private volatile DungeonTimeConsumer consumer;
-    private boolean running;
+    private volatile boolean running;
     private boolean resetInProgress;
     private long previousSecond = Long.MIN_VALUE;
     private long lastScheduledReset = Long.MIN_VALUE;
@@ -47,25 +44,42 @@ public final class DungeonTimeUpdator implements CTimeListener {
 
     public static void reload() {
         DungeonTimeInformationLoader.reload();
+        if (INSTANCE.running) reconcilePlayers();
     }
 
-    public synchronized void run() {
-        if (running) return;
-        // Startup storage recovery is handled by DungeonTimeLoadManager. A live
-        // subscription considers only boundaries it observes after starting.
-        previousSecond = CGameTime.getDateTime().getSeconds();
-        CGameTime.addRealListener(this, Calendar.SECOND);
-        consumer = new DungeonTimeConsumer();
-        running = true;
+    public void run() {
+        synchronized (this) {
+            if (running) return;
+            previousSecond = CGameTime.getDateTime().getSeconds();
+            CGameTime.addRealListener(this, Calendar.SECOND);
+            running = true;
+        }
+        reconcilePlayers();
     }
 
-    public synchronized void dispose() {
-        CGameTime.removeRealListener(this, Calendar.SECOND);
-        running = false;
-        consumer = null;
+    public void dispose() {
+        synchronized (this) {
+            if (!running) return;
+            running = false;
+            CGameTime.removeRealListener(this, Calendar.SECOND);
+        }
+        reconcilePlayers();
     }
 
-    public synchronized boolean is_running() { return running; }
+    public boolean is_running() { return running; }
+
+    // Only administrative changes and reset boundaries need a roster pass.
+    private static void reconcilePlayers() {
+        for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) reconcile(pc);
+    }
+
+    private static void reconcile(L1PcInstance pc) {
+        try {
+            pc.refreshDungeonTime();
+        } catch (RuntimeException failure) {
+            LOG.log(Level.WARNING, "Cannot refresh dungeon timer for " + pc.getId(), failure);
+        }
+    }
 
     public synchronized boolean do_initialize(Calendar time) {
         return submitReset((Calendar) time.clone(), false);
@@ -75,11 +89,8 @@ public final class DungeonTimeUpdator implements CTimeListener {
         if (resetInProgress || (scheduled && resetRetryAfterNanos != 0
                 && System.nanoTime() - resetRetryAfterNanos < 0)) return false;
         resetInProgress = true;
-        if (running) consumer = new DungeonTimeConsumer();
         try {
-            CInstanceWork.execute(() -> {
-                synchronized (progression) { applyReset(time, scheduled); }
-            });
+            CInstanceWork.execute(() -> applyReset(time, scheduled));
             return true;
         } catch (RejectedExecutionException failure) {
             resetInProgress = false;
@@ -103,6 +114,7 @@ public final class DungeonTimeUpdator implements CTimeListener {
             CWorld world = CWorld.getInstance();
             for (L1PcInstance pc : world.getAllPlayers()) {
                 if (pc.getNetConnection() == null) continue;
+                reconcile(pc);
                 try {
                     SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, "전체 던전 시간이 초기화되었습니다.");
                     SC_SystemMessage.send(pc, "[NOTICE] All dungeon timers have been reset.");
@@ -143,7 +155,6 @@ public final class DungeonTimeUpdator implements CTimeListener {
         }
         if (now > previousSecond) previousSecond = now;
         if (pendingScheduledReset != null) submitReset(pendingScheduledReset, true);
-        else if (!resetInProgress) queueTick();
     }
 
     // With several missed days, only the most recent scheduled reset is relevant.
@@ -180,73 +191,5 @@ public final class DungeonTimeUpdator implements CTimeListener {
         return session != null && session.isConnected() && session.getActiveChar() == pc && !pc.isLogoutStarted()
                 && pc.getSessionStamp() == stamp && pc.getMap() == terrain && pc.isPublishedIn(terrain)
                 && world.findObject(pc.getId()) == pc;
-    }
-
-    // Coalesce missed seconds. Charging all of them against today's map roster would misbill arrivals.
-    private void queueTick() {
-        DungeonTimeConsumer current = consumer;
-        current.pending = true;
-        if (current.queued) return;
-        current.queued = true;
-        submitTick(current);
-    }
-
-    private void submitTick(DungeonTimeConsumer current) {
-        try {
-            CInstanceWork.execute(current);
-        } catch (RejectedExecutionException refused) {
-            current.queued = false;
-            LOG.log(Level.WARNING, "Dungeon time tick admission rejected", refused);
-        }
-    }
-
-    private final class DungeonTimeConsumer implements Runnable {
-        private final TIntHashSet visited = new TIntHashSet();
-        private boolean pending;
-        private boolean queued;
-
-        @Override
-        public void run() {
-            synchronized (DungeonTimeUpdator.this) {
-                if (consumer != this) return;
-                pending = false;
-            }
-            try {
-                synchronized (progression) {
-                    if (consumer == this) update();
-                }
-            } finally {
-                visited.clear();
-                synchronized (DungeonTimeUpdator.this) {
-                    queued = false;
-                    if (consumer == this && pending && !resetInProgress) {
-                        queued = true;
-                        submitTick(this);
-                    }
-                }
-            }
-        }
-
-        private void update() {
-            var loader = DungeonTimeInformationLoader.getInstance();
-            var world = CWorld.getInstance();
-            for (int i = 0; i < loader.mapCount() && consumer == this; i++) {
-                int mapId = loader.mapIdAt(i);
-                var terrain = L1WorldMap.getInstance().findMap(mapId);
-                if (terrain == null) continue;
-                var info = loader.from_map_id(mapId);
-                for (L1PcInstance pc : world.getVisiblePlayers(terrain)) {
-                    if (consumer != this) return;
-                    int stamp = pc.getSessionStamp();
-                    if (eligible(world, pc, terrain, stamp) && visited.add(pc.getId())) {
-                        try {
-                            pc.dec_dungeon_progress(info);
-                        } catch (RuntimeException failure) {
-                            LOG.log(Level.WARNING, "Dungeon time update failed for " + pc.getId(), failure);
-                        }
-                    }
-                }
-            }
-        }
     }
 }

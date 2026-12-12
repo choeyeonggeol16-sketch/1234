@@ -68,20 +68,18 @@ public final class CacheD {
         final int previousOwnerId;
         final int auxiliaryTemplateId; // 49016..49025 letter item
         final int mailboxKey;          // second FIFO owner only for physical letters
-        final String mailReceiver;
         final String auxiliaryReceiptId;
         boolean finished;
         SQLException error;
 
         ItemCommand(ItemSnapshot snapshot, boolean delete, int ownerId, int previousOwnerId,
-                    int auxiliaryTemplateId, int mailboxKey, String mailReceiver) {
+                    int auxiliaryTemplateId, int mailboxKey) {
             this.snapshot = snapshot;
             this.delete = delete;
             this.ownerId = ownerId;
             this.previousOwnerId = previousOwnerId;
             this.auxiliaryTemplateId = auxiliaryTemplateId;
             this.mailboxKey = mailboxKey;
-            this.mailReceiver = mailReceiver;
             this.auxiliaryReceiptId = auxiliaryTemplateId == 0 ? null : GameRandom.receiptId();
         }
     }
@@ -893,6 +891,13 @@ public final class CacheD {
         CPendingState peekFirst() { return head; }
         int size() { return count; }
 
+        @SuppressWarnings("unchecked")
+        CPendingState ownerTail(int owner) {
+            final Object lane = owners.get(owner);
+            if (lane instanceof CPendingState state) return state;
+            return lane == null ? null : ((java.util.TreeSet<CPendingState>) lane).last();
+        }
+
         void addFirst(CPendingState node) {
             if (node == head || node.readyPrev != null || node.readyNext != null || node.readyBucket != UNLINKED)
                 throw new IllegalStateException("CacheD duplicate ready enqueue");
@@ -1220,6 +1225,30 @@ public final class CacheD {
         submitDbJobInternal(ownerId, secondaryOwnerId, task, false);
     }
 
+    /** A bounded, read-only batch may take a compatible request while queued. */
+    public interface OrderedRead extends Runnable {
+        /** Called under the CacheD lock. Only append bounded request state here. */
+        boolean tryJoin(OrderedRead next);
+    }
+
+    public void submitDbReadOrdered(int ownerId, OrderedRead task) {
+        Objects.requireNonNull(task, "task");
+        if (ownerId <= 0) throw new IllegalArgumentException("Read owner");
+        synchronized (lock) {
+            if (!accepting) throw new RejectedExecutionException("CacheD is closed");
+            checkDbJobOwner(ownerId);
+            // Claiming a job removes it before it can read. Any intervening
+            // pending state on this owner must precede the new request.
+            final CPendingState tail = ready.ownerTail(ownerId);
+            if (tail instanceof DbJob job && job.ownerId == ownerId
+                    && job.secondaryOwnerId == 0 && job.extraOwnerIds.length == 0
+                    && job.prepared && !job.retryOnFailure && job.task instanceof OrderedRead read
+                    && read.tryJoin(task)) return;
+            checkDbJobCapacity(ownerId, 0, NO_EXTRA_OWNERS);
+            admitDbJobLocked(ownerId, 0, NO_EXTRA_OWNERS, task, false, false, true);
+        }
+    }
+
     /** Reserve the owner FIFO before capturing mutable session data. The
      * reservation prevents later writes from overtaking this snapshot while
      * unrelated owners can submit and execute work during capture. The capture
@@ -1322,8 +1351,13 @@ public final class CacheD {
      * existing persistence lanes, including the distinct special owner. */
     public void submitWarehouseLoginJob(int characterId, int accountKey, int specialKey, Runnable task) {
         if (accountKey <= 0 || specialKey <= 0) throw new IllegalArgumentException("Warehouse login owners");
-        final int[] extra = specialKey == accountKey || specialKey == characterId
-                ? NO_EXTRA_OWNERS : new int[] { specialKey };
+        // Unread mail shares this login snapshot. Complete accepted mailbox
+        // changes before the account is allowed to read the unread flag.
+        final int mailKey = characterId > 0 ? PostUtil.mailboxOrderKey(characterId) : 0;
+        final boolean special = specialKey != accountKey && specialKey != characterId;
+        final boolean mail = mailKey > 0 && mailKey != accountKey && mailKey != characterId && mailKey != specialKey;
+        final int[] extra = special ? (mail ? new int[] { specialKey, mailKey } : new int[] { specialKey })
+                : (mail ? new int[] { mailKey } : NO_EXTRA_OWNERS);
         submitDbJobInternal(characterId, accountKey, extra, task, false, false);
     }
 
@@ -2249,20 +2283,17 @@ public final class CacheD {
                     : ItemSnapshot.capture(item, ownerId);
             final int templateId = item.getItemId();
             final boolean letterItem = delete && templateId >= 49016 && templateId <= 49025;
-            final String mailReceiver;
             final int mailboxKey;
             if (letterItem) {
                 if (item._cha == null || item._cha.getId() != resolvedOwner)
                     throw new RejectedExecutionException("Mail item receiver ownership unavailable: " + id);
-                mailReceiver = item._cha.getName();
-                mailboxKey = PostUtil.mailboxOrderKey(mailReceiver);
+                mailboxKey = PostUtil.mailboxOrderKey(resolvedOwner);
                 rejectBlockedOwner(mailboxKey);
             } else {
-                mailReceiver = null;
                 mailboxKey = 0;
             }
             final ItemCommand command = new ItemCommand(snapshot, delete, resolvedOwner, previousOwner,
-                    letterItem ? templateId : 0, mailboxKey, mailReceiver);
+                    letterItem ? templateId : 0, mailboxKey);
             // Publish the latest logical owner immediately. Subsequent item
             // dirty snapshots must not accidentally use the previous owner
             // while the UPDATE/DELETE is still queued for an SQL worker.
@@ -2624,7 +2655,7 @@ public final class CacheD {
                                     con -> CTransaction.requireTransactionalTables(con, "character_items", "letter",
                                             "characters"),
                                     con -> PostUtil.deleteOwnedItemLetter(
-                                            con, itemSnapshot.id, command.mailReceiver),
+                                            con, itemSnapshot.id, command.ownerId),
                                     con -> CItem.deleteLetterItemSnapshot(
                                             con, itemSnapshot.id, command.ownerId, command.auxiliaryTemplateId)
                                 });
@@ -2715,7 +2746,7 @@ public final class CacheD {
                         ready.addFirst(state);
                     } else {
                         completeDbJob(state);
-                        if (failure != null) {
+                        if (failure != null && !isConfirmedReceiptRejection(failure)) {
                             lastFailure = failure;
                             diagnostic = "CacheD async DB request failed";
                         }
@@ -2800,6 +2831,14 @@ public final class CacheD {
             return "CacheD save failed; retaining dirty data. " + identity + " retry=" + state.failureCount;
         }
         return null;
+    }
+
+    private static boolean isConfirmedReceiptRejection(SQLException failure) {
+        // The wrapper is created only after the economy SQL returned. An unresolved
+        // rollback is wrapped separately and still quarantines the transaction.
+        return failure.getCause() instanceof IllegalStateException persistence
+                && persistence.getCause() instanceof CTransaction.ReceiptRejectedException rejected
+                && rejected.getSuppressed().length == 0;
     }
 
     private static void reportFailure(String diagnostic, Throwable failure) {

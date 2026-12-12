@@ -93,7 +93,16 @@ public class L1CastleGuardInstance extends L1GuardNpcInstance {
         receiveDamage(attacker, damage, true);
     }
 
+    @Override
+    public void receiveSpellHpDrain(L1Character attacker, int damage, boolean showDamageMotion) {
+        receiveDamage(attacker, damage, showDamageMotion, true);
+    }
+
     private void receiveDamage(L1Character attacker, int damage, boolean showDamageMotion) {
+        receiveDamage(attacker, damage, showDamageMotion, false);
+    }
+
+    private void receiveDamage(L1Character attacker, int damage, boolean showDamageMotion, boolean spellHpDrain) {
 		if (getCurrentHp() > 0 && !isDead()) {
 			if (damage >= 0) {
 				if (!(attacker instanceof L1EffectInstance)) { 
@@ -119,7 +128,7 @@ public class L1CastleGuardInstance extends L1GuardNpcInstance {
 				pc.set_pet_target(this);
 			}
 
-			int newHp = applyNpcHpDelta(-(long) damage, showDamageMotion);
+			int newHp = applyNpcHpDelta(-(long) damage, showDamageMotion, spellHpDrain ? attacker : null);
 			if (newHp == 0 && !isDead()) {
 				onDeath(attacker);
 			}

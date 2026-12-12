@@ -38,21 +38,29 @@ public final class CSkillEffect_i_m_attack {
         return chance + pc.getBaseMagicCritical();
     }
 
-    private static int elementalResistance(L1Character target, int element, MagicBalance balance) {
-        if (target instanceof L1PcInstance) {
-            return switch (element) {
-                case L1Skills.ATTR_EARTH -> target.GetEarthResist();
-                case L1Skills.ATTR_FIRE -> target.GetFireResist();
-                case L1Skills.ATTR_WATER -> target.GetWaterResist();
-                case L1Skills.ATTR_WIND -> target.GetWindResist();
-                default -> 0;
-            };
-        }
+    private static int playerElementalResistance(L1Character target, int element) {
         return switch (element) {
-            case L1Skills.ATTR_EARTH, L1Skills.ATTR_FIRE, L1Skills.ATTR_WATER, L1Skills.ATTR_WIND ->
-                balance.npcElementResistance();
+            case L1Skills.ATTR_EARTH -> target.GetEarthResist();
+            case L1Skills.ATTR_FIRE -> target.GetFireResist();
+            case L1Skills.ATTR_WATER -> target.GetWaterResist();
+            case L1Skills.ATTR_WIND -> target.GetWindResist();
             default -> 0;
         };
+    }
+
+    private static boolean isElemental(int element) {
+        return switch (element) {
+            case L1Skills.ATTR_EARTH, L1Skills.ATTR_FIRE, L1Skills.ATTR_WATER, L1Skills.ATTR_WIND -> true;
+            default -> false;
+        };
+    }
+
+    private static int npcElementDamageRate(L1Character target, int element) {
+        if (target instanceof L1NpcInstance npc) {
+            final var template = npc.getNpcTemplate();
+            if (template != null) return template.getElementDamageRate(element);
+        }
+        return 100;
     }
 
     public static int calculate(MagicBalance balance, L1Character caster, L1Character target,
@@ -60,10 +68,22 @@ public final class CSkillEffect_i_m_attack {
             boolean critical, boolean disintegrate) {
         final long hitWithoutInt = (long) caster.getBaseMagicHitByLevelClass()
                 + caster.getBaseMagicHitUp() + caster.getMagicHit();
-        final long additionalSp = ((long) caster.GetStatSp() - caster.GetStatBaseSp()) * spWeightPercent / 100L;
+        // NC NPC templates already define MB + ML as their base SP. Include it
+        // in spell damage once; retain the legacy bonus-SP formula otherwise.
+        final var npcTemplate = caster instanceof L1NpcInstance npc ? npc.getNpcTemplate() : null;
+        final long damageSp = (long) caster.GetStatSp()
+                - (npcTemplate != null && npcTemplate.hasNcMagicStats() ? 0L : caster.GetStatBaseSp());
+        final long weightedSp = damageSp * spWeightPercent / 100L;
         // Magic hit offsets MR in coefficient B.
-        final int a100 = SpellDamageFormula.spellCoefficientA100(caster.GetTotalStatInt(), additionalSp,
-                elementalResistance(target, element, balance));
+        final boolean npcElemental = !(target instanceof L1PcInstance) && isElemental(element);
+        final int elementRate = npcElemental ? npcElementDamageRate(target, element) : 100;
+        if (elementRate == 0) return 0;
+        // Preserve neutral NPC balance and apply susceptibility to the attack
+        // coefficient, before MR and flat magic damage. Zero remains immune.
+        final int a100 = npcElemental
+                ? SpellDamageFormula.spellNpcElementCoefficientA100(caster.GetTotalStatInt(), weightedSp, elementRate)
+                : SpellDamageFormula.spellCoefficientA100(caster.GetTotalStatInt(), weightedSp,
+                        target instanceof L1PcInstance ? playerElementalResistance(target, element) : 0);
         long effectiveMr = (long) displayedMr - hitWithoutInt;
         int added = 0;
         if (caster instanceof L1PcInstance pc) {
@@ -87,7 +107,9 @@ public final class CSkillEffect_i_m_attack {
         if (blocksDamage(target)) return 0;
         final int baseDamage = definitions.getTemplate(FIRE_WALL).getDamageValue();
         if (baseDamage <= 0) return 0;
-        final int resistance = target instanceof L1PcInstance ? Math.min(100, target.GetFireResist()) : 0;
+        if (!(target instanceof L1PcInstance))
+            return SpellDamageFormula.scaleNpcElementDamage(baseDamage, npcElementDamageRate(target, L1Skills.ATTR_FIRE));
+        final int resistance = Math.min(100, target.GetFireResist());
         return Math.max(1, baseDamage - resistance / 2);
     }
 
@@ -144,7 +166,7 @@ public final class CSkillEffect_i_m_attack {
     }
 
     private static int applyNpcMagicDefense(L1PcInstance player, L1Character target, int damage, int leverage) {
-        damage = Math.clamp((long) damage * leverage / Config.pcnpcmagicdmg, Integer.MIN_VALUE, Integer.MAX_VALUE);
+        damage = Math.clamp((long) damage * leverage / 10, Integer.MIN_VALUE, Integer.MAX_VALUE);
         if (player == null) return damage;
 
         if (isControlledSummonOutsideWar(target, target)) {

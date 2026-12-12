@@ -227,6 +227,20 @@ public final class CItemList extends AbstractList<L1ItemInstance> implements Ser
                 return index < group.size ? group.rows[index] : null;
             return index == 0 ? (L1ItemInstance) bucket : null;
         }
+
+        static L1ItemInstance after(Object bucket, int order) {
+            if (bucket instanceof Multiple group) {
+                int low = 0;
+                int high = group.size;
+                while (low < high) {
+                    final int middle = (low + high) >>> 1;
+                    if (group.rows[middle].inventoryOrder <= order) low = middle + 1;
+                    else high = middle;
+                }
+                return at(group, low);
+            }
+            return bucket instanceof L1ItemInstance item && item.inventoryOrder > order ? item : null;
+        }
     }
 
     private static void insertInOrder(ArrayList<L1ItemInstance> rows, L1ItemInstance item) {
@@ -712,6 +726,19 @@ public final class CItemList extends AbstractList<L1ItemInstance> implements Ser
 
     public synchronized L1ItemInstance GetFirstItemByClassID(int classId) {
         return firstBy(distinctTemplateClasses ? ItemKey.TEMPLATE : ItemKey.CLASS, classId);
+    }
+
+    /** Continue in membership order while the caller holds the owning inventory's monitor. */
+    public synchronized L1ItemInstance GetNextItemByClassID(int classId, L1ItemInstance previous) {
+        final Object rows = lookup(ItemKey.CLASS, classId);
+        if (rows != SMALL_LIST) {
+            return previous == null ? ItemIndex.at(rows, 0) : ItemIndex.after(rows, previous.inventoryOrder);
+        }
+        for (L1ItemInstance item = previous == null ? first : previous.inventoryNext;
+                item != null; item = item.inventoryNext) {
+            if (item.getItemId() == classId) return item;
+        }
+        return null;
     }
 
     /** The cached row is always the first matching identity under the membership monitor. */

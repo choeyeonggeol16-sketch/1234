@@ -62,7 +62,7 @@ public class SupplementaryService extends Warehouse {
             assertWarehouseReadsCurrent(SUPPLEMENT_ROWS);
 			con = DatabaseFactory.getInstance().getConnection();
 			pstm = con
-					.prepareStatement("SELECT * FROM character_supplementary_service WHERE account_name = ?");
+					.prepareStatement(l1j.server.server.model.character.companion.instance.CPetDB.itemCardSelect("character_supplementary_service", "account_name"));
 			pstm.setString(1, getName());
 			rs = pstm.executeQuery();
 			loadItemsFromSnapshot(rs);

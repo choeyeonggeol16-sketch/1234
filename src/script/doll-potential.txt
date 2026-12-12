@@ -1,7 +1,7 @@
-# Doll potential effects and tooltips. Fields are separated by tabs.
-# Potential ID, OPTION=value, then text=legacy client text.
-# {VALUE} inserts the first effect value, {ALL_STATS} requires matching stat values.
-# AC uses a negative applied modifier for positive defensive strength.
+# 마법인형 잠재력 효과 및 툴팁 (탭 구분)
+# 잠재력 번호 / 옵션=값 / text=기존 클라이언트 표시 문구
+# {VALUE}는 첫 효과 값을 표시하며, {ALL_STATS}는 동일한 스탯 수치를 요구합니다.
+# AC는 방어력이 증가할 때 음수 보정값을 적용합니다.
 
 1	MELEE_CRITICAL=1	text=\fH[잠재력 강화: 일반]	text=\fH근거리 치명타: \aA{VALUE}%
 2	BOW_CRITICAL=1	text=\fH[잠재력 강화: 일반]	text=\fH원거리 치명타: \aA{VALUE}%

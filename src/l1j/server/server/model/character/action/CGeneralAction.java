@@ -1,5 +1,6 @@
 package l1j.server.server.model.character.action;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
@@ -101,7 +102,7 @@ public final class CGeneralAction extends CNewAction {
         }
 
         if (target.instanceOf(L1Type.L1TYPE_PC)
-                && (owner.getZoneType() == 1 || target.getZoneType() == 1)) {
+                && AreaBasedRule.eitherInSafetyZone(owner, target)) {
 
             consumeWand(owner, item);
             sendWandEffect(owner, target.getId(), spriteId, tX, tY);

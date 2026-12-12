@@ -5,33 +5,26 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import java.io.File;
-import java.nio.file.Files;
+import l1j.server.server.datatables.CPledgeCrestDB;
 
 public final class SC_Emblem {
     private static final int SEND_MARGIN_BYTES = 512 * 1024;
     private SC_Emblem() {}
     public static boolean send(CUserSocket client, int emblemId) {
         if (client == null || !client.isConnected()) return false;
-        byte[] data = new byte[0];
-        try {
-            final File file = new File("emblem/" + emblemId);
-            data = file.exists() ? Files.readAllBytes(file.toPath()) : new byte[0];
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        if (data.length > 65535 - 9) return false;
+        final CPledgeCrestDB.Crest data = CPledgeCrestDB.Get(emblemId);
+        final int length = data == null ? 0 : data.size();
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
-        final CIOFrame frame = connection.beginSafeDirectFrame(9 + data.length, SEND_MARGIN_BYTES);
+        final CIOFrame frame = connection.beginSafeDirectFrame(9 + length, SEND_MARGIN_BYTES);
         if (frame == null) return false;
         boolean committed = false;
         try {
             final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_EMBLEM);
             buffer.writeD(emblemId);
-            buffer.writeH(data.length);
-            if (data.length > 0) buffer.writeByte(data);
+            buffer.writeH(length);
+            if (data != null) data.writeTo(buffer);
             committed = connection.commitDirectFrame(frame);
             return committed;
         } finally {

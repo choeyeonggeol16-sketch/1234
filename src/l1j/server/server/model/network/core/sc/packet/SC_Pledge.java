@@ -1,13 +1,8 @@
 package l1j.server.server.model.network.core.sc.packet;
 
-import java.io.UnsupportedEncodingException;
 import java.nio.ByteBuffer;
-import java.util.ArrayList;
-import java.util.Arrays;
 
 import l1j.server.server.Opcodes;
-import l1j.server.server.storage.CUserDb;
-import l1j.server.server.datatables.ClanTable;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.network.buffer.Assemble;
@@ -16,15 +11,43 @@ import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 
 public final class SC_Pledge {
+    private static final int NOTE_BYTES = 62;
+
     private SC_Pledge() {}
 
-    public static boolean sendAnnounce(L1PcInstance pc, int clanId) {
+    /** Fields copied from live actors and database rows before sending any page. */
+    public static final class Members {
+        private static final int BYTES_PER_MEMBER = 3;
+        private final String[] names;
+        private final String[] notes;
+        private final byte[] rankLevelType;
+        private int count;
+
+        public Members(int capacity) {
+            names = new String[capacity];
+            notes = new String[capacity];
+            rankLevelType = new byte[capacity * BYTES_PER_MEMBER];
+        }
+
+        public void add(String name, int rank, int level, String memo, int type) {
+            final int offset = count * BYTES_PER_MEMBER;
+            names[count] = name;
+            notes[count] = memo;
+            rankLevelType[offset] = (byte) rank;
+            rankLevelType[offset + 1] = (byte) level;
+            rankLevelType[offset + 2] = (byte) type;
+            count++;
+        }
+
+        public int size() { return count; }
+    }
+
+    public static boolean sendAnnounce(L1PcInstance pc, L1Clan clan) {
         if (pc == null) return false;
         final CUserSocket client = pc.getNetConnection();
         if (client == null || !client.isConnected()) return false;
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
-        final L1Clan clan = ClanTable.getInstance().getTemplate(clanId);
         final String clanName = clan == null || clan.getClanName() == null ? "" : clan.getClanName();
         final String leaderName = clan == null || clan.getLeaderName() == null ? "" : clan.getLeaderName();
         final int emblemId = clan == null ? 0 : clan.getEmblemId();
@@ -57,64 +80,41 @@ public final class SC_Pledge {
         }
     }
 
-    public static boolean sendMembers(L1PcInstance pc, int page, int currentPage, ArrayList<String> list) {
-        if (pc == null) return false;
-        final CUserSocket client = pc.getNetConnection();
-        if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client;
-        if (connection == null || !connection.isClientConnected()) return false;
-        final int limit = list == null ? 0 : list.size();
-        final String[] names = new String[limit];
-        final int[] values = new int[limit * 5];
-        final byte[][] notes = new byte[limit][];
-        int count = 0;
+    public static boolean sendMembers(L1PcInstance pc, int pages, int page, Members members, int start, int end) {
+        final CUserSocket client = pc == null ? null : pc.getNetConnection();
+        if (client == null || !client.isClientConnected() || end - start > 255) return false;
         long capacity = 10L;
-        for (int i = 0; i < limit; ++i) {
-            final String name = list.get(i);
-            if (name == null) continue;
-            final L1PcInstance member;
-            try { member = CUserDb.getInstance().GetUser(name); }
-            catch (Exception ignored) { continue; }
-            if (member == null) continue;
-            final String memberName = member.getName() == null ? "" : member.getName();
-            capacity += 78L + ((long) memberName.length() << 1);
-            if (capacity > Integer.MAX_VALUE || count >= 255) return false;
-            names[count] = memberName;
-            notes[count] = encodeNotes(member.getClanMemberNotes());
-            final int j = count * 5;
-            values[j] = "MJBOT".equals(member.getAccountName()) && member.getClanRank() == 0
-                    ? 7 : member.getClanRank();
-            values[j + 1] = member.getLevel();
-            values[j + 2] = member.getClanMemberId();
-            values[j + 3] = member.getType();
-            values[j + 4] = (int) (System.currentTimeMillis() / 1000L);
-            count++;
+        for (int index = start; index < end; index++) {
+            final String name = members.names[index];
+            capacity += 78L + ((name == null ? 0L : name.length()) << 1);
         }
-        final CIOFrame frame = connection.beginDirectFrame((int) capacity);
+
+        if (capacity > Integer.MAX_VALUE) return false;
+        final CIOFrame frame = client.beginDirectFrame((int) capacity);
         if (frame == null) return false;
         boolean committed = false;
         try {
             final Assemble buffer = frame.buffer();
             buffer.writeC(Opcodes.S_EVENT);
             buffer.writeC(170);
+            buffer.writeC(pages);
             buffer.writeC(page);
-            buffer.writeC(currentPage);
-            buffer.writeC(count);
-            for (int i = 0; i < count; ++i) {
-                final int j = i * 5;
-                buffer.writeS(names[i]);
-                buffer.writeC(values[j]);
-                buffer.writeC(values[j + 1]);
-                buffer.writeByte(notes[i]);
-                buffer.writeD(values[j + 2]);
-                buffer.writeC(values[j + 3]);
-                buffer.writeD(values[j + 4]);
+            buffer.writeC(end - start);
+            for (int index = start; index < end; index++) {
+                final String name = members.names[index];
+                final int offset = index * Members.BYTES_PER_MEMBER;
+                buffer.writeS(name == null ? "" : name);
+                buffer.writeBytes(members.rankLevelType, offset, 2);
+                buffer.writeFixedMs949(members.notes[index], NOTE_BYTES);
+                buffer.writeD(0); // Legacy client member slot field.
+                buffer.writeByte(members.rankLevelType[offset + 2]);
+                buffer.writeD((int) (System.currentTimeMillis() / 1000L));
             }
             buffer.writeH(0);
-            committed = connection.commitDirectFrame(frame);
+            committed = client.commitDirectFrame(frame);
             return committed;
         } finally {
-            if (!committed) connection.abortDirectFrame(frame);
+            if (!committed) client.abortDirectFrame(frame);
         }
     }
 
@@ -125,7 +125,6 @@ public final class SC_Pledge {
         final CUserSocket connection = client;
         if (connection == null || !connection.isClientConnected()) return false;
         final String targetName = name == null ? "" : name;
-        final byte[] noteBytes = encodeNotes(notes);
         final CIOFrame frame = connection.beginDirectFrame(72 + (targetName.length() << 1));
         if (frame == null) return false;
         boolean committed = false;
@@ -134,7 +133,7 @@ public final class SC_Pledge {
             buffer.writeC(Opcodes.S_EVENT);
             buffer.writeC(169);
             buffer.writeS(targetName);
-            buffer.writeByte(noteBytes);
+            buffer.writeFixedMs949(notes, NOTE_BYTES);
             buffer.writeH(0);
             committed = connection.commitDirectFrame(frame);
             return committed;
@@ -253,22 +252,4 @@ public final class SC_Pledge {
             if (!committed) connection.abortDirectFrame(frame);
         }
     }
-
-
-	private static byte[] encodeNotes(String notes) {
-		byte[] text = new byte[62];
-		Arrays.fill(text, (byte) 0);
-
-		if (notes != null && !notes.isEmpty()) {
-			try {
-				byte[] bytes = notes.getBytes("MS949");
-				int length = Math.min(bytes.length, text.length);
-				System.arraycopy(bytes, 0, text, 0, length);
-			} catch (UnsupportedEncodingException e) {
-				e.printStackTrace();
-			}
-		}
-		return text;
-	}
-
 }

@@ -16,14 +16,14 @@ public class CaptchaDataLoader {
     private CaptchaDataLoader() {
         var rows = new ArrayList<CaptchaData>();
         try (var connection = DatabaseFactory.getInstance().getConnection();
-                var statement = connection.prepareStatement("select * from tb_captcha");
+                var statement = connection.prepareStatement("select * from captcha");
                 var rs = statement.executeQuery()) {
             while (rs.next()) rows.add(CaptchaData.newInstance(rs));
         } catch (Exception failure) {
             DatabaseFactory.logOperationFailure(CaptchaDataLoader.class, "load", failure);
         }
         challenges = List.copyOf(rows);
-        if (challenges.isEmpty()) LOG.warning("No captcha challenges loaded from tb_captcha");
+        if (challenges.isEmpty()) LOG.warning("No captcha challenges loaded from captcha");
     }
 
     public static synchronized CaptchaDataLoader getInstance() {

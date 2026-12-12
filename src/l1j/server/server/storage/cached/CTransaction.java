@@ -38,6 +38,15 @@ public final class CTransaction {
         }
     }
 
+    /** An economy precondition failed. CacheD still rolls back and releases owner lanes. */
+    public static final class ReceiptRejectedException extends SQLException {
+        private static final long serialVersionUID = 1L;
+
+        public ReceiptRejectedException(String message) {
+            super(message);
+        }
+    }
+
     private static void logTransaction(Level level, String message, Throwable failure) {
         try { LOG.log(level, message, failure); }
         catch (RuntimeException ignored) { /* A logging handler cannot change the transaction outcome. */ }

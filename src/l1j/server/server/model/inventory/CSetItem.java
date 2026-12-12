@@ -29,6 +29,7 @@ public final class CSetItem {
     private final int ac, hp, mp, hpr, mpr, mr;
     private final int str, dex, con, wis, cha, intelligence;
     private final int water, earth, wind, fire;
+    private final int meleeDamage, meleeHit, rangedDamage, spellPower, damageReduction;
     final int id;
     final int mainItemId;
     final boolean grantsEva;
@@ -53,8 +54,13 @@ public final class CSetItem {
         earth = row.get_defense_earth();
         wind = row.get_defense_wind();
         fire = row.get_defense_fire();
+        meleeHit = row.getMeleeHit();
+        rangedDamage = row.getRangedDamage();
+        spellPower = row.getSpellPower();
+        meleeDamage = row.getMeleeDamage();
+        damageReduction = row.getDamageReduction();
         mainItemId = row.get_main_id();
-        grantsEva = id == 128;
+        grantsEva = id == 79 || id == 128;
         polyId = row.getPolyId();
     }
 
@@ -85,6 +91,7 @@ public final class CSetItem {
         out.writeAddHPPrecovery(hpr);
         out.writeAddMPPrecovery(mpr);
         out.writeAddMR(mr);
+        out.writeAddSP(spellPower);
         out.writeaSTR_Bu(str);
         out.writeaDEX_Bu(dex);
         out.writeaCON_Bu(con);
@@ -95,6 +102,10 @@ public final class CSetItem {
         out.writeRegistEarth(earth);
         out.writeRegistWind(wind);
         out.writeRegistFire(fire);
+        out.writeLongDMG(rangedDamage);
+        out.writeShortDMG(meleeDamage);
+        out.writeShortHIT(meleeHit);
+        out.writeDMGdown(damageReduction);
     }
 
     public static final class Definitions {
@@ -181,6 +192,11 @@ public final class CSetItem {
         pc.addHpr(sign * hpr);
         ItemStat.MPR.apply(pc, sign * mpr);
         ItemStat.MR.apply(pc, sign * mr);
+        if (meleeDamage != 0) ItemStat.DMG_RATE.apply(pc, sign * meleeDamage);
+        if (meleeHit != 0) ItemStat.HIT.apply(pc, sign * meleeHit);
+        if (rangedDamage != 0) ItemStat.BOW_DMG.apply(pc, sign * rangedDamage);
+        if (spellPower != 0) ItemStat.SP.apply(pc, sign * spellPower);
+        if (damageReduction != 0) ItemStat.DMG_RED.apply(pc, sign * damageReduction);
 
         pc.AddWaterResist(sign * water);
         pc.AddEarthResist(sign * earth);
@@ -188,7 +204,7 @@ public final class CSetItem {
         pc.AddFireResist(sign * fire);
 
         pc.AddStatBonuses(sign * str, sign * dex, sign * con, sign * intelligence, sign * wis,
-                sign * cha, mr != 0);
+                sign * cha, mr != 0 || spellPower != 0);
         // A set can alter defenses without reaching the DEX notification.
         if (dex == 0 && (ac | water | earth | wind | fire) != 0) EquipmentEnchantOptions.sendArmorClass(pc);
     }
@@ -205,6 +221,7 @@ public final class CSetItem {
         private int ac, hp, mp, hpr, mpr, mr;
         private int str, dex, con, wis, cha, intelligence;
         private int water, earth, wind, fire;
+        private int meleeDamage, meleeHit, rangedDamage, spellPower, damageReduction;
 
         void add(CSetItem set, int sign) {
             ac += sign * set.ac;
@@ -223,17 +240,27 @@ public final class CSetItem {
             earth += sign * set.earth;
             wind += sign * set.wind;
             fire += sign * set.fire;
+            meleeDamage += sign * set.meleeDamage;
+            meleeHit += sign * set.meleeHit;
+            rangedDamage += sign * set.rangedDamage;
+            spellPower += sign * set.spellPower;
+            damageReduction += sign * set.damageReduction;
         }
 
         void apply(L1PcInstance pc) {
             if (hpr != 0) pc.addHpr(hpr);
             if (mpr != 0) ItemStat.MPR.apply(pc, mpr);
             if (mr != 0) ItemStat.MR.apply(pc, mr);
+            if (meleeDamage != 0) ItemStat.DMG_RATE.apply(pc, meleeDamage);
+            if (meleeHit != 0) ItemStat.HIT.apply(pc, meleeHit);
+            if (rangedDamage != 0) ItemStat.BOW_DMG.apply(pc, rangedDamage);
+            if (spellPower != 0) ItemStat.SP.apply(pc, spellPower);
+            if (damageReduction != 0) ItemStat.DMG_RED.apply(pc, damageReduction);
             if (water != 0) pc.AddWaterResist(water);
             if (earth != 0) pc.AddEarthResist(earth);
             if (wind != 0) pc.AddWindResist(wind);
             if (fire != 0) pc.AddFireResist(fire);
-            pc.AddSetReloadBonuses(ac, hp, mp, str, dex, con, intelligence, wis, cha, mr != 0,
+            pc.AddSetReloadBonuses(ac, hp, mp, str, dex, con, intelligence, wis, cha, mr != 0 || spellPower != 0,
                     (water | earth | wind | fire) != 0);
         }
     }

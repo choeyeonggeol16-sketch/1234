@@ -206,7 +206,7 @@ public class CollectionSystemLoader {
 		ResultSet 			rs		= null;
 		try{
 			con		= DatabaseFactory.getInstance().getConnection();
-			pstm	= con.prepareStatement("select * from tb_mjct_mapping");
+			pstm	= con.prepareStatement("select * from mjct_mapping");
 			rs		= pstm.executeQuery();
 			while(rs.next()){
 				obj = new CollectionObject();

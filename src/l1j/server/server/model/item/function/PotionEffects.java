@@ -150,6 +150,50 @@ public final class PotionEffects {
         return false;
     }
 
+    // Shared by admission and the committed effect. Unknown potions must not
+    // reach the debit or install the zero-duration (permanent) effect.
+    static int GetAbnormalTime(int skillId, int itemId) {
+        return switch (skillId) {
+            case L1SkillId.STATUS_HASTE -> switch (itemId) {
+                case 40013, 7006, 30067, 875640293 -> 300;
+                case 140013 -> 350;
+                case 40018, 41342, 40030 -> 1800;
+                case 140018, 41338, 30158 -> 2250;
+                case 40039 -> 600;
+                case 40040 -> 900;
+                case 41261, 41262, 41268, 41269, 41271, 41272, 41273 -> 30;
+                default -> 0;
+            };
+            case L1SkillId.STATUS_BRAVE -> switch (itemId) {
+                case 40014, 30073 -> 300;
+                case 140014 -> 350;
+                case 41415, 712 -> 1800;
+                case 40031, 30075, 40733 -> 600;
+                default -> 0;
+            };
+            case L1SkillId.STATUS_ELFBRAVE -> switch (itemId) {
+                case 40068, 30076 -> 480;
+                case 140068 -> 700;
+                case 210110 -> 1800;
+                default -> 0;
+            };
+            case L1SkillId.STATUS_UNDERWATER_BREATH -> switch (itemId) {
+                case 210115 -> 7200;
+                case 40032 -> 1800;
+                case 40041 -> 300;
+                case 41344 -> 2100;
+                default -> 0;
+            };
+            case L1SkillId.STATUS_WISDOM_POTION -> switch (itemId) {
+                case 40016, 30089 -> 300;
+                case 140016 -> 360;
+                case 210113 -> 1000;
+                default -> 0;
+            };
+            default -> 0;
+        };
+    }
+
     private static boolean useMovementPotion(L1PcInstance pc, L1ItemInstance item, int itemId) {
         // A blocked potion is neither debited nor charged delay bookkeeping.
         if (pc.hasSkillEffect(L1SkillId.DECAY_POTION)) {
@@ -160,6 +204,7 @@ public final class PotionEffects {
         case 40030, 40013, 7006, 40018, 40039, 40040, 41338,
              41261, 41262, 41268, 41269, 41271, 41272, 41273,
              41342, 30067, 140013, 140018, 30158, 875640293:
+            if (!MovementPotionEffects.canUseHaste(pc, itemId)) return denied(pc);
             UseDurableConsume(pc, item, () -> { PotionEffects.useGreenPotion(pc, itemId); ItemActionCompletion.finishCommittedConsumable(pc, item); });
             return true;
         case 40014, 140014, 41415, 30073:
@@ -180,6 +225,7 @@ public final class PotionEffects {
         default:
             return false;
         }
+        if (!MovementPotionEffects.canUseBrave(pc, itemId)) return denied(pc);
         UseDurableConsume(pc, item, () -> { PotionEffects.useBravePotion(pc, itemId); ItemActionCompletion.finishCommittedConsumable(pc, item); });
         return true;
     }
@@ -191,6 +237,7 @@ public final class PotionEffects {
         }
         switch (itemId) {
         case 210115, 40032, 40041, 41344:
+            if (!ProtectivePotionEffects.canUseBreath(pc, itemId)) return denied(pc);
             UseDurableConsume(pc, item, () -> { PotionEffects.useBlessOfEva(pc, itemId); ItemActionCompletion.finishCommittedConsumable(pc, item); });
             return true;
         case 30083, 40015, 140015, 40736, 41142, 210114:
@@ -201,6 +248,10 @@ public final class PotionEffects {
                 SC_ServerMessage.send(pc, 79);
                 return true;
             }
+            int duration = GetAbnormalTime(L1SkillId.STATUS_WISDOM_POTION, itemId);
+            if (duration <= 0 || (!pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)
+                    && pc.getSkillEffectTimeSec(L1SkillId.STATUS_WISDOM_POTION) >= duration))
+                return denied(pc);
             UseDurableConsume(pc, item, () -> { PotionEffects.useWisdomPotion(pc, itemId); ItemActionCompletion.finishCommittedConsumable(pc, item); });
             return true;
         case 40025:

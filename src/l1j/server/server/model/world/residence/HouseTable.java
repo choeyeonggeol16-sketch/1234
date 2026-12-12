@@ -55,11 +55,13 @@ public final class HouseTable {
 
 
     public static void reload() {
-        final HouseTable loaded;
-        synchronized (HouseTable.class) {
-            _instance = loaded = new HouseTable();
-        }
-        CWorldAgitTimer.housesReloaded(loaded);
+        L1AuctionTransaction.reloadTables(() -> {
+            final HouseTable loaded;
+            synchronized (HouseTable.class) {
+                _instance = loaded = new HouseTable();
+            }
+            CWorldAgitTimer.housesReloaded(loaded);
+        });
     }
 
     private HouseTable() {

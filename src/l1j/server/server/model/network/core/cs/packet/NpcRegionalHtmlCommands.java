@@ -18,6 +18,7 @@ final class NpcRegionalHtmlCommands {
 
     static void handle(CUserSocket client, L1PcInstance pc, CWorldObject obj, int objid,
             String s, String s2, String htmlid, int templateId) throws Exception {
+        if (NpcQuestScriptActions.handle(pc, obj, objid, s, templateId)) return;
         int[] materials = null;
         int[] counts = null;
         int[] createitem = null;
@@ -115,122 +116,8 @@ final class NpcRegionalHtmlCommands {
 
             }
 
-        } else if (templateId == 71055) {
-            if (s.equalsIgnoreCase("0")) {
-                NpcQuestTransactions.questGrantOnce(pc, (L1NpcInstance) obj, CQuestSystem.QUEST_LUKEIN1,
-                        0, 1, 40701, 1, "lukein8");
-                return;
-            }
-            if (s.equalsIgnoreCase("1")) {
-                if (pc.getQuest().get_step(CQuestSystem.QUEST_TBOX3) != CQuestSystem.QUEST_END
-                        || pc.getQuest().get_step(CQuestSystem.QUEST_LUKEIN1) != 11) {
-                    SC_NPCTalkReturn.send(pc, objid, "lukein0");
-                    return;
-                }
-                NpcQuestTransactions.questItemExchange(pc, (L1NpcInstance) obj,
-                        CQuestSystem.QUEST_LUKEIN1, 11, CQuestSystem.QUEST_END,
-                        40716, 1, 0, 20269, 0, "lukein0", "lukein0");
-                return;
-            } else if (s.equalsIgnoreCase("2")) {
-                NpcQuestTransactions.requestQuestPage(pc, obj, objid, CQuestSystem.QUEST_RESTA,
-                        pc.getQuest().get_step(CQuestSystem.QUEST_RESTA), 3, "lukein12");
-                return;
-            }
-        } else if (templateId == 71063) {
-            if (s.equalsIgnoreCase("0")) {
-                NpcQuestTransactions.lukeinChestReceipt(pc, (L1NpcInstance) obj,
-                        1, 2, 3, CQuestSystem.QUEST_TBOX1, 40702, "maptbox1");
-                return;
-            }
-        } else if (templateId >= 71064
-                && templateId <= 71066) {
-            if (s.equalsIgnoreCase("0")) {
-                final int npcId = ((L1NpcInstance) obj).getNpcTemplate().get_npcId();
-                NpcQuestTransactions.lukeinChestReceipt(pc, (L1NpcInstance) obj,
-                        npcId - 71062, 5, 6, CQuestSystem.QUEST_TBOX2, 40702, "maptbox1");
-                return;
-            }
-        } else if (templateId >= 71067
-                && templateId <= 71072) {
-            if (s.equalsIgnoreCase("0")) {
-                final int npcId = ((L1NpcInstance) obj).getNpcTemplate().get_npcId();
-                NpcQuestTransactions.lukeinChestReceipt(pc, (L1NpcInstance) obj,
-                        npcId - 71062, 11, 1, CQuestSystem.QUEST_TBOX3, 40716, "maptboxi");
-                return;
-            }
-
-            // 시미즈(해적섬)
-        } else if (templateId == 71056) {
-            // 아들을 찾는다
-            if (s.equalsIgnoreCase("a")) {
-                final int step = pc.getQuest().get_step(CQuestSystem.QUEST_SIMIZZ);
-                if (step == 0 || step == 1)
-                    NpcQuestTransactions.requestQuestPage(pc, obj, objid, CQuestSystem.QUEST_SIMIZZ,
-                            step, 1, "SIMIZZ7");
-                return;
-            } else if (s.equalsIgnoreCase("b")) {
-                if (pc.getInventory().HaveItemByClassId(40661) && pc.getInventory().HaveItemByClassId(40662)
-                        && pc.getInventory().HaveItemByClassId(40663)) {
-                    NpcQuestTransactions.simizzReceipt(pc, (L1NpcInstance) obj);
-                    return;
-                }
-                htmlid = "SIMIZZ9";
-            } else if (s.equalsIgnoreCase("d")) {
-                NpcQuestTransactions.requestQuestPage(pc, obj, objid, CQuestSystem.QUEST_SIMIZZ,
-                        2, CQuestSystem.QUEST_END, "SIMIZZ12");
-                return;
-            }
-
-            // 도일(해적섬)
-        } else if (templateId == 71057) {
-            // 러쉬에 대해 듣는다
-            if (s.equalsIgnoreCase("3")) {
-                htmlid = "doil4";
-            } else if (s.equalsIgnoreCase("6")) {
-                htmlid = "doil6";
-            } else if (s.equalsIgnoreCase("1")) {
-                if (pc.getInventory().HaveItemByClassId(40714)) {
-                    NpcQuestTransactions.questItemExchange(pc, (L1NpcInstance) obj, CQuestSystem.QUEST_DOIL,
-                            pc.getQuest().get_step(CQuestSystem.QUEST_DOIL), CQuestSystem.QUEST_END,
-                            40714, 1, 0, 40647, 0, "doil8", "doil7");
-                    return;
-                }
-                htmlid = "doil7";
-            }
-
-            // 루디 안(해적섬)
         } else if (templateId == 83014) {
             if (NpcQuestTransactions.handleBlessingBuyback(pc, (L1NpcInstance) obj, s)) return;
-        } else if (templateId == 71059) {
-            // 루디 안의 부탁을 받아들인다
-            if (s.equalsIgnoreCase("A")) {
-                NpcQuestTransactions.questGrantOnce(pc, (L1NpcInstance) obj, CQuestSystem.QUEST_RUDIAN,
-                        0, 1, 40700, 1, "rudian6");
-                return;
-            } else if (s.equalsIgnoreCase("B")) {
-                if (pc.getInventory().HaveItemByClassId(40710)) {
-                    NpcQuestTransactions.questItemExchange(pc, (L1NpcInstance) obj, CQuestSystem.QUEST_RUDIAN,
-                            pc.getQuest().get_step(CQuestSystem.QUEST_RUDIAN), CQuestSystem.QUEST_END,
-                            40700, 1, 40710, 40647, 0, "rudian8", "rudian9");
-                    return;
-                }
-                htmlid = "rudian9";
-            }
-
-            // 레스타(해적섬)
-        } else if (templateId == 71060) {
-            // 동료들에 대해
-            if (s.equalsIgnoreCase("A")) {
-                if (pc.getQuest().get_step(CQuestSystem.QUEST_RUDIAN) == CQuestSystem.QUEST_END) {
-                    htmlid = "resta6";
-                } else {
-                    htmlid = "resta4";
-                }
-            } else if (s.equalsIgnoreCase("B")) {
-                NpcQuestTransactions.requestQuestPage(pc, obj, objid, CQuestSystem.QUEST_RESTA,
-                        pc.getQuest().get_step(CQuestSystem.QUEST_RESTA), 2, "resta10");
-                return;
-            }
 
             // 카좀스(해적섬)
         } else if (templateId == 71061) {
@@ -250,21 +137,7 @@ final class NpcRegionalHtmlCommands {
                 return;
             }
         } else if (templateId == 71036) {
-            if (s.equalsIgnoreCase("a")) {
-                NpcQuestTransactions.requestQuestPage(pc, obj, objid, CQuestSystem.QUEST_KAMYLA,
-                        pc.getQuest().get_step(CQuestSystem.QUEST_KAMYLA), 1, "kamyla7");
-                return;
-            } else if (s.equalsIgnoreCase("c")) {
-                NpcQuestTransactions.npcQuestDebit(pc, (L1NpcInstance) obj, CQuestSystem.QUEST_KAMYLA,
-                        2, 3, 40644, 1, "kamyla10", "kamyla10");
-                return;
-            } else if (s.equalsIgnoreCase("e")) {
-                NpcQuestTransactions.npcQuestDebit(pc, (L1NpcInstance) obj, CQuestSystem.QUEST_KAMYLA,
-                        3, 4, 40630, 1, "kamyla13", "kamyla13");
-                return;
-            } else if (s.equalsIgnoreCase("i")) {
-                htmlid = "kamyla25";
-            } else if (s.equalsIgnoreCase("b")) { // 카 미라(흐랑코의 미궁)
+            if (s.equalsIgnoreCase("b")) { // 카 미라(흐랑코의 미궁)
                 if (pc.getQuest().get_step(CQuestSystem.QUEST_KAMYLA) == 1) {
                     // true);
                     pc.TeleportToLocation(32679, 32742, 482, 5, 169, true, false);
@@ -279,12 +152,6 @@ final class NpcRegionalHtmlCommands {
                     // true);
                     pc.TeleportToLocation(32746, 32807, 484, 5, 169, true, false);
                 }
-            }
-        } else if (templateId == 71089) {
-            if (s.equalsIgnoreCase("a")) {
-                NpcQuestTransactions.questGrantOnce(pc, (L1NpcInstance) obj, CQuestSystem.QUEST_KAMYLA,
-                        1, 2, 40644, 1, "francu10");
-                return;
             }
         } else if (templateId == 71090) {
             if (NpcQuestTransactions.handleCrystalKeeper(pc, (L1NpcInstance) obj, s)) return;
@@ -429,12 +296,20 @@ final class NpcRegionalHtmlCommands {
 
         } else if (templateId == 200075) { // 샤르나
             htmlid = NpcExchangeCommands.sharna(pc, objid, s, ((L1NpcInstance) obj).getNpcTemplate().get_name());
-        } else {
+        } else if (!ownsLegacyQuestDialogue(templateId)) {
             NpcEquipmentHtmlCommands.handle(client, pc, obj, objid, s, s2, htmlid, templateId);
             return;
         }
         HtmlCmdHandler.finish(pc, obj, objid, htmlid, materials, counts, createitem, createcount,
                 null, null, null);
+    }
+
+    /** These regional dialogues already ended here when a command had no match. */
+    private static boolean ownsLegacyQuestDialogue(int templateId) {
+        return switch (templateId) {
+            case 71055, 71056, 71057, 71059, 71060, 71089 -> true;
+            default -> templateId >= 71063 && templateId <= 71072;
+        };
     }
 
     private static final class Recipes {

@@ -56,7 +56,7 @@ public class BattleTournamentInformation extends CombatInformation{
 	private void load_round_information(){
 		_rt_tournament_areas = new GameRectangle[2][5];
 		_pt_lift_gates = new GamePoint[2][5];
-		try (var rs = CDefinitionScript.open("tb_combat_bt_area_information")) {
+		try (var rs = CDefinitionScript.open("combat_bt_area_information")) {
 			while(rs.next()){
 				int team_id = rs.getInt("team_id");
 				int round_id = rs.getInt("round_id");
@@ -70,7 +70,7 @@ public class BattleTournamentInformation extends CombatInformation{
 	
 	private void load_bosses_information(){
 		_boss_builders = new MonsterSpawnBuilder[5];
-		try (var rs = CDefinitionScript.open("tb_combat_bt_bosses")) {
+		try (var rs = CDefinitionScript.open("combat_bt_bosses")) {
 			while(rs.next())
 				_boss_builders[rs.getInt("round_id")] = new MonsterSpawnBuilder().setNpc(GameUtils.parseToIntQ(rs.getString("npc_id"), ","));
 		} catch (Exception failure) {
@@ -81,7 +81,7 @@ public class BattleTournamentInformation extends CombatInformation{
 	private void load_chest_information(){
 		_chest_builders = new TreasureChestBuilder[5];
 		_keys = new int[5];
-		try (var rs = CDefinitionScript.open("tb_combat_bt_chest_information")) {
+		try (var rs = CDefinitionScript.open("combat_bt_chest_information")) {
 			while(rs.next()){
 				int id = rs.getInt("id");
 				int key = rs.getInt("key");
@@ -98,7 +98,7 @@ public class BattleTournamentInformation extends CombatInformation{
 	
 	private void load_chest_items(){
 		_chest_item_builders = new ArrayList<DropItemBuilder>(32);
-		try (var rs = CDefinitionScript.open("tb_combat_bt_chest_items")) {
+		try (var rs = CDefinitionScript.open("combat_bt_chest_items")) {
 			while(rs.next()){
 				_chest_item_builders.add(new DropItemBuilder()
 						.setItemId(rs.getInt("item_id"))
@@ -115,7 +115,7 @@ public class BattleTournamentInformation extends CombatInformation{
 	
 	private void load_drop_items(){
 		_drop_builders = new ArrayList<DropItemBuilder>(32);
-		try (var rs = CDefinitionScript.open("tb_combat_bt_drop_items")) {
+		try (var rs = CDefinitionScript.open("combat_bt_drop_items")) {
 			while(rs.next()){
 				_drop_builders.add(new DropItemBuilder()
 						.setItemId(rs.getInt("item_id"))
@@ -132,7 +132,7 @@ public class BattleTournamentInformation extends CombatInformation{
 	
 	private void load_monsters(){
 		_monster_builders = new MonsterSpawnBuilder[4];
-		try (var rs = CDefinitionScript.open("tb_combat_bt_monsters")) {
+		try (var rs = CDefinitionScript.open("combat_bt_monsters")) {
             rs.orderByInt(false, "round_id");
 			while(rs.next())
 				_monster_builders[rs.getInt("round_id")] = new MonsterSpawnBuilder().setNpc(GameUtils.parseToIntQ(rs.getString("npc_id"), ","));

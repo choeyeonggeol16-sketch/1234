@@ -133,6 +133,16 @@ public final class SC_InventoryIcon {
 
     private SC_InventoryIcon() {}
 
+    // Only class skill buffs use the general buff ordering. Keep item/system
+    // icons and all debuffs (including ELEMENTAL_FALL_DOWN) at legacy priority.
+    private static int timedIconPriority(int skillId, boolean isGood) {
+        if (!isGood) return 3;
+        return switch (skillId) {
+            case L1SkillId.SOUL_BARRIER, L1SkillId.TITANL_RISING, L1SkillId.IMPACT -> 10;
+            default -> 3;
+        };
+    }
+
     public static boolean on(L1PcInstance receiver, int priority, int type, int skillId, int showType,
                              long time, boolean isGood, int invGfx, int tooltip, int startId, int endId) {
         return sendRaw(receiver, 1, priority, type, skillId, showType, time,
@@ -142,13 +152,13 @@ public final class SC_InventoryIcon {
     public static boolean on(L1PcInstance receiver, int type, int skillId, long time,
                              boolean isGood, int invGfx) {
         final StrMessageId sid = getInfo(skillId);
-        return on(receiver, 3, type, skillId, TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC,
+        return on(receiver, timedIconPriority(skillId, isGood), type, skillId, TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC,
                   time, isGood, invGfx, sid.tooltipId, sid.newId, sid.endId);
     }
 
     public static boolean on(L1PcInstance receiver, int type, int skillId, long time, boolean isGood) {
         final StrMessageId sid = getInfo(skillId);
-        return on(receiver, 3, type, skillId, TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC, time,
+        return on(receiver, timedIconPriority(skillId, isGood), type, skillId, TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC, time,
                   isGood, resolveIconId(skillId, sid), sid.tooltipId, sid.newId, sid.endId);
     }
 
@@ -172,7 +182,7 @@ public final class SC_InventoryIcon {
 
     public static boolean icoNew(L1PcInstance receiver, int skillId, int tooltip,
                                  long time, boolean isGood) {
-        return on(receiver, 3, 1, skillId, TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC, time,
+        return on(receiver, timedIconPriority(skillId, isGood), 1, skillId, TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC, time,
                   isGood, skillId, tooltip, 0, 0);
     }
 
@@ -198,7 +208,7 @@ public final class SC_InventoryIcon {
 
     public static boolean icoReset(L1PcInstance receiver, int skillId, int tooltip,
                                    long time, boolean isGood) {
-        return on(receiver, 3, 2, skillId, TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC, time,
+        return on(receiver, timedIconPriority(skillId, isGood), 2, skillId, TYPE_EFF_AUTO_DAY_HOUR_MIN_SEC, time,
                   isGood, skillId, tooltip, 0, 0);
     }
 

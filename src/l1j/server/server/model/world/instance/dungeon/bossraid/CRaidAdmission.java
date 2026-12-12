@@ -71,7 +71,7 @@ public final class CRaidAdmission {
         }
     }
 
-    public static Runnable travel(CParty party, L1PcInstance leader, int mapId, int x, int y,
+    public static Runnable travel(CParty party, L1PcInstance leader, CInstantZone<?> zone, int x, int y,
             boolean clanOnly, Runnable play) {
         final int clanId = leader.getClanid();
         final int clanMemberId = leader.getClanMemberId();
@@ -103,7 +103,7 @@ public final class CRaidAdmission {
                     SC_SystemMessage.send(member.pc, refused);
                     continue;
                 }
-                member.pc.TeleportToLocation(x, y, mapId, 5, 169, false, false);
+                zone.EnterZoneWithNoCheck(member.pc, x, y, 5, 169, false);
                 entered = true;
             }
             if (entered && CIceCaveSpawn.pause(2000L)) play.run();

@@ -113,7 +113,16 @@ public class L1PeopleInstance extends L1NpcInstance {
         receiveDamage(attacker, damage, true);
     }
 
+    @Override
+    public void receiveSpellHpDrain(L1Character attacker, int damage, boolean showDamageMotion) {
+        receiveDamage(attacker, damage, showDamageMotion, true);
+    }
+
     private void receiveDamage(L1Character attacker, int damage, boolean showDamageMotion) {
+        receiveDamage(attacker, damage, showDamageMotion, false);
+    }
+
+    private void receiveDamage(L1Character attacker, int damage, boolean showDamageMotion, boolean spellHpDrain) {
 		if (getCurrentHp() > 0 && !isDead()) {
 			if (damage > 0) {
 				if (hasSkillEffect(L1SkillId.FOG_OF_SLEEPING)) {
@@ -132,7 +141,7 @@ public class L1PeopleInstance extends L1NpcInstance {
 				pc.set_pet_target(this);
 			}
 
-			int newHp = applyNpcHpDelta(-(long) damage, showDamageMotion);
+			int newHp = applyNpcHpDelta(-(long) damage, showDamageMotion, spellHpDrain ? attacker : null);
 			if (newHp == 0 && !isDead()) {
 				onDeath(attacker);
             }

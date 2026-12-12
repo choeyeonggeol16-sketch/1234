@@ -8,7 +8,6 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.survey.InterfaceSurvey;
 import l1j.server.server.model.character.survey.SurveySystemLoader;
 import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeInformationLoader;
-import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeProgressLoader;
 import l1j.server.server.model.world.instance.dungeon.time.progress.DungeonTimeProgress;
 
 public class DungeonTimePotion{
@@ -52,7 +51,7 @@ public class DungeonTimePotion{
 					return;
 				
 				L1ItemInstance item = pc.getInventory().GetByServerID(num);
-				if(item == null){
+				if(item == null || item.getItemId() != get_item_id()){
 					pc.sendPackets("충전 아이템을 찾을 수 없습니다.");
 					return;
 				}
@@ -68,9 +67,10 @@ public class DungeonTimePotion{
 					pc.sendPackets("아직 던전 이용시간이 남아있습니다.");
 					return;
 				}
-				pc.getInventory().DeleteItemAmount(item, 1);
-				progress.set_remain_seconds(dtInfo.get_amount_seconds());
-				DungeonTimeProgressLoader.update(progress);
+				if(!pc.refillDungeonTime(dtInfo, item)){
+					pc.sendPackets("던전 시간을 충전하지 못했습니다. 잠시 후 다시 시도해 주십시오.");
+					return;
+				}
 				pc.sendPackets(String.format("%s이(가) 충전되었습니다.", dtInfo.get_description()));
 			}
 		}, 10000L);

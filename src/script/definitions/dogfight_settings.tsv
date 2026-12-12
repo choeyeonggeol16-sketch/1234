@@ -1,0 +1,26 @@
+# 한글 항목	설정 항목	값	설명
+@columns	section	val	comment
+@keys	section
+CasterNpcId	8500300	투견 티켓 판매인 엔피씨 아이디
+DefaultTicketCount	10	표 판매 시작 시 각 팀마다 기본적으로 판매처리된 티켓 수 
+DividendMessage	%s : 1.95배	배당 발표 포맷\r\n%s : 선수이름\r\n%.1f : 배당(.2f로 바꾸면 소수 둘째자리까지 표기)
+DividendStartMessage	배당 배율을 발표하겠습니다.	배당 발표 시작 메시지
+RemainMessage	%d초 후 투견 경기가 시작됩니다.	경기시작 임박 메시지
+StartMessage	투견 경기 시작!	경기시작 시 나타날 메시지
+TicketItemId	4100283	티켓 아이템 아이디
+TicketName	#%d-%d [%s] 투견티켓	투견 티켓 포맷\r\n%d : 회차\r\n%d : 팀 아이디\r\n%s : 팀 명
+TicketPrice	500	티켓 가격
+WinnerMessage	%d회차 경기 종료! [%s] 승리!	승자 발표 포맷\r\n%d : 회차\r\n%s : 승리팀
+NextMatchReadySeconds	5	다음 경기까지 지연시간 초
+IsOnRun	true	서버 시작 시 자동으로 시작할지
+IsOnGames	0,1,2	서버 시작 시 자동으로 시작할 게임 번호 리스트
+OnKillPercent	10	투견들이 스킬을 사용할 기본 확률%
+NextGameMessage	%d초 후 다음 게임이 시작됩니다.	다음 게임 시작 알림 메시지
+MessageByMinute	%d분 후 %s 게임이 시작됩니다.	준비시간 각 분마다 나올 메시지\r\n%d : 남은 분 수\r\n%s : 게임명
+ExchangeRate	5	환수율 %
+LimitDividend	1.95	최대 배당
+MessengerNpcId	50000064	메신저 엔피씨 아이디
+MessengerMessageByMinute	\\fH판매 마감 : %d 분 전	메신저 엔피씨 남은 시간 메시지 포맷
+MessengerRemainMessage	\\fH판매 마감 : %d 초 전	메신저 엔피씨 남은 시간 초 메시지 포맷
+MessengerRemainMessageSeconds	30	메신저 엔피씨 남은 시간 초 메시지를 몇 초 전 부터 나타낼지
+MessengerSellClosingMessage	\\fH판매 마감	메신저 엔피씨 판매종료 메시지

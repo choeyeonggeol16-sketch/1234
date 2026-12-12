@@ -5,6 +5,7 @@ import java.util.List;
 
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.item.ItemCondition;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.templates.L1Item;
 
@@ -15,16 +16,7 @@ public final class EquipRules {
 
     /** Shared class eligibility gate for item use and preset equipment. */
     public static boolean canUseByClass(L1PcInstance pc, L1Item item) {
-        if (pc == null || item == null) return false;
-        if (pc.isGm()) return true;
-        return (pc.isCrown() && item.isUseRoyal())
-                || (pc.isKnight() && item.isUseKnight())
-                || (pc.isElf() && item.isUseElf())
-                || (pc.isWizard() && item.isUseMage())
-                || (pc.isDarkelf() && item.isUseDarkelf())
-                || (pc.isDragonknight() && item.isUseDragonKnight())
-                || (pc.isBlackwizard() && item.isUseBlackwizard())
-                || (pc.isWarrior() && item.isUse전사());
+        return ItemCondition.canEquipByClass(pc, item);
     }
 
     // =========================
@@ -51,22 +43,21 @@ public final class EquipRules {
         final int sprite = pc.getCurrentSpriteId();
         for (int i = 0; i < count; i++) {
             final L1ItemInstance item = planned[i];
-            if (item == null || item.getItem() == null) return false;
-            if (!canUseByClass(pc, item.getItem())) return false;
-            final int level = pc.getLevel();
-            final int minLevel = item.getItem().getMinLevel();
-            final int maxLevel = item.getItem().getMaxLevel();
-            if ((minLevel > 0 && level < minLevel)
-                    || (maxLevel > 0 && level > maxLevel)) return false;
-            if (!CTransform.CanUseItem(sprite, item.getItem())) return false;
-            final int type = item.getItem().getType2();
+            if (item == null) return false;
+            final L1Item template = item.getItem();
+            if (!canUseByClass(pc, template)) return false;
+            // The preset preflight has always ignored nonpositive bounds.
+            if (ItemCondition.levelRejection(pc.getLevel(), Math.max(0, template.getMinLevel()),
+                    Math.max(0, template.getMaxLevel())) != ItemCondition.LEVEL_ALLOWED) return false;
+            if (!CTransform.CanUseItem(sprite, template)) return false;
+            final int type = template.getType2();
             if (type == 1) {
                 if (++weapons > 2) return false;
                 if (primary == null) primary = item;
                 else secondary = item;
             } else if (type == 2) {
-                if (item.getItem().getType() == 7) shield = true;
-                if (item.getItem().getType() == 13) guarder = true;
+                if (template.getType() == 7) shield = true;
+                if (template.getType() == 13) guarder = true;
             } else {
                 return false;
             }

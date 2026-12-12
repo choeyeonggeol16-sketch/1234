@@ -167,7 +167,7 @@ public abstract class Warehouse extends CWorldObject {
         else if (this instanceof SupplementaryService) type = SUPPLEMENT_ROWS;
         else if (this instanceof CPackageWareHouse) type = PACKAGE_ROWS;
         else throw new IllegalStateException("Unsupported lazy warehouse: " + getClass().getName());
-        final String sql = "SELECT * FROM " + ROW_TABLE[type] + " WHERE " + OWNER_COLUMN[type] + "=?";
+        final String sql = l1j.server.server.model.character.companion.instance.CPetDB.itemCardSelect(ROW_TABLE[type], OWNER_COLUMN[type]);
         try (Connection con = DatabaseFactory.getInstance().getConnection();
                 PreparedStatement query = con.prepareStatement(sql)) {
             query.setString(1, getName());
@@ -315,6 +315,7 @@ public abstract class Warehouse extends CWorldObject {
                 throw new SQLException(legacyRowError
                         ? "Invalid warehouse row id=" + objectId : "Invalid warehouse amount: " + objectId);
             // Keep every persisted row, including duplicate ADENA stacks, until normal withdrawal.
+            l1j.server.server.model.character.companion.instance.CPetDB.readItemCard(rows, item);
             loaded.add(item);
         }
         return loaded;

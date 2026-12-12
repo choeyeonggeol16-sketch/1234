@@ -3,9 +3,11 @@ package l1j.server.server.model.network.core.cs.packet;
 import l1j.server.server.model.item.function.TeleportItemPayment;
 
 import java.nio.charset.Charset;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.TimeZone;
+import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
@@ -22,6 +24,7 @@ import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.item.tam.TamFruitUseService;
 import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI;
 import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_NewCreateItem;
@@ -34,10 +37,13 @@ import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_SOCIAL_ACTION_NOTI;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_TAM_WINDOW;
 import l1j.server.server.shared.GameRandom;
+import l1j.server.server.storage.CacheD;
+import l1j.server.server.storage.cached.CTransaction;
 import l1j.server.server.utils.ServerMessage;
 import l1j.server.server.utils.TYUtil;
 
 public final class CS_ActionUi {
+    private static final Logger LOG = Logger.getLogger(CS_ActionUi.class.getName());
 
 
     private static final int ACCOUNT_TAM = 0x01CC;
@@ -390,7 +396,7 @@ public final class CS_ActionUi {
             return;
         }
 
-        if (CCreatureSkillMod.HasEternityOrShadowBinding(pc)) {
+        if (CCreatureSkillMod.HasShadowBinding(pc)) {
 
             SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 
@@ -411,62 +417,80 @@ public final class CS_ActionUi {
     }
 
     private static void handleClanJoinSetting(
-            L1PcInstance pc,
-            int setting1,
-            int setting2,
-            String passwordHex) {
-
-        if (pc.getClanid() == 0
-                || (!pc.isCrown()
-                && pc.getClanRank()
-                    != L1Clan.수호)) {
-
-            return;
+            L1PcInstance pc, int setting, int type, String password) {
+        if (setting < 0 || setting > 1 || type < 0 || type > 2) return;
+        final CUserSocket client = pc.getNetConnection();
+        final L1Clan clan = pc.getClan();
+        final CWorld world = CWorld.getInstance();
+        final int session = pc.getSessionStamp();
+        if (clan == null || !canEditJoinPolicy(pc, client, session, world, clan)) return;
+        final int clanId = clan.getClanId();
+        try {
+            CacheD.getInstance().submitDbJobOrdered(clanId, () -> {
+                if (!canEditJoinPolicy(pc, client, session, world, clan)) return;
+                final L1Clan.JoinPolicy committed;
+                try {
+                    committed = saveJoinPolicy(clan, clanId, setting, type, password);
+                } catch (SQLException | RuntimeException failure) {
+                    LOG.warning("Clan join settings write failed: " + clanId + " " + failure.getClass().getSimpleName());
+                    CIOThreadCallback.getInstance().completeSession(client, () -> {
+                        if (canEditJoinPolicy(pc, client, session, world, clan))
+                            SC_SystemMessage.send(pc, "혈맹 가입 설정을 저장하지 못했습니다.");
+                    });
+                    return;
+                }
+                if (world != CWorld.getInstance() || world.getClan(clanId) != clan || clan.IsDismissed()) return;
+                clan.setJoinPolicy(committed);
+                AppCenterService.publishClanSettings(clanId, clan.getClanName(), committed.setting(), committed.type());
+                CIOThreadCallback.getInstance().completeSession(client, () -> {
+                    if (!canEditJoinPolicy(pc, client, session, world, clan)) return;
+                    final L1Clan.JoinPolicy current = clan.getJoinPolicy();
+                    SC_NewCreateItem.sendSubtypeObjid(pc, SC_NewCreateItem.CLAN_JOIN_SETTING,
+                            current.setting(), current.type());
+                    SC_ServerMessage.send(pc, 3980);
+                });
+            });
+        } catch (RuntimeException failure) {
+            SC_SystemMessage.send(pc, "혈맹 가입 설정을 저장하지 못했습니다.");
         }
-
-        if (pc.getClan()==null || setting1<0 || setting1>1 || setting2<0 || setting2>2) return;
-
-        if (passwordHex != null) {
-
-            pc.getClan()
-                    .setJoinPassword(
-                            passwordHex);
-
-            ClanTable
-                    .getInstance()
-                    .updateClanPassword(
-                            pc.getClan());
-        }
-
-        pc.getClan()
-                .setJoinSetting(
-                        setting1);
-
-        pc.getClan()
-                .setJoinType(
-                        setting2);
-
-        SC_NewCreateItem.sendSubtypeObjid(pc, SC_NewCreateItem.CLAN_JOIN_SETTING, setting1, setting2);
-
-        final L1Clan updatedClan=pc.getClan();
-        final int clanId=updatedClan.getClanId();
-        final String clanName=updatedClan.getClanName();
-        ClanTable.getInstance().updateClan(updatedClan,
-                () -> AppCenterService.publishClanSettings(clanId,clanName,setting1,setting2));
-
-        SC_ServerMessage.send(pc, 3980);
     }
 
-    private static void handleClanJoinInfo(
-            L1PcInstance pc) {
+    private static L1Clan.JoinPolicy saveJoinPolicy(L1Clan clan, int clanId, int setting, int type,
+            String password) throws SQLException {
+        try {
+            return ClanTable.writeJoinPolicy(clanId, setting, type, password);
+        } catch (CTransaction.OutcomeUnknownException uncertain) {
+            clan.suspendJoinPolicy();
+            final L1Clan.JoinPolicy stored;
+            try {
+                stored = ClanTable.recoverJoinPolicy(clanId);
+            } catch (SQLException | RuntimeException failure) {
+                uncertain.addSuppressed(failure);
+                throw uncertain;
+            }
+            clan.setJoinPolicy(stored);
+            if (stored.setting() != setting || stored.type() != type
+                    || (password != null && !password.equals(stored.password()))) throw uncertain;
+            return stored;
+        }
+    }
 
-        if (pc.getClanid() == 0) {
+    private static boolean canEditJoinPolicy(L1PcInstance pc, CUserSocket client, int session,
+            CWorld world, L1Clan clan) {
+        return pc.isItemTransferSession(client, session) && world == CWorld.getInstance()
+                && pc.getClanid() == clan.getClanId() && world.getClan(clan.getClanId()) == clan
+                && !clan.IsDismissed() && (pc.isCrown() || pc.getClanRank() == L1Clan.수호);
+    }
+
+    private static void handleClanJoinInfo(L1PcInstance pc) {
+        final L1Clan clan = pc.getClan();
+        if (clan == null) return;
+        final L1Clan.JoinPolicy policy = clan.getJoinPolicy();
+        if (policy.type() < 0) {
+            SC_SystemMessage.send(pc, "혈맹 가입 설정을 확인할 수 없습니다.");
             return;
         }
-
-        SC_NewCreateItem.sendSubtypeObjid(pc, SC_NewCreateItem.CLAN_JOIN_SETTING, pc.getClan()
-                                .getJoinSetting(), pc.getClan()
-                                .getJoinType());
+        SC_NewCreateItem.sendSubtypeObjid(pc, SC_NewCreateItem.CLAN_JOIN_SETTING, policy.setting(), policy.type());
     }
 
     private static void handleClanJoin(
@@ -534,7 +558,8 @@ public final class CS_ActionUi {
             final L1PcInstance crown =
                     clan.getonline간부();
 
-            switch (clan.getJoinType()) {
+            final L1Clan.JoinPolicy policy = clan.getJoinPolicy();
+            switch (policy.type()) {
 
             case 1:
 
@@ -557,11 +582,7 @@ public final class CS_ActionUi {
 
             case 2:
 
-                if (clan.getJoinPassword() == null
-                        || !clan
-                            .getJoinPassword()
-                            .equalsIgnoreCase(
-                                    passwordHex)) {
+                if (policy.password() == null || !policy.password().equalsIgnoreCase(passwordHex)) {
 
                     SC_NewCreateItem.sendSubtype(pc, SC_NewCreateItem.CLAN_JOIN_MESSAGE, 3);
 
@@ -576,7 +597,7 @@ public final class CS_ActionUi {
 
                 // Admission is asynchronous. Only a durable COMMIT may send
                 // success; an accepted request is not a successful join.
-                if (!L1ClanJoin.getInstance().ClanJoin(clan, pc,
+                if (!L1ClanJoin.getInstance().ClanJoinUsingPolicy(clan, pc, policy,
                         committed -> SC_NewCreateItem.sendSubtype(pc,
                                 SC_NewCreateItem.CLAN_JOIN_MESSAGE, committed ? 0 : 1))) {
                     SC_NewCreateItem.sendSubtype(pc, SC_NewCreateItem.CLAN_JOIN_MESSAGE, 1);

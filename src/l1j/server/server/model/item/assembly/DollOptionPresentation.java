@@ -17,6 +17,10 @@ final class DollOptionPresentation {
     }
 
     static void write(ItemPresentOutStream os, int itemId, boolean includeDescription) {
+        write(os, itemId, includeDescription, false);
+    }
+
+    static void write(ItemPresentOutStream os, int itemId, boolean includeDescription, boolean dollIcon) {
 	    if (os == null) return;
 
 	    final CDoll def = SpriteDB.getInfo(itemId);
@@ -39,10 +43,12 @@ final class DollOptionPresentation {
 	    if (includeDescription && magic != null && !magic.isEmpty()) {
 	        switch (p.getMagicMode()) {
 	        case MAGIC:
-	            os.writeMagic(magic);
+	            if (dollIcon) os.writeText("발동: " + magic);
+	            else os.writeMagic(magic);
 	            break;
 	        case MAGIC2:
-	            os.writeMagic2(magic);
+	            if (dollIcon) os.writeText("발동: " + magic);
+	            else os.writeMagic2(magic);
 	            break;
 	        default:
 	            break;

@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
+import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.CYieldLock;
+import l1j.server.server.model.item.drop.CLootPlayer;
 
 public final class HateInfoList {
     private static final HateInfoList EMPTY = new HateInfoList();
@@ -13,11 +15,18 @@ public final class HateInfoList {
         return list == null ? EMPTY : list;
     }
 
-    // One lazy open-addressed table per list. One CYieldLock protects BOTH arrays
-    // and both signed 32-bit metrics; no character/controller lock is acquired.
+    // The AI/EXP lane and drop lane have independent membership and counters.
+    // One stable CYieldLock protects both; AI pruning never removes drop rights.
     private L1Character[] keys;
     private long[] values;
     private volatile int size;
+    // First contributor is inline; promote to the legacy hash layout only when
+    // a second distinct actor arrives. Drop membership is cleared at life reset.
+    private Object dropActor;
+    private long dropPair;
+    private Object[] dropKeys;
+    private long[] dropValues;
+    private int dropSize; // guarded by lock
     private volatile CYieldLock lock;
     private static final VarHandle LOCK;
     static {
@@ -44,17 +53,17 @@ public final class HateInfoList {
         return mode == 0 ? first(pair) : second(pair);
     }
 
-    private static int hash(L1Character key) {
+    private static int hash(Object key) {
         final int h = key.hashCode();
         return h ^ (h >>> 16);
     }
 
     // Returns an occupied matching slot or the first empty slot. At least
     // one quarter of the table is empty, including after removals.
-    private static int find(L1Character[] table, L1Character key) {
+    private static int find(Object[] table, Object key) {
         final int mask = table.length - 1;
         int slot = hash(key) & mask;
-        L1Character found;
+        Object found;
         while ((found = table[slot]) != null && found != key && !key.equals(found)) {
             slot = (slot + 1) & mask;
         }
@@ -90,29 +99,87 @@ public final class HateInfoList {
         final CYieldLock guard = writeLock();
         guard.lock();
         try {
-            addHateInfoInternal(cha, firstValue, secondValue, accumulate, false);
+            addHateInfoInternal(cha, firstValue, secondValue, accumulate);
         } finally { guard.unlock(); }
     }
 
-    public void AddDropContribution(L1Character cha, int hate, int damage) {
+    /** Publish the original two contribution updates under one acquisition.
+     * AI/EXP hate can be removed/reinserted independently of the drop lane. */
+    public void AddCombatContribution(L1Character cha, int hate, int damage) {
         if (cha == null) return;
         final CYieldLock guard = writeLock();
         guard.lock();
         try {
-            addHateInfoInternal(cha, hate, damage, true, true);
+            addHateInfoInternal(cha, hate, 0, true);
+            // Awareness still drives AI targets. With neither hate nor damage
+            // the entry cannot affect loot routing or pickup rights.
+            if (hate != 0 || damage != 0)
+                addDropLocked(cha instanceof L1PcInstance pc ? pc.lootPlayer() : cha, hate, damage);
         } finally { guard.unlock(); }
     }
 
+    private static long accumulateDrop(long old, int hate, int damage) {
+        return pack(first(old) + hate,
+                (int) Math.min(Integer.MAX_VALUE, (long) second(old) + damage));
+    }
+
+    private void addDropLocked(Object cha, int hate, int damage) {
+        if (dropKeys == null) {
+            if (dropActor == null) {
+                dropActor = cha;
+                dropPair = pack(hate, damage);
+                dropSize = 1;
+                return;
+            }
+            if (dropActor == cha || cha.equals(dropActor)) {
+                dropPair = accumulateDrop(dropPair, hate, damage);
+                return;
+            }
+            // Restore the original first insertion at capacity four. Subsequent
+            // insertion and growth preserve the old snapshot/tie iteration order.
+            final Object[] newKeys = new Object[4];
+            final long[] newValues = new long[4];
+            final int slot = find(newKeys, dropActor);
+            newKeys[slot] = dropActor;
+            newValues[slot] = dropPair;
+            dropKeys = newKeys;
+            dropValues = newValues;
+            dropActor = null;
+            dropPair = 0L;
+        }
+        int slot = find(dropKeys, cha);
+        if (dropKeys[slot] != null) {
+            dropValues[slot] = accumulateDrop(dropValues[slot], hate, damage);
+            return;
+        }
+        if (dropSize >= dropKeys.length - (dropKeys.length >>> 2)) {
+            if (dropKeys.length >= (1 << 30)) throw new OutOfMemoryError("Hate table capacity");
+            final Object[] newKeys = new Object[dropKeys.length << 1];
+            final long[] newValues = new long[newKeys.length];
+            for (int i = 0; i < dropKeys.length; i++) {
+                final Object key = dropKeys[i];
+                if (key == null) continue;
+                final int newSlot = find(newKeys, key);
+                newKeys[newSlot] = key;
+                newValues[newSlot] = dropValues[i];
+            }
+            dropKeys = newKeys;
+            dropValues = newValues;
+            slot = find(dropKeys, cha);
+        }
+        dropKeys[slot] = cha;
+        dropValues[slot] = pack(hate, damage);
+        dropSize++;
+    }
+
     private void addHateInfoInternal(L1Character cha, int firstValue, int secondValue,
-            boolean accumulate, boolean saturateDamage) {
+            boolean accumulate) {
         if (keys == null) resize(4);
         int slot = find(keys, cha);
         if (keys[slot] != null) {
             final long old = values[slot];
             values[slot] = accumulate
-                    ? pack(first(old) + firstValue, saturateDamage
-                            ? (int) Math.min(Integer.MAX_VALUE, (long) second(old) + secondValue)
-                            : second(old) + secondValue)
+                    ? pack(first(old) + firstValue, second(old) + secondValue)
                     : pack(firstValue, secondValue);
             return;
         }
@@ -171,6 +238,52 @@ public final class HateInfoList {
             values = null;
             size = 0;
         } finally { guard.unlock(); }
+    }
+
+    /** Explicit whole-life reset. Keep the published holder/lock stable. */
+    public void RemoveAllCombatInfo() {
+        final CYieldLock guard = lock;
+        if (guard == null) return;
+        guard.lock();
+        try {
+            keys = null;
+            values = null;
+            size = 0;
+            dropActor = null;
+            dropPair = 0L;
+            dropKeys = null;
+            dropValues = null;
+            dropSize = 0;
+        } finally { guard.unlock(); }
+    }
+
+    /** Drop snapshot is intentionally independent of current AI targets. */
+    public Snapshot CopyDropSnapshot() {
+        final CYieldLock guard = lock;
+        if (guard == null) return Snapshot.EMPTY;
+        guard.lock();
+        try {
+            if (dropSize == 0) return Snapshot.EMPTY;
+            if (dropKeys == null) {
+                final Object actor = captureDropActor(dropActor);
+                if (actor instanceof L1Character character) return new SingleSnapshot(character, dropPair);
+                return new DropSnapshot(new Object[] { actor }, new long[] { dropPair });
+            }
+            final Object[] actors = new Object[dropSize];
+            final long[] pairs = new long[dropSize];
+            int n = 0;
+            for (int i = 0; i < dropKeys.length; i++) {
+                if (dropKeys[i] != null) {
+                    actors[n] = captureDropActor(dropKeys[i]);
+                    pairs[n++] = dropValues[i];
+                }
+            }
+            return new DropSnapshot(actors, pairs);
+        } finally { guard.unlock(); }
+    }
+
+    private static Object captureDropActor(Object key) {
+        return key instanceof CLootPlayer player ? player.actor() : key;
     }
 
     public boolean IsEmpty() { return size == 0; }
@@ -361,6 +474,9 @@ public final class HateInfoList {
         public abstract int GetCount();
         public abstract L1Character GetCreature(int index);
 
+        /** A drop row may contain the retired player's coordinates and ID in place of the actor. */
+        public Object GetDropActor(int index) { return GetCreature(index); }
+
         abstract long getPair(int index);
 
         public final int GetHateValue(int index) { return first(getPair(index)); }
@@ -406,6 +522,23 @@ public final class HateInfoList {
 
         @Override public int GetCount() { return actors.length; }
         @Override public L1Character GetCreature(int index) { return actors[index]; }
+        @Override long getPair(int index) { return pairs[index]; }
+    }
+
+    private static final class DropSnapshot extends Snapshot {
+        private final Object[] actors;
+        private final long[] pairs;
+
+        private DropSnapshot(Object[] actors, long[] pairs) {
+            this.actors = actors;
+            this.pairs = pairs;
+        }
+
+        @Override public int GetCount() { return actors.length; }
+        @Override public L1Character GetCreature(int index) {
+            return actors[index] instanceof L1Character actor ? actor : null;
+        }
+        @Override public Object GetDropActor(int index) { return actors[index]; }
         @Override long getPair(int index) { return pairs[index]; }
     }
 }

@@ -3,6 +3,7 @@ package l1j.server.server.model.character.combat.attack;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
@@ -12,6 +13,7 @@ import l1j.server.server.model.L1Character;
 import l1j.server.server.model.character.ItemSkill.Doll.MagicDollCombatProcs;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
 import l1j.server.server.model.character.skill.MagicBalance;
+import l1j.server.server.model.character.skill.CSkillEffect_i_heal;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Definition;
 import l1j.server.server.model.item.proc.CWeaponEnchantMagic.Kind;
@@ -33,8 +35,14 @@ public final class CWeaponProcHit {
     public static final int DIRECT_SPELL = 64;
     public static final int DIRECT_SPELL_DOLL_ONLY = DIRECT_SPELL | ORDINARY_DOLL;
     public static final int SHOW_DAMAGE_MOTION = 128;
+    // DIRECT_SPELL has no weapon definition or packed weapon recovery. Reuse its
+    // otherwise unused bit 8 without enlarging the controller event word.
+    public static final int SPELL_HP_DRAIN = 1 << 8;
+    public static boolean isSpellHpDrain(int events) {
+        return (events & (DIRECT_SPELL | SPELL_HP_DRAIN)) == (DIRECT_SPELL | SPELL_HP_DRAIN);
+    }
     private static final int WEAPON_HP_RECOVERY_SHIFT = 8;
-    // Bits 8..30 hold HP recovery. The sign bit is a committed dagger receipt marker.
+    // For weapon events only, bits 8..30 hold HP recovery. The sign bit is a committed dagger receipt marker.
     private static final int DICE_DAGGER_COMMITTED = Integer.MIN_VALUE;
 
     /** Keep action flags in the low bits of the existing creature event word. */
@@ -104,8 +112,7 @@ public final class CWeaponProcHit {
             final int hitEvents = consumed ? events | DICE_DAGGER_COMMITTED : events & ~WEAPON_LINKS;
             final Definition active = consumed ? definition : null;
             if (target instanceof L1PcInstance pc) {
-                if (pc.getSessionStamp() != targetSession || attacker.getZoneType() == 1
-                        || pc.getZoneType() == 1 || pc.checkNonPvP(pc, attacker)) return;
+                if (pc.getSessionStamp() != targetSession || AreaBasedRule.blocksPcWeaponHit(attacker, pc)) return;
                 pc.getCreatureController().OnWeaponProcHit(attacker, active, enchant, baseDamage,
                         sounds, targetLife, weaponObjectId, hitEvents);
             } else if (target instanceof L1MonsterInstance monster
@@ -136,8 +143,7 @@ public final class CWeaponProcHit {
         final var weapon = attacker.getWeapon();
         final boolean committedDagger = (events & DICE_DAGGER_COMMITTED) != 0
                 && CEnchantedWeaponMagic.supportsDiceDagger(definition);
-        if (committedDagger && (!sameCaster || attacker.getZoneType() == 1
-                || victim.getZoneType() == 1 || victim.checkNonPvP(victim, attacker))) return;
+        if (committedDagger && (!sameCaster || AreaBasedRule.blocksPcWeaponHit(attacker, victim))) return;
         final boolean allowProc = sameCaster && (committedDagger || (weapon != null
                 && weapon.getId() == weaponObjectId
                 && (definition == null || weapon.getItem().getEnchantMagic() == definition)
@@ -177,6 +183,8 @@ public final class CWeaponProcHit {
             int baseDamage, long sounds, int events, MagicBalance balance, boolean keylinkBase) {
         final boolean admitted = CEnchantedWeaponMagic.isTargetAdmitted(attacker, victim);
         final boolean directSpell = (events & DIRECT_SPELL) != 0;
+        final boolean spellHpDrain = isSpellHpDrain(events);
+        final long drainLife = spellHpDrain ? CSkillEffect_i_heal.drainLifeOf(attacker) : 0L;
         if (directSpell && !admitted) {
             // Mortal Body can defeat the caster while its already accepted spell is in flight.
             victim.GotItemTriggerHit(attacker, baseDamage, true, 0L, (events & SHOW_DAMAGE_MOTION) != 0);
@@ -204,6 +212,8 @@ public final class CWeaponProcHit {
         if (directSpell) {
             loss = victim.GotDirectSpellHit(attacker, damage, sounds, showDamageMotion);
             if (loss <= 0L) return false;
+            if (spellHpDrain) CSkillEffect_i_heal.creditSpellDrain(attacker, victim,
+                    baseDamage, (int) (loss >>> 32), drainLife);
             MagicDollCombatProcs.consumeDirectSpellErase(victim, doll, baseDoll);
         } else if (needsHpReceipt(definition) && CEnchantedWeaponMagic.landed(result)) {
             loss = victim.GotWeaponDrainHit(attacker, damage, sounds, drainDamage(definition, result), showDamageMotion);

@@ -39,7 +39,7 @@ public class RaidCreatorLoader {
 		RaidCreator		creator	= null;
 		_creatorMaps 				= new HashMap<Integer, RaidCreator>(4);
 
-		try (var rs = CDefinitionScript.open("tb_mjraid_creator_items")) {
+		try (var rs = CDefinitionScript.open("mjraid_creator_items")) {
 			while(rs.next()){
 				creator = new RaidCreator();
 				if(creator.setInformation(rs))

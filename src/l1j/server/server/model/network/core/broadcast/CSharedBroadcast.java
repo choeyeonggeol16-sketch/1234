@@ -22,6 +22,7 @@ import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
+import l1j.server.server.model.network.core.connection.CIOBufferEx;
 import l1j.server.server.model.network.core.connection.CIOBufferPool;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.types.Point;
@@ -32,13 +33,15 @@ import l1j.server.server.types.Point;
 public final class CSharedBroadcast {
     private CSharedBroadcast() {}
     // L1-specific formatting selectors for the existing Native Assemble bridge.
+    private static final int FORMAT_ACTION = 1;
+    private static final int FORMAT_MOVE = 2;
     public static final int FORMAT_HEADING = 3;
     public static final int FORMAT_SOUND = 4;
     public static final int FORMAT_ONLY_EFFECT = 5;
     public static final int FORMAT_REMOVE_OBJECT = 6;
     public static final int FORMAT_SKILL_SOUND = 7;
     public static final int FORMAT_EFFECT_LOCATION = 8;
-    // Additional fixed L1 formats, all assembled into one refcounted Native source.
+    // Additional fixed L1 formats.
     public static final int FORMAT_LIGHT = 9;
     public static final int FORMAT_POISON = 10;
     public static final int FORMAT_HP_METER = 11;
@@ -73,6 +76,7 @@ public final class CSharedBroadcast {
     public static final int FORMAT_ATTACKPACKET3 = 40;
     public static final int FORMAT_ARROWSKILL = 41;
     public static final int FORMAT_ATTACKSKILL = 42;
+    public static final int FORMAT_KEYLINK_TARGET = 43;
     /**
      * L1 combat variants need up to eleven integer fields, still assembled
      * directly into one Native pool slab without any Java wire array.
@@ -81,58 +85,18 @@ public final class CSharedBroadcast {
             CWorldObject anchor, int kind, int opcode,
             int p0,int p1,int p2,int p3,int p4,int p5,
             int p6,int p7,int p8,int p9,int p10,boolean fast) {
-        if(anchor==null)return;
-        final boolean optional = kind != FORMAT_CHANGESHAPE;
-        final L1Map terrain = anchor.getMap();
-        final CWorld world=CWorld.getInstance();
-        final List<L1PcInstance> recipients=fast
-                ? world.borrowVisiblePlayerFast(anchor)
-                : world.getVisiblePlayer(anchor);
-        CAsyncSendConstBufferExceptSelf shared=null;
-        try {
-            for(L1PcInstance pc:recipients) {
-                final CUserSocket socket;
-                try {
-                    if(!CTLMFilter.sameWorldOther(anchor,pc))continue;
-                    socket = eligibleBroadcastSocket(pc);
-                } catch (RuntimeException failure) {
-                    logOptionalNoticeFailure(failure);
-                    continue;
-                }
-                if (socket == null) continue;
-                if(shared==null) {
-                    shared=CAsyncSendConstBufferExceptSelf.forExtended(
-                            socket,anchor.getId(),kind,opcode,
-                            p0,p1,p2,p3,p4,p5,p6,p7,p8,p9,p10);
-                    if (shared == null) {
-                        if (!optional) throw new IllegalStateException("Shared packet source unavailable: " + kind);
-                        continue;
-                    }
-                }
-                try { shared.sendScoped(socket, pc, terrain, anchor, -1, null, optional); }
-                catch (RuntimeException failure) { logOptionalNoticeFailure(failure); }
-            }
-        } finally {
-            try {
-                if(shared!=null)shared.close();
-            } finally {
-                if(fast)world.releaseVisiblePlayerFast(recipients);
-            }
+        if (anchor != null) {
+            sendFixed(anchor, anchor.getId(), kind, opcode, true, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10,
+                    -1, null, kind != FORMAT_CHANGESHAPE);
         }
     }
 
-
-
-    /**
-     * One reference design pooled plaintext, lazily assembled only after first valid
-     * recipient. Keep the exact original fast/radius/filter AOI traversal,
-     * ExceptSelf, recipient order and socket FIFO; no alternate SEND path.
-     */
+    /** Encode once in a pooled plaintext slot after finding a connected viewer. */
     public static void sendFormatted(
             CWorldObject anchor, int format, int opcode,
             int p0, int p1, int p2, int p3,
             boolean fast, int radius, Predicate<L1PcInstance> filter) {
-        sendFormatted(anchor, format, opcode, p0, p1, p2, p3, fast, radius, filter, false);
+        sendFormatted(anchor, format, opcode, p0, p1, p2, p3, radius, filter, false);
     }
 
     public static void sendMovementSpeed(L1Character anchor, int format, int opcode,
@@ -152,123 +116,83 @@ public final class CSharedBroadcast {
             CWorldObject anchor, int format, int opcode,
             int p0, int p1, int p2, int p3,
             boolean fast, int radius, Predicate<L1PcInstance> filter) {
-        sendFormatted(anchor, format, opcode, p0, p1, p2, p3, fast, radius, filter, true);
+        sendFormatted(anchor, format, opcode, p0, p1, p2, p3, radius, filter, true);
     }
 
     private static void sendFormatted(
             CWorldObject anchor, int format, int opcode,
             int p0, int p1, int p2, int p3,
-            boolean fast, int radius, Predicate<L1PcInstance> filter, boolean optional) {
+            int radius, Predicate<L1PcInstance> filter, boolean optional) {
+        if (anchor != null) {
+            sendFixed(anchor, anchor.getId(), format, opcode, false, p0, p1, p2, p3, 0, 0, 0, 0, 0, 0, 0,
+                    radius, filter, optional);
+        }
+    }
+
+    private static void sendFixed(CWorldObject anchor, int senderId, int format, int opcode, boolean extended,
+            int p0, int p1, int p2, int p3, int p4, int p5, int p6, int p7, int p8, int p9, int p10,
+            int radius, Predicate<L1PcInstance> filter, boolean optional) {
         if (anchor == null) return;
         final L1Map terrain = anchor.getMap();
         final CWorld world = CWorld.getInstance();
-        final boolean borrowed = fast;
-        final List<L1PcInstance> recipients = borrowed
-                ? world.borrowVisiblePlayerFast(anchor, radius)
-                : world.getVisiblePlayer(anchor, Math.max(-1, radius));
-        CAsyncSendConstBufferExceptSelf shared = null;
+        final int scopeRadius = Math.max(-1, radius);
+        final boolean pcMove = !extended && format == FORMAT_MOVE && opcode == Opcodes.S_MOVE_OBJECT
+                && anchor instanceof L1PcInstance;
+        final List<L1PcInstance> recipients = pcMove
+                ? world.borrowMoveBroadcastPlayers(anchor)
+                : world.borrowVisiblePlayerFast(anchor, scopeRadius);
+        CUserSocket sourceOwner = null;
+        CIOBufferEx source = null;
         try {
-            for (L1PcInstance pc : recipients) {
+            for (int i = 0, size = recipients.size(); i < size; i++) {
+                final L1PcInstance pc = recipients.get(i);
                 final CUserSocket socket;
                 try {
                     if (!CTLMFilter.sameWorldOther(anchor, pc)
-                        || filter != null && !filter.test(pc)) continue;
+                            || filter != null && !filter.test(pc)) continue;
                     socket = eligibleBroadcastSocket(pc);
                 } catch (RuntimeException failure) {
                     logOptionalNoticeFailure(failure);
                     continue;
                 }
                 if (socket == null) continue;
-                if (shared == null) {
-                    shared = CAsyncSendConstBufferExceptSelf.forFormatted(
-                            socket, anchor.getId(), format, opcode,
-                            p0, p1, p2, p3);
-                    if (shared == null) {
+                if (source == null) {
+                    source = socket.borrowFixedBroadcast(format, opcode, extended,
+                            p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10);
+                    if (source == null) {
                         if (!optional) throw new IllegalStateException("Shared packet source unavailable: " + format);
                         continue;
                     }
+                    sourceOwner = socket;
                 }
-                try { shared.sendScoped(socket, pc, terrain, anchor, Math.max(-1, radius), null, optional); }
-                catch (RuntimeException failure) { logOptionalNoticeFailure(failure); }
-            }
-        } finally {
-            try {
-                if (shared != null) shared.close();
-            } finally {
-                if (borrowed) world.releaseVisiblePlayerFast(recipients);
-            }
-        }
-    }
-
-
-    public static void sendAction(CWorldObject anchor, int objectId, int actionId) {
-        if (anchor == null) return;
-        final L1Map terrain = anchor.getMap();
-        final CWorld world = CWorld.getInstance();
-        final List<L1PcInstance> recipients = world.borrowVisiblePlayerFast(anchor);
-        CAsyncSendConstBufferExceptSelf shared = null;
-        try {
-            for (L1PcInstance pc : recipients) {
-                final CUserSocket socket;
                 try {
-                    if (!CTLMFilter.sameWorldOther(anchor, pc)) continue;
-                    socket = eligibleBroadcastSocket(pc);
+                    if (pc.getId() == senderId || !socket.isClientConnected()
+                            || !matchesScope(socket, pc, terrain, anchor, scopeRadius, null, 0)) continue;
+                    // The FIFO admission copies the bytes before returning.
+                    if (optional) socket.sendFrozenWireBestEffort(source.buffer());
+                    else socket.sendFrozenWire(source.buffer());
                 } catch (RuntimeException failure) {
                     logOptionalNoticeFailure(failure);
-                    continue;
                 }
-                if (socket == null) continue;
-                if (shared == null) {
-                    shared = CAsyncSendConstBufferExceptSelf.forAction(
-                            socket, objectId, Opcodes.S_ACTION,
-                            objectId, actionId);
-                    if (shared == null) continue;
-                }
-                try { shared.sendScoped(socket, pc, terrain, anchor, -1, null, true); }
-                catch (RuntimeException failure) { logOptionalNoticeFailure(failure); }
             }
         } finally {
             try {
-                if (shared != null) shared.close();
+                if (source != null) sourceOwner.releaseFixedBroadcast(source);
             } finally {
                 world.releaseVisiblePlayerFast(recipients);
             }
         }
+    }
+
+    public static void sendAction(CWorldObject anchor, int objectId, int actionId) {
+        sendFixed(anchor, objectId, FORMAT_ACTION, Opcodes.S_ACTION, false, objectId, actionId, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                -1, null, true);
     }
 
     public static void sendMove(CWorldObject anchor, int objectId, int x, int y, int heading) {
-        if (anchor == null) return;
-        final L1Map terrain = anchor.getMap();
-        final CWorld world = CWorld.getInstance();
-        final List<L1PcInstance> recipients = world.borrowVisiblePlayerFast(anchor);
-        CAsyncSendConstBufferExceptSelf shared = null;
-        try {
-            for (L1PcInstance pc : recipients) {
-                final CUserSocket socket;
-                try {
-                    if (!CTLMFilter.sameWorldOther(anchor, pc)) continue;
-                    socket = eligibleBroadcastSocket(pc);
-                } catch (RuntimeException failure) {
-                    logOptionalNoticeFailure(failure);
-                    continue;
-                }
-                if (socket == null) continue;
-                if (shared == null) {
-                    shared = CAsyncSendConstBufferExceptSelf.forMove(
-                            socket, anchor.getId(),
-                            Opcodes.S_MOVE_OBJECT,
-                            objectId, x, y, heading);
-                    if (shared == null) throw new IllegalStateException("S_MOVE shared Native source unavailable (allocation or shutdown)");
-                }
-                try { shared.sendScoped(socket, pc, terrain, anchor, -1, null, false); }
-                catch (RuntimeException failure) { logOptionalNoticeFailure(failure); }
-            }
-        } finally {
-            try {
-                if (shared != null) shared.close();
-            } finally {
-                world.releaseVisiblePlayerFast(recipients);
-            }
+        if (anchor != null) {
+            sendFixed(anchor, anchor.getId(), FORMAT_MOVE, Opcodes.S_MOVE_OBJECT, false, objectId, x, y, heading,
+                    0, 0, 0, 0, 0, 0, 0, -1, null, false);
         }
     }
 

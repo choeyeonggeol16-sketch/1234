@@ -7,7 +7,7 @@ import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.utils.IntRange;
 
 public class CompanionSkillEnchantInfo {
-	private static HashMap<Integer, CompanionSkillEnchantInfo[]> m_enchant_info;
+	private static volatile HashMap<Integer, CompanionSkillEnchantInfo[]> m_enchant_info;
 	public static void do_load(){
 		final HashMap<Integer, CompanionSkillEnchantInfo[]> enchant_info = new HashMap<Integer, CompanionSkillEnchantInfo[]>();
 		try (var rs = CDefinitionScript.open("companion_skills_enchant")) {

@@ -629,7 +629,7 @@ public final class Hadin implements Runnable {
             if (Thread.currentThread().isInterrupted()) return;
             if (ownsPlayer(pc) && pc.getParty() == _pARTy && pc.getMap() == entranceMap) {
                 list2.add(pc);
-                pc.TeleportToLocation(32726, 32724, _map, pc.getHeading(), 169, true, false);
+                zone.EnterZoneWithNoCheck(pc, 32726, 32724, pc.getHeading(), 169, true);
             }
         }
     }

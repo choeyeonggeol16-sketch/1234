@@ -175,8 +175,8 @@ public class GameUtils {
 	public static double MCS_DYCSPELL_SPADDER;
 	public static double MCS_DYCSPELL_INTADDER;
 	
-	private static double[] _mr_dmgDef_table;
-	private static double[] _mr_ratioDef_table;
+	private record SpellDefense(double[] damage, double[] ratio) {}
+    private static volatile SpellDefense spellDefense;
 	
 	public static void load(){
 		String column	 = null;
@@ -210,10 +210,11 @@ public class GameUtils {
 		}
 	}
 	
-	private static void loadSpellDef() {
-        try (var rs = CDefinitionScript.open("tb_mjspell_def")) {
+	public static synchronized void loadSpellDef() {
+        try (var rs = CDefinitionScript.open("mjspell_def")) {
             int count = 0;
             while (rs.next()) count++;
+            if (count == 0) throw new IllegalStateException("Empty magic defense definitions");
             rs.rewind();
             final double[] damage = new double[count], ratio = new double[count];
             while (rs.next()) {
@@ -221,8 +222,7 @@ public class GameUtils {
                 damage[idx] = rs.getDouble("def_dmg") / 100D;
                 ratio[idx] = rs.getDouble("def_ratio") / 100D;
             }
-            _mr_dmgDef_table = damage;
-            _mr_ratioDef_table = ratio;
+            spellDefense = new SpellDefense(damage, ratio);
         } catch (Exception e) {
             throw new IllegalStateException("Cannot load magic defense definitions", e);
         }
@@ -437,6 +437,7 @@ public class GameUtils {
 	}
 
 	public static boolean isMagicSuccess(L1Character attacker, L1Character target, int default_ratio, int defenseMr) {
+        final double[] _mr_ratioDef_table = spellDefense.ratio();
 		int hit = attacker.GetStatMagicBonus()
 				+ attacker.GetStatMagicLevel();
 		hit += (attacker.GetTotalStatInt()) + default_ratio;
@@ -481,29 +482,10 @@ public class GameUtils {
         return (int) Math.max(0.0, attrDamage - defense * attrDamage);
 	}
 
-    /** MR curve for Eternity and item effects with legacy MR scaling. */
-    public static double getLegacyItemMrDamage(double damage, int mr) {
-        final double reduction;
-        if (mr <= 19) reduction = 0.05;
-        else if (mr <= 29) reduction = 0.07;
-        else if (mr <= 39) reduction = 0.10;
-        else if (mr <= 49) reduction = 0.12;
-        else if (mr <= 59) reduction = 0.17;
-        else if (mr <= 69) reduction = 0.20;
-        else if (mr <= 79) reduction = 0.22;
-        else if (mr <= 89) reduction = 0.25;
-        else if (mr <= 99) reduction = 0.27;
-        else if (mr <= 110) reduction = 0.31;
-        else if (mr <= 200) reduction = (32 + 2 * ((mr - 111) / 10)) * 0.01;
-        else if (mr <= 220) reduction = 0.49;
-        else reduction = 0.51;
-        final double reduced = damage - damage * reduction;
-        return reduced < 0.0 ? 0.0 : reduced;
-    }
-
 	public static int getMagicDamage(double mdmg, int mdefen) {
 		if (mdefen == 0)
 			return (int) mdmg;
+        final double[] _mr_dmgDef_table = spellDefense.damage();
 
 		int mridx = (mdefen / 10) - 1;
 		if (mridx < 0)

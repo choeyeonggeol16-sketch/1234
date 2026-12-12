@@ -278,6 +278,8 @@ public final class CItemTriggerSkill {
         ItemScript.readRows(source, reader, row -> {
             final Definition definition = parseDefinition(row);
             equipment.requireRow(false, definition.itemId());
+            // Ignore the obsolete melee entry in older external Valakas magic-armor scripts.
+            if (definition.itemId() == 22211 && definition.kind() == Kind.MELEE_CRITICAL) return;
             var existing = parsed.get(definition.itemId());
             if (existing == null) {
                 existing = new ArrayList<>(2);
@@ -295,7 +297,7 @@ public final class CItemTriggerSkill {
         requireActive(source, parsed, Kind.MP_RECOVERY, 22204, 22205, 22206, 22207);
         requireActive(source, parsed, Kind.DAMAGE_REDUCTION,
                 22226, 22229, 22263, 222332, 222337, 900046, 900071, 900090);
-        requireActive(source, parsed, Kind.MELEE_CRITICAL, 22208, 22209, 22211);
+        requireActive(source, parsed, Kind.MELEE_CRITICAL, 22208, 22209);
         requireActive(source, parsed, Kind.RANGED_CRITICAL, 22210);
         requireActive(source, parsed, Kind.MAGIC_CRITICAL, 22211);
         requireActive(source, parsed, Kind.BONUS_PHYSICAL_DAMAGE, 222340, 222341);

@@ -1,5 +1,5 @@
-# Armor blessing options. Fields are separated by tabs.
-# BLESS_LEVEL STAT VALUE TOOLTIP_LABEL
+# 방어구 축복 옵션 (탭 구분)
+# 축복 단계 / 스탯 종류 / 수치 / 툴팁 문구
 
 1	MAX_HP	30	최대HP
 2	MAX_HP	20	최대HP

@@ -1,0 +1,87 @@
+# 한글 항목	클래스 이름	최소 레벨	최대 레벨	재롱 이펙트
+@columns	class_name	min_level	max_level	joke_effect
+@keys	class_name	min_level	max_level
+companion beagle	1	50	17256
+companion beagle	51	60	17257
+companion beagle	61	70	17258
+companion beagle	71	80	17259
+companion bear	1	50	17372
+companion bear	51	60	17373
+companion bear	61	70	17374
+companion bear	71	80	17375
+companion blue hatchling	1	50	17376
+companion blue hatchling	51	60	17377
+companion blue hatchling	61	70	17378
+companion blue hatchling	71	80	17379
+companion cat	1	50	17260
+companion cat	51	60	17261
+companion cat	61	70	17262
+companion cat	71	80	17263
+companion collie	1	50	17264
+companion collie	51	60	17265
+companion collie	61	70	17266
+companion collie	71	80	17267
+companion dobermann	1	50	17332
+companion dobermann	51	60	17333
+companion dobermann	61	70	17334
+companion dobermann	71	80	17335
+companion fox	1	50	17336
+companion fox	51	60	17337
+companion fox	61	70	17338
+companion fox	71	80	17339
+companion gold dragon	1	50	17328
+companion gold dragon	51	60	17329
+companion gold dragon	61	70	17330
+companion gold dragon	71	80	17331
+companion griffon	1	50	17396
+companion griffon	51	60	17397
+companion griffon	61	70	17398
+companion griffon	71	80	17399
+companion husky	1	50	17340
+companion husky	51	60	17341
+companion husky	61	70	17342
+companion husky	71	80	17343
+companion jindo dog	1	50	17344
+companion jindo dog	51	60	17345
+companion jindo dog	61	70	17346
+companion jindo dog	71	80	17347
+companion kangaroo	1	50	17380
+companion kangaroo	51	60	17381
+companion kangaroo	61	70	17382
+companion kangaroo	71	80	17383
+companion panda	1	50	17388
+companion panda	51	60	17389
+companion panda	61	70	17390
+companion panda	71	80	17391
+companion rabbit	1	50	17348
+companion rabbit	51	60	17349
+companion rabbit	61	70	17350
+companion rabbit	71	80	17351
+companion raccoon	1	50	17384
+companion raccoon	51	60	17385
+companion raccoon	61	70	17386
+companion raccoon	71	80	17387
+companion red hatchling	1	50	17392
+companion red hatchling	51	60	17393
+companion red hatchling	61	70	17394
+companion red hatchling	71	80	17395
+companion saint bernard	1	50	17352
+companion saint bernard	51	60	17353
+companion saint bernard	61	70	17354
+companion saint bernard	71	80	17355
+companion shepherd	1	50	17356
+companion shepherd	51	60	17357
+companion shepherd	61	70	17358
+companion shepherd	71	80	17359
+companion tiger	1	50	17252
+companion tiger	51	60	17253
+companion tiger	61	70	17254
+companion tiger	71	80	17255
+companion unicon	1	50	17360
+companion unicon	51	60	17361
+companion unicon	61	70	17362
+companion unicon	71	80	17363
+companion wolf	1	50	17364
+companion wolf	51	60	17366
+companion wolf	61	70	17368
+companion wolf	71	80	17370

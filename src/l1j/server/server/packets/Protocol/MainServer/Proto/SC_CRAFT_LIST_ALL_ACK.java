@@ -287,7 +287,7 @@ public final class SC_CRAFT_LIST_ALL_ACK {
     // NPC별 craft id list 캐시
     // ------------------------------------------------------------------
 
-    public static synchronized void buildNpcCaches() {
+    public static synchronized boolean buildNpcCaches() {
         final HashMap<Integer, NpcCatalog> map = new HashMap<>();
 
         try (var rs = CDefinitionScript.open("craftlist")) {
@@ -299,9 +299,11 @@ public final class SC_CRAFT_LIST_ALL_ACK {
             }
 
             npcCatalogs = java.util.Map.copyOf(map);
+            return true;
 
         } catch (Exception e) {
             _log.log(Level.SEVERE, "[SC_CRAFT_LIST_ALL_ACK] npc cache build failed", e);
+            return false;
         }
     }
 

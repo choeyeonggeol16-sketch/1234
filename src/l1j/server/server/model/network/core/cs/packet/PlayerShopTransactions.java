@@ -12,7 +12,7 @@ import l1j.server.Config;
 import l1j.server.server.datatables.NoTradable;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.CTrade;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
@@ -211,7 +211,8 @@ public final class PlayerShopTransactions {
         if (!listings.contains(listing) || listing.objId != expected.objId || listing.itemId != expected.itemId
                 || listing.count != expected.count || listing.price != expected.price
                 || listing.isPurchase != expected.isPurchase || listing.enchant != expected.enchant
-                || listing.attr != expected.attr || listing.iden != expected.iden)
+                || listing.attr != expected.attr || listing.iden != expected.iden
+                || listing.chargeCount != expected.chargeCount || listing.durability != expected.durability)
             throw new IllegalStateException("Player shop listing changed after commit");
     }
 
@@ -256,7 +257,7 @@ public final class PlayerShopTransactions {
                 && item.getItem() != null && !item.isEquipped() && item.getItem().isTradable() && item.getBless() < 128
                 && item.getItemdelay3() < now && matchesListing(item, listing)
                 && (item.isStackable() || count == 1)
-                && CompanionInstanceCache.is_companion_oblivion(item.getId())
+                && CPetDB.is_companion_oblivion(item.getId())
                 && item.getItemId() != L1ItemId.ADENA
                 && !User.IsCompanionItem(seller, item.getId()) && !User.IsDollItem(seller, item.getId());
     }
@@ -264,7 +265,13 @@ public final class PlayerShopTransactions {
     private static boolean matchesListing(L1ItemInstance item, DynamicShopItem listing) {
         return item.getItemId() == listing.itemId
                 && item.getEnchantLevel() == listing.enchant && item.getAttrEnchantLevel() == listing.attr
-                && (item.isIdentified() ? item.getBless() : -1) == listing.iden;
+                && (item.isIdentified() ? item.getBless() : -1) == listing.iden
+                && (!listing.isPurchase || MatchesPrivateStoreBuyRecord(item, listing));
+    }
+
+    // Shared by display and settlement, including each later order served by one stack.
+    private static boolean MatchesPrivateStoreBuyRecord(L1ItemInstance item, DynamicShopItem record) {
+        return item.getChargeCount() == record.chargeCount && item.get_durability() == record.durability;
     }
 
     private static void sendInsufficientAdena(L1PcInstance customer, L1PcInstance buyer) {

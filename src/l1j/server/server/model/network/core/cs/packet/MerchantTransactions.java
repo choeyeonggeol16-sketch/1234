@@ -3,6 +3,7 @@ package l1j.server.server.model.network.core.cs.packet;
 import java.util.List;
 
 import l1j.server.Config;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.character.combat.arena.dogfight.history.DogFightHistory;
 import l1j.server.server.model.world.event.bugrace.CBugRace;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -125,7 +126,7 @@ final class MerchantTransactions {
                 return;
             }
             if (count <= 0 || count >= 10000 || repeated(first, rest, i, row)) return;
-            if (dynamic && pc.getMapId() == 800 && count > 1000) {
+            if (dynamic && AreaBasedRule.isMarketMap(pc.getMapId()) && count > 1000) {
                 SC_SystemMessage.send(pc, "최대 구매수량 : 잡템류(1000) / 장비(1)");
                 return;
             }

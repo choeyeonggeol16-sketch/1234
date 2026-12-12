@@ -4,7 +4,6 @@ import l1j.server.server.model.character.skill.BraveSpeedEffects;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.MovementSpeedEffects;
-import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
@@ -29,38 +28,46 @@ final class MovementPotionEffects {
             java.util.logging.Logger.getLogger(MovementPotionEffects.class.getName());
     private MovementPotionEffects() {}
 
-    // Existing potion effect implementation.
+    static boolean canUseHaste(L1PcInstance pc, int itemId) {
+        if (PotionEffects.GetAbnormalTime(STATUS_HASTE, itemId) <= 0) return false;
+        if (pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)) return true;
+        if (pc.getHasteItemEquipped() > 0) return false;
+        return pc.getSkillEffectTimeSec(STATUS_HASTE) < 7200 || pc.getMoveSpeed() != 1
+                || MovementSpeedEffects.activeSlow(pc, 0) != 0
+                || pc.hasSkillEffect(HASTE) || pc.hasSkillEffect(GREATER_HASTE);
+    }
 
+    private static int braveSkill(int itemId) {
+        return switch (itemId) {
+            case 40068, 140068, 210110, 30076 -> STATUS_ELFBRAVE;
+            default -> STATUS_BRAVE;
+        };
+    }
 
-public static void useGreenPotion(L1PcInstance pc, int itemId) {
+    static boolean canUseBrave(L1PcInstance pc, int itemId) {
+        final int skill = braveSkill(itemId);
+        final int duration = PotionEffects.GetAbnormalTime(skill, itemId);
+        if (duration <= 0) return false;
+        if (pc.getSkillEffectTimeSec(skill) < duration || pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)
+                || pc.getBraveSpeed() != 1) return true;
+        // A wafer or honor coin may still remove an incompatible speed source.
+        if (skill == STATUS_ELFBRAVE)
+            return pc.hasSkillEffect(STATUS_BRAVE) || pc.hasSkillEffect(FOCUS_WAVE)
+                    || pc.hasSkillEffect(HURRICANE) || pc.hasSkillEffect(SAND_STORM)
+                    || pc.hasSkillEffect(DANCING_BLADES);
+        return pc.getStatusBraveMode() != 1 || (itemId == 40733 &&
+                (pc.hasSkillEffect(STATUS_ELFBRAVE) || pc.hasSkillEffect(HOLY_WALK)
+                || pc.hasSkillEffect(MOVING_ACCELERATION) || pc.hasSkillEffect(STATUS_FRUIT)));
+    }
+
+    public static void useGreenPotion(L1PcInstance pc, int itemId) {
 		if (pc.hasSkillEffect(71) == true) { // 디케이포션 상태
 			sendMessage(pc, 698); // \f1마력에 의해 아무것도 마실 수가
 			// 없습니다.
 			return;
 		}
 
-		int time = 0;
-		if (itemId == L1ItemId.POTION_OF_HASTE_SELF || itemId == 7006) { // 그린
-			time = 300;
-		} else if (itemId == L1ItemId.B_POTION_OF_HASTE_SELF) { // 축복된 그린 일부
-			time = 350;
-		} else if (itemId == 40018 || itemId == 41342) { // 강화 그린 일부, 축복된 와인,
-			time = 1800;
-		} else if (itemId == 140018 || itemId == 41338 || itemId == 30158) { // 축복된
-			time = 2250;
-		} else if (itemId == 40039) { // 와인
-			time = 600;
-		} else if (itemId == 40040) { // 위스키
-			time = 900;
-		} else if (itemId == 30067) {
-			time = 300;
-		} else if (itemId == 40030) { // 상아의 탑의 헤이 파업 일부
-			time = 1800;
-		} else if (itemId == 41261 || itemId == 41262 || itemId == 41268 || itemId == 41269 || itemId == 41271
-				|| itemId == 41272 || itemId == 41273) {
-			time = 30;
-		}
-
+		int time = PotionEffects.GetAbnormalTime(STATUS_HASTE, itemId);
 		if (time <= 0) return; // Reject unrecognized duration before timer and barrier mutation.
 		cancelAbsoluteBarrier(pc);
 		sendSound(pc, pc.getId(), 191);
@@ -92,7 +99,7 @@ public static void useGreenPotion(L1PcInstance pc, int itemId) {
 			final int seconds = Math.min(time, 7200);
 			pc.setMoveSpeed(1);
 			pc.setSkillEffect(STATUS_HASTE, seconds * 1000);
-			sendHaste(pc, pc.getId(), 1, seconds);
+			sendHaste(pc, pc.getId(), 1, pc.getSkillEffectTimeSec(STATUS_HASTE));
 			broadcastHaste(pc, pc.getId(), 1, 0);
 		}
 	}
@@ -107,42 +114,17 @@ public static void useBravePotion(L1PcInstance pc, int item_id) {
 			// 없습니다.
 			return;
 		}
-		// A caller with an unknown item must not cancel existing skills or
-		// install a zero-duration (permanent) brave status.
-		if (item_id != L1ItemId.POTION_OF_EMOTION_BRAVERY && item_id != 30073
-				&& item_id != L1ItemId.B_POTION_OF_EMOTION_BRAVERY && item_id != 41415
-				&& item_id != 712 && item_id != 40068 && item_id != 30076
-				&& item_id != 140068 && item_id != 210110 && item_id != 40031
-				&& item_id != 30075 && item_id != 40733) return;
+		final int skill = braveSkill(item_id);
+		final int time = PotionEffects.GetAbnormalTime(skill, item_id);
+		if (time <= 0) return;
 		cancelAbsoluteBarrier(pc);
 
-		int time = 0;
-		if (item_id == L1ItemId.POTION_OF_EMOTION_BRAVERY || item_id == 30073) { // 치우침
-			// 이브
-			// 일부
-			time = 300;
-		} else if (item_id == L1ItemId.B_POTION_OF_EMOTION_BRAVERY) { // 축복된
-			// 치우침이브
-			// 일부
-			time = 350;
-		} else if (item_id == 41415) { // 강화 치우침 이브 일부
-			time = 1800;
-		} else if (item_id == 712) {
-			time = 1800;
-		} else if (item_id == 40068 || item_id == 30076) { // 에르브왓훌
-			time = 480;
-			if (pc.hasSkillEffect(STATUS_BRAVE)) { // 용기와는 중복 하지 않는다.
-				BraveSpeedEffects.cancelTimer(pc, STATUS_BRAVE);
-			}
-			pc.remove_elf_second_brave();
-		} else if (item_id == 140068) { // 축복된 에르브왓훌
-			time = 700;
+		if (skill == STATUS_ELFBRAVE && item_id != 210110) {
 			if (pc.hasSkillEffect(STATUS_BRAVE)) { // 용기 효과와는 중복 하지 않는다.
 				BraveSpeedEffects.cancelTimer(pc, STATUS_BRAVE);
 			}
 			pc.remove_elf_second_brave();
-		} else if (item_id == 210110) { // 복지 엘븐와퍼
-			time = 1800;
+		} else if (item_id == 210110) {
 			if (pc.hasSkillEffect(STATUS_BRAVE)) { // 용기 효과와는 중복 하지 않는다.
 				BraveSpeedEffects.cancelTimer(pc, STATUS_BRAVE);
 			}
@@ -159,10 +141,7 @@ public static void useBravePotion(L1PcInstance pc, int item_id) {
 			if (pc.hasSkillEffect(DANCING_BLADES)) { // 댄싱하고는 중복하지않는다
 				BraveSpeedEffects.cancelTimer(pc, DANCING_BLADES);
 			}
-		} else if (item_id == 40031 || item_id == 30075) { // 이비르브랏드
-			time = 600;
-		} else if (item_id == 40733) { // 명예의 코인
-			time = 600;
+		} else if (item_id == 40733) {
 			if (pc.hasSkillEffect(STATUS_ELFBRAVE)) {
 				BraveSpeedEffects.cancelTimer(pc, STATUS_ELFBRAVE);
 			}
@@ -178,18 +157,15 @@ public static void useBravePotion(L1PcInstance pc, int item_id) {
 			}
 		}
 
-		if (time <= 0) return; // Never turn unknown item IDs into permanent brave statuses.
-
-		if (item_id == 40068 || item_id == 140068 || item_id == 210110 || item_id == 30076) { // 엘븐
-			// 와퍼
+		if (skill == STATUS_ELFBRAVE) {
 			pc.setSkillEffect(STATUS_ELFBRAVE, time * 1000);
 			pc.setBraveSpeed(1);
-			sendBrave(pc, pc.getId(), 3, time);
+			sendBrave(pc, pc.getId(), 3, pc.getSkillEffectTimeSec(skill));
 			broadcastBrave(pc, pc.getId(), 3, 0);
 		} else {
 			pc.setSkillEffect(STATUS_BRAVE, time * 1000);
 			pc.setStatusBraveMode(1);
-			sendBrave(pc, pc.getId(), 1, time);
+			sendBrave(pc, pc.getId(), 1, pc.getSkillEffectTimeSec(skill));
 			broadcastBrave(pc, pc.getId(), 1, 0);
 		}
 		sendSound(pc, pc.getId(), 751);

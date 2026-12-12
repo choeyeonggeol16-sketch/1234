@@ -49,7 +49,7 @@ public final class BossRaidSystem {
             }
             final BossRaid encounter = new BossRaid(zone);
             zone.bind(encounter);
-            final Runnable enter = CRaidAdmission.travel(party, pc, zone.mapId(), 32801, 32797, false, encounter::play);
+            final Runnable enter = CRaidAdmission.travel(party, pc, zone, 32801, 32797, false, encounter::play);
             CRaidAdmission.launch(zone, pc, ticket, enter, () -> {
                 try { encounter.finish(); }
                 finally { parties.remove(party, zone); }

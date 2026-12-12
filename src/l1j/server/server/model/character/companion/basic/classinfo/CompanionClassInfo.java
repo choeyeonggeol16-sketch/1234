@@ -10,18 +10,32 @@ import l1j.server.server.model.character.companion.basic.elemental.CompanionElem
 import l1j.server.server.shared.GameRandom;
 
 public class CompanionClassInfo {
-	private static HashMap<String, CompanionClassInfo> m_companions;
-	public static void do_load(){
+	private static volatile HashMap<String, CompanionClassInfo> m_companions;
+	public static synchronized void do_load(){
+        final var categories = CompanionCategoryInfo.readDefinitions();
+        final var elementals = CompanionElemental.readDefinitions();
 		final HashMap<String, CompanionClassInfo> companions = new HashMap<String, CompanionClassInfo>();
 		try (var rs = CDefinitionScript.open("companion_class")) {
 			while(rs.next()){
-				CompanionClassInfo cInfo = newInstance(rs);
-				companions.put(cInfo.get_class_name(), cInfo);
+				CompanionClassInfo cInfo = newInstance(rs, categories, elementals);
+                if (cInfo.get_category() == null || cInfo.get_elemental() == null
+                        || companions.putIfAbsent(cInfo.get_class_name(), cInfo) != null)
+                    throw new SQLException("Invalid companion class " + cInfo.get_class_name());
 			}
 		} catch (Exception failure) {
 			throw new IllegalStateException("Cannot load companion_class definition", failure);
 		}
-		m_companions = companions;
+        if (companions.isEmpty()) throw new IllegalStateException("Empty companion classes");
+        final var previous = m_companions;
+        if (previous != null) for (var entry : previous.entrySet()) {
+            final CompanionClassInfo old = entry.getValue(), next = companions.get(entry.getKey());
+            if (next == null || old.get_npc_id() != next.get_npc_id()
+                    || old.get_item_id() != next.get_item_id() || old.get_db_id() != next.get_db_id())
+                throw new IllegalStateException("펫 클래스 식별자 변경은 서버 재시작·데이터 검증이 필요합니다: " + entry.getKey());
+        }
+        CompanionCategoryInfo.installDefinitions(categories);
+        CompanionElemental.installDefinitions(elementals);
+        m_companions = companions;
 	}
 	
 	public static CompanionClassInfo from_class_name(String class_name){
@@ -54,7 +68,8 @@ public class CompanionClassInfo {
 		return null;
 	}
 	
-	private static CompanionClassInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{
+	private static CompanionClassInfo newInstance(CDefinitionScript.Rows rs, HashMap<String, CompanionCategoryInfo> categories,
+            HashMap<String, CompanionElemental> elementals) throws SQLException{
 		return newInstance()
 				.set_class_name(rs.getString("class_name"))
 				.set_class_id(rs.getInt("class_id"))
@@ -62,8 +77,8 @@ public class CompanionClassInfo {
 				.set_class_npc_name_id(rs.getString("class_npc_name_id"))
 				.set_npc_id(rs.getInt("npc_id"))
 				.set_item_id(rs.getInt("item_id"))
-				.set_category(CompanionCategoryInfo.get_category_info(rs.getString("category")))
-				.set_elemental(CompanionElemental.get_elemental_info(rs.getString("elemental")))
+				.set_category(categories.get(rs.getString("category")))
+				.set_elemental(elementals.get(rs.getString("elemental")))
 				.set_db_id(rs.getInt("db_id"));
 	}
 	

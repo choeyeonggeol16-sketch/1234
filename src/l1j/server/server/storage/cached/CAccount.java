@@ -6,7 +6,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 
 /** Account-side cached persistence state; not a second copy of the game Account. */
@@ -18,6 +22,61 @@ public final class CAccount extends CPendingState {
     private static final int ALL_FIELDS = LAST_ACTIVE | LAST_LOGOUT | BLESS_OF_AIN | RAID_BUFF;
     private static final String[] UPDATE_SQL = updateStatements();
     private static final String FIND_IDENTITY = "SELECT 1 FROM accounts WHERE login=? AND id=?";
+
+    private static final long DELETE_AFTER_MILLIS = 24L * 60L * 60L * 1000L;
+    private static final String CHAR_LIST_SQL =
+            "SELECT objid,char_name,Clanname,Type,Sex,Lawful,CurHp,CurMp,level,Ac," +
+            "Str,Dex,Con,Wis,Cha,Intel,AccessLevel,BirthDay,DeleteTime FROM characters " +
+            "WHERE account_name=? ORDER BY objid";
+
+    /** One selection-screen read. A row is never kept on the account or shared across login requests. */
+    public record CharacterInfo(int objectId, String name, String clanName, int type, byte sex, int lawful,
+            int hp, int mp, int level, int ac, int str, int dex, int con, int wis, int cha, int intel,
+            int accessLevel, int birth, boolean expired) {}
+
+    /** Called on the account's CacheD lane. The same ordered rows drive expiry and the packet list. */
+    public static List<CharacterInfo> GetChars(String accountName) throws SQLException {
+        final long now = System.currentTimeMillis();
+        final boolean serverLevel = Config.CHARACTER_CONFIG_IN_SERVER_SIDE;
+        final List<CharacterInfo> rows = new ArrayList<>(8);
+        try (Connection con = DatabaseFactory.getInstance().getConnection();
+             PreparedStatement ps = con.prepareStatement(CHAR_LIST_SQL)) {
+            ps.setString(1, accountName);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    rows.add(new CharacterInfo(
+                            rs.getInt("objid"), rs.getString("char_name"), rs.getString("Clanname"),
+                            rs.getInt("Type"), rs.getByte("Sex"), rs.getInt("Lawful"),
+                            Math.clamp(rs.getInt("CurHp"), 1, 32767),
+                            Math.clamp(rs.getInt("CurMp"), 1, 32767),
+                            serverLevel ? Math.clamp(rs.getInt("level"), 1, 127) : 1,
+                            Math.max(-128, rs.getInt("Ac")), rs.getByte("Str"), rs.getByte("Dex"),
+                            rs.getByte("Con"), rs.getByte("Wis"), rs.getByte("Cha"), rs.getByte("Intel"),
+                            rs.getShort("AccessLevel"), rs.getInt("BirthDay"),
+                            IsExpired(rs.getTimestamp("DeleteTime"), now)));
+                }
+            }
+        }
+        return rows;
+    }
+
+    /** The character and account lanes must both be reserved before checking a previous candidate. */
+    public static boolean IsStillExpired(String account, CharacterInfo entry) throws SQLException {
+        try (Connection con = DatabaseFactory.getInstance().getConnection();
+             PreparedStatement ps = con.prepareStatement(
+                     "SELECT DeleteTime FROM characters WHERE objid=? AND account_name=? AND char_name=?")) {
+            ps.setInt(1, entry.objectId);
+            ps.setString(2, account);
+            ps.setString(3, entry.name);
+            try (ResultSet rows = ps.executeQuery()) {
+                return rows.next() && IsExpired(rows.getTimestamp(1), System.currentTimeMillis());
+            }
+        }
+    }
+
+    public static boolean IsExpired(Timestamp deleteTime, long now) {
+        return deleteTime != null && now - deleteTime.getTime() >= DELETE_AFTER_MILLIS;
+    }
 
     public final String login;
     // Bound once before this state admits its first dirty image, under the CacheD lock.

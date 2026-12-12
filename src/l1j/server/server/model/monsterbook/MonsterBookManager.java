@@ -59,7 +59,7 @@ public class MonsterBookManager implements Command{
     
     public static void loadBqsUpdateCalendar(){
         try (var connection = DatabaseFactory.getInstance().getConnection();
-                var statement = connection.prepareStatement("select * from tb_mbook_wq_startup");
+                var statement = connection.prepareStatement("select * from mbook_wq_startup");
                 var rs = statement.executeQuery()) {
             if(rs.next()){
                 Calendar cal = CGameTime.getRealTimeCalendar();
@@ -104,9 +104,9 @@ public class MonsterBookManager implements Command{
             final Timestamp date = new Timestamp(next.getTimeInMillis());
             try {
                 CTransaction.persistEconomy(GameRandom.receiptId(), 0, 0, new CTransaction.Mutation[] {
-                    con -> CTransaction.requireTransactionalTables(con, "tb_mbook_wq_startup", "tb_mbook_wq_decks"),
+                    con -> CTransaction.requireTransactionalTables(con, "mbook_wq_startup", "mbook_wq_decks"),
                     con -> {
-                        try (var ps = con.prepareStatement("insert into tb_mbook_wq_startup set id=1, update_info=? on duplicate key update update_info=?")) {
+                        try (var ps = con.prepareStatement("insert into mbook_wq_startup set id=1, update_info=? on duplicate key update update_info=?")) {
                             ps.setTimestamp(1, date);
                             ps.setTimestamp(2, date);
                             ps.executeUpdate();
@@ -200,14 +200,14 @@ public class MonsterBookManager implements Command{
                 @Override
                 protected void to_handle_command(CommandArgs args) throws Exception{
                     MonsterBookRewardDB.reload();
-                    args.notify("tb_mbook_reward_info/tb_mbook_reward_items 테이블을 리로드 하였습니다.");
+                    args.notify("mbook_reward_info/mbook_reward_items 테이블을 리로드 하였습니다.");
                 }
             })
             .add_command(new CommandTree("도감정보", "", null){
                 @Override
                 protected void to_handle_command(CommandArgs args) throws Exception{
                     MonsterBookScript.reload();
-                    args.notify("tb_mbook_information 테이블을 리로드 하였습니다.");
+                    args.notify("mbook_information 테이블을 리로드 하였습니다.");
                 }
             })
         )
@@ -286,14 +286,14 @@ for(L1PcInstance pc : CWorld.getInstance().getAllPlayers()){
                 @Override
                 protected void to_handle_command(CommandArgs args) throws Exception{
                     WeeklyMonsterBookRewardDB.reload();
-                    args.notify("tb_mbook_wq_reward_info/tb_mbook_wq_reward_items 테이블을 리로드 하였습니다.");
+                    args.notify("mbook_wq_reward_info/mbook_wq_reward_items 테이블을 리로드 하였습니다.");
                 }
             })
             .add_command(new CommandTree("주간정보", "", null){
                 @Override
                 protected void to_handle_command(CommandArgs args) throws Exception{
                     WeeklyMonsterBookInfoDB.reload();
-                    args.notify("tb_mbook_information 테이블을 리로드 하였습니다.");
+                    args.notify("mbook_information 테이블을 리로드 하였습니다.");
                 }
             })
         )

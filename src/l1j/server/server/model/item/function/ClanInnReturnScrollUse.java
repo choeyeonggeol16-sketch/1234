@@ -46,7 +46,7 @@ final class ClanInnReturnScrollUse {
 				SC_SystemMessage.send(pc, "\\fY버닝샷중에는 이동 및 귀환이 불가합니다.");
 				return;
 			}
-			if (CCreatureSkillMod.HasEternityOrShadowBinding(pc)) {
+			if (CCreatureSkillMod.HasShadowBinding(pc)) {
 				SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
 				return;
 			}

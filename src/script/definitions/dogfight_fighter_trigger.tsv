@@ -1,0 +1,15 @@
+# 한글 항목	발동 유형	경기 번호	코너 번호	참가자 번호	이동 X 좌표	이동 Y 좌표	이동 종료 후 전송 여부	전송 행동	전송 이펙트	전송 메시지
+@columns	trigger_type	game_id	corner_id	member_id	move_x	move_y	is_move_ended_send	send_action	send_effect	send_message
+@keys	trigger_type	game_id	corner_id	member_id
+3SECONDS_BEFORE_THE_START	1	0	0	33528	32863	1	67	17256	
+3SECONDS_BEFORE_THE_START	1	0	1	33529	32863	1	68	17376	
+3SECONDS_BEFORE_THE_START	1	1	0	33528	32865	1	67	17264	
+3SECONDS_BEFORE_THE_START	1	1	1	33529	32865	1	68	17332	
+ON_GAME_START	1	0	0	0	0	0	18	0	
+ON_GAME_START	1	0	1	0	0	0	18	0	
+ON_GAME_START	1	1	0	0	0	0	18	0	
+ON_GAME_START	1	1	1	0	0	0	18	0	
+ON_GAME_LOSE	1	0	0	0	0	0	0	0	으으윽...
+ON_GAME_LOSE	1	0	1	0	0	0	0	0	아아악...
+ON_GAME_LOSE	1	1	0	0	0	0	0	0	윽...
+ON_GAME_LOSE	1	1	1	0	0	0	0	0	억...

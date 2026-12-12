@@ -48,7 +48,7 @@ import l1j.server.server.model.world.instance.raid.loader.RaidSpawnLoader;
 import l1j.server.server.model.world.instance.raid.loader.RaidUserTimeStore;
 import l1j.server.server.model.world.instance.raid.spawn.RaidNpcSpawn;
 
-public abstract class RaidObject implements Runnable{
+public abstract class RaidObject implements Runnable, CInstantZone.UserAdmission {
 	protected static final int s_quakeDisplay = SC_DisplayEffect.QUAKE_DISPLAY;
 	
 	// RS is Raid State.
@@ -72,12 +72,15 @@ public abstract class RaidObject implements Runnable{
 	protected ArrayList<RaidBossSkill>		_skills;		// 스킬 리스트
 	protected ArrayList<RaidBossCombo>		_combos;		// 콤보 리스트
 	private static final Logger LOG = Logger.getLogger(RaidObject.class.getName());
+    // Only _users appears in combat, door, reward and announcement snapshots.
+    // Both lists change under _lock. User identity follows the specific session.
+    private final ArrayList<L1PcInstance> enteringUsers = new ArrayList<>();
     private final Set<Thread> eventThreads = new HashSet<>();
     private final Set<CServerTimer> productTimers = new HashSet<>();
     private CServerTimer expiry;
     private volatile CInstantZone<RaidObject> zone;
     private boolean closing;
-    private boolean opened;
+    private volatile boolean opened;
     private static final int RS_RESET = 16;
     private int active;
     protected ArrayList<L1NpcInstance> _npcList;
@@ -194,33 +197,63 @@ public abstract class RaidObject implements Runnable{
     }
 
     public void addUser(L1PcInstance pc) {
+        final CInstantZone<RaidObject> room = zone;
+        if (room != null && opened) room.EnterZone(pc);
+    }
+
+    @Override
+    public final boolean RequestEnterZone(L1PcInstance pc) {
         if (pc.hasSkillEffect(L1SkillId.DRAGONRAID_BUFF)) {
             SC_ServerMessage.send(pc, 1626);
-            return;
+            return false;
         }
-        final CInstantZone<RaidObject> room = zone;
-        if (room == null) return;
-        room.enter(() -> {
-            RaidMessage rejection = null;
-            synchronized (_lock) {
-                if (closing || !opened || (_state != RS_READY && _state != RS_OPEN)) {
-                    rejection = RaidMessage.RAID_INPUT_FAIL_BEGIN;
-                } else if (!_users.contains(pc)) {
-                    if (_users.size() >= _type.getMaxUser()) {
-                        rejection = RaidMessage.RAID_INPUT_FAIL_OVERUSER;
-                    } else {
-                        var members = new ArrayList<>(_users);
-                        members.add(pc);
-                        _users = members;
-                    }
-                }
+        final RaidMessage rejection;
+        synchronized (_lock) {
+            if (closing || !opened || (_state != RS_READY && _state != RS_OPEN)) {
+                rejection = RaidMessage.RAID_INPUT_FAIL_BEGIN;
+            } else if (_users.contains(pc) || enteringUsers.contains(pc)) {
+                return false;
+            } else if (_users.size() + enteringUsers.size() >= _type.getMaxUser()) {
+                rejection = RaidMessage.RAID_INPUT_FAIL_OVERUSER;
+            } else {
+                enteringUsers.add(pc);
+                rejection = null;
             }
-            if (rejection != null) rejection.sendMessage(pc);
-            else _type.inputRaid(pc, room.mapId());
-        });
+        }
+        if (rejection != null) {
+            rejection.sendMessage(pc);
+            return false;
+        }
+        // The zone pins the terrain and holds the PC monitor, never the raid
+        // lock, while invoking the normal effect and delayed teleport path.
+        boolean started = false;
+        try {
+            _type.inputRaid(pc, getCopyMapId());
+            started = pc.IsTeleportingTo(getCopyMapId());
+            return started;
+        } finally {
+            if (!started) OnEnterZone(pc, false);
+        }
+    }
+
+    @Override
+    public final boolean OnEnterZone(L1PcInstance pc, boolean arrived) {
+        synchronized (_lock) {
+            if (!enteringUsers.remove(pc) || !arrived || closing || _state == RS_RESET
+                    || pc.getMap() != _copyMap || pc.isLogoutStarted()) return false;
+            var members = new ArrayList<>(_users);
+            members.add(pc);
+            _users = members;
+            return true;
+        }
     }
 
     public void delUser(L1PcInstance pc) {
+        LeaveZoneWithoutTeleport(pc);
+    }
+
+    @Override
+    public void LeaveZoneWithoutTeleport(L1PcInstance pc) {
         synchronized (_lock) {
             if (_users.contains(pc)) {
                 var members = new ArrayList<>(_users);
@@ -422,10 +455,7 @@ public abstract class RaidObject implements Runnable{
                 Thread.sleep(500);
                 for (L1PcInstance player : _users) {
                     if (player == null) continue;
-                    if (player.getMapId() != copyMapId) {
-                        delUser(player);
-                        continue;
-                    }
+                    if (player.getMap() != _copyMap || player.isLogoutStarted()) continue;
                     if (_bossSpawn.isInArea(player)) {
                         reachedBossArea = true;
                         break;
@@ -505,6 +535,7 @@ public abstract class RaidObject implements Runnable{
 
     private void stopScripts() {
         closing = true;
+        enteringUsers.clear();
         _state = RS_CLOSE;
         if (expiry != null) expiry.cancel();
         expiry = null;
@@ -612,8 +643,13 @@ public abstract class RaidObject implements Runnable{
     }
 
     protected boolean isInRaid() {
-        for (L1PcInstance pc : _users) if (pc.getMap() == _copyMap) return true;
-        return false;
+        // A portal click admitted just before combat may still be awaiting
+        // the teleport ACK when the last confirmed player leaves.
+        synchronized (_lock) {
+            if (!enteringUsers.isEmpty()) return true;
+            for (L1PcInstance pc : _users) if (pc.getMap() == _copyMap) return true;
+            return false;
+        }
     }
 
     protected final void requestReset() {
@@ -639,6 +675,7 @@ public abstract class RaidObject implements Runnable{
         }
         synchronized (_lock) {
             _boss = null;
+            enteringUsers.clear();
             _users = new ArrayList<>();
         }
     }

@@ -1,716 +1,239 @@
 package l1j.server.server.model.item.Exp;
 
-import l1j.server.server.model.HateInfoList;
-
 import java.util.Arrays;
-import java.util.logging.Logger;
 
 import l1j.server.Config;
 import l1j.server.server.datatables.ExpTable;
+import l1j.server.server.model.CParty;
+import l1j.server.server.model.CWorld;
+import l1j.server.server.model.HateInfoList;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.L1Character;
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.companion.CompanionSettings;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
-import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
-import l1j.server.server.utils.IntRange;
+import l1j.server.server.model.item.drop.CContributeData;
 
-public class CalcExp {
+/** Hunting rewards. Loot ownership continues to use the separate damage snapshot. */
+public final class CalcExp {
+    public static final int MAX_EXP = ExpTable.getExpByLevel(100) - 1;
+    private static final ThreadLocal<ContributeTargets> TARGETS = ThreadLocal.withInitial(ContributeTargets::new);
 
-	private static Logger _log = Logger.getLogger(CalcExp.class.getName());
-	public static final int MAX_EXP = ExpTable.getExpByLevel(100) - 1;
+    private CalcExp() {}
 
-	private CalcExp() {}
+    public static void AddExp(L1PcInstance pc, int exp, int lawful) {
+        if (Config.STANDBY_SERVER || exp <= 0 || !CParty.CanGetExpSp(pc)) return;
+        pc.addLawful((int) ((long) lawful * (long) Config.RATE_LAWFUL) * -1);
+        final int earned = ExpGainCalculator.calcAddExpAndApplySideEffects(pc, exp);
+        if (earned <= 0) return;
+        final L1CompanionInstance companion = pc.get_companion();
+        if (companion != null) companion.update_exp((int) (earned * CompanionSettings.EXP_BY_MASTER_EXP));
+        pc.ExpInc(earned, true);
+    }
 
-	// =========================================================
-	// AddExp (실 지급)
-	// =========================================================
-	public static void AddExp(L1PcInstance pc, int exp, int lawful) {
-		if (pc == null) return;
-		if (Config.STANDBY_SERVER) return;
-		if (pc.isGhost()) return;
-		if (exp <= 0) return;
-
-		final int addLawful = (int) ((long) lawful * (long) Config.RATE_LAWFUL) * -1;
-		pc.addLawful(addLawful);
-
-		final int add_exp = ExpGainCalculator.calcAddExpAndApplySideEffects(pc, exp);
-		if (add_exp <= 0) return;
-
-		if (pc.get_companion() != null) {
-			pc.get_companion().update_exp((int) (add_exp * CompanionSettings.EXP_BY_MASTER_EXP));
-		}
-
-		pc.addExp(add_exp);
-		pc.addMonsterKill(1);
-	}
-
-
-	/**
-	 * 클라우디아 경험치 지급용
-	 * @param pc
-	 * @param exp
-	 */
-	public static void AddExp(L1PcInstance pc, int exp) {
-		if (pc == null) return;
-		if (Config.STANDBY_SERVER) return;
-		final int maxLevel = Config.LIMITLEVEL;
-		if (pc.getLevel() > maxLevel) return;
-		if (pc.isDead()) return;
-		if (exp <= 0) return;
-
-		final int add_exp = exp;
-		final int max = ExpTable.getExpByLevel(maxLevel + 1);
-        if ((long) max <= (long) pc.getExp() + add_exp) {
+    /** 클라우디아 경험치 지급용 */
+    public static void AddExp(L1PcInstance pc, int exp) {
+        if (pc == null || Config.STANDBY_SERVER || pc.isDead() || exp <= 0) return;
+        final int maxLevel = Config.LIMITLEVEL;
+        if (pc.getLevel() > maxLevel) return;
+        final int max = ExpTable.getExpByLevel(maxLevel + 1);
+        if ((long) max <= (long) pc.getExp() + exp) {
             pc.setExp(max - 1);
             pc.onChangeExp();
         } else {
-            // addExp already publishes the level/stat transition.
-            pc.addExp(add_exp);
+            pc.addExp(exp);
         }
-	}
-
-	// =========================================================
-	// ThreadLocal Work
-	// =========================================================
-	private static final ThreadLocal<Work> TL = ThreadLocal.withInitial(Work::new);
-
-	private static final class Work {
-		int busy; // 재진입 방어
-
-		// 파티인원수를 늘릴수 있으니 바구니를 넉넉히 잡아줌
-		int initialSize = (Config.MAX_PT > 0) ? (Config.MAX_PT * 2) : 16; 
-
-		// 분배용 재사용 배열
-		L1Character[] acq = new L1Character[initialSize];
-		int[] hate = new int[initialSize];
-
-		// 파티 화면내 멤버 재사용 배열
-		L1PcInstance[] inScreen = new L1PcInstance[initialSize];
-		int[] inScreenLv = new int[initialSize];
-		long[] inScreenLvSq = new long[initialSize];
-
-		// ---- 파티 분배 최적화용 캐시 ----
-		int[] ownerIdxOfAcq = new int[initialSize];
-		long[] ownedHateSum = new long[initialSize];
-		int[] memberExpArr = new int[initialSize];
-		int[] memberLawfulArr = new int[initialSize];
-
-		final PartyScreenInfo psi = new PartyScreenInfo();
-
-		void ensureAcqCap(int n) {
-			if (acq.length >= n) return;
-			int cap = acq.length;
-			while (cap < n) cap <<= 1;
-			acq = new L1Character[cap];
-			hate = new int[cap];
-			ownerIdxOfAcq = new int[cap];
-		}
-
-		void ensureScreenCap(int n) {
-			if (inScreen.length >= n) return;
-			int cap = inScreen.length;
-			while (cap < n) cap <<= 1;
-			inScreen = new L1PcInstance[cap];
-			inScreenLv = new int[cap];
-			inScreenLvSq = new long[cap];
-
-			ownedHateSum = new long[cap];
-			memberExpArr = new int[cap];
-			memberLawfulArr = new int[cap];
-		}
-
-		void clearAcq() {
-			Arrays.fill(acq, null);
-		}
-
-		void clearScreen() {
-			Arrays.fill(inScreen, null);
-			// PartyScreenInfo also holds the complete party snapshot (including
-			// members outside the screen). The reusable Work must not retain it
-			// after a distribution, including a partially built screen on failure.
-			psi.reset(inScreen, inScreenLv, inScreenLvSq);
-		}
-
-		void clearPartyCaches(int k) {
-			for (int i = 0; i < k; i++) {
-				ownedHateSum[i] = 0L;
-				memberExpArr[i] = 0;
-				memberLawfulArr[i] = 0;
-			}
-		}
-	}
-	// =========================================================
-	// calcExp (분배)
-	// =========================================================
-	public static void calcExp(L1PcInstance killerPc, int targetid, HateInfoList.Snapshot snapshot, int baseExp) {
-		if (killerPc == null) return;
-		if (baseExp <= 0) return;
-		if (snapshot == null) return;
-
-		final int n = snapshot.GetCount();
-		if (n <= 0) return;
-		
-
-		final CWorldObject obj = CWorld.getInstance().findObject(targetid);
-		if (!(obj instanceof L1NpcInstance)) return;
-		final L1NpcInstance npc = (L1NpcInstance) obj;
-
-		if (npc instanceof L1SummonInstance) return;
-
-		// 저레벨 즉시 지급
-		if (killerPc.getLevel() < 10) {
-			final int lawful = npc.getLawful();
-			final int addLawful = (int) ((long) lawful * (long) Config.RATE_LAWFUL) * -1;
-			killerPc.addLawful(addLawful);
-
-			final double penalty = ExpTable.getPenaltyRate(killerPc.getLevel());
-			int addExp = (int) (baseExp * penalty * Config.RATE_XP_CLAUDIA);
-			if (killerPc.getLevel() < 5) addExp *= 5;
-			if (addExp > 0) killerPc.addExp(addExp);
-			return;
-		}
-
-		final Work w = TL.get();
-
-		// 재진입 감지 -> 세이프 경로
-		if (w.busy++ != 0) {
-			w.busy--;
-			calcExpSafePath(killerPc, npc, snapshot, baseExp);
-			return;
-		}
-
-		try {
-			w.ensureAcqCap(n);
-
-			final L1Character[] acq = w.acq;
-			final int[] hate = w.hate;
-			final int[] ownerIdxOfAcq = w.ownerIdxOfAcq;
-
-			int m = 0;
-			long totalHateExp = 0L;
-			long totalHateLawful = 0L;
-
-			for (int i = 0; i < n; i++) {
-				L1Character cha = snapshot.GetCreature(i);
-				final int ht = snapshot.GetHateValue(i);
-				if (cha == null) continue;
-				if (ht <= 0) continue;
-
-				if (cha instanceof L1CompanionInstance) {
-					final L1PcInstance master = ((L1CompanionInstance) cha).get_master();
-					if (master != null) cha = master;
-				}
-
-				if (cha == null || cha.isDead()) continue;
-
-				acq[m] = cha;
-				hate[m] = ht;
-				ownerIdxOfAcq[m] = -1; // 기본값
-				m++;
-
-				totalHateExp += (long) ht;
-				if (cha instanceof L1PcInstance) totalHateLawful += (long) ht;
-			}
-
-			if (m == 0 || totalHateExp <= 0L) {
-				return;
-			}
-
-			killerPc.addContribution(npc.getLevel() / 10);
-
-			final int lawful = npc.getLawful();
-
-			// 파티 분배
-			final boolean isParty = killerPc.isInParty() && killerPc.getParty() != null;
-			if (isParty) {
-				final L1PcInstance[] members = killerPc.getParty().getMembers();
-				if (members != null && members.length > 0) {
-					final PartyScreenInfo psi = PartyScreenInfo.buildInto(killerPc, members, w);
-					if (psi.inScreenCount > 1) {
-						distributePartyOptimized(w, psi, acq, hate, ownerIdxOfAcq, m, baseExp, lawful, totalHateExp, totalHateLawful);
-						return;
-					}
-				}
-			}
-
-			distributeSolo(acq, hate, m, baseExp, lawful, totalHateExp, totalHateLawful);
-
-		} finally {
-			w.busy--;
-			w.clearAcq();   
-			w.clearScreen(); 
-		}
-	}
-
-	// =========================================================
-	// 세이프 경로 (재진입/이상 호출 시)
-	// =========================================================
-	private static void calcExpSafePath(L1PcInstance killerPc, L1NpcInstance npc, HateInfoList.Snapshot snapshot, int baseExp) {
-		try {
-			final int n = snapshot.GetCount();
-			if (n <= 0) return;
-
-			final L1Character[] acq = new L1Character[n];
-			final int[] hate = new int[n];
-
-			int m = 0;
-			long totalHateExp = 0L;
-			long totalHateLawful = 0L;
-
-			for (int i = 0; i < n; i++) {
-				L1Character cha = snapshot.GetCreature(i);
-				final int ht = snapshot.GetHateValue(i);
-				if (cha == null) continue;
-				if (ht <= 0) continue;
-
-				if (cha instanceof L1CompanionInstance) {
-					final L1PcInstance master = ((L1CompanionInstance) cha).get_master();
-					if (master != null) cha = master;
-				}
-
-				if (cha == null || cha.isDead()) continue;
-
-				acq[m] = cha;
-				hate[m] = ht;
-				m++;
-
-				totalHateExp += (long) ht;
-				if (cha instanceof L1PcInstance) totalHateLawful += (long) ht;
-			}
-
-			if (m == 0 || totalHateExp <= 0L) return;
-
-			killerPc.addContribution(npc.getLevel() / 10);
-
-			final int lawful = npc.getLawful();
-
-			final boolean isParty = killerPc.isInParty() && killerPc.getParty() != null;
-			if (isParty) {
-				final L1PcInstance[] members = killerPc.getParty().getMembers();
-				if (members != null && members.length > 0) {
-					PartyScreenInfo psi = PartyScreenInfo.buildLocal(killerPc, members);
-					if (psi.inScreenCount > 1) {
-						distributePartySafeLocal(psi, acq, hate, m, baseExp, lawful, totalHateExp, totalHateLawful);
-						return;
-					}
-				}
-			}
-
-			distributeSolo(acq, hate, m, baseExp, lawful, totalHateExp, totalHateLawful);
-
-		} catch (Throwable t) {
-			_log.warning("CalcExp safePath error: " + t.getMessage());
-		}
-	}
-	// =========================================================
-	// Solo 분배
-	// =========================================================
-	private static void distributeSolo(L1Character[] acq, int[] hate, int m, int exp, int lawful, long totalHateExp, long totalHateLawful) {
-		for (int i = 0; i < m; i++) {
-			final L1Character a = acq[i];
-			final int ht = hate[i];
-
-			final int acquireExp = (totalHateExp > 0L)
-					? (int) (((long) exp * (long) ht) / totalHateExp)
-							: 0;
-
-					int acquireLawful = 0;
-
-					if (a instanceof L1PcInstance) {
-						if (totalHateLawful > 0L) {
-							acquireLawful = (int) (((long) lawful * (long) ht) / totalHateLawful);
-						}
-						AddExp((L1PcInstance) a, acquireExp, acquireLawful);
-
-					} else if (a instanceof L1SummonInstance) {
-						final L1SummonInstance s = (L1SummonInstance) a;
-						if (s.getNpcTemplate() != null && s.getNpcTemplate().get_npcId() == 7320000) {
-							if (s.getMaster() instanceof L1PcInstance) {
-								if (totalHateLawful > 0L) {
-									acquireLawful = (int) (((long) lawful * (long) ht) / totalHateLawful);
-								}
-								AddExp((L1PcInstance) s.getMaster(), acquireExp, acquireLawful);
-							}
-						}
-					}
-		}
-	}
-	// =========================================================
-	// Party 분배
-	// =========================================================
-	private static void distributePartyOptimized(
-			Work w,
-			PartyScreenInfo psi,
-			L1Character[] acq,
-			int[] hate,
-			int[] ownerIdxOfAcq,
-			int m,
-			int exp,
-			int lawful,
-			long totalHateExp,
-			long totalHateLawful) {
-
-		final int k = psi.inScreenCount;
-		w.ensureScreenCap(k);
-		w.clearPartyCaches(k);
-
-		long partyHateExp = 0L;
-		long partyHateLawful = 0L;
-
-		// 1) 파티원/비파티원 분리 + partyHate 계산
-		for (int i = 0; i < m; i++) {
-			final L1Character a = acq[i];
-			final int ht = hate[i];
-
-			// ownerPc 추출 (PC / Pet.master / Summon.master)
-			final L1PcInstance ownerPc = getOwnerPcOrNull(a);
-
-			if (a instanceof L1PcInstance) {
-				final L1PcInstance pc = (L1PcInstance) a;
-				if (psi.isPartyMember(pc)) {
-					partyHateExp += (long) ht;
-					partyHateLawful += (long) ht;
-
-					// 화면 내면 소유자 idx 기록
-					final int idx = psi.indexOfInScreen(pc);
-					if (idx >= 0) {
-						ownerIdxOfAcq[i] = idx;
-						w.ownedHateSum[idx] += (long) ht;
-					} else {
-						ownerIdxOfAcq[i] = -1;
-					}
-				} else {
-					ownerIdxOfAcq[i] = -1;
-					final int acquireExp = (totalHateExp > 0L) ? (int) (((long) exp * (long) ht) / totalHateExp) : 0;
-					final int acquireLawful = (totalHateLawful > 0L) ? (int) (((long) lawful * (long) ht) / totalHateLawful) : 0;
-					AddExp(pc, acquireExp, acquireLawful);
-				}
-
-			} else if (a instanceof L1SummonInstance) {
-
-				final L1PcInstance master = ownerPc;
-
-				if (master != null && psi.isPartyMember(master)) {
-					partyHateExp += (long) ht;
-
-					// 화면 내 소유자면 기록 (서먼도 소유자 그룹에 포함)
-					final int idx = psi.indexOfInScreen(master);
-					if (idx >= 0) {
-						ownerIdxOfAcq[i] = idx;
-						w.ownedHateSum[idx] += (long) ht;
-					} else {
-						ownerIdxOfAcq[i] = -1;
-					}
-				} else {
-					ownerIdxOfAcq[i] = -1;
-				}
-
-			} else {
-				ownerIdxOfAcq[i] = -1;
-			}
-		}
-
-		final int partyExp = (totalHateExp > 0L) ? (int) (((long) exp * partyHateExp) / totalHateExp) : 0;
-		final int partyLawful = (totalHateLawful > 0L) ? (int) (((long) lawful * partyHateLawful) / totalHateLawful) : 0;
-
-		int adjPartyExp = (int) (partyExp * (0.5 + psi.ptBonus + psi.priBonus));
-		if (Config.IS_PARTY_EXP) {
-			adjPartyExp *= (int) Config.ADD_PARTY_EXP;
-		}
-
-		for (int idx = 0; idx < k; idx++) {
-			final double dist = (psi.partyLevelSqSum > 0L)
-					? ((double) psi.inScreenLvSq[idx] / (double) psi.partyLevelSqSum)
-							: 0.0;
-
-					w.memberExpArr[idx] = (int) (adjPartyExp * dist);
-					w.memberLawfulArr[idx] = (int) (partyLawful * dist);
-		}
-
-		for (int i = 0; i < m; i++) {
-			final int ownerIdx = ownerIdxOfAcq[i];
-			if (ownerIdx < 0) continue;
-
-			final long denom = w.ownedHateSum[ownerIdx];
-			if (denom <= 0L) continue;
-
-			final int ht = hate[i];
-			final int memberExp = w.memberExpArr[ownerIdx];
-			if (memberExp <= 0) continue;
-
-			final int acquireExp = (int) (((long) memberExp * (long) ht) / denom);
-			if (acquireExp <= 0) continue;
-
-			final int memberLawful = w.memberLawfulArr[ownerIdx];
-			final L1Character a = acq[i];
-
-			if (a instanceof L1PcInstance) {
-				AddExp((L1PcInstance) a, acquireExp, memberLawful);
-
-			} else if (a instanceof L1SummonInstance) {
-				final L1SummonInstance s = (L1SummonInstance) a;
-				if (s.getNpcTemplate() != null && s.getNpcTemplate().get_npcId() == 7320000) {
-					final L1PcInstance ownerPc = psi.inScreenMembers[ownerIdx];
-					if (ownerPc != null) {
-						AddExp(ownerPc, acquireExp, memberLawful);
-					}
-				}
-			}
-		}
-
-		for (int idx = 0; idx < k; idx++) {
-			if (w.ownedHateSum[idx] > 0L) continue;
-
-			final L1PcInstance member = psi.inScreenMembers[idx];
-			if (member == null) continue;
-
-			final int memberExp = w.memberExpArr[idx];
-			final int memberLawful = w.memberLawfulArr[idx];
-
-			AddExp(member, memberExp, memberLawful);
-		}
-	}
-
-	// safePath용
-	private static void distributePartySafeLocal(
-			PartyScreenInfo psi,
-			L1Character[] acq,
-			int[] hate,
-			int m,
-			int exp,
-			int lawful,
-			long totalHateExp,
-			long totalHateLawful) {
-
-		final int k = psi.inScreenCount;
-		final int[] ownerIdxOfAcq = new int[m];
-		final long[] ownedHateSum = new long[k];
-		final int[] memberExpArr = new int[k];
-		final int[] memberLawfulArr = new int[k];
-
-		long partyHateExp = 0L;
-		long partyHateLawful = 0L;
-
-		for (int i = 0; i < m; i++) {
-			ownerIdxOfAcq[i] = -1;
-
-			final L1Character a = acq[i];
-			final int ht = hate[i];
-
-			final L1PcInstance ownerPc = getOwnerPcOrNull(a);
-
-			if (a instanceof L1PcInstance) {
-				final L1PcInstance pc = (L1PcInstance) a;
-				if (psi.isPartyMember(pc)) {
-					partyHateExp += (long) ht;
-					partyHateLawful += (long) ht;
-
-					final int idx = psi.indexOfInScreen(pc);
-					if (idx >= 0) {
-						ownerIdxOfAcq[i] = idx;
-						ownedHateSum[idx] += (long) ht;
-					}
-				} else {
-					final int acquireExp = (totalHateExp > 0L) ? (int) (((long) exp * (long) ht) / totalHateExp) : 0;
-					final int acquireLawful = (totalHateLawful > 0L) ? (int) (((long) lawful * (long) ht) / totalHateLawful) : 0;
-					AddExp(pc, acquireExp, acquireLawful);
-				}
-
-			} else if (a instanceof L1SummonInstance) {
-
-				final L1PcInstance master = ownerPc;
-
-				if (master != null && psi.isPartyMember(master)) {
-					partyHateExp += (long) ht;
-
-					final int idx = psi.indexOfInScreen(master);
-					if (idx >= 0) {
-						ownerIdxOfAcq[i] = idx;
-						ownedHateSum[idx] += (long) ht;
-					}
-				}
-			}
-		}
-
-		final int partyExp = (totalHateExp > 0L) ? (int) (((long) exp * partyHateExp) / totalHateExp) : 0;
-		final int partyLawful = (totalHateLawful > 0L) ? (int) (((long) lawful * partyHateLawful) / totalHateLawful) : 0;
-
-		int adjPartyExp = (int) (partyExp * (0.5 + psi.ptBonus + psi.priBonus));
-		if (Config.IS_PARTY_EXP) {
-			adjPartyExp *= (int) Config.ADD_PARTY_EXP;
-		}
-
-		for (int idx = 0; idx < k; idx++) {
-			final double dist = (psi.partyLevelSqSum > 0L)
-					? ((double) psi.inScreenLvSq[idx] / (double) psi.partyLevelSqSum)
-							: 0.0;
-					memberExpArr[idx] = (int) (adjPartyExp * dist);
-					memberLawfulArr[idx] = (int) (partyLawful * dist);
-		}
-
-		for (int i = 0; i < m; i++) {
-			final int ownerIdx = ownerIdxOfAcq[i];
-			if (ownerIdx < 0) continue;
-
-			final long denom = ownedHateSum[ownerIdx];
-			if (denom <= 0L) continue;
-
-			final int memberExp = memberExpArr[ownerIdx];
-			if (memberExp <= 0) continue;
-
-			final int ht = hate[i];
-			final int acquireExp = (int) (((long) memberExp * (long) ht) / denom);
-			if (acquireExp <= 0) continue;
-
-			final int memberLawful = memberLawfulArr[ownerIdx];
-			final L1Character a = acq[i];
-
-			if (a instanceof L1PcInstance) {
-				AddExp((L1PcInstance) a, acquireExp, memberLawful);
-
-			} else if (a instanceof L1SummonInstance) {
-				final L1SummonInstance s = (L1SummonInstance) a;
-				if (s.getNpcTemplate() != null && s.getNpcTemplate().get_npcId() == 7320000) {
-					final L1PcInstance ownerPc = psi.inScreenMembers[ownerIdx];
-					if (ownerPc != null) {
-						AddExp(ownerPc, acquireExp, memberLawful);
-					}
-				}
-			}
-		}
-
-		for (int idx = 0; idx < k; idx++) {
-			if (ownedHateSum[idx] > 0L) continue;
-
-			final L1PcInstance member = psi.inScreenMembers[idx];
-			if (member == null) continue;
-
-			AddExp(member, memberExpArr[idx], memberLawfulArr[idx]);
-		}
-	}
-
-	private static L1PcInstance getOwnerPcOrNull(L1Character a) {
-		if (a instanceof L1PcInstance) return (L1PcInstance) a;
-
-		if (a instanceof L1SummonInstance) {
-			final L1SummonInstance s = (L1SummonInstance) a;
-			return (s.getMaster() instanceof L1PcInstance) ? (L1PcInstance) s.getMaster() : null;
-		}
-		return null;
-	}
-	// =========================================================
-	// PartyScreenInfo
-	// =========================================================
-	private static final class PartyScreenInfo {
-		L1PcInstance[] inScreenMembers;
-		int inScreenCount;
-
-		L1PcInstance[] partyMembersRef;
-
-		long partyLevelSqSum;
-		double ptBonus;
-		double priBonus;
-
-		int[] inScreenLv;
-		long[] inScreenLvSq;
-
-		void reset(L1PcInstance[] inScreenArr, int[] lvArr, long[] lvSqArr) {
-			inScreenMembers = inScreenArr;
-			inScreenLv = lvArr;
-			inScreenLvSq = lvSqArr;
-			inScreenCount = 0;
-			partyMembersRef = null;
-			partyLevelSqSum = 0L;
-			ptBonus = 0.0;
-			priBonus = 0.0;
-		}
-
-		static PartyScreenInfo buildInto(L1PcInstance viewer, L1PcInstance[] members, Work w) {
-			w.ensureScreenCap(members.length);
-
-			final PartyScreenInfo psi = w.psi;
-			psi.reset(w.inScreen, w.inScreenLv, w.inScreenLvSq);
-			return populate(viewer, members, psi);
-		}
-
-		static PartyScreenInfo buildLocal(L1PcInstance viewer, L1PcInstance[] members) {
-			PartyScreenInfo psi = new PartyScreenInfo();
-			psi.inScreenMembers = new L1PcInstance[members.length];
-			psi.inScreenLv = new int[members.length];
-			psi.inScreenLvSq = new long[members.length];
-			return populate(viewer, members, psi);
-		}
-
-		private static PartyScreenInfo populate(L1PcInstance viewer, L1PcInstance[] members, PartyScreenInfo psi) {
-			psi.partyMembersRef = members;
-
-			int count = 0;
-			long sumSq = 0L;
-			double ptBonus = 0.0;
-
-			for (int i = 0; i < members.length; i++) {
-				final L1PcInstance each = members[i];
-				if (each == null) continue;
-
-				if (viewer == each || viewer.knownsObject(each)) {
-					psi.inScreenMembers[count] = each;
-
-					final int lv = each.getLevel();
-					psi.inScreenLv[count] = lv;
-
-					final long lvSq = (long) lv * (long) lv;
-					psi.inScreenLvSq[count] = lvSq;
-
-					sumSq += lvSq;
-					ptBonus += 0.04;
-					count++;
-				}
-			}
-
-			double priBonus = 0.0;
-			try {
-				final L1PcInstance leader = (viewer.getParty() != null) ? viewer.getParty().getLeader() : null;
-				if (leader != null && leader.isCrown() && (viewer == leader || viewer.knownsObject(leader))) {
-					priBonus = 0.059;
-				}
-			} catch (Throwable t) { }
-
-			psi.inScreenCount = count;
-			psi.partyLevelSqSum = sumSq;
-			psi.ptBonus = ptBonus;
-			psi.priBonus = priBonus;
-
-			return psi;
-		}
-
-		boolean isPartyMember(L1PcInstance pc) {
-			if (pc == null) return false;
-
-			for (int i = 0; i < inScreenCount; i++) {
-				if (inScreenMembers[i] == pc) return true;
-			}
-			final L1PcInstance[] members = partyMembersRef;
-			if (members != null) {
-				for (int i = 0; i < members.length; i++) {
-					if (members[i] == pc) return true;
-				}
-			}
-			return false;
-		}
-
-		int indexOfInScreen(L1PcInstance pc) {
-			if (pc == null) return -1;
-			for (int i = 0; i < inScreenCount; i++) {
-				if (inScreenMembers[i] == pc) return i;
-			}
-			return -1;
-		}
-	}
-
+    }
+
+    public static void calcExp(L1PcInstance killerPc, int targetId, HateInfoList.Snapshot snapshot, int baseExp) {
+        if (killerPc == null || baseExp <= 0 || snapshot == null || snapshot.GetCount() == 0) return;
+        if (!(CWorld.getInstance().findObject(targetId) instanceof L1NpcInstance npc)
+                || npc instanceof L1SummonInstance) return;
+
+        if (killerPc.getLevel() < 10) {
+            if (!CParty.CanGetExpSp(killerPc)) return;
+            killerPc.addLawful((int) ((long) npc.getLawful() * (long) Config.RATE_LAWFUL) * -1);
+            double penalty = ExpTable.getPenaltyRate(killerPc.getLevel());
+            int gain = (int) (baseExp * penalty * Config.RATE_XP_CLAUDIA);
+            if (killerPc.getLevel() < 5) gain *= 5;
+            if (gain > 0) killerPc.addExp(gain);
+            return;
+        }
+
+        // A level-up callback can itself award EXP. Use the same calculation with independent scratch.
+        ContributeTargets targets = TARGETS.get();
+        if (targets.busy) targets = new ContributeTargets();
+        targets.busy = true;
+        try {
+            targets.Distribute(killerPc, npc, snapshot, baseExp);
+        } finally {
+            targets.Clear();
+        }
+    }
+
+    private static final class ContributeTargets {
+        private static final int INITIAL = 8;
+        private static final int CREDITED_SUMMON = 7320000;
+        private boolean busy;
+        private int count;
+        private long totalHate, totalLawfulHate;
+        private L1PcInstance[] owners = new L1PcInstance[INITIAL];
+        private long[] direct = new long[INITIAL], summons = new long[INITIAL], credited = new long[INITIAL];
+        private int[] index = new int[INITIAL * 2];
+        private L1PcInstance[] members = new L1PcInstance[INITIAL];
+        private long[] levelSquares = new long[INITIAL];
+        private int[] contributions = new int[INITIAL];
+
+        private void Clear() {
+            Arrays.fill(owners, 0, count, null);
+            Arrays.fill(index, 0);
+            Arrays.fill(members, null);
+            count = 0;
+            totalHate = totalLawfulHate = 0;
+            busy = false;
+        }
+
+        private void Reserve(int size) {
+            if (size <= owners.length) return;
+            int capacity = Integer.highestOneBit(size - 1) << 1;
+            owners = new L1PcInstance[capacity];
+            direct = new long[capacity];
+            summons = new long[capacity];
+            credited = new long[capacity];
+            index = new int[capacity * 2];
+        }
+
+        // Identity comparison keeps a replacement session separate from an old combat entry.
+        // Zero is an empty bucket, positive indices point to the first occurrence in snapshot order.
+        private int GetContributor(L1PcInstance owner) {
+            final int mask = index.length - 1;
+            int slot = (owner.getId() * 0x9e3779b9) >>> Integer.numberOfLeadingZeros(mask);
+            while (index[slot] != 0) {
+                int i = index[slot] - 1;
+                if (owners[i] == owner) return i;
+                slot = (slot + 1) & mask;
+            }
+            int i = count++;
+            index[slot] = i + 1;
+            owners[i] = owner;
+            direct[i] = summons[i] = credited[i] = 0;
+            return i;
+        }
+
+        private void GetContributeInfos(HateInfoList.Snapshot snapshot) {
+            Reserve(snapshot.GetCount());
+            for (int i = 0; i < snapshot.GetCount(); i++) {
+                final var actor = snapshot.GetCreature(i);
+                final int hate = snapshot.GetHateValue(i);
+                if (actor == null || hate <= 0) continue;
+                final var owner = CContributeData.GetUserOrMaster(actor);
+                // Companion combat has always been credited to its master. Ordinary summons
+                // contribute to the pool but do not grant their share to the owner.
+                if (actor instanceof L1CompanionInstance && owner != null) {
+                    if (!CParty.CanGetExpSp(owner)) continue;
+                } else if (actor.isDead() || (owner != null && !CParty.CanGetExpSp(owner))) {
+                    continue;
+                }
+                totalHate += hate;
+                if (owner == null) continue;
+                final int slot = GetContributor(owner);
+                if (actor instanceof L1SummonInstance summon) {
+                    summons[slot] += hate;
+                    if (summon.getNpcTemplate() != null && summon.getNpcTemplate().get_npcId() == CREDITED_SUMMON)
+                        credited[slot] += hate;
+                } else {
+                    direct[slot] += hate;
+                    totalLawfulHate += hate;
+                }
+            }
+        }
+
+        private void Distribute(L1PcInstance killer, L1NpcInstance npc, HateInfoList.Snapshot snapshot, int exp) {
+            GetContributeInfos(snapshot);
+            if (totalHate <= 0) return;
+            if (CParty.CanGetExpSp(killer)) killer.addContribution(npc.getLevel() / 10);
+            final int lawful = npc.getLawful();
+            final CParty party = killer.getParty();
+            if (party != null) {
+                final CParty.Roster roster = party.GetAllMember();
+                final int size = roster.GetMemberCount();
+                if (members.length < size) {
+                    members = new L1PcInstance[size];
+                    levelSquares = new long[size];
+                    contributions = new int[size];
+                }
+                final int eligible = party.GetAllMemberWhoCanGetExpSp(roster, killer, members);
+                if (eligible > 1) {
+                    ArrangePartyContribute(killer, party, roster, eligible, exp, lawful);
+                    return;
+                }
+            }
+            for (int i = 0; i < count; i++)
+                DistributeToOneContributor(i, direct[i] + credited[i], exp, lawful);
+        }
+
+        private void DistributeToOneContributor(int i, long weight, int exp, int lawful) {
+            if (weight <= 0) return;
+            // Credited summons add EXP only. The lawful pool counts PC and companion hits.
+            AddExp(owners[i], Share(exp, weight, totalHate), Share(lawful, direct[i], totalLawfulHate));
+        }
+
+        private void ArrangePartyContribute(L1PcInstance viewer, CParty party, CParty.Roster roster,
+                int eligible, int exp, int lawful) {
+            long levels = 0;
+            double bonus = 0.0;
+            double crownBonus = 0.0;
+            for (int slot = 0; slot < eligible; slot++) {
+                L1PcInstance member = members[slot];
+                long level = member.getLevel();
+                levelSquares[slot] = level * level;
+                levels += levelSquares[slot];
+                contributions[slot] = -1;
+                bonus += 0.04;
+                if (member == roster.GetLeader() && member.isCrown()) crownBonus = 0.059;
+            }
+
+            long partyHate = 0, partyLawfulHate = 0;
+            for (int i = 0; i < count; i++) {
+                if (!roster.IsMember(owners[i])) {
+                    // In party mode the legacy non-party path only credits direct hits.
+                    DistributeToOneContributor(i, direct[i], exp, lawful);
+                    continue;
+                }
+                partyHate += direct[i] + summons[i];
+                partyLawfulHate += direct[i];
+                for (int slot = 0; slot < eligible; slot++) {
+                    if (members[slot] == owners[i]) {
+                        contributions[slot] = i;
+                        break;
+                    }
+                }
+            }
+            if (levels <= 0 || partyHate <= 0) return;
+            int pool = (int) (Share(exp, partyHate, totalHate) * (0.5 + bonus + crownBonus));
+            if (Config.IS_PARTY_EXP) {
+                double rate = Config.ADD_PARTY_EXP;
+                if (!Double.isFinite(rate) || rate <= 0) return;
+                // Correct a one-ULP decimal multiplication error (5800 * 1.15), then truncate.
+                pool = (int) Math.nextUp(pool * rate);
+            }
+            final int partyLawful = Share(lawful, partyLawfulHate, totalLawfulHate);
+            for (int slot = 0; slot < eligible; slot++) {
+                final double ratio = (double) levelSquares[slot] / levels;
+                int gain = (int) (pool * ratio);
+                int i = contributions[slot];
+                if (i >= 0) gain = Share(gain, direct[i] + credited[i], direct[i] + summons[i]);
+                if (gain > 0 && party.CanGetExpSp(roster, viewer, members[slot]))
+                    AddExp(members[slot], gain, (int) (partyLawful * ratio));
+            }
+        }
+
+        private static int Share(int value, long part, long total) {
+            if (total <= 0 || part <= 0 || value == 0) return 0;
+            if (part == total) return value;
+            // The sum of several positive int contributions can exceed one int.
+            if (part <= Long.MAX_VALUE / Math.abs((long) value)) return (int) (part * value / total);
+            return (int) (value * ((double) part / total));
+        }
+    }
 }

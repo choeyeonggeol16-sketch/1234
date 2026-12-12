@@ -17,8 +17,8 @@ public enum SkillCalc {
     // =========================================================
     // ATTACK / HEAL damage
     // =========================================================
-    public int calcDamage(final L1SkillUse su, final L1SkillFunc magic, final L1Character target) {
-        if (su == null || magic == null || target == null) return 0;
+    public int calcDamage(final L1SkillUse su, final L1Character target) {
+        if (su == null || target == null) return 0;
 
         final L1Skills skill = su.exSkill();
         if (skill == null) return 0;
@@ -37,8 +37,8 @@ public enum SkillCalc {
                 // Counter Detection calculates affected player damage after Erase Magic is cleared.
                 case L1SkillId.COUNTER_DETECTION -> 0;
                 case L1SkillId.HOWL -> user instanceof L1PcInstance
-                        ? skill.getDamageValue() : magic.calcMagicAttackDamage(skillId);
-                default -> magic.calcMagicAttackDamage(skillId);
+                        ? skill.getDamageValue() : L1SkillFunc.calcMagicAttackDamage(su, target, skillId);
+                default -> L1SkillFunc.calcMagicAttackDamage(su, target, skillId);
             };
 
             if (SkillUseHelper.shouldRemoveEraseOnAttack(skillId)) {
@@ -58,8 +58,8 @@ public enum SkillCalc {
     // =========================================================
     // CURSE / PROBABILITY
     // =========================================================
-    public boolean calcProbability(final L1SkillUse su, final L1SkillFunc magic, final L1Character target) {
-        if (su == null || magic == null || target == null) return false;
+    public boolean calcProbability(final L1SkillUse su, final L1Character target) {
+        if (su == null || target == null) return false;
 
         final L1Skills skill = su.exSkill();
         if (skill == null) return false;
@@ -71,7 +71,7 @@ public enum SkillCalc {
 
         final int skillId = su.hdSkillId();
         final L1Character user = su.hdUser();
-        final boolean success = magic.calcProbabilityMagic(skillId);
+        final boolean success = L1SkillFunc.calcProbabilityMagic(su, target, skillId);
 
         // =====================================================
         // PinkName

@@ -85,7 +85,7 @@ public class ActionListenerLoader {
     }
 
 	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadNpcActionListener(HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d) throws Exception {
-		try (var rs = CDefinitionScript.open("tb_act_listener_npc")) {
+		try (var rs = CDefinitionScript.open("act_listener_npc")) {
 			while(rs.next()){
 				NpcActionListener listener = NpcActionListener.newInstance(rs);
 				int npc_id = listener.get_npc_id();
@@ -108,7 +108,7 @@ public class ActionListenerLoader {
 	}
 	
 	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadTeleporterActionListener(HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d) throws Exception {
-		try (var rs = CDefinitionScript.open("tb_act_listener_npc_teleporter")) {
+		try (var rs = CDefinitionScript.open("act_listener_npc_teleporter")) {
 			while(rs.next()){
 				int npc_id = rs.getInt("npc_id");
 				String action_name	= rs.getString("action_name");
@@ -134,7 +134,7 @@ public class ActionListenerLoader {
 	
     private void loadTimeTeleporterActionListener(Map<Integer, HashMap<String, ArrayList<ActionListener>>> actions,
             CFieldCycleSystem.Definitions definitions) throws Exception {
-        try (var rs = CDefinitionScript.open("tb_act_listener_npc_time_teleporter")) {
+        try (var rs = CDefinitionScript.open("act_listener_npc_time_teleporter")) {
             rs.orderByEventTime();
             while (rs.next()) {
                 final int npcId = rs.getInt("npc_id");
@@ -148,7 +148,7 @@ public class ActionListenerLoader {
     }
 
 	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadCombatActionListener(HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d) throws Exception {
-		try (var rs = CDefinitionScript.open("tb_act_listener_npc_combat")) {
+		try (var rs = CDefinitionScript.open("act_listener_npc_combat")) {
 							while(rs.next()){
 								int npc_id = rs.getInt("npc_id");
 								String action_name	= rs.getString("action_name");
@@ -174,7 +174,7 @@ public class ActionListenerLoader {
     private void loadTimeCombatActionListener(Map<Integer, HashMap<String, ArrayList<ActionListener>>> actions,
             Map<CombatEGameType, List<TimePeriodInfo>> periods,
             Map<CombatEGameType, List<CombatActionListener>> entrances) throws Exception {
-        try (var rs = CDefinitionScript.open("tb_act_listener_npc_time_combat")) {
+        try (var rs = CDefinitionScript.open("act_listener_npc_time_combat")) {
             rs.orderByEventTime();
             while (rs.next()) {
                 final int npcId = rs.getInt("npc_id");
@@ -203,7 +203,7 @@ public class ActionListenerLoader {
     }
 
 	private HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> loadDungeonTimeActionListener(HashMap<Integer, HashMap<String, ArrayList<ActionListener>>> listeners_2d) throws Exception {
-		try (var rs = CDefinitionScript.open("tb_act_listener_npc_dungeon_telepeorter")) {
+		try (var rs = CDefinitionScript.open("act_listener_npc_dungeon_telepeorter")) {
 							while(rs.next()){
 								int npc_id = rs.getInt("npc_id");
 								String action_name	= rs.getString("action_name");

@@ -2,7 +2,6 @@ package l1j.server.server.model.item.function;
 
 import static l1j.server.server.model.item.function.EnchantmentItems.FailureEnchant;
 import static l1j.server.server.model.item.function.EnchantmentItems.SuccessEnchant;
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_bless_orim;
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_insignia;
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_insignia1;
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_roomtis;
@@ -62,11 +61,6 @@ final class ArmorEnchantTargetRules {
                 }
                 break;
             }
-            if (targetItem.isEquipped()) {
-                SC_ServerMessage.send(pc, 4302);
-                return ItemActionResult.STOP;
-            }
-
             int safe_enchant = ((L1Armor) targetItem.getItem()).get_safeenchant();
             if (safe_enchant < 0) {
                 SC_ServerMessage.send(pc, 79);

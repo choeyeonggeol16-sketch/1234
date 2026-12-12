@@ -62,7 +62,6 @@ rates	ancient2	0,0,0,0,0,0,0,0,0,0,0
 rates	armor	100,100,100,100,40,20,1,0,0,0,0
 rates	armor1	10,5,5,0,0,0,0,0,0,0
 setting	armorLevel	10
-rates	bless_orim	80,70,40,20,10,5,1,0,0,0
 setting	qqq	0
 rates	rareweapon	10,10,10,10,10,10,5,0,0,0,0,0,0,0,0
 setting	rareweaponLevel	15
@@ -1458,7 +1457,8 @@ bind	WEAPON	40087	200	0	weapon_normal_safe0
 bind	WEAPON	40087	201	0	weapon_normal_safe0
 bind	WEAPON	40087	202	0	weapon_normal_safe0
 bind	WEAPON	40087	203	0	weapon_normal_safe0
-bind	WEAPON	40087	207	0	weapon_normal_safe0
+bind	WEAPON	40087	88	0	weapon_normal_safe0
+bind	WEAPON	40087	207	6	weapon_normal_safe6
 bind	WEAPON	40087	213	0	weapon_normal_safe0
 bind	WEAPON	40087	217	0	weapon_normal_safe0
 bind	WEAPON	40087	1108	0	weapon_normal_safe0
@@ -1477,7 +1477,7 @@ bind	WEAPON	40087	14061	0	weapon_normal_safe0
 bind	WEAPON	40087	14086	0	weapon_normal_safe0
 bind	WEAPON	40087	14134	0	weapon_normal_safe0
 bind	WEAPON	40087	100151	0	weapon_normal_safe0
-bind	WEAPON	40087	100207	0	weapon_normal_safe0
+bind	WEAPON	40087	100207	6	weapon_normal_safe6
 bind	WEAPON	40087	123333	0	weapon_normal_safe0
 bind	WEAPON	40087	123444	0	weapon_normal_safe0
 bind	WEAPON	40087	123555	0	weapon_normal_safe0
@@ -1529,7 +1529,8 @@ bind	WEAPON	140087	200	0	weapon_blessed_safe0
 bind	WEAPON	140087	201	0	weapon_blessed_safe0
 bind	WEAPON	140087	202	0	weapon_blessed_safe0
 bind	WEAPON	140087	203	0	weapon_blessed_safe0
-bind	WEAPON	140087	207	0	weapon_blessed_safe0
+bind	WEAPON	140087	88	0	weapon_blessed_safe0
+bind	WEAPON	140087	207	6	weapon_blessed_safe6
 bind	WEAPON	140087	213	0	weapon_blessed_safe0
 bind	WEAPON	140087	217	0	weapon_blessed_safe0
 bind	WEAPON	140087	1108	0	weapon_blessed_safe0
@@ -1548,7 +1549,7 @@ bind	WEAPON	140087	14061	0	weapon_blessed_safe0
 bind	WEAPON	140087	14086	0	weapon_blessed_safe0
 bind	WEAPON	140087	14134	0	weapon_blessed_safe0
 bind	WEAPON	140087	100151	0	weapon_blessed_safe0
-bind	WEAPON	140087	100207	0	weapon_blessed_safe0
+bind	WEAPON	140087	100207	6	weapon_blessed_safe6
 bind	WEAPON	140087	123333	0	weapon_blessed_safe0
 bind	WEAPON	140087	123444	0	weapon_blessed_safe0
 bind	WEAPON	140087	123555	0	weapon_blessed_safe0
@@ -1576,7 +1577,7 @@ bind	WEAPON	140087	7000061	0	weapon_blessed_safe0
 bind	WEAPON	140087	7000086	0	weapon_blessed_safe0
 bind	WEAPON	140087	7000134	0	weapon_blessed_safe0
 
-# [방어구·장신구] 안전 0·4·6 방어구 일반/축복과 멸마의 반지의 일반·오림 확률표입니다.
+# [방어구·장신구] 안전 0·4·6 방어구 일반/축복, 멸마의 반지 일반 및 장신구 공통 오림 확률표.
 # 일반 방어구를 조정하려면 armor_safe4_normal 등 정확한 프로필을 찾고 뒤의 bind로 장비 번호를 확인하세요.
 profile	armor_safe4_normal	0	1=100
 profile	armor_safe4_normal	1	1=100
@@ -1679,28 +1680,29 @@ profile	accessory_resist_magic_normal	7	1=1,destroy=rest
 profile	accessory_resist_magic_normal	8	1=0.2,destroy=rest
 profile	accessory_resist_magic_normal	9	1=0.1,destroy=rest
 bind	ACCESSORY	210068	20280	0	accessory_resist_magic_normal
-profile	accessory_resist_magic_orim	0	1=45,keep=55
-profile	accessory_resist_magic_orim	1	1=40,keep=58,-1=rest
-profile	accessory_resist_magic_orim	2	1=30,keep=67,-1=rest
-profile	accessory_resist_magic_orim	3	1=20,keep=75,-1=rest
-profile	accessory_resist_magic_orim	4	1=10,keep=75,-1=rest
-profile	accessory_resist_magic_orim	5	1=4,keep=75,-1=rest
-profile	accessory_resist_magic_orim	6	1=2,keep=75,-1=rest
-profile	accessory_resist_magic_orim	7	1=1,keep=75,-1=rest
-profile	accessory_resist_magic_orim	8	1=0.2,keep=75,-1=rest
-profile	accessory_resist_magic_orim	9	1=0.1,keep=75,-1=rest
-bind	ACCESSORY	810012	20280	0	accessory_resist_magic_orim
-profile	accessory_resist_magic_blessed_orim	0	1=45,keep=rest
-profile	accessory_resist_magic_blessed_orim	1	1=40,keep=rest
-profile	accessory_resist_magic_blessed_orim	2	1=30,keep=rest
-profile	accessory_resist_magic_blessed_orim	3	1=20,keep=rest
-profile	accessory_resist_magic_blessed_orim	4	1=10,keep=rest
-profile	accessory_resist_magic_blessed_orim	5	1=4,keep=rest
-profile	accessory_resist_magic_blessed_orim	6	1=2,keep=rest
-profile	accessory_resist_magic_blessed_orim	7	1=1,keep=rest
-profile	accessory_resist_magic_blessed_orim	8	1=0.2,keep=rest
-profile	accessory_resist_magic_blessed_orim	9	1=0.1,keep=rest
-bind	ACCESSORY	810013	20280	0	accessory_resist_magic_blessed_orim
+# 오림 주문서는 일반 장신구에 같은 확률표를 사용합니다. 실제 사용 상한은 +9입니다.
+profile	accessory_orim	0	1=45,keep=55
+profile	accessory_orim	1	1=40,keep=58,-1=rest
+profile	accessory_orim	2	1=30,keep=67,-1=rest
+profile	accessory_orim	3	1=20,keep=75,-1=rest
+profile	accessory_orim	4	1=10,keep=75,-1=rest
+profile	accessory_orim	5	1=4,keep=75,-1=rest
+profile	accessory_orim	6	1=2,keep=75,-1=rest
+profile	accessory_orim	7	1=1,keep=75,-1=rest
+profile	accessory_orim	8	1=0.2,keep=75,-1=rest
+profile	accessory_orim	9	1=0.1,keep=75,-1=rest
+bind	ACCESSORY	810012	0	*	accessory_orim
+profile	accessory_blessed_orim	0	1=45,keep=rest
+profile	accessory_blessed_orim	1	1=40,keep=rest
+profile	accessory_blessed_orim	2	1=30,keep=rest
+profile	accessory_blessed_orim	3	1=20,keep=rest
+profile	accessory_blessed_orim	4	1=10,keep=rest
+profile	accessory_blessed_orim	5	1=4,keep=rest
+profile	accessory_blessed_orim	6	1=2,keep=rest
+profile	accessory_blessed_orim	7	1=1,keep=rest
+profile	accessory_blessed_orim	8	1=0.2,keep=rest
+profile	accessory_blessed_orim	9	1=0.1,keep=rest
+bind	ACCESSORY	810013	0	*	accessory_blessed_orim
 bind	ARMOR	40074	20031	0	armor_safe0_normal
 bind	ARMOR	140074	20031	0	armor_safe0_blessed
 bind	ARMOR	40074	20045	0	armor_safe0_normal
@@ -2539,7 +2541,6 @@ enchantee	2	700731	1	70731	1	9915	0	5000	true
 enchantee	2	700732	1	70732	1	9915	0	5000	true
 enchantee	2	700734	1	70734	1	9915	0	5000	true
 enchantee	2	700808	1	4100108	1	9915	0	5000	true
-enchantee_unavailable	2	800889	1	80889	1	9915	0	5000	true
 enchantee	2	4100059	1	4100056	1	9913	0	0	false
 enchantee	2	4100060	1	4100057	1	9913	0	0	false
 enchantee	2	4100061	1	4100058	1	9913	0	0	true
@@ -2685,7 +2686,6 @@ enchantee	3	700731	1	70731	1	9915	0	10000	true
 enchantee	3	700732	1	70732	1	9915	0	10000	true
 enchantee	3	700734	1	70734	1	9915	0	10000	true
 enchantee	3	700808	1	4100108	1	9915	0	10000	true
-enchantee_unavailable	3	800889	1	80889	1	9915	0	10000	true
 enchantee	3	4100059	1	4100056	1	9913	0	0	false
 enchantee	3	4100060	1	4100057	1	9913	0	0	false
 enchantee	3	4100061	1	4100058	1	9913	0	0	true
@@ -2830,7 +2830,6 @@ enchantee	4	770734	1	70734	1	9913	0	50000	true
 enchantee	4	770808	1	4100108	1	9913	0	50000	true
 enchantee	4	880804	1	80804	1	9913	0	50000	true
 enchantee	4	880805	1	80805	1	9913	0	50000	true
-enchantee_unavailable	4	880889	1	80889	1	9913	0	50000	true
 enchantee	4	4100615	1	888889	1	9913	0	50000	true
 enchantee	4	4100653	1	68076	1	9913	0	50000	true
 enchantee	4	4100654	1	68077	1	9913	0	50000	true
@@ -2841,9 +2840,9 @@ enchantee	4	9001164	1	900164	1	9913	0	0	true
 enchantee	4	99779982	1	9977998	1	9913	0	50000	true
 
 # [확률표 범위 검사] 시작~끝의 각 단계가 위 확률표에 있는지 확인하는 설정입니다. 누락되면 리로드에 실패합니다.
-coverage	accessory_resist_magic_blessed_orim	0	9
+coverage	accessory_blessed_orim	0	9
 coverage	accessory_resist_magic_normal	0	9
-coverage	accessory_resist_magic_orim	0	9
+coverage	accessory_orim	0	9
 coverage	armor_safe0_blessed	0	14
 coverage	armor_safe0_normal	0	14
 coverage	armor_safe4_blessed	0	14

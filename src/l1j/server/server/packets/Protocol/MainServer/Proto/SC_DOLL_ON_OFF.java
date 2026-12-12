@@ -5,6 +5,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
+import l1j.server.server.model.item.assembly.CItemAssemblerSendToCLNT;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoMsg;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
@@ -20,7 +21,7 @@ public final class SC_DOLL_ON_OFF extends ProtoPacket {
 		final int time   = onoff ? dollTime : 0;
 		final int type   = onoff && doll != null ? doll.getDollType() : 0;
 		final int itemId = onoff && item != null ? item.getId() : 0;
-		final byte[] status = item != null ? item.getStatusBytes() : null;
+		final byte[] status = item != null ? (onoff ? CItemAssemblerSendToCLNT.AssembleDollIcon(item) : item.getStatusBytes()) : null;
 
 		return new SC_DOLL_ON_OFF(time, type, itemId, status);
 	}
@@ -93,7 +94,7 @@ public final class SC_DOLL_ON_OFF extends ProtoPacket {
         final int time   = onoff ? dollTime : 0;
                 final int type   = onoff && doll != null ? doll.getDollType() : 0;
                 final int itemId = onoff && item != null ? item.getId() : 0;
-                final byte[] status = item != null ? item.getStatusBytes() : null;
+                final byte[] status = item != null ? (onoff ? CItemAssemblerSendToCLNT.AssembleDollIcon(item) : item.getStatusBytes()) : null;
 
                 return sendCtor(protoRecipient, time, type, itemId, status);
     }

@@ -11,6 +11,7 @@ import l1j.server.server.model.character.transform.CTransform;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.EquipRules;
+import l1j.server.server.model.network.core.cs.packet.CDB;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
 /**
@@ -35,6 +36,10 @@ public final class SwapSlotItems {
     private final List<Integer> slot1View = new IntIdListView(slot1);
 
     private int slotNumber = 0;
+    private boolean restored;
+    // Keep a before-image only on the first edit of each preset. Null means
+    // untouched, while EMPTY_IDS means an edit to a previously empty preset.
+    private int[] original0, original1;
 
     private L1ItemInstance[] unequipBuffer = EMPTY_ITEMS;
     private L1ItemInstance[] equipBuffer = EMPTY_ITEMS;
@@ -68,9 +73,12 @@ public final class SwapSlotItems {
                 try {
                     final int count = collectEquipped(inventory);
                     if (count < 0) return;
-                    list.clear();
-                    for (int i = 0; i < count; i++) list.add(originalBuffer[i].getId());
-                    list.sortUnique();
+                    synchronized (this) {
+                        RememberSlot(list);
+                        list.clear();
+                        for (int i = 0; i < count; i++) list.add(originalBuffer[i].getId());
+                        list.sortUnique();
+                    }
                 } finally {
                     clearPlan();
                 }
@@ -80,8 +88,52 @@ public final class SwapSlotItems {
             return;
         }
 
-        list.add(itemObjId);
-        list.sortUnique();
+        synchronized (this) {
+            if (list.contains(itemObjId)) return;
+            RememberSlot(list);
+            list.add(itemObjId);
+            list.sortUnique();
+        }
+    }
+
+    /** CUser.LoadSlots returns (slot, object ID) pairs, including a valid empty result. */
+    public synchronized void RestoreCharacterSlots(int[] slots) {
+        if (restored || slots == null || (slots.length & 1) != 0) return;
+        for (int i = 0; i < slots.length; i += 2) {
+            if (getList(slots[i]) == null) return;
+        }
+        slot0.clear();
+        slot1.clear();
+        for (int i = 0; i < slots.length; i += 2) getList(slots[i]).add(slots[i + 1]);
+        slot0.sortUnique();
+        slot1.sortUnique();
+        restored = true;
+    }
+
+    private void RememberSlot(IntIdList list) {
+        if (!restored) return;
+        if (list == slot0 && original0 == null) original0 = list.copyIds();
+        if (list == slot1 && original1 == null) original1 = list.copyIds();
+    }
+
+    /** Only an admitted, retryable CacheD job advances the saved baseline. */
+    public synchronized boolean SaveInventorySlotIndex() {
+        if (!restored) return true;
+        final int mask = (slot0.changed(original0) ? 1 : 0) | (slot1.changed(original1) ? 2 : 0);
+        if (mask != 0 && !CDB.RequestSaveInventorySlotIndex(owner, this, mask)) return false;
+        original0 = original1 = null;
+        return true;
+    }
+
+    /** Captured synchronously after CacheD reserves this player's session lane. */
+    public int[] MakeSlotIndexPacket(int mask) {
+        final int n = (mask & 1) != 0 ? slot0.size : 0;
+        final int m = (mask & 2) != 0 ? slot1.size : 0;
+        if (n + m == 0) return EMPTY_IDS;
+        final int[] ids = new int[n + m];
+        System.arraycopy(slot0.a, 0, ids, 0, n);
+        System.arraycopy(slot1.a, 0, ids, n, m);
+        return ids;
     }
 
     /** 유효하지 않은 슬롯이면 빈 리스트 반환  */
@@ -326,6 +378,14 @@ public final class SwapSlotItems {
 
         public IntIdList(int cap) { this.a = cap > 0 ? new int[Math.max(4, cap)] : EMPTY_IDS; }
 
+        private int[] copyIds() {
+            return size == 0 ? EMPTY_IDS : Arrays.copyOf(a, size);
+        }
+
+        private boolean changed(int[] before) {
+            return before != null && !Arrays.equals(before, 0, before.length, a, 0, size);
+        }
+
         public int size() { return size; }
         public boolean isEmpty() { return size == 0; }
         public void clear() { size = 0; }
@@ -379,9 +439,18 @@ public final class SwapSlotItems {
         @Override public int size() { return src.size(); }
     }
     
-    public void clear() {
-        if (slot0 != null) slot0.clear();
-        if (slot1 != null) slot1.clear();
+    /** Logout frees memory. Class changes explicitly clear the two saved presets. */
+    public synchronized void ReleaseInventorySlotIndex() {
+        restored = false;
+        original0 = original1 = null;
+        clear();
+    }
+
+    public synchronized void clear() {
+        RememberSlot(slot0);
+        RememberSlot(slot1);
+        slot0.clear();
+        slot1.clear();
         
         Arrays.fill(unequipBuffer, null);
         Arrays.fill(equipBuffer, null);

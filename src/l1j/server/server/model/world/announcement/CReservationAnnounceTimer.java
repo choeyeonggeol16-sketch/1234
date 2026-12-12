@@ -21,7 +21,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.world.event.CEvent;
 import l1j.server.server.model.world.event.CEventManager;
 
-/** Sends the due groups from tb_servermacro in deadline/id order. */
+/** Sends the due groups from servermacro in deadline/id order. */
 public final class CReservationAnnounceTimer extends CEvent {
     private static final Logger LOG = Logger.getLogger(CReservationAnnounceTimer.class.getName());
     private static final String ID = "reservation-announcements";
@@ -55,7 +55,7 @@ public final class CReservationAnnounceTimer extends CEvent {
 
     public static boolean Reload() {
         final var groups = new LinkedHashMap<Integer, Group>();
-        try (var rows = CDefinitionScript.open("tb_servermacro")) {
+        try (var rows = CDefinitionScript.open("servermacro")) {
             while (rows.next()) {
                 final int id = rows.getInt("id");
                 final long delay = Math.max(1_000L, TimeUnit.SECONDS.toMillis(rows.getLong("delay")));

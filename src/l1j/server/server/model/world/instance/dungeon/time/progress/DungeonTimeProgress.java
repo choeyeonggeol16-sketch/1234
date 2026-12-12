@@ -5,7 +5,10 @@ import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimePro
 public abstract class DungeonTimeProgress<T>{
 	private T _owner_info;
 	private int _timer_id;
-	private volatile int _remain_seconds;
+	private static final long SECOND = 1_000_000_000L;
+	private long remainingNanos;
+	private long startedAt;
+	private boolean active;
 	private final long generation = DungeonTimeProgressLoader.generation();
 
 	public final long generation() { return generation; }
@@ -25,19 +28,30 @@ public abstract class DungeonTimeProgress<T>{
 		return _timer_id;
 	}
 
-	public DungeonTimeProgress<T> set_remain_seconds(int val){
-		_remain_seconds = val;
+	// The database and client use whole seconds. Keep the fractional part in
+	// memory across map changes so short visits cannot reset the countdown.
+	public synchronized DungeonTimeProgress<T> set_remain_seconds(int val) {
+		remainingNanos = Math.max(0, val) * SECOND;
+		if (active) startedAt = System.nanoTime();
 		return this;
 	}
-	public int get_remain_seconds(){
-		return _remain_seconds;
+
+	public synchronized int get_remain_seconds() {
+		return (int) ((remainingNanos(System.nanoTime()) + SECOND - 1) / SECOND);
 	}
-	
-	public int inc_remain_seconds(){
-		return ++_remain_seconds;
+
+	public synchronized long remainingNanos(long now) {
+		return active ? Math.max(0L, remainingNanos - Math.max(0L, now - startedAt)) : remainingNanos;
 	}
-	
-	public int dec_remain_seconds(){
-		return --_remain_seconds;
+
+	public synchronized void start(long now) {
+		if (active) return;
+		startedAt = now;
+		active = true;
+	}
+
+	public synchronized void pause(long now) {
+		remainingNanos = remainingNanos(now);
+		active = false;
 	}
 }

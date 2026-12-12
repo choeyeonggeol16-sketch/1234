@@ -1,6 +1,7 @@
 package l1j.server.server.model.character.skill.helper;
 
 import l1j.server.server.ActionCodes;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1MerchantInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -215,9 +216,7 @@ public final class SkillGfxHelper {
 
                 // PVP 금지 / 논피브이피: 미스 패킷만
                 if (isPcSummonPet(calcType, target)) {
-                    if (player.getZoneType() == 1
-                            || (target != null && target.getZoneType() == 1)
-                            || (target != null && player.checkNonPvP(player, target))) {
+                    if (AreaBasedRule.blocksHostileSkill(player, target)) {
 
                         SC_UseAttackSkill.sendAndBroadcast(player, 0, castgfx, fx, fy, actionId, MISS_FLAG);
                         if (skillId == L1SkillId.CONE_OF_COLD && arrSize > 0 && targetsArr[0] == target) {
@@ -324,6 +323,11 @@ public final class SkillGfxHelper {
 
             final int targetId = (target != null ? target.getId() : 0);
 
+            if (skillId == L1SkillId.NPC_MURYAN_HOLD) {
+                SC_DoActionGFX.broadcast(user, actionId);
+                return;
+            }
+
             if (user instanceof L1MerchantInstance) {
                 if (SkillUseHelper.shouldHideCancellationEffect(skillId, target)) return;
                 SC_SkillSound.broadcastFast(user, targetId, castgfx);
@@ -361,7 +365,8 @@ public final class SkillGfxHelper {
             if (skillId != L1SkillId.TELEPORT && skillId != L1SkillId.MASS_TELEPORT && skillId != L1SkillId.TELEPORT_TO_MATHER) {
                 SC_DoActionGFX.broadcast(user, skill.getActionId());
 
-                if (skillId == L1SkillId.OMAN_CANCELLATION || skillId == L1SkillId.ANTA_MESSAGE_1 || skillId == L1SkillId.ANTA_CANCELLATION
+                if (skillId == L1SkillId.NPC_DISEASE || skillId == L1SkillId.NPC_STRIKER_GALE
+                        || skillId == L1SkillId.OMAN_CANCELLATION || skillId == L1SkillId.ANTA_MESSAGE_1 || skillId == L1SkillId.ANTA_CANCELLATION
                         || skillId == L1SkillId.PAP_PREDICATE7 || skillId == L1SkillId.PAP_PREDICATE11 || skillId == L1SkillId.PAP_PREDICATE12
                         || skillId == L1SkillId.BLACKELDER_DEATH_HELL || skillId == L1SkillId.PHOENIX_CANCELLATION) {
                     return;

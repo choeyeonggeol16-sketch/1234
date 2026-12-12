@@ -18,7 +18,6 @@
  */
 package l1j.server.server.datatables;
 
-import l1j.server.server.model.item.CDefinitionScript;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -31,11 +30,12 @@ import l1j.server.DatabaseFactory;
 import l1j.server.server.logd.CLogD;
 import l1j.server.server.model.L1UltimateBattle;
 import l1j.server.server.model.Instance.L1PcInstance;
+import l1j.server.server.model.item.CDefinitionScript;
 
 public class UBTable {
 	private static Logger _log = Logger.getLogger(UBTable.class.getName());
 
-	private static UBTable _instance = new UBTable();
+	private static volatile UBTable _instance = new UBTable();
 
 	private HashMap<Integer, L1UltimateBattle> _ub = new HashMap<Integer, L1UltimateBattle>();
 
@@ -43,14 +43,26 @@ public class UBTable {
 		return _instance;
 	}
 
-	public static void reload()
-	  {
-		UBTable oldInstance = _instance;
-	    _instance = new UBTable();
-	    if (oldInstance != null) {
-	      oldInstance._ub.clear();
-	    }
-	  }
+	public static synchronized boolean reload() {
+        for (L1UltimateBattle ub : _instance._ub.values()) {
+            if (ub.isActive() || ub.isNowUb() || ub.getMembersCount() != 0) return false;
+        }
+        final UBTable next = new UBTable();
+        final UBSpawnTable spawns = UBSpawnTable.readReplacement();
+        UBSpawnTable.installReplacement(spawns);
+        _instance = next;
+        return true;
+    }
+
+    /** Serialize scheduled start against replacement of the two UB catalogs. */
+    public static synchronized void startBattle(int ubId) {
+        final L1UltimateBattle ub = _instance.getUb(ubId);
+        if (ub != null) ub.start();
+    }
+
+    public static synchronized void stopBattles() {
+        for (L1UltimateBattle ub : _instance._ub.values()) ub.stop();
+    }
 
 	
 	private UBTable() {
@@ -93,8 +105,7 @@ public class UBTable {
 				_ub.put(ub.getUbId(), ub);
 			}
 		} catch (SQLException e) {
-			_log.warning("ubsettings couldnt be initialized:" + e);
-			System.out.println("ubsettings couldnt be initialized:" + e);
+            throw new IllegalStateException("Cannot load ubsettings", e);
 		}
 
 		// ub_managers load
@@ -107,8 +118,7 @@ public class UBTable {
 				}
 			}
 		} catch (SQLException e) {
-			_log.warning("ub_managers couldnt be initialized:" + e);
-			System.out.println("ub_managers couldnt be initialized:" + e);
+            throw new IllegalStateException("Cannot load ub_managers", e);
 		}
 
 		// ub_times load
@@ -121,9 +131,9 @@ public class UBTable {
 				}
 			}
 		} catch (SQLException e) {
-			_log.warning("ub_times couldnt be initialized:" + e);
-			System.out.println("ub_times couldnt be initialized:" + e);
+            throw new IllegalStateException("Cannot load ub_times", e);
 		}
+        if (_ub.isEmpty()) throw new IllegalStateException("Empty UB definitions");
 		_log.config("UB리스트 " + _ub.size() + "건 로드");
 	}
 

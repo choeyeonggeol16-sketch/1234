@@ -5,7 +5,6 @@ import java.util.Iterator;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Character;
-import l1j.server.server.model.L1SkillFunc;
 import l1j.server.server.model.character.effect.PcClanBuffEffects;
 import l1j.server.server.model.character.skill.aura.CSkillEffect_p_aura;
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
@@ -18,6 +17,7 @@ import static l1j.server.server.model.character.skill.L1SkillId.*;
 
 /** One immutable runtime definition per ID. L1Skills still owns the game metadata. */
 public final class CSkillInfo {
+    public static final int TOGO_BUFF_SECONDS = 1800;
     public static final int TOP_RANKER_BLESSING_SECONDS = 600;
     public static final int TOP_RANKER_BLESSING_PVP_REDUCTION = 8;
     private static final int PAGED_LIMIT = 32768;
@@ -143,12 +143,12 @@ public final class CSkillInfo {
         registerManaged(FEAR, CSkillEffectActivation::startCommonStatBuff, DG);
         registerManaged(HORROR_OF_DEATH, CSkillEffectActivation::startCommonStatBuff, PRIMARY_PENALTY);
         registerManaged(PANIC, CSkillEffectActivation::startCommonStatBuff, PRIMARY_PENALTY);
-        registerNotifiedTimer(MAJESTY, 9518, 0, 5893, 5893, 0);
+        registerNotifiedTimer(MAJESTY, 9518, 10, 5893, 5893, 0);
         registerManaged(BURNING_SPIRIT, CSkillEffectActivation::applySkillEffectSec);
         registerNotifiedTimer(ABSOLUTE_BARRIER, 717, 10, 700, 700, 2179);
-        registerNotifiedTimer(ABSOLUTE_BLADE, 7432, 0, 4735, 4735, 4742);
-        registerNotifiedTimer(REDUCTION_ARMOR, 1889, 0, 1043, 1043, 2197);
-        registerNotifiedTimer(MOEBIUS, 9443, 0, 5550, 5552, 0);
+        registerNotifiedTimer(ABSOLUTE_BLADE, 7432, 10, 4735, 4735, 4742);
+        registerNotifiedTimer(REDUCTION_ARMOR, 1889, 10, 1043, 1043, 2197);
+        registerNotifiedTimer(MOEBIUS, 9443, 10, 5550, 5552, 0);
         registerManaged(N_BUFF_WATER_DMG, CSkillEffectActivation::startInventoryIconTimer);
         registerManaged(N_BUFF_WIND_DMG, CSkillEffectActivation::startInventoryIconTimer);
         registerManaged(N_BUFF_EARTH_DMG, CSkillEffectActivation::startInventoryIconTimer);
@@ -205,6 +205,12 @@ public final class CSkillInfo {
         registerManagedPlayerBuff(DRAGON_HUNTER_BLESS, CSkillEffectActivation::startEventIconBuff);
         registerManagedPlayerBuff(HUNTER_BLESS, CSkillEffectActivation::startEventIconBuff);
         registerManagedPlayerBuff(HUNTER_BLESS2, CSkillEffectActivation::startEventIconBuff);
+        registerManaged(TOGO_BUFF, (pc, id, seconds) -> {
+            if (seconds <= 0 || pc.hasSkillEffect(id)) return;
+            final int duration = Math.min(seconds, TOGO_BUFF_SECONDS);
+            pc.skillEffectSetFromOwner(id, duration * 1000);
+            SC_InventoryIcon.icoNew(pc, id, 4992, duration, true);
+        });
         registerManagedPlayerBuff(COMA_A, CSkillEffectActivation::startComa, fixed(PRIMARY_STATS, (1L << 32) | 0x0505),
                 fixed(WEAPON_HIT_RATE, 3), fixed(AC, -3));
         registerManagedPlayerBuff(COMA_B, CSkillEffectActivation::startComa, fixed(PRIMARY_STATS, (3L << 32) | 0x0505),
@@ -286,6 +292,9 @@ public final class CSkillInfo {
         registerContextual(DRAKE_WIND_SHACKLE, CSkillEffectActivation::castWindShackle, CSkillEffectActivation::startWindShackle);
         registerContextual(DEATH_HEAL, CSkillEffectActivation::castDeathHeal, CSkillEffectActivation::startDeathHeal);
         registerContextual(DEATH_HEAL_Mob, CSkillEffectActivation::castDeathHeal, CSkillEffectActivation::startDeathHeal);
+        registerContextual(NPC_DISEASE, CSkillEffectActivation::castNpcDisease, CSkillEffectActivation::startNpcDiseaseFromOwner);
+        registerContextual(NPC_STRIKER_GALE, CSkillEffectActivation::castNpcStrikerGale, CSkillEffectActivation::startNpcStrikerGaleFromOwner);
+        registerContextual(NPC_MURYAN_HOLD, CNpcMuryanHold::cast, CNpcMuryanHold::startFromOwner);
         registerContextual(STATUS_FREEZE, CSkillEffectActivation::castStatusFreeze, CSkillEffectActivation::startStatusFreeze);
         registerContextual(INVISIBILITY, CSkillEffectActivation::castInvisibility, CSkillEffectActivation::startInvisibility);
         registerContextual(BLIND_HIDING, CSkillEffectActivation::castInvisibility, CSkillEffectActivation::startInvisibility);
@@ -363,8 +372,8 @@ public final class CSkillInfo {
     private record ContextualCast(CSkillEffectActivation.SkillHandler cast, ContextStartEffect start)
             implements CSkillEffectActivation.SkillHandler {
         @Override public CSkillEffectActivation.HandlerResult handle(L1SkillUse su, L1Character target,
-                L1SkillFunc magic, int undeadType, Iterator<?> targets) {
-            return cast != null ? cast.handle(su, target, magic, undeadType, targets)
+                int undeadType, Iterator<?> targets) {
+            return cast != null ? cast.handle(su, target, undeadType, targets)
                     : CSkillEffectActivation.HandlerResult.NOT_HANDLED;
         }
     }
@@ -485,7 +494,7 @@ public final class CSkillInfo {
         SC_OwnCharStatus2.send(pc);
     }
 
-    CSkillEffectActivation.HandlerResult activateSkillEffects(L1SkillUse su, L1Character target, L1SkillFunc magic,
+    CSkillEffectActivation.HandlerResult activateSkillEffects(L1SkillUse su, L1Character target,
             int undeadType, Iterator<?> targets) {
         if (start != null) {
             final int skillId = su.hdSkillId();
@@ -497,7 +506,7 @@ public final class CSkillInfo {
             };
             if (!(recipient instanceof L1PcInstance pc))
                 return cast == null ? CSkillEffectActivation.HandlerResult.NOT_HANDLED
-                        : cast.handle(su, target, magic, undeadType, targets);
+                        : cast.handle(su, target, undeadType, targets);
             int duration = skillId == SHINING_AURA || skillId == SHIELD
                     || skillId == DRESS_DEXTERITY || skillId == DRESS_MIGHTY || skillId == GLOWING_AURA
                     || skillId == PHYSICAL_ENCHANT_STR || skillId == PHYSICAL_ENCHANT_DEX || skillId == BRAVE_AURA
@@ -512,31 +521,42 @@ public final class CSkillInfo {
                     ? CSkillEffectActivation.HandlerResult.HANDLED : CSkillEffectActivation.HandlerResult.CONTINUE;
         }
         if (cast == null) return CSkillEffectActivation.HandlerResult.NOT_HANDLED;
-        return instant ? cast.instant(su, target, magic, undeadType, targets)
-                : cast.handle(su, target, magic, undeadType, targets);
+        return instant ? cast.instant(su, target, undeadType, targets)
+                : cast.handle(su, target, undeadType, targets);
     }
 
     public static void contextStartFromOwner(L1PcInstance target, int skillId, int duration, int option,
             int gfx, boolean partyMember) {
         final CSkillInfo info = get(skillId);
         if (info == null || !(info.cast instanceof ContextualCast contextual)) return;
+        final var session = target.BeginParamChange();
         try {
             contextual.start().apply(target, skillId, duration, option, gfx, partyMember);
         } catch (RuntimeException | Error failure) {
             if (!target.hasSkillEffect(skillId)) target.removeSkillModifierFromOwner(skillId);
             throw failure;
+        } finally {
+            target.EndParamChange(session);
         }
     }
 
     public static void pumpStartFromOwner(L1PcInstance target, int skillId, int duration) {
         CSkillInfo info = get(skillId);
         if (info == null || info.start == null) return;
+        final var session = target.BeginParamChange();
         try {
             info.start.pumpStart(target, skillId, duration);
         } catch (RuntimeException | Error failure) {
             if (!target.hasSkillEffect(skillId)) target.removeSkillModifierFromOwner(skillId);
             throw failure;
+        } finally {
+            target.EndParamChange(session);
         }
+    }
+
+    public static boolean hasDiseaseEffect(L1Character target) {
+        return target.hasSkillEffect(DISEASE) || target.hasSkillEffect(MOB_DISEASE_1)
+                || target.hasSkillEffect(MOB_DISEASE_30);
     }
 
     public static boolean isManaged(int skillId) {

@@ -21,7 +21,7 @@ public class CollectionSpellLoader {
 	private CollectionSpellLoader(){
 		CollectionSpell			sp		= null;
 		_spells						= new HashMap<Integer, CollectionSpell>(256);
-		try (var rs = CDefinitionScript.open("tb_mjct_spellicon")) {
+		try (var rs = CDefinitionScript.open("mjct_spellicon")) {
 			while(rs.next()){
 				sp 			= new CollectionSpell();
 				sp.id		= rs.getInt("spellId") + 1;

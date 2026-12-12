@@ -40,7 +40,6 @@ import l1j.server.server.templates.L1ShopItem;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.shop.dynamic.DynamicShopItem;
 
 /**
  * Embedded read-only app center: same RKern JVM, isolated fixed HTTP executor.
@@ -48,9 +47,6 @@ import l1j.server.server.model.shop.dynamic.DynamicShopItem;
  * Client HTML is untrusted; it cannot authorize any operation.
  */
 public final class AppCenterService {
-    private static final int MARKET_MAP_ID = 800;
-    private static final int MAX_SHOP_ROWS = 30_000;
-    private static final int MAX_CHARACTER_ROWS = 20_000;
     private static final int MAX_RESPONSE = 64 * 1024;
     private static final int MAX_QUERY = 48;
     private static final int CACHE_INTERVAL_SEC = 60;
@@ -58,15 +54,19 @@ public final class AppCenterService {
     private static final long NANO = 1_000_000_000L;
     private static final int IP_STRIPES = 4096;
 
-    private static final class Market {
-        final String name, folded, seller;
-        final int enchant, type, iconIndex, x, y;
+    static final class Market {
+        final String name, folded, compact, seller;
+        final int enchant, type, iconIndex, x, y, itemId, ownerId, order;
         final long low, high, quantity;
         final int stores = 1;
         Market(String name, String seller, int enchant, int type, int inventoryGfx,
-               long price, long quantity, int x, int y) {
+               long price, long quantity, int x, int y, int itemId, int ownerId, int order) {
             this.name = name;
             this.folded = name.toLowerCase(Locale.ROOT);
+            this.compact = folded.replace(" ", "");
+            this.itemId = itemId;
+            this.ownerId = ownerId;
+            this.order = order;
             this.seller = seller;
             this.enchant = enchant;
             this.type = type;
@@ -76,6 +76,12 @@ public final class AppCenterService {
             this.quantity = quantity;
             this.x = x;
             this.y = y;
+        }
+
+        boolean sameOffer(Market row) {
+            return itemId == row.itemId && type == row.type && enchant == row.enchant
+                    && low == row.low && quantity == row.quantity && iconIndex == row.iconIndex
+                    && x == row.x && y == row.y && name.equals(row.name) && seller.equals(row.seller);
         }
     }
     private record Character(String name,String folded,int level,int type,int sex,String clan) {}
@@ -92,13 +98,25 @@ public final class AppCenterService {
     }
     private record Profile(String name,int level,int classId,int sex,String clan) {}
     private static volatile Map<String,Profile> liveProfiles=Map.of();
-    private record Snapshot(long capturedNanos,List<Market> markets,List<Character> characters,
-                            List<Character> ranks,List<Notice> notices,List<Castle> castles,List<Clan> clans) {}
+    private record Snapshot(long capturedNanos,List<Character> characters,
+                            List<Character> ranks,List<Notice> notices,List<Castle> castles,List<Clan> clans,
+                            long characterNanos) {}
 
     private static volatile Snapshot snapshot;
-    // A five-second snapshot of visible personal shops; character_shop is cleared
-    // on startup, so JDBC snapshots cannot reliably represent currently open shops.
-    private static volatile List<Market> liveMarkets = List.of();
+    private static volatile AppCenterMarketIndex marketIndex;
+
+    /** Game owners only publish the changed ID. The AppCenter timer reads the committed state. */
+    public static void privateShopChanged(L1PcInstance pc) {
+        final AppCenterMarketIndex current = marketIndex;
+        if (current != null) current.mark(pc.getId());
+    }
+
+    public static void privateShopMoved(L1PcInstance pc, int oldMapId) {
+        if ((oldMapId == AppCenterMarketIndex.MAP_ID || pc.getMapId() == AppCenterMarketIndex.MAP_ID)
+                && pc.isPrivateShop()) {
+            privateShopChanged(pc);
+        }
+    }
     private record Launch(String term, int playerId, long deadlineNanos) {}
     private static final ConcurrentHashMap<String,Launch> pendingMarketSearch = new ConcurrentHashMap<>();
     private static final class Bucket {
@@ -160,13 +178,15 @@ public final class AppCenterService {
             // No reverse proxy or second JVM is required. No secrets enter HTTP.
             HttpServer service=HttpServer.create(new InetSocketAddress("0.0.0.0",18085),64);
             listener=service;
+            final AppCenterMarketIndex market = new AppCenterMarketIndex();
+            marketIndex = market;
             ThreadPoolExecutor executor=new ThreadPoolExecutor(8,8,0,TimeUnit.SECONDS,
                 new ArrayBlockingQueue<>(256),new NamedThread("app-http-"),new ThreadPoolExecutor.AbortPolicy());
             httpPool=executor;
             service.createContext("/",new Handler(HTML,CSS,JS));
             service.setExecutor(executor);
             service.start();
-            snapshotTimer=CWorldWork.scheduleWithFixedDelay(new SnapshotTimer(service),0L,5_000L);
+            snapshotTimer=CWorldWork.scheduleWithFixedDelay(new SnapshotTimer(service, market),0L,5_000L);
             if(snapshotTimer==null)throw new IllegalStateException("AppCenter snapshot timer rejected");
             System.out.println("앱센터 서버가 연결되었습니다.");
         }catch(IOException|RuntimeException e){
@@ -177,10 +197,12 @@ public final class AppCenterService {
 
     private static final class SnapshotTimer implements Runnable {
         private final HttpServer owner;
+        private final AppCenterMarketIndex market;
         private long nextDatabase;
 
-        private SnapshotTimer(HttpServer owner) {
+        private SnapshotTimer(HttpServer owner, AppCenterMarketIndex market) {
             this.owner=owner;
+            this.market = market;
             nextDatabase=System.nanoTime();
         }
 
@@ -193,8 +215,8 @@ public final class AppCenterService {
                 synchronized(AppCenterService.class){if(listener==owner)liveProfiles=Map.of();}
             }
             try {
-                final var markets=refreshMarket();
-                synchronized(AppCenterService.class){if(listener==owner)liveMarkets=markets;}
+                final CWorld world = CWorld.getInstance();
+                market.refresh(world, refreshNpcMarket(world));
             } catch(RuntimeException ignored){/* retain last complete snapshot */}
             if (!pendingMarketSearch.isEmpty()) {
                 final long now=System.nanoTime();
@@ -222,7 +244,7 @@ public final class AppCenterService {
         ThreadPoolExecutor e=httpPool;httpPool=null;
         if(e!=null)e.shutdownNow();
         snapshot=null;
-        liveMarkets=List.of();
+        marketIndex = null;
         pendingMarketSearch.clear();
         liveProfiles=Map.of();
         liveClanSettings.clear();
@@ -239,28 +261,74 @@ public final class AppCenterService {
         p.setQueryTimeout(3);
         return p;
     }
-    private static Snapshot refresh() throws SQLException {
-        // No HTTP request can open a JDBC connection. Only this one daemon does.
-        try(Connection c=connection()) {
-            // Market data comes from live shop owners, never a cold item SQL scan.
-            List<Market> markets=List.of();
-            List<Character> characters=new ArrayList<>();
-            Map<String,Integer> memberCounts=new HashMap<>();
-            try(PreparedStatement ps=query(c,"SELECT char_name,level,Type,Sex,Clanname FROM characters "+
-                    "WHERE Banned=0 AND AccessLevel=0 AND Type BETWEEN 0 AND 7 LIMIT 20001");ResultSet rs=ps.executeQuery()){
-                int rows=0;
-                while(rs.next()){
-                    if(++rows>MAX_CHARACTER_ROWS)throw new SQLException("Character snapshot cap exceeded");
-                    String name=validText(rs.getString(1),32);
-                    if(name.isEmpty())continue;
-                    String clan=validText(rs.getString(5),50);
-                    characters.add(new Character(name,name.toLowerCase(Locale.ROOT),rs.getInt(2),
-                        rs.getInt(3),rs.getInt(4),clan));
-                    if(!clan.isEmpty())memberCounts.merge(clan,1,Integer::sum);
+    /** Stable keyset traversal. Only a complete, ordered list can be published to HTTP readers. */
+    private static final class CUserList {
+        private static final int PAGE_ROWS = 2048;
+        private static final String SELECT_PAGE =
+                "SELECT objid,char_name,level,Type,Sex,Clanname FROM characters " +
+                "WHERE objid>? AND Banned=0 AND AccessLevel=0 AND Type BETWEEN 0 AND 7 " +
+                "ORDER BY objid LIMIT " + PAGE_ROWS;
+
+        static List<Character> LoadUserList(Connection c) throws SQLException {
+            final ArrayList<Character> rows = new ArrayList<>();
+            // One consistent view across pages, including concurrent renames and level changes.
+            c.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+            c.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = query(c, SELECT_PAGE)) {
+                    long after = (long) Integer.MIN_VALUE - 1;
+                    for (;;) {
+                        ps.setLong(1, after);
+                        int count = 0;
+                        try (ResultSet rs = ps.executeQuery()) {
+                            while (rs.next()) {
+                                long id = rs.getLong(1);
+                                if (id <= after) throw new SQLException("Invalid character key order");
+                                after = id;
+                                count++;
+                                String name = validText(rs.getString(2), 32);
+                                if (!name.isEmpty()) {
+                                    rows.add(new Character(name, name.toLowerCase(Locale.ROOT), rs.getInt(3),
+                                            rs.getInt(4), rs.getInt(5), validText(rs.getString(6), 50)));
+                                }
+                            }
+                        }
+                        if (count < PAGE_ROWS) break;
+                    }
                 }
+                c.commit();
+            } catch (SQLException | RuntimeException failure) {
+                try { c.rollback(); } catch (SQLException rollback) { failure.addSuppressed(rollback); }
+                throw failure;
+            } finally {
+                c.setAutoCommit(true);
             }
-            characters.sort(Comparator.comparingInt((Character m)->m.level).reversed().thenComparing(m->m.name));
-            List<Character> ranks=List.copyOf(characters.subList(0,Math.min(characters.size(),100)));
+            rows.sort(Comparator.comparingInt(Character::level).reversed().thenComparing(Character::name));
+            return java.util.Collections.unmodifiableList(rows);
+        }
+    }
+
+    private static Snapshot refresh() throws SQLException {
+        // The existing timer owns all JDBC reads. An unavailable character list must
+        // not starve notices or siege information, nor extend stale character data.
+        try(Connection c=connection()) {
+            List<Character> characters;
+            long characterNanos;
+            try {
+                characters = CUserList.LoadUserList(c);
+                characterNanos = System.nanoTime();
+            } catch (SQLException failure) {
+                final Snapshot previous = snapshot;
+                final boolean valid = previous != null && previous.characterNanos != 0L
+                        && System.nanoTime() - previous.characterNanos <= CACHE_EXPIRE_SEC * NANO;
+                characters = valid ? previous.characters : List.of();
+                characterNanos = valid ? previous.characterNanos : 0L;
+                System.err.println("[AppCenter] Character list unavailable: " + failure.getClass().getSimpleName());
+            }
+            Map<String,Integer> memberCounts = new HashMap<>();
+            for (Character user : characters)
+                if (!user.clan.isEmpty()) memberCounts.merge(user.clan, 1, Integer::sum);
+            List<Character> ranks = List.copyOf(characters.subList(0, Math.min(characters.size(), 100)));
             List<Notice> notices=new ArrayList<>();
             try(PreparedStatement ps=query(c,"SELECT id,board_id,title,date,name,content FROM board_posts "+
                     "WHERE board_id IN (2,8) ORDER BY id DESC LIMIT 50");ResultSet rs=ps.executeQuery()){
@@ -303,16 +371,24 @@ public final class AppCenterService {
             }catch(SQLException unavailable){
                 System.err.println("[AppCenter] Siege list unavailable");
             }
-            return new Snapshot(System.nanoTime(),List.copyOf(markets),List.copyOf(characters),
-                ranks,List.copyOf(notices),List.copyOf(castles),List.copyOf(clans));
+            return new Snapshot(System.nanoTime(),characters,
+                ranks,List.copyOf(notices),List.copyOf(castles),List.copyOf(clans),characterNanos);
         }
     }
-    private static String validText(String s,int max){
+    static String validText(String s,int max){
         if(s==null)return "";
         if(s.length()>max)s=s.substring(0,max);
-        StringBuilder b=new StringBuilder(s.length());
-        for(int i=0;i<s.length();i++){char c=s.charAt(i);if(!java.lang.Character.isISOControl(c))b.append(c);}
-        return b.toString();
+        // The common path already contains clean text from the snapshot.
+        for (int i = 0; i < s.length(); i++) {
+            if (!java.lang.Character.isISOControl(s.charAt(i))) continue;
+            StringBuilder b = new StringBuilder(s.length()).append(s, 0, i);
+            for (int j = i + 1; j < s.length(); j++) {
+                char c = s.charAt(j);
+                if (!java.lang.Character.isISOControl(c)) b.append(c);
+            }
+            return b.toString();
+        }
+        return s;
     }
     private static final class Handler implements HttpHandler {
         private final byte[] html,css,js;
@@ -394,7 +470,7 @@ public final class AppCenterService {
                 Map<String,String> params=parameters(ex.getRequestURI());
                 if(params==null){send(ex,400,"text/plain",new byte[0]);return;}
                 send(ex,200,"application/json; charset=utf-8",
-                    markets(liveMarkets,params).getBytes(StandardCharsets.UTF_8));return;
+                    markets(marketIndex,params).getBytes(StandardCharsets.UTF_8));return;
             }
             if(path.equals("/api/me")){
                 byte[] data=personalProfile(ex.getRemoteAddress().getAddress())
@@ -402,7 +478,12 @@ public final class AppCenterService {
                 send(ex,200,"application/json; charset=utf-8",data);return;
             }
             Snapshot s=snapshot;
-            if(s==null || System.nanoTime()-s.capturedNanos> CACHE_EXPIRE_SEC*NANO){
+            final long now = System.nanoTime();
+            final boolean needsCharacters = path.equals("/api/rank") || path.equals("/api/characters")
+                    || path.equals("/api/clan");
+            if (s == null || now - s.capturedNanos > CACHE_EXPIRE_SEC * NANO
+                    || (needsCharacters && (s.characterNanos == 0L
+                    || now - s.characterNanos > CACHE_EXPIRE_SEC * NANO))) {
                 send(ex,503,"application/json; charset=utf-8",
                     "{\"error\":\"data_unavailable\"}".getBytes(StandardCharsets.UTF_8));return;
             }
@@ -450,32 +531,28 @@ public final class AppCenterService {
         String s=p.getOrDefault("q","").strip().toLowerCase(Locale.ROOT);
         return s.length()>=2 && s.length()<=MAX_QUERY?s:"";
     }
-    private static String markets(List<Market> rows,Map<String,String> p){
-        String term=q(p);if(term.isEmpty())return "{\"items\":[],\"more\":false}";
-        int page=page(p),begin=(page-1)*20,count=0;boolean more=false;
+    private static String markets(AppCenterMarketIndex market,Map<String,String> p){
+        String term=q(p);if(term.isEmpty() || market == null)return "{\"items\":[],\"more\":false}";
+        final int begin = (page(p) - 1) * 20;
+        final int end = begin + 20;
+        final List<Market> rows = market.find(term, p.get("type"), end + 1);
         StringBuilder b=new StringBuilder(4096);b.append("{\"items\":[");
-        String collapsed=term.replace(" ","");
-        for(Market m:rows){
-            if(!m.folded.contains(term) && !m.folded.replace(" ","").contains(collapsed))continue;
-            String filter=p.get("type");
-            if(filter!=null && !filter.isEmpty() && !filter.equals(Integer.toString(m.type)))continue;
-            if(count>=begin&&count<begin+20){
-                if(count>begin)b.append(',');
-                b.append("{\"name\":");json(b,m.name);
-                b.append(",\"enchant\":").append(m.enchant);
-                b.append(",\"type\":").append(m.type);
-                b.append(",\"iconIndex\":").append(m.iconIndex);
-                b.append(",\"low\":").append(m.low);
-                b.append(",\"high\":").append(m.high);
-                b.append(",\"stores\":").append(m.stores);
-                b.append(",\"quantity\":").append(m.quantity);
-                b.append(",\"seller\":");json(b,m.seller);
-                b.append(",\"x\":").append(m.x);
-                b.append(",\"y\":").append(m.y).append('}');
-            }
-            if(++count>begin+20){more=true;break;}
+        for (int i = begin; i < Math.min(end, rows.size()); i++) {
+            final Market m = rows.get(i);
+            if (i > begin) b.append(',');
+            b.append("{\"name\":");json(b,m.name);
+            b.append(",\"enchant\":").append(m.enchant);
+            b.append(",\"type\":").append(m.type);
+            b.append(",\"iconIndex\":").append(m.iconIndex);
+            b.append(",\"low\":").append(m.low);
+            b.append(",\"high\":").append(m.high);
+            b.append(",\"stores\":").append(m.stores);
+            b.append(",\"quantity\":").append(m.quantity);
+            b.append(",\"seller\":");json(b,m.seller);
+            b.append(",\"x\":").append(m.x);
+            b.append(",\"y\":").append(m.y).append('}');
         }
-        return b.append("],\"more\":").append(more).append('}').toString();
+        return b.append("],\"more\":").append(rows.size() > end).append('}').toString();
     }
     private static String characters(List<Character> chars,Map<String,String> p,boolean ranking){
         String term=ranking?"":q(p);
@@ -595,21 +672,14 @@ public final class AppCenterService {
             case 4->"기란";case 5->"하이네";case 6->"도와";
             case 7->"아덴";case 8->"디아드";default->"";};
     }
-    private static List<Market> refreshMarket() {
-        ArrayList<Market> result = new ArrayList<>(1024);
-        CWorld world = CWorld.getInstance();
-        if (appendPlayerShops(result, world, world.getOnlinePlayersOnMap(MARKET_MAP_ID), true)) {
-            // Preserve the old encounter order at the cap or if two sanitized seller names could tie.
-            result.clear();
-            appendPlayerShops(result, world, world.getAllPlayers(), false);
-        }
-
+    private static List<Market> refreshNpcMarket(CWorld world) {
+        final ArrayList<Market> result = new ArrayList<>();
         // An active merchant stays in the market while its world registration outlives spatial visibility.
         NpcShopManager shops = NpcShopManager.getInstance();
         for (CMerchant npc : world.getAllShopNpc()) {
-            if (result.size() >= MAX_SHOP_ROWS) break;
+            if (result.size() >= AppCenterMarketIndex.MAX_ROWS) break;
             final int mapRevision = npc.terrainPublicationRevision();
-            if (npc.getState() != 1 || npc.getMapId() != MARKET_MAP_ID
+            if (npc.getState() != 1 || npc.getMapId() != AppCenterMarketIndex.MAP_ID
                     || world.findObject(npc.getId()) != npc) continue;
             String seller = validText(npc.getName(), 32);
             if (seller.isEmpty()) continue;
@@ -619,41 +689,12 @@ public final class AppCenterService {
             final int firstRow = result.size();
             appendNpcListings(result, shop, seller, x, y, false);
             appendNpcListings(result, shop, seller, x, y, true);
-            if (npc.getState() != 1 || npc.getMapId() != MARKET_MAP_ID || world.findObject(npc.getId()) != npc
+            if (npc.getState() != 1 || npc.getMapId() != AppCenterMarketIndex.MAP_ID || world.findObject(npc.getId()) != npc
                     || npc.terrainPublicationRevision() != mapRevision) {
                 result.subList(firstRow, result.size()).clear();
             }
         }
-        result.sort(Comparator.comparing((Market m)->m.name).thenComparingLong(m->m.low)
-            .thenComparing(m->m.seller));
-        return List.copyOf(result);
-    }
-
-    /** Returns true when capped or tied rows must use the original online traversal order. */
-    private static boolean appendPlayerShops(List<Market> result, CWorld world,
-                                             Iterable<L1PcInstance> candidates, boolean mapOrder) {
-        for (L1PcInstance pc : candidates) {
-            final int mapRevision = pc.terrainPublicationRevision();
-            if (pc.getMapId() != MARKET_MAP_ID) continue;
-            final var store = pc.privateStoreState();
-            if (!store.open()) continue;
-            String name = pc.getName();
-            String seller = validText(name, 32);
-            if (seller.isEmpty() || world.getPlayer(name) != pc) continue;
-            final int x = pc.getX(), y = pc.getY();
-            final int firstRow = result.size();
-            appendPlayerListings(result, store.sellings(), seller, x, y, 0);
-            appendPlayerListings(result, store.purchasings(), seller, x, y, 1);
-            if (pc.privateStoreState() != store || pc.getMapId() != MARKET_MAP_ID
-                    || pc.terrainPublicationRevision() != mapRevision || world.getPlayer(pc.getName()) != pc) {
-                // Drop this merchant's rows if their generation retired during the copy.
-                result.subList(firstRow, result.size()).clear();
-                continue;
-            }
-            if (result.size() >= MAX_SHOP_ROWS) return mapOrder;
-            if (mapOrder && result.size() > firstRow && !seller.equals(name)) return true;
-        }
-        return false;
+        return result;
     }
 
     private static void appendNpcListings(List<Market> out, CBuySell shop, String seller,
@@ -661,7 +702,7 @@ public final class AppCenterService {
         List<L1ShopItem> offers = buyback ? shop.getBuyingItems() : shop.getSellingItems();
         L1TaxCalculator taxes = buyback ? null : new L1TaxCalculator(shop.getNpcId());
         int limit = Math.min(offers.size(), 7);
-        for (int i = 0; i < limit && out.size() < MAX_SHOP_ROWS; i++) {
+        for (int i = 0; i < limit && out.size() < AppCenterMarketIndex.MAX_ROWS; i++) {
             L1ShopItem offer = offers.get(i);
             int count = offer.getCount();
             if (offer.getItem() == null || count <= 0) continue;
@@ -670,32 +711,10 @@ public final class AppCenterService {
             String name = validText(offer.getItem().getName(), 80);
             if (name.isEmpty()) continue;
             out.add(new Market(name, seller, offer.getEnchant(), buyback ? 1 : 0,
-                    offer.getItem().getGfxId(), price, count, x, y));
+                    offer.getItem().getGfxId(), price, count, x, y, offer.getItemId(), 0, out.size()));
         }
     }
 
-    private static void appendPlayerListings(List<Market> out, List<DynamicShopItem> listings,
-                                             String seller, int x, int y, int kind) {
-        if (listings == null) return;
-        // Receipt replay changes quantity and membership under this same list monitor.
-        synchronized (listings) {
-            appendListings(out, listings, seller, x, y, kind);
-        }
-    }
-
-    private static void appendListings(List<Market> out,List<DynamicShopItem> listings,
-                                       String seller,int x,int y,int kind) {
-        if (listings == null) return;
-        int count=Math.min(listings.size(),7);
-        for (int i=0;i<count&&out.size()<MAX_SHOP_ROWS;i++) {
-            DynamicShopItem item=listings.get(i);
-            if (item==null || item.price<=0 || item.count<=0) continue;
-            String name=validText(item.name,80);
-            if (name.isEmpty()) continue;
-            out.add(new Market(name,seller,item.enchant,kind,item.invId,
-                               item.price,item.count,x,y));
-        }
-    }
     // Invoked only by the authenticated game-socket opcode that receives
     // a native /시세 item-name search; never authorizes a game action over HTTP.
     public static void registerMarketSearch(L1PcInstance pc,String raw) {

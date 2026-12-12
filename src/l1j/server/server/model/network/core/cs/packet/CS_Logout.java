@@ -1,43 +1,24 @@
 package l1j.server.server.model.network.core.cs.packet;
 
-import l1j.server.server.authd.CAccountContainer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.utill.CConnectionState;
 
 public final class CS_Logout {
+    private static final Logger LOG = Logger.getLogger(CS_Logout.class.getName());
 
-    private CS_Logout() {
-    }
+    private CS_Logout() { }
 
-    public static void handle(
-            CUserSocket client) {
-
-        if (client == null) {
-            return;
-        }
-
+    public static void handle(CUserSocket client) {
+        if (client == null || !client.isConnected()) return;
         try {
-            if (client.getActiveChar() != null) {
-
-                client.kick();
-                client.close();
-
-                System.out.println(
-                        "─────────────────────────────────");
-
-                System.out.println(
-                        "버그 의심됨 -- 계정명 "
-                                + client.getAccountName());
-
-                System.out.println(
-                        "─────────────────────────────────");
-
-                return;
-            }
-            client.setConnectionState(CConnectionState.CONNECTED);
-            CAccountContainer.getInstance().logout(client);
-
-        } catch (Exception ignored) {
+            // A live character or an in-flight offline-shop retirement still
+            // owns persistent state. Keep the existing terminal release path.
+            if (!client.logoutAccountForRelogin()) client.kick();
+        } catch (RuntimeException failure) {
+            LOG.log(Level.WARNING, "Account logout failed; closing session", failure);
+            client.close();
         }
     }
 }

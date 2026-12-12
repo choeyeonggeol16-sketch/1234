@@ -33,6 +33,7 @@ import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSki
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.network.core.broadcast.CSharedBroadcast;
+import l1j.server.server.model.network.core.broadcast.CPledgeMemberService;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ActionUI2;
 import l1j.server.server.model.network.core.sc.packet.SC_NewChat;
@@ -220,6 +221,7 @@ public final class CS_Craft {
         }
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, clan.getClanId())) {
             final ClanBuffImage before = new ClanBuffImage(clan), after = new ClanBuffImage(clan);
+            if (before.bless != 0 && before.times[before.bless - 1] == 0) return;
             final int fee = before.times[buffId] > 0 ? 10000000 : 300000000;
             if (!pc.isGm() && before.points < fee) { SC_ServerMessage.send(pc, 4620); return; }
             after.bless = buffId + 1;
@@ -233,15 +235,18 @@ public final class CS_Craft {
                     final int stamp = member.getSessionStamp();
                     l1j.server.server.model.network.thread.CIOThreadCallback.getInstance()
                             .completeWarehouseMove(member, stamp, () -> {
-                        if (member.getClan() != clan || !clan.matchesBlessing(after.bless, generation)) return;
+                        if (member.getClan() != clan) return;
+                        final L1Clan.Blessing current = clan.getBlessing();
+                        if (current.number() != after.bless || current.generation() != generation) return;
                         for (int previous = 1; previous <= 4; previous++) {
                             if (!member.hasSkillEffect(504 + previous)) continue;
                             member.removeSkillEffect(504 + previous);
                             SC_ActionUI2.send(member, 2723 + previous, 1, 0, 7231 + previous * 2, 0);
                         }
                         SC_Pledge.sendBless(member, clan, after.bless);
-                        L1SkillUse.cast(member, buffId + 505, member.getId(), member.getX(), member.getY(),
-                                null, after.times[buffId], L1SkillUse.TYPE_GMBUFF);
+                        if (current.time() > 0)
+                            L1SkillUse.cast(member, buffId + 505, member.getId(), member.getX(), member.getY(),
+                                    null, current.time(), L1SkillUse.TYPE_GMBUFF);
                     }, failure -> { if (failure != null) _log.fine("Clan member buff notification expired"); });
                 }
             });
@@ -269,7 +274,8 @@ public final class CS_Craft {
         long installBlessing(L1Clan clan) {
             synchronized (clan) {
                 install(clan);
-                clan.setBuffTime(times[0], times[1], times[2], times[3]);
+                // Re-selecting the active stance must not restart it after a delayed commit.
+                if (clan.getBless() != bless) clan.setBuffTime(times[0], times[1], times[2], times[3]);
                 clan.setBlessCount(points);
                 clan.setBless(bless);
                 return clan.getBlessing().generation();
@@ -410,7 +416,7 @@ public final class CS_Craft {
             final var actor = new java.lang.ref.WeakReference<>(pc);
             final var socket = new java.lang.ref.WeakReference<>(pc.getNetConnection());
             try {
-                CacheD.getInstance().submitDbJobRetryOrdered(ownerId, PostUtil.mailboxOrderKey(pc.getName()), () -> {
+                CacheD.getInstance().submitDbJobRetryOrdered(ownerId, PostUtil.mailboxOrderKey(ownerId), () -> {
                     writeExclude(ownerId, entry, legacy, add);
                     synchronized (list) {
                         final L1PcInstance owner = actor.get();
@@ -600,11 +606,7 @@ public final class CS_Craft {
 					final CSharedBroadcast.NativeWireWriter chatBytes = SC_NewChat.nativeWriter(packet);
 					try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
 					        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-						for (L1PcInstance listener : clan.getOnlineClanMember()) {
-							if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
-								CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
-							}
-						}
+						clan.ServeForAllMember(CPledgeMemberService.CHAT, pc, chatType, chatShared);
 					}
 				}
 			}
@@ -646,12 +648,7 @@ public final class CS_Craft {
 					final CSharedBroadcast.NativeWireWriter chatBytes = SC_NewChat.nativeWriter(packet);
 					try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
 					        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-						for (L1PcInstance listener : clan.getOnlineClanMember()) {
-							final int listenerRank = listener.getClanRank();
-							if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName()) && (listenerRank == L1Clan.군주 || listenerRank == L1Clan.수호)) {
-								CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
-							}
-						}
+						clan.ServeForAllMember(CPledgeMemberService.CHAT, pc, chatType, chatShared);
 					}
 				}
 			}
@@ -687,11 +684,7 @@ public final class CS_Craft {
 					final CSharedBroadcast.NativeWireWriter chatBytes = SC_NewChat.nativeWriter(packet);
 					try (var chatShared = chatBytes == null ? null : new CAsyncSendConstBuffer(
 					        chatBytes, Integer.MIN_VALUE, Integer.MAX_VALUE)) {
-						for (L1PcInstance listener : clan.getOnlineClanMember()) {
-							if (!listener.IsInBlockList(L1ExcludingList.CHAT, pc.getId(), pc.getName())) {
-								CSharedBroadcast.sendRecipientBestEffort(chatShared, listener);
-							}
-						}
+						clan.ServeForAllMember(CPledgeMemberService.CHAT, pc, chatType, chatShared);
 					}
 				}
 			}

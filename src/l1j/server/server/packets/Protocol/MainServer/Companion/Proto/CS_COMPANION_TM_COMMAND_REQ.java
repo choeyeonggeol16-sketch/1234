@@ -62,7 +62,7 @@ public final class CS_COMPANION_TM_COMMAND_REQ {
                 break;
             }
             case TM_PullBack:
-                companion.allTargetClear();
+                companion.RequestPullBack(master);
                 break;
             case Joke: {
                 companion.send_action(67);

@@ -33,7 +33,7 @@ public class SpecialWarehouse extends Warehouse {
 		try {
             assertWarehouseReadsCurrent(SPECIAL_ROWS);
 			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("SELECT * FROM character_special_warehouse WHERE char_name = ?");
+			pstm = con.prepareStatement(l1j.server.server.model.character.companion.instance.CPetDB.itemCardSelect("character_special_warehouse", "char_name"));
 			pstm.setString(1, getName());
 			rs = pstm.executeQuery();
 			loadItemsFromSnapshot(rs);

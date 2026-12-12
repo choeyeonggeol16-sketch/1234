@@ -1,0 +1,3 @@
+# 한글 항목	순번	버프 번호	맵 이름	텔레포트 허용 맵 번호	텔레포트 허용 X 좌표	텔레포트 허용 Y 좌표	버프 적용 맵 목록
+@columns	number	buff_id	map_name	teleport_map_id	teleport_x	teleport_y	buff_map_list
+@keys	number	buff_id

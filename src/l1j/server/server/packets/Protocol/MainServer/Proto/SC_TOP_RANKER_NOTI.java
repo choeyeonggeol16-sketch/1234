@@ -81,9 +81,11 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
 
     // ── 데이터 ──
     private int _objectId;
-    private L1PcInstance _characterInstance;
-    private int _exp;
-    private int _class;
+    private volatile L1PcInstance _characterInstance;
+    private volatile int _exp;
+    private volatile int _level = Integer.MAX_VALUE; // existing blank rows fill unused client slots
+    private int _rankExp;
+    private volatile int _class;
     private Ranker _total_ranker;
     private Ranker _class_ranker;
     private boolean _almost_upper_total;
@@ -123,6 +125,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         SC_TOP_RANKER_NOTI noti = newInstance();
         noti.set_objectId(rs.getInt("objid"));
         noti.set_exp(rs.getInt("Exp"));
+        noti._level = rs.getInt("level");
 
         Ranker rnk = Ranker.newInstance(rs);
         noti.set_class_ranker(rnk);
@@ -134,7 +137,9 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
         rnk.set_previous_rank(RankLoadManager.MRK_SYS_TOTAL_RANGE + 1);
         rnk.set_rank(RankLoadManager.MRK_SYS_TOTAL_RANGE + 1);
         noti.set_total_ranker(rnk);
-        noti.set_characterInstance(CWorld.getInstance().getPlayer(rnk.get_name()));
+        L1PcInstance online = CWorld.getInstance().getPlayer(rnk.get_name());
+        if (online != null && online.getId() == noti.get_objectId() && !online.isLogoutStarted())
+            noti.set_characterInstance(online);
         noti.set_almost_lower_class(false);
         noti.set_almost_lower_total(false);
         noti.set_almost_upper_class(false);
@@ -220,17 +225,23 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
     // ────────────── 랭킹 갱신 로직 ──────────────
 
     public boolean isInRank(){
-        return _characterInstance == null || _characterInstance.getLevel() >= RankLoadManager.MRK_SYS_MINLEVEL;
+        final L1PcInstance pc = _characterInstance;
+        return (pc == null ? _level : pc.getLevel()) >= RankLoadManager.MRK_SYS_MINLEVEL;
     }
 
     public void updateRating(int class_place, int total_place){
         if(RankLoadManager.MRK_SYS_ISON){
-            int total_rating = total_place <= 0 || total_place >= _rank2RankLevel.length ? 0 : _rank2RankLevel[total_place];
+            int total_rating = total_place <= 0 || total_place > RankLoadManager.MRK_SYS_TOTAL_RANGE
+                    || total_place >= _rank2RankLevel.length ? 0 : _rank2RankLevel[total_place];
             _class_ranker.set_rating(total_rating);
             _total_ranker.set_rating(total_rating);
-            if(total_rating < 9 && class_place <= 3){
+            if(total_rating < 9 && class_place > 0 && class_place <= 3
+                    && class_place <= RankLoadManager.MRK_SYS_CLASS_RANGE){
                 _class_ranker.set_class_rating(11);
                 _total_ranker.set_class_rating(11);
+            } else if (_class_ranker.has_class_rating() || _total_ranker.has_class_rating()) {
+                _class_ranker.set_class_rating(0);
+                _total_ranker.set_class_rating(0);
             }
         }
     }
@@ -286,17 +297,42 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
     public void set_objectId(int val){ _objectId = val; }
 
     public L1PcInstance get_characterInstance(){ return _characterInstance; }
-    public void set_characterInstance(L1PcInstance pc){ _characterInstance = pc; }
+    public synchronized void set_characterInstance(L1PcInstance pc) {
+        if (pc == null) {
+            OnLogout(_characterInstance);
+            return;
+        }
+        _level = pc.getLevel();
+        _exp = pc.getExp();
+        set_class(EClassesType.fromGfx(pc.getClassId()).toInt());
+        _characterInstance = pc;
+    }
+
+    public synchronized void OnLogout(L1PcInstance pc) {
+        // A delayed logout for an earlier session cannot detach its replacement.
+        if (pc == null || _characterInstance != pc) return;
+        _exp = pc.getExp();
+        _level = pc.getLevel();
+        _characterInstance = null;
+    }
 
     public int get_exp(){
-        if(_characterInstance != null)
-            _exp = _characterInstance.getExp();
-        return _exp;
+        final L1PcInstance pc = _characterInstance;
+        return pc == null ? _exp : pc.getExp();
     }
     public void set_exp(int exp){ _exp = exp; }
 
+    public void CaptureRankExp() { _rankExp = get_exp(); }
+    public static int CompareRankExp(SC_TOP_RANKER_NOTI a, SC_TOP_RANKER_NOTI b) {
+        return Integer.compare(b._rankExp, a._rankExp);
+    }
+
     public int get_class(){ return _class; }
-    public void set_class(int cls){ _class = cls; }
+    public void set_class(int cls){
+        if (_class_ranker != null) _class_ranker.set_class(cls);
+        if (_total_ranker != null) _total_ranker.set_class(cls);
+        _class = cls;
+    }
 
     public Ranker get_total_ranker(){ return _total_ranker; }
     public void set_total_ranker(Ranker val){ _hasTotalRanker = true; _total_ranker = val; }
@@ -341,7 +377,7 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
 
     @Override
     public int compareTo(SC_TOP_RANKER_NOTI o) {
-        return o.get_exp() - get_exp();
+        return Integer.compare(o.get_exp(), get_exp());
     }
 
 

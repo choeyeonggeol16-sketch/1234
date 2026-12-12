@@ -10,7 +10,7 @@ import l1j.server.server.model.Instance.L1CompanionInstance;
 import l1j.server.server.model.Instance.L1DollInstance;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.inventory.warehouse.Warehouse;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -144,7 +144,7 @@ public final class CTrade {
         if(source==null || source.getItem()==null || source.isEquipped()
                 || !source.getItem().isTradable() || source.getBless()>=128 || characterToken(source)
                 || NoTradable.blocksPlayerTransfer(from.isGm(), source.getItemId())
-                || !CompanionInstanceCache.is_companion_oblivion(source.getId())) return false;
+                || !CPetDB.is_companion_oblivion(source.getId())) return false;
         final L1CompanionInstance companion = from.get_companion();
         if (companion != null && companion.get_control_object_id() == source.getId()) return false;
         for(Object value:from.getDollList().values())

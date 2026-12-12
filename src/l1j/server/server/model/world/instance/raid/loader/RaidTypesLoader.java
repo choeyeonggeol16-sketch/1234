@@ -36,7 +36,7 @@ public class RaidTypesLoader {
 		RaidType			type	= null;
 		_raidTypes 					= new HashMap<Integer, RaidType>(4);
 		
-		try (var rs = CDefinitionScript.open("tb_mjraid_types")) {
+		try (var rs = CDefinitionScript.open("mjraid_types")) {
 			while(rs.next()){
 				type = new RaidType();
 				if(type.setInformation(rs))

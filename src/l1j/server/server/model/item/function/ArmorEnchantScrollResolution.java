@@ -1,6 +1,5 @@
 package l1j.server.server.model.item.function;
 
-import static l1j.server.server.model.item.function.EnchantmentItems.enchant_bless_orim;
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_insignia;
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_insignia1;
 import static l1j.server.server.model.item.function.EnchantmentItems.enchant_roomtis;
@@ -56,17 +55,6 @@ final class ArmorEnchantScrollResolution {
                     ItemReceiptOperations.useAtomicEnchantFailure(pc, item, targetItem, null);
                 } else {
                     ItemReceiptOperations.UseAtomicEnchantSuccess(pc, item, targetItem, client, -1, null);
-                }
-                return ItemActionResult.STOP;
-            } else if (itemId == 810013) {
-                int result = options.roll(kind, itemId, armorId, safe_enchant, enchant_level);
-                if (result == CEnchantOptionDB.UNDEFINED
-                        || (result == CEnchantOptionDB.MISSING_LEVEL && enchant_level < 0)) {
-                    enchant_bless_orim(pc, item, targetItem, options);
-                } else if (result == CEnchantOptionDB.MISSING_LEVEL) {
-                    SC_ServerMessage.send(pc, 79);
-                } else {
-                    applyScriptedResult(pc, item, targetItem, client, result);
                 }
                 return ItemActionResult.STOP;
             } else if (itemId == 3000428) {
@@ -298,10 +286,6 @@ final class ArmorEnchantScrollResolution {
                 } else if (enchant_level >= 9 && roll < chance * 2) {
                     ItemReceiptOperations.useEnchantScrollOnly(pc, item,
                             () -> SC_ServerMessage.send(pc, 160, targetItem.getLogName(), "$245", "$248"));
-                } else if (itemId == 810012 && enchant_level != 0) {
-                    ItemReceiptOperations.UseAtomicEnchantSuccess(pc, item, targetItem, client, -1, null);
-                } else if (itemId == 810012) {
-                    ItemReceiptOperations.useEnchantScrollOnly(pc, item, null);
                 } else {
                     ItemReceiptOperations.useAtomicEnchantFailure(pc, item, targetItem, null);
                 }
@@ -314,27 +298,13 @@ final class ArmorEnchantScrollResolution {
     private static void applyScriptedResult(L1PcInstance pc, L1ItemInstance scroll,
             L1ItemInstance target, CUserSocket client, int result) {
         switch (result) {
-            case CEnchantOptionDB.KEEP -> {
-                if (scroll.getItemId() == 810013) {
-                    ItemReceiptOperations.UseProtectionEnchant(pc, scroll, target, false, true);
-                } else if (scroll.getItemId() == 810012 && target.getEnchantLevel() == 0) {
-                    ItemReceiptOperations.useEnchantScrollOnly(pc, scroll, null);
-                } else {
+            case CEnchantOptionDB.KEEP ->
                     ItemReceiptOperations.useEnchantScrollOnly(pc, scroll, () ->
                             SC_ServerMessage.send(pc, 160, target.getLogName(), "$245", "$248"));
-                }
-            }
             case CEnchantOptionDB.DESTROY, CEnchantOptionDB.RESET ->
                     ItemReceiptOperations.useAtomicEnchantFailure(pc, scroll, target,
                             result == CEnchantOptionDB.RESET, null);
-            default -> {
-                if (scroll.getItemId() == 810013 && result == 1) {
-                    ItemReceiptOperations.UseProtectionEnchant(pc, scroll, target, true, true);
-                } else {
-                    ItemReceiptOperations.UseAtomicEnchantSuccess(pc, scroll, target, client, result, null);
-                }
-            }
+            default -> ItemReceiptOperations.UseAtomicEnchantSuccess(pc, scroll, target, client, result, null);
         }
     }
-
 }

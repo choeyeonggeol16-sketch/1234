@@ -1,0 +1,6 @@
+# 한글 항목	함정 번호	함정 유형	함정 자원 번호
+@columns	trap_id	trap_type	trap_asset_id
+@keys	trap_id
+1	DISPLAY_EFFECT	2
+2	DISPLAY_EFFECT	4
+3	DISPLAY_EFFECT	10

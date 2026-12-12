@@ -32,14 +32,14 @@ public class IncreaseEinhasadMap{
 	
 	private void load(){
 		m_increaseInfo = new HashMap<Integer, Double>(32);
-		try (var rs = CDefinitionScript.open("tb_increase_einhasad_map")) {
+		try (var rs = CDefinitionScript.open("increase_einhasad_map")) {
 			while(rs.next()){
 				int ratio = rs.getInt("ratio");
 
 				m_increaseInfo.put(rs.getInt("target_map_id"), new Double(ratio * 0.01));
 			}
 		} catch (Exception failure) {
-			throw new IllegalStateException("Cannot load tb_increase_einhasad_map definition", failure);
+			throw new IllegalStateException("Cannot load increase_einhasad_map definition", failure);
 		}
 	}
 

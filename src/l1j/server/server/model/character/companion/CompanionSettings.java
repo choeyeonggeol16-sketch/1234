@@ -30,7 +30,7 @@ public class CompanionSettings {
 	public static int EXP_SAFETY_ITEMID;
 	public static double MAGNIFICATION_BY_PET_TO_PC;
 	public static double MAGNIFICATION_BY_PC_TO_PET;
-	public static int TRANING_INITIALIZE_HOUR;
+	public static volatile int TRANING_INITIALIZE_HOUR;
 	public static int TRANING_EXP_BY_LEVEL;
 	public static double TRANING_PERCENT_BY_EXP;
 	public static int TRANING_NEED_ITEM_ID;
@@ -65,6 +65,7 @@ public class CompanionSettings {
 		double loaded_REDUCTION_BY_ELEMENTAL = REDUCTION_BY_ELEMENTAL;
 		double loaded_MAGNIFICATION_BY_CRITICAL = MAGNIFICATION_BY_CRITICAL;
 		int loaded_MINIMUM_DMG = MINIMUM_DMG;
+		boolean hasMinimumDmg = false;
 		int loaded_MAXIMUM_DMG = MAXIMUM_DMG;
 		int loaded_REGENERATION_TICK_SECONDS = REGENERATION_TICK_SECONDS;
 		long loaded_COMBO_DURATION_MILLIS = COMBO_DURATION_MILLIS;
@@ -80,6 +81,7 @@ public class CompanionSettings {
 		double loaded_TRANING_PERCENT_BY_EXP = TRANING_PERCENT_BY_EXP;
 		int loaded_TRANING_NEED_ITEM_ID = TRANING_NEED_ITEM_ID;
 		int loaded_TRANING_NEED_ITEM_COUNT = TRANING_NEED_ITEM_COUNT;
+		int loaded_TRANING_NEED_FRIEND_SHIP = TRANING_NEED_FRIEND_SHIP;
 		int loaded_TRANING_MIN_LEVEL = TRANING_MIN_LEVEL;
 		int loaded_EXP_RESTORE_NEED_ADENA = EXP_RESTORE_NEED_ADENA;
 		int loaded_OBLIVION_NEED_ADENA = OBLIVION_NEED_ADENA;
@@ -136,7 +138,11 @@ public class CompanionSettings {
 				case "MagnificationByCritical":
 					loaded_MAGNIFICATION_BY_CRITICAL = rs.getInt("val") * 0.01;
 					break;
-				case "MinumumDmg":
+				case "MinumumDmg": // Earlier custom scripts used this spelling.
+					if (!hasMinimumDmg) loaded_MINIMUM_DMG = rs.getInt("val");
+					break;
+				case "MinimumDmg":
+					hasMinimumDmg = true;
 					loaded_MINIMUM_DMG = rs.getInt("val");
 					break;
 				case "MaximumDmg":
@@ -185,7 +191,7 @@ public class CompanionSettings {
 					loaded_TRANING_NEED_ITEM_COUNT = rs.getInt("val");
 					break;
 				case "TraningNeedFriendShip":
-					loaded_TRANING_NEED_ITEM_ID = rs.getInt("val");
+					loaded_TRANING_NEED_FRIEND_SHIP = rs.getInt("val");
 					break;
 				case "TraningMinLevel":
 					loaded_TRANING_MIN_LEVEL = rs.getInt("val");
@@ -234,6 +240,9 @@ public class CompanionSettings {
 		} catch (Exception failure) {
 			throw new IllegalStateException("Cannot load companion_settings definition", failure);
 		}
+		if (loaded_MINIMUM_DMG < 0 || loaded_MAXIMUM_DMG < loaded_MINIMUM_DMG) {
+			throw new IllegalStateException("Invalid companion damage range " + loaded_MINIMUM_DMG + ".." + loaded_MAXIMUM_DMG);
+		}
 		EXP_SCALE = loaded_EXP_SCALE;
 		FRIEND_SHIP_BY_EXP = loaded_FRIEND_SHIP_BY_EXP;
 		FRIEND_SHIP_TO_MARBLE = loaded_FRIEND_SHIP_TO_MARBLE;
@@ -263,6 +272,7 @@ public class CompanionSettings {
 		TRANING_PERCENT_BY_EXP = loaded_TRANING_PERCENT_BY_EXP;
 		TRANING_NEED_ITEM_ID = loaded_TRANING_NEED_ITEM_ID;
 		TRANING_NEED_ITEM_COUNT = loaded_TRANING_NEED_ITEM_COUNT;
+		TRANING_NEED_FRIEND_SHIP = loaded_TRANING_NEED_FRIEND_SHIP;
 		TRANING_MIN_LEVEL = loaded_TRANING_MIN_LEVEL;
 		EXP_RESTORE_NEED_ADENA = loaded_EXP_RESTORE_NEED_ADENA;
 		OBLIVION_NEED_ADENA = loaded_OBLIVION_NEED_ADENA;

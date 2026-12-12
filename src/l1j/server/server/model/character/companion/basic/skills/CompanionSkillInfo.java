@@ -8,9 +8,9 @@ import l1j.server.server.model.item.CDefinitionScript;
 
 
 public class CompanionSkillInfo extends CompanionSkillStats {
-	private static HashMap<Integer, HashMap<Integer, CompanionSkillInfo>> m_companion_skills;
-	private static HashMap<Integer, Byte> m_exercise_skills; 
-	public static void do_load(){
+	private record Catalog(HashMap<Integer, HashMap<Integer, CompanionSkillInfo>> skills, HashMap<Integer, Byte> exercise) {}
+    private static volatile Catalog catalog;
+    public static synchronized void do_load(){
 		final HashMap<Integer, HashMap<Integer, CompanionSkillInfo>> companion_skills = new HashMap<Integer, HashMap<Integer, CompanionSkillInfo>>();
 		final HashMap<Integer, Byte> exercise_skills = new HashMap<Integer, Byte>();
 		try (var rs = CDefinitionScript.open("companion_skills")) {
@@ -28,17 +28,16 @@ public class CompanionSkillInfo extends CompanionSkillStats {
 		} catch (Exception failure) {
 			throw new IllegalStateException("Cannot load companion_skills definition", failure);
 		}
-		m_companion_skills = companion_skills;
-		m_exercise_skills = exercise_skills;
+        catalog = new Catalog(companion_skills, exercise_skills);
 	}
 	
 	public static CompanionSkillInfo get_companion_skills(int skill_id, int enchant_level){
-		HashMap<Integer, CompanionSkillInfo> skills = m_companion_skills.get(skill_id);
+		HashMap<Integer, CompanionSkillInfo> skills = catalog.skills().get(skill_id);
 		return skills == null ? null : skills.get(enchant_level);
 	}
 	
 	public static boolean is_exercise_skill(int skill_id){
-		return m_exercise_skills.containsKey(skill_id);
+		return catalog.exercise().containsKey(skill_id);
 	}
 	
 	private static CompanionSkillInfo newInstance(CDefinitionScript.Rows rs) throws SQLException{

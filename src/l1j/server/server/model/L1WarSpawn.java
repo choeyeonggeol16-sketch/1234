@@ -1,5 +1,7 @@
 package l1j.server.server.model;
 
+import java.util.BitSet;
+
 import l1j.server.server.datatables.CObjectDB;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.Instance.L1NpcInstance;
@@ -53,9 +55,16 @@ public class L1WarSpawn {
 	}
 
 	public void SpawnFlag(int castleId) {
+		spawnFlags(castleId, new BitSet());
+	}
+
+	/** Each edge slot is distinct, including the two orientations at a corner.
+	 * Retain successful slots across retries of the same battlefield only. */
+	public boolean spawnFlags(int castleId, BitSet installed) {
+		int slot = 0;
 		L1Npc l1npc = CObjectDB.GetNPC(81122);
-		int[] loc = new int[5];
-		loc = L1CastleLocation.getWarArea(castleId);
+		if (l1npc == null) return false;
+		int[] loc = L1CastleLocation.getWarArea(castleId);
 		int x = 0;
 		int y = 0;
 		int locx1 = loc[0];
@@ -83,17 +92,26 @@ public class L1WarSpawn {
 			gfxId = 10457;		      
 
 		for (x = locx1, y = locy1; x <= locx2; x += 8) {
-			SpawnWarObject(l1npc, x, y, mapid, gfxId);
+			if (!installed.get(slot) && SpawnWarObject(l1npc, x, y, mapid, gfxId) != null)
+				installed.set(slot);
+			slot++;
 		}
 		for (x = locx2, y = locy1; y <= locy2; y += 8) {
-			SpawnWarObject(l1npc, x, y, mapid, gfxId + 2);
+			if (!installed.get(slot) && SpawnWarObject(l1npc, x, y, mapid, gfxId + 2) != null)
+				installed.set(slot);
+			slot++;
 		}
 		for (x = locx2, y = locy2; x >= locx1; x -= 8) {
-			SpawnWarObject(l1npc, x, y, mapid, gfxId);
+			if (!installed.get(slot) && SpawnWarObject(l1npc, x, y, mapid, gfxId) != null)
+				installed.set(slot);
+			slot++;
 		}
 		for (x = locx1, y = locy2; y >= locy1; y -= 8) {
-			SpawnWarObject(l1npc, x, y, mapid, gfxId + 2);
+			if (!installed.get(slot) && SpawnWarObject(l1npc, x, y, mapid, gfxId + 2) != null)
+				installed.set(slot);
+			slot++;
 		}
+		return installed.nextClearBit(0) >= slot;
 	}
 
 	private L1NpcInstance SpawnWarObject(L1Npc l1npc, int locx, int locy, short mapid) {

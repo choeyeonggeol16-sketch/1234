@@ -3,7 +3,7 @@ import java.util.LinkedList;
 import java.util.List;
 
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.character.companion.instance.CompanionInstanceCache;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_ItemName;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
@@ -39,11 +39,11 @@ public final class SC_UPDATE_INVENTORY_NOTI extends ProtoPacket {
         SC_ItemName.send(pc, itemObjectId, description);
     }
 
-    public static void send_companion_control_item(L1PcInstance pc, int itemObjectId, CompanionInstanceCache cache) {
+    public static void send_companion_control_item(L1PcInstance pc, int itemObjectId, CPetDB cache) {
         if (pc != null) sendCompanion(pc.getNetConnection(), itemObjectId, cache);
     }
 
-    public static boolean sendCompanion(CUserSocket client, int itemObjectId, CompanionInstanceCache cache) {
+    public static boolean sendCompanion(CUserSocket client, int itemObjectId, CPetDB cache) {
         boolean summoned = cache.get_is_summoned();
         boolean dead = cache.get_is_dead();
         boolean oblivion = cache.get_is_oblivion();
@@ -54,10 +54,15 @@ public final class SC_UPDATE_INVENTORY_NOTI extends ProtoPacket {
                 Proto.capacityBound(128L + (name == null ? 0L : 2L * name.length())));
         if (writer == null) return false;
         try {
-            writer.msg(1).uint32(1, itemObjectId).msg(21)
-                    .bool(1, oblivion).bool(2, dead).bool(3, summoned).uint32(5, level);
-            if (name != null) writer.string(6, name);
-            writer.uint32(7, elixirs).end().end();
+            writer.msg(1).uint32(1, itemObjectId).msg(21);
+            if (cache == CPetDB.UNAVAILABLE) {
+                writer.bool(1, false).bool(3, false);
+            } else {
+                writer.bool(1, oblivion).bool(2, dead).bool(3, summoned).uint32(5, level);
+                if (name != null) writer.string(6, name);
+                writer.uint32(7, elixirs);
+            }
+            writer.end().end();
             return Proto.commit(writer);
         } finally {
             Proto.abort(writer);

@@ -22,12 +22,10 @@ public final class MagicBalance {
 
     private final int[] defenderCoefficients;
     private final double healingMultiplier;
-    private final int npcElementResistance;
 
-    private MagicBalance(int[] defenderCoefficients, double healingMultiplier, int npcElementResistance) {
+    private MagicBalance(int[] defenderCoefficients, double healingMultiplier) {
         this.defenderCoefficients = defenderCoefficients;
         this.healingMultiplier = healingMultiplier;
-        this.npcElementResistance = npcElementResistance;
     }
 
     static MagicBalance load() {
@@ -47,7 +45,6 @@ public final class MagicBalance {
     private static MagicBalance read(String source, BufferedReader reader) throws IOException {
         final int[] coefficients = new int[DEFENDERS.length];
         double healing = Double.NaN;
-        int resistance = Integer.MIN_VALUE;
         String line;
         int lineNumber = 0;
         while ((line = reader.readLine()) != null) {
@@ -68,12 +65,9 @@ public final class MagicBalance {
                         if (!Double.isFinite(healing) || healing <= 0 || healing > 10)
                             throw new IllegalArgumentException(key + " must be greater than 0 and at most 10");
                     }
-                    case "NPCElementResistance" -> {
-                        if (resistance != Integer.MIN_VALUE) throw new IllegalArgumentException("Duplicate " + key);
-                        resistance = Integer.parseInt(value);
-                        if (resistance < -100 || resistance > 100)
-                            throw new IllegalArgumentException(key + " must be between -100 and 100");
-                    }
+                    // Older external config files may still contain this retired key.
+                    // NPC elemental rates now belong only to npc.tsv.
+                    case "NPCElementResistance" -> { }
                     default -> {
                         int type = Arrays.asList(DEFENDERS).indexOf(key);
                         if (type < 0) throw new IllegalArgumentException("Unknown key " + key);
@@ -92,8 +86,7 @@ public final class MagicBalance {
             if (coefficients[type] == 0) throw new IllegalStateException(source + " missing " + DEFENDERS[type]);
         }
         if (Double.isNaN(healing)) throw new IllegalStateException(source + " missing HealingMultiplier");
-        if (resistance == Integer.MIN_VALUE) throw new IllegalStateException(source + " missing NPCElementResistance");
-        return new MagicBalance(coefficients, healing, resistance);
+        return new MagicBalance(coefficients, healing);
     }
 
     public double healingMultiplier() {
@@ -104,7 +97,4 @@ public final class MagicBalance {
         return defenderCoefficients[type >= 0 && type < NPC ? type : NPC];
     }
 
-    public int npcElementResistance() {
-        return npcElementResistance;
-    }
 }

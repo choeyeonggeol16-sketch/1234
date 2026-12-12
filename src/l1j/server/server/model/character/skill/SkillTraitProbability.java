@@ -132,13 +132,13 @@ public final class SkillTraitProbability {
     }
 
     private static TIntObjectHashMap<eKind> requiredTraits() {
-        final TIntObjectHashMap<eKind> result = new TIntObjectHashMap<>(19);
+        final TIntObjectHashMap<eKind> result = new TIntObjectHashMap<>(20);
         addTraits(result, eKind.ABILITY, SHOCK_STUN, EMPIRE, MOB_SHOCKSTUN_30);
-        addTraits(result, eKind.FEAR, POWERRIP, DESPERADO);
+        addTraits(result, eKind.FEAR, POWERRIP, TOMAHAWK, DESPERADO);
         addTraits(result, eKind.DRAGON_SPELL, GUARD_BREAK, FEAR, THUNDER_GRAB, HORROR_OF_DEATH,
-                CONFUSION, BONE_BREAK, PHANTASM);
-        addTraits(result, eKind.SPIRIT, ARMOR_BRAKE, ELEMENTAL_FALL_DOWN, ERASE_MAGIC, EARTH_BIND,
-                AREA_OF_SILENCE, POLLUTE_WATER, STRIKER_GALE);
+                CONFUSION, BONE_BREAK, PHANTASM, PANIC);
+        addTraits(result, eKind.SPIRIT, DARK_BLIND, ARMOR_BRAKE, ELEMENTAL_FALL_DOWN, ERASE_MAGIC, EARTH_BIND,
+                AREA_OF_SILENCE, POLLUTE_WATER, STRIKER_GALE, NPC_STRIKER_GALE);
         return result;
     }
 

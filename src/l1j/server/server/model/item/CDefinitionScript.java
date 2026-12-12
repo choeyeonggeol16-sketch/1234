@@ -33,8 +33,15 @@ public final class CDefinitionScript {
     private static Rows parse(String source, BufferedReader reader) throws IOException {
         String first = reader.readLine();
         if (first != null && first.startsWith("\uFEFF")) first = first.substring(1);
+        String displayHeader = null;
+        if (first != null && first.startsWith("# 한글 항목\t")) {
+            displayHeader = first;
+            first = reader.readLine();
+        }
         if (first == null || !first.startsWith("@columns\t")) throw new IOException(source + ": missing columns");
         String[] columns = first.substring(9).split("\t", -1);
+        if (displayHeader != null && displayHeader.split("\t", -1).length != columns.length + 1)
+            throw new IOException(source + ": 한글 항목 수 불일치");
         Map<String, Integer> indexes = new HashMap<>(columns.length * 2);
         for (int i = 0; i < columns.length; i++) {
             String column = columns[i].toLowerCase(Locale.ROOT);
@@ -55,7 +62,7 @@ public final class CDefinitionScript {
         HashSet<List<String>> seen = keys.length == 0 ? null : new HashSet<>();
         ArrayList<String[]> values = new ArrayList<>();
         String line;
-        int lineNo = 2;
+        int lineNo = displayHeader == null ? 2 : 3;
         while ((line = reader.readLine()) != null) {
             lineNo++;
             String[] fields = line.split("\t", -1);
@@ -71,7 +78,7 @@ public final class CDefinitionScript {
             }
             values.add(fields);
         }
-        return new Rows(source, indexes, columns, keys, values);
+        return new Rows(source, indexes, columns, keys, values, displayHeader);
     }
 
 
@@ -94,6 +101,9 @@ public final class CDefinitionScript {
         try {
             temp = Files.createTempFile(path.getParent(), ".definition-", ".tmp");
             try (BufferedWriter out = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
+                if (rows.displayHeader != null) {
+                    out.write(rows.displayHeader); out.newLine();
+                }
                 out.write("@columns\t" + String.join("\t", rows.columnNames)); out.newLine();
                 out.write("@keys"); if (rows.keyNames.length != 0) out.write("\t" + String.join("\t", rows.keyNames));
                 out.newLine();
@@ -248,12 +258,14 @@ public final class CDefinitionScript {
         private final Map<String, Integer> columns;
         private final int width;
         private final String[] columnNames, keyNames;
+        private final String displayHeader;
         private ArrayList<String[]> rows;
         private int position = -1;
         private boolean wasNull;
-        private Rows(String source, Map<String, Integer> columns, String[] names, String[] keys, ArrayList<String[]> rows) {
+        private Rows(String source, Map<String, Integer> columns, String[] names, String[] keys, ArrayList<String[]> rows, String displayHeader) {
             this.source = source; this.columns = columns; this.width = names.length; this.rows = rows;
             this.columnNames = names; this.keyNames = keys;
+            this.displayHeader = displayHeader;
         }
         public boolean next() throws SQLException {
             if (rows == null) throw new SQLException(source + ": closed definition");
@@ -320,7 +332,7 @@ public final class CDefinitionScript {
         }
         public float getFloat(String c) throws SQLException { return getFloat(index(c)); }
         private SQLException invalid(int c, String s, RuntimeException error) {
-            return new SQLException(source + ":" + (position + 3) + " invalid value in column " + c + ": " + s, error);
+            return new SQLException(source + ":" + (position + (displayHeader == null ? 3 : 4)) + " invalid value in column " + c + ": " + s, error);
         }
         private long integral(int column, long min, long max) throws SQLException {
             String s = getString(column);

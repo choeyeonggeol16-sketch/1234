@@ -38,7 +38,7 @@ public class PrivateWarehouse extends Warehouse {
                 throw new SQLException("Pending warehouse writes not committed for " + getName());
             }
 			con = DatabaseFactory.getInstance().getConnection();
-			pstm = con.prepareStatement("SELECT * FROM character_warehouse WHERE account_name = ?");
+			pstm = con.prepareStatement(l1j.server.server.model.character.companion.instance.CPetDB.itemCardSelect("character_warehouse", "account_name"));
 			pstm.setString(1, getName());
 			rs = pstm.executeQuery();
 			loadItemsFromSnapshot(rs);

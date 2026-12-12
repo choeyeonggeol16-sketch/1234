@@ -169,6 +169,7 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
         if (generation == 0) {
             // Password-protected accounts must use the existing CS_WarehouseControl authentication.
             if (client.IsWarehouseNpcInRange(pc, npc_object_id)
+                    && !client.getAccount().isGamePasswordChanging()
                     && client.getAccount().getGamePassword() != 0) SC_ServerMessage.send(pc, 835);
             return;
         }

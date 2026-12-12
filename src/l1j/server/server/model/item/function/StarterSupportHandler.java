@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.function;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.quest.CQuestSystem;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus2;
@@ -33,7 +34,7 @@ public class StarterSupportHandler {
      */
     public void handle(L1PcInstance pc, int itemId, L1ItemInstance item) {
         if (pc == null || item == null) return;
-        if (!pc.getMap().isSafetyZone(pc.getX(), pc.getY())) {
+        if (!AreaBasedRule.isRawSafetyTile(pc)) {
             SC_ChatPacket.sendDirect(pc, pc, "이 아이템은 마을에서만 사용 할 수 있습니다.");
             return;
         }

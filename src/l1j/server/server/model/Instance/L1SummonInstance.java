@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.world.CWorldWork;
 
 import l1j.server.server.ActionCodes;
@@ -14,6 +15,8 @@ import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.action.CAttackAction;
 import l1j.server.server.model.character.skill.L1SkillId;
+import l1j.server.server.model.network.core.connection.CUserSocket;
+import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_HPMeter;
 import l1j.server.server.model.network.core.sc.packet.SC_PetMenuPacket;
@@ -36,6 +39,7 @@ public class L1SummonInstance extends L1NpcInstance {
     private static final int TIMER_DEATH_RETURN = 0x53554D52;
     private static final long DEATH_RETURN_RETRY_MS = 1000L;
     private int deathReturnGeneration;
+    private final int summonerId;
     private static final Logger LOG = Logger.getLogger(L1SummonInstance.class.getName());
 	private int _currentPetStatus;
 	private boolean _tamed;
@@ -63,6 +67,7 @@ public class L1SummonInstance extends L1NpcInstance {
 
 	public L1SummonInstance(L1Npc template, L1PcInstance master) {
 		super(template);
+        summonerId = master.getId();
 		setId(IdFactory.getInstance().nextId());
 
 
@@ -105,6 +110,7 @@ public class L1SummonInstance extends L1NpcInstance {
 
 	public L1SummonInstance(L1NpcInstance target, L1PcInstance master,boolean isCreateZombie) {
 		super(null);
+        summonerId = master.getId();
 		setId(IdFactory.getInstance().nextId());
 
 		if (isCreateZombie) { 
@@ -174,6 +180,48 @@ public class L1SummonInstance extends L1NpcInstance {
 		armLifetimeTimer();
 	}
 
+    /** The actor pointer can be cleared before the world unregisters a summon. */
+    public int GetSummonerId() { return summonerId; }
+
+    // World removal holds an ID stripe. Never enter a PC or NPC monitor here.
+    public void UnlinkSummonedNpc() {
+        final L1PcInstance previous = _master;
+        if (previous != null) previous.getPetList().remove(getId(), this);
+    }
+
+    private boolean CanSummon(L1PcInstance owner) {
+        final L1PcInstance previous = _master;
+        if (previous == null || previous.getId() != summonerId || owner.getId() != summonerId
+                || isDead() || isDeathProcessing() || isDestroyed() || getCurrentHp() <= 0) return false;
+        // Never steal a still-connected actor or redirect an in-flight logout settlement.
+        return previous == owner || previous.isLogoutComplete()
+                || (!previous.isLogoutStarted() && previous.getNetConnection() == null);
+    }
+
+    /** Reattach an existing live actor only. Keep its original AI, lifetime,
+     * inventory and map. Death settlement is synchronized on this same actor. */
+    public boolean SummonPendingSummonOrPet(L1PcInstance owner, CUserSocket session, int stamp, long sid) {
+        if (!CanSummon(owner) || !owner.isItemTransferSession(session, stamp)) return false;
+        final CWorld world = CWorld.getInstance();
+        final var pets = owner.GetSummonList(); // lazy allocation can take the PC lock
+        synchronized (this) {
+            final L1PcInstance previous = _master;
+            if (!world.LinkSummonedNpc(this, sid, () -> {
+                synchronized (pets) {
+                    if (!CanSummon(owner) || !owner.isItemTransferSession(session, stamp)
+                            || world.findObject(summonerId) != owner || owner.getPetList() != pets
+                            || pets.get(getId()) != null) return false;
+                    pets.put(getId(), this);
+                    _master = owner;
+                    return true;
+                }
+            })) return false;
+            if (previous != owner) previous.getPetList().remove(getId(), this);
+            if (isAiRunning()) CNPCServer.getInstance().wake(this);
+            return true;
+        }
+    }
+
 	private void armLifetimeTimer() {
 		CIOThreadCallback.getInstance().scheduleNpcTimer(
 				this,
@@ -224,7 +272,16 @@ public class L1SummonInstance extends L1NpcInstance {
         receiveDamage(attacker, damage, true);
     }
 
-    private void receiveDamage(L1Character attacker, int damage, boolean showDamageMotion) { 
+    @Override
+    public void receiveSpellHpDrain(L1Character attacker, int damage, boolean showDamageMotion) {
+        receiveDamage(attacker, damage, showDamageMotion, true);
+    }
+
+    private void receiveDamage(L1Character attacker, int damage, boolean showDamageMotion) {
+        receiveDamage(attacker, damage, showDamageMotion, false);
+    }
+
+    private void receiveDamage(L1Character attacker, int damage, boolean showDamageMotion, boolean spellHpDrain) { 
 		if (getCurrentHp() > 0) {
 			if (damage > 0) {
 				setHate(attacker, 0); 
@@ -244,7 +301,7 @@ public class L1SummonInstance extends L1NpcInstance {
 				player.set_pet_target(this);
 			}
 
-			int newHp = applyNpcHpDelta(-(long) damage, showDamageMotion);
+			int newHp = applyNpcHpDelta(-(long) damage, showDamageMotion, spellHpDrain ? attacker : null);
             if (newHp == 0) onDeath(attacker);
         }
 	}
@@ -438,7 +495,7 @@ public class L1SummonInstance extends L1NpcInstance {
 		if (master.get_teleport()) {
 			return;
 		}
-		if ((getZoneType() == 1 || attacker.getZoneType() == 1)
+		if (AreaBasedRule.eitherInSafetyZone(this, attacker)
 				&& isExsistMaster()) {
 			CAttackAction.swingOnly(attacker, this);
 			return;

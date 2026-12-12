@@ -1,0 +1,3 @@
+# 한글 항목	NPC 번호	행동 이름	개방 날짜	개방 시	개방 분	개방 초	유지 시간 유형	유지 시간	개방 메시지	종료 메시지
+@columns	npc_id	action_name	opened_date	opened_hour	opened_minute	opened_second	remain_type	remain_time	opened_message	closed_message
+@keys	npc_id	action_name	opened_date	opened_hour

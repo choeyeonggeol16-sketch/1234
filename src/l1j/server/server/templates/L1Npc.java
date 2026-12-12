@@ -11,6 +11,7 @@ import l1j.server.server.datatables.CObjectDB.CNpcClassDropData;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.item.drop.ItemDropStruct;
 import l1j.server.server.model.npc.ai.CNpcItemUse;
+import l1j.server.server.model.npc.ai.CClanHelpTable;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.network.core.sc.packet.SC_DoActionGFX;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
@@ -215,52 +216,52 @@ public class L1Npc extends CWorldObject implements Cloneable {
 
 	private byte _str;
 
-	public byte get_str() {
-		return _str;
+	public int get_str() {
+		return Byte.toUnsignedInt(_str);
 	}
 
-	public void set_str(byte i) {
-		_str = i;
+	public void set_str(int i) {
+		_str = checkedUnsignedByte(i);
 	}
 
 	private byte _con;
 
-	public byte get_con() {
-		return _con;
+	public int get_con() {
+		return Byte.toUnsignedInt(_con);
 	}
 
-	public void set_con(byte i) {
-		_con = i;
+	public void set_con(int i) {
+		_con = checkedUnsignedByte(i);
 	}
 
 	private byte _dex;
 
-	public byte get_dex() {
-		return _dex;
+	public int get_dex() {
+		return Byte.toUnsignedInt(_dex);
 	}
 
-	public void set_dex(byte i) {
-		_dex = i;
+	public void set_dex(int i) {
+		_dex = checkedUnsignedByte(i);
 	}
 
 	private byte _wis;
 
-	public byte get_wis() {
-		return _wis;
+	public int get_wis() {
+		return Byte.toUnsignedInt(_wis);
 	}
 
-	public void set_wis(byte i) {
-		_wis = i;
+	public void set_wis(int i) {
+		_wis = checkedUnsignedByte(i);
 	}
 
 	private byte _int;
 
-	public byte get_int() {
-		return _int;
+	public int get_int() {
+		return Byte.toUnsignedInt(_int);
 	}
 
-	public void set_int(byte i) {
-		_int = i;
+	public void set_int(int i) {
+		_int = checkedUnsignedByte(i);
 	}
 
 	private int _mr;
@@ -314,46 +315,58 @@ public class L1Npc extends CWorldObject implements Cloneable {
 	}
 
 	
-	private int _weakwater;
+    // Shared prototype-only NC combat fields; no additional per-creature objects.
+    private byte _cha;
+    private short _magicLevel = -1, _magicBonus = -1;
+    private byte _magicEvasion;
+    private byte _fireResistance = 100, _waterResistance = 100,
+            _airResistance = 100, _earthResistance = 100;
 
-	public int get_weakwater() {
-		return _weakwater;
-	}
+    private static byte checkedUnsignedByte(int value) {
+        if (value < 0 || value > 255) throw new IllegalArgumentException("NPC byte value out of range: " + value);
+        return (byte) value;
+    }
 
-	public void set_weakwater(int i) {
-		_weakwater = i;
-	}
+    public int get_cha() { return Byte.toUnsignedInt(_cha); }
+    public void set_cha(int value) { _cha = checkedUnsignedByte(value); }
 
-	private int _weakwind;
+    public boolean hasNcMagicStats() { return _magicLevel >= 0; }
+    public int getMagicLevel() { return _magicLevel; }
+    public int getMagicBonus() { return _magicBonus; }
+    public int getMagicEvasion() { return Byte.toUnsignedInt(_magicEvasion); }
 
-	public int get_weakwind() {
-		return _weakwind;
-	}
+    public void setNcMagicStats(int level, int bonus, int evasion) {
+        if (level == -1 && bonus == -1) {
+            if (evasion != 0) throw new IllegalArgumentException("Legacy NPC magic evasion must be zero");
+        } else if (level < 0 || level > 255 || bonus < 0 || bonus > 255) {
+            throw new IllegalArgumentException("Invalid NPC magic level/bonus");
+        }
+        final byte checkedEvasion = checkedUnsignedByte(evasion);
+        _magicLevel = (short) level;
+        _magicBonus = (short) bonus;
+        _magicEvasion = checkedEvasion;
+    }
 
-	public void set_weakwind(int i) {
-		_weakwind = i;
-	}
+    public void setElementDamageRates(int fire, int water, int air, int earth) {
+        final byte f = checkedUnsignedByte(fire), w = checkedUnsignedByte(water);
+        final byte a = checkedUnsignedByte(air), e = checkedUnsignedByte(earth);
+        _fireResistance = f;
+        _waterResistance = w;
+        _airResistance = a;
+        _earthResistance = e;
+    }
 
-	private int _weakfire;
+    /** NC definition scale: 100 = neutral, 0 = immune, values above 100 amplify. */
+    public int getElementDamageRate(int element) {
+        return switch (element) {
+            case L1Skills.ATTR_FIRE -> Byte.toUnsignedInt(_fireResistance);
+            case L1Skills.ATTR_WATER -> Byte.toUnsignedInt(_waterResistance);
+            case L1Skills.ATTR_WIND -> Byte.toUnsignedInt(_airResistance);
+            case L1Skills.ATTR_EARTH -> Byte.toUnsignedInt(_earthResistance);
+            default -> 100;
+        };
+    }
 
-	public int get_weakfire() {
-		return _weakfire;
-	}
-
-	public void set_weakfire(int i) {
-		_weakfire = i;
-	}
-
-	private int _weakearth;
-
-	public int get_weakearth() {
-		return _weakearth;
-	}
-
-	public void set_weakearth(int i) {
-		_weakearth = i;
-	}
-	
 	private int _ranged;
 
 	public int get_ranged() {
@@ -454,23 +467,27 @@ public class L1Npc extends CWorldObject implements Cloneable {
 		_paralysisatk = i;
 	}
 
-	private int _family;
+	private volatile int _family;
 
 	public int get_family() {
 		return _family;
 	}
 
-	public void set_family(int i) {
+	// Templates can also be cloned or constructed outside the definition
+	// loader. In either setter order, publish eligibility before the fields.
+	public synchronized void set_family(int i) {
+		if (_agrofamily > 0) CClanHelpTable.registerHelper(i);
 		_family = i;
 	}
 
-	private int _agrofamily;
+	private volatile int _agrofamily;
 
 	public int get_agrofamily() {
 		return _agrofamily;
 	}
 
-	public void set_agrofamily(int i) {
+	public synchronized void set_agrofamily(int i) {
+		if (i > 0) CClanHelpTable.registerHelper(_family);
 		_agrofamily = i;
 	}
 

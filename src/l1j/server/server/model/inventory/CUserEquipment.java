@@ -20,8 +20,10 @@ import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.MovementSpeedEffects;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.item.EquipmentBlessing;
+import l1j.server.server.model.item.ItemCondition;
 import l1j.server.server.model.item.ItemEffectRegistry;
 import l1j.server.server.model.item.ItemStat;
+import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.item.function.ItemBonusHooks;
 import l1j.server.server.model.item.proc.CItemTriggerSkill;
 import l1j.server.server.model.network.core.connection.CUserSocket;
@@ -232,19 +234,25 @@ public final class CUserEquipment {
         final int type = template.getType2();
         if (type != 1 && type != 2) return;
 
-        // Weapon and armor requests have different legacy rejection precedence.
-        if (type == 1 && !checkLevel(template)) return;
-        if (!EquipRules.canUseByClass(_owner, template)) {
-            SC_ServerMessage.send(_owner, 264);
-            return;
+        if (type == 1) {
+            if (!checkLevel(template)) return;
+            if (!EquipRules.canUseByClass(_owner, template)) {
+                SC_ServerMessage.send(_owner, 264);
+                return;
+            }
         }
-        if (type == 2 && !checkLevel(template)) return;
-
         final CUserInventory inventory = _owner.getInventory();
         if (!inventory.tryBeginEquipmentChange()) return;
         try {
             // Reject a stale request before it can retire the currently worn item.
             if (inventory.GetByServerID(item.getId()) != item || item.getItem() != template) return;
+            if (type == 2 && !item.isEquipped()) {
+                if (!EquipRules.canUseByClass(_owner, template)) {
+                    SC_ServerMessage.send(_owner, 264);
+                    return;
+                }
+                if (!checkLevel(template)) return;
+            }
             if (!canChangeEquipmentByRequest()) return;
             if (type == 1) useWeapon(inventory, item);
             else useArmor(inventory, item);
@@ -262,11 +270,12 @@ public final class CUserEquipment {
     private boolean checkLevel(L1Item template) {
         final int min = template.getMinLevel();
         final int max = template.getMaxLevel();
-        if (min != 0 && min > _owner.getLevel()) {
+        final int rejection = ItemCondition.levelRejection(_owner.getLevel(), min, max);
+        if (rejection == ItemCondition.LEVEL_TOO_LOW) {
             SC_ServerMessage.send(_owner, 318, String.valueOf(min));
             return false;
         }
-        if (max != 0 && max < _owner.getLevel()) {
+        if (rejection == ItemCondition.LEVEL_TOO_HIGH) {
             if (max < 50) SC_PacketBox.send(_owner, SC_PacketBox.MSG_LEVEL_OVER, max);
             else SC_SystemMessage.send(_owner, "이 아이템은" + max + "레벨 이하만 사용할 수 있습니다. ");
             return false;
@@ -419,6 +428,12 @@ public final class CUserEquipment {
             }
         }
         sendEquipmentChanged(inventory, item, loaded, changingWeapon, weapon);
+        if (!equipped && (weapon || type == 2)) {
+            // Enchant, registered and set effects retire after the base-stat
+            // notification. Publish the final SP/MR, including committed deletes.
+            // Preset swaps already coalesce this packet on the equipment owner.
+            EquipmentEnchantOptions.sendSpMr(_owner);
+        }
     }
 
     private void setEquippedFlag(L1ItemInstance item, boolean equipped, boolean persist) {
@@ -503,27 +518,45 @@ public final class CUserEquipment {
         if (!inventory.tryBeginEquipmentChange())
             throw new IllegalStateException("Equipment restore busy: " + _owner.getId());
         try {
+            boolean restoreRelocatedGlove = false;
             for (int i = 0, size = loadedEquipment.size(); i < size; i++) {
                 final L1ItemInstance item = loadedEquipment.get(i);
-                if (!item.isEquipped() || inventory.GetRegisteredItemByServerID(item.getId()) != item) continue;
-                item.setEquipped(false);
-                final L1Item template = item.getItem();
-                if (template == null) {
-                    NOTICE_LOG.warning("Missing persisted equipment template: " + item.getId());
+                if (item.getItemId() == L1ItemId.IVORYTOWER_SACRED_GLOVE && item.isEquipped()) {
+                    restoreRelocatedGlove = true;
                     continue;
                 }
-                if (template.getType2() != 1 && template.getType2() != 2) {
-                    NOTICE_LOG.warning("Invalid persisted equipment: " + item.getId());
-                } else {
-                    applyEquipment(inventory, item, true, true, false);
-                }
-                if (!item.isEquipped()) {
-                    CacheD.getInstance().saveEquipmentState(item);
+                restoreEquippedItem(inventory, item, false);
+            }
+
+            // Older saves classified this glove as leggings. Restore a real
+            // glove first so both effects cannot accumulate on the same slot.
+            if (restoreRelocatedGlove) {
+                for (int i = 0, size = loadedEquipment.size(); i < size; i++) {
+                    final L1ItemInstance item = loadedEquipment.get(i);
+                    if (item.getItemId() == L1ItemId.IVORYTOWER_SACRED_GLOVE)
+                        restoreEquippedItem(inventory, item, true);
                 }
             }
         } finally {
             inventory.endEquipmentChange();
         }
+    }
+
+    private void restoreEquippedItem(CUserInventory inventory, L1ItemInstance item, boolean relocatedGlove) {
+        if (!item.isEquipped() || inventory.GetRegisteredItemByServerID(item.getId()) != item) return;
+        item.setEquipped(false);
+        final L1Item template = item.getItem();
+        if (template == null) {
+            NOTICE_LOG.warning("Missing persisted equipment template: " + item.getId());
+            return;
+        }
+        if (template.getType2() != 1 && template.getType2() != 2) {
+            NOTICE_LOG.warning("Invalid persisted equipment: " + item.getId());
+        } else if (template.getType2() == 1 || (EquipRules.canUseByClass(_owner, template)
+                && (!relocatedGlove || !hasAppliedArmor(template.getType())))) {
+            applyEquipment(inventory, item, true, true, false);
+        }
+        if (!item.isEquipped()) CacheD.getInstance().saveEquipmentState(item);
     }
 
     public void removeForClassChange(int previousClass) {
@@ -1603,8 +1636,12 @@ public final class CUserEquipment {
         _owner.CancelTransform();
     }
 
+	public boolean hasWaterBreathingEquipment() {
+		return hasEvaEquipment(null);
+	}
+
 	public int evaIconDuration(int skillSeconds) {
-		return hasEvaEquipment(null) ? -1 : skillSeconds;
+		return hasWaterBreathingEquipment() ? -1 : skillSeconds;
 	}
 
 	private boolean hasEvaEquipment(L1ItemInstance removed) {

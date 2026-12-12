@@ -19,6 +19,8 @@ import l1j.server.server.model.L1Location;
 import l1j.server.server.model.CParty;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.CWorld.TeleportResult;
+import l1j.server.server.model.ai.core.WorldCollisionHash;
+import l1j.server.server.model.character.action.CMoveAction;
 import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.character.companion.instance.CompanionTeleportHandler;
@@ -38,14 +40,13 @@ import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
 import l1j.server.server.model.npc.ai.NpcEventFactory;
-import l1j.server.server.model.world.instance.dungeon.time.DungeonTimeInformation;
-import l1j.server.server.model.world.instance.dungeon.time.loader.DungeonTimeInformationLoader;
 import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_MAP_ID;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_WORLD_PUT_OBJECT_NOTI;
 import l1j.server.server.utils.CommonUtil;
+import l1j.server.server.utils.GameUtils;
 
 public final class CCharacterTeleport {
     private static final Logger LOG = Logger.getLogger(CCharacterTeleport.class.getName());
@@ -69,17 +70,19 @@ public final class CCharacterTeleport {
     private static boolean completeTeleport(L1PcInstance pc, int x, int y, L1Map destination,
             boolean immediateEffect, int raidRecallHeading) {
         if (!isDestination(pc, x, y, destination)) return false;
+        final L1Map previous = pc.getMap();
         final int oldMap = pc.getMapId(), oldX = pc.getX(), oldY = pc.getY();
         final var world = CWorld.getInstance();
         final List<L1PcInstance> oldViewers = world.borrowVisiblePlayerFast(pc, Config.PC_RECOGNIZE_RANGE);
         boolean moved = false;
         boolean clientMapReady = false;
         try {
-            final boolean landed = raidRecallHeading < 0 ? moveToLandingTile(pc, x, y, destination)
+            final boolean landed = raidRecallHeading < 0 ? findPlayerLanding(pc, x, y, destination, true)
                     : findRaidRecallLanding(pc, destination, x, y, raidRecallHeading, true);
             if (!landed) return false;
             moved = true;
-            pc.getCreatureController().Disappear();
+            if (previous != destination) CInstantZone.LeaveZoneWithoutTeleport(pc, previous);
+            pc.getCreatureController().ResetAfterTeleport();
             pc.ApplyTeleportClanBuff(pc.getMapId());
             if (immediateEffect) {
                 if (pc.isFishing())
@@ -119,8 +122,7 @@ public final class CCharacterTeleport {
     }
 
     private static final int LANDING_RADIUS = 8;
-    private static final int[] RECALL_DX = {0, 1, 1, 1, 0, -1, -1, -1};
-    private static final int[] RECALL_DY = {-1, -1, 0, 1, 1, 1, 0, -1};
+    private static final WorldCollisionHash COLLISION = WorldCollisionHash.getInstance();
 
     public static boolean hasRaidRecallLanding(L1PcInstance pc, L1Map map, int bossX, int bossY, int heading) {
         return (heading & ~7) == 0 && findRaidRecallLanding(pc, map, bossX, bossY, heading, false);
@@ -128,41 +130,47 @@ public final class CCharacterTeleport {
 
     private static boolean findRaidRecallLanding(L1PcInstance pc, L1Map map, int bossX, int bossY,
             int heading, boolean claim) {
-        // Door and terrain overrides use this map's existing writer monitor.
-        synchronized (map) {
-            return tryRaidRecallLanding(pc, map, bossX, bossY, heading, claim)
-                    || tryRaidRecallLanding(pc, map, bossX, bossY, (heading + 1) & 7, claim)
-                    || tryRaidRecallLanding(pc, map, bossX, bossY, (heading + 7) & 7, claim);
-        }
+        // Claiming takes the world object lock. Door updates take that lock
+        // before the terrain monitor, so do not hold the terrain monitor here.
+        return tryRaidRecallLanding(pc, map, bossX, bossY, heading, claim)
+                || tryRaidRecallLanding(pc, map, bossX, bossY, (heading + 1) & 7, claim)
+                || tryRaidRecallLanding(pc, map, bossX, bossY, (heading + 7) & 7, claim);
     }
 
     private static boolean tryRaidRecallLanding(L1PcInstance pc, L1Map map, int bossX, int bossY,
             int heading, boolean claim) {
-        final int x = bossX + RECALL_DX[heading], y = bossY + RECALL_DY[heading];
-        if (!raidRecallCanWalk(map, bossX, bossY, heading, x, y)) return false;
-        final int back = (heading + 4) & 7;
-        for (int exit = 0; exit < 8; exit++) {
-            if (exit == back || !raidRecallCanWalk(map, x, y, exit, x + RECALL_DX[exit], y + RECALL_DY[exit]))
-                continue;
-            final var world = CWorld.getInstance();
-            return claim ? world.tryRaidRecallTile(pc, x, y, map) == TeleportResult.MOVED
-                    : world.canClaimRaidRecallTile(pc, x, y, map);
-        }
-        return false;
+        final int x = bossX + GameUtils.HEADING_TABLE_X[heading], y = bossY + GameUtils.HEADING_TABLE_Y[heading];
+        if (!CMoveAction.canWalkTile(map, heading, bossX, bossY, x, y)
+                || !canStandAndLeave(pc, map, x, y, (heading + 4) & 7, false)) return false;
+        final var world = CWorld.getInstance();
+        return claim ? world.tryRaidRecallTile(pc, x, y, map) == TeleportResult.MOVED
+                : world.canClaimRaidRecallTile(pc, x, y, map);
     }
 
-    private static boolean raidRecallCanWalk(L1Map map, int x, int y, int heading, int nextX, int nextY) {
-        if (!map.isMovePassableGeo(x, y, heading)) return false;
-        return (heading & 1) == 0 || (!map.isTileBlocked(nextX, y) && !map.isTileBlocked(x, nextY)
-                && !map.isClosedDoorCached(nextX, y) && !map.isClosedDoorCached(x, nextY));
+    private static boolean canStandAndLeave(L1PcInstance pc, L1Map map, int x, int y,
+            int excludedHeading, boolean ignoreCreatureOccupancy) {
+        if (!map.isInMap(x, y) || map.isTileBlocked(x, y) || map.isClosedDoorCached(x, y)) return false;
+        final short mapId = (short) map.getId();
+        for (int heading = 0; heading < 8; heading++) {
+            if (heading == excludedHeading) continue;
+            final int nextX = x + GameUtils.HEADING_TABLE_X[heading];
+            final int nextY = y + GameUtils.HEADING_TABLE_Y[heading];
+            if (CMoveAction.canWalkTile(map, heading, x, y, nextX, nextY)
+                    && (ignoreCreatureOccupancy || COLLISION.canEnter(mapId, nextX, nextY, pc.getId())))
+                return true;
+        }
+        return false;
     }
 
     /** Shared world transition for restart, which publishes its own resurrection packets. */
     public static boolean relocateForRestart(L1PcInstance pc, int x, int y, int mapId) {
         final CInstantZone<?> zone = CInstantZoneManager.destination(mapId);
         final L1Map map = L1WorldMap.getInstance().findMap(mapId);
-        return map != null && (zone == null || zone.map() == map)
+        final L1Map previous = pc.getMap();
+        final boolean moved = map != null && (zone == null || zone.map() == map)
                 && CInstantZoneManager.tryEnterDestination(mapId, zone, () -> moveToLandingTile(pc, x, y, map));
+        if (moved && previous != map) CInstantZone.LeaveZoneWithoutTeleport(pc, previous);
+        return moved;
     }
 
     private static boolean moveToLandingTile(L1Character actor, int x, int y, L1Map destination) {
@@ -178,9 +186,24 @@ public final class CCharacterTeleport {
 
     /** Check that a receipt has a viable destination before its item write. The move still claims the tile. */
     public static boolean hasLandingTile(L1PcInstance pc, int x, int y, L1Map destination) {
+        return findPlayerLanding(pc, x, y, destination, false);
+    }
+
+    private static boolean findPlayerLanding(L1PcInstance pc, int x, int y, L1Map destination, boolean claim) {
+        if (!isDestination(pc, x, y, destination)) return false;
+        if (claim && (pc.isGm() || pc.isGhost())) return moveToLandingTile(pc, x, y, destination);
         final var world = CWorld.getInstance();
-        return world.canClaimTeleportTile(pc, x, y, destination)
-                || searchLandingRing(destination, x, y, (nx, ny) -> world.canClaimTeleportTile(pc, nx, ny, destination));
+        final boolean checkExit = !pc.isGm() && !pc.isGhost();
+        final boolean ignoreCreatures = pc.isPlaySupportHuntingOnMap(destination.getId());
+        return tryPlayerLanding(pc, destination, world, x, y, checkExit, ignoreCreatures, claim)
+                || searchLandingRing(destination, x, y, (nx, ny) ->
+                        tryPlayerLanding(pc, destination, world, nx, ny, checkExit, ignoreCreatures, claim));
+    }
+
+    private static boolean tryPlayerLanding(L1PcInstance pc, L1Map map, CWorld world, int x, int y,
+            boolean checkExit, boolean ignoreCreatures, boolean claim) {
+        if (checkExit && !canStandAndLeave(pc, map, x, y, -1, ignoreCreatures)) return false;
+        return claim ? world.teleportVisibleObject(pc, x, y, map) : world.canClaimTeleportTile(pc, x, y, map);
     }
 
     @FunctionalInterface
@@ -231,7 +254,6 @@ public final class CCharacterTeleport {
         pc.removeAllKnownObjects();
         if (restoreGroundSight) pc.resumeGroundSight();
         pc.onWorldMove(oldMap, oldX, oldY);
-        CIOThreadCallback.getInstance().clearPcState(pc);
 
         if (pc.isInParty()) {
             pc.getParty().refreshPartyMemberStatus(pc);
@@ -547,12 +569,6 @@ public final class CCharacterTeleport {
         if (pc.getFindMerchantId() != 0) {
             SC_NPCTalkReturn.send(pc, pc.getFindMerchantId(), "usershop");
             pc.setFindMerchantId(0);
-        }
-
-        // 던전 타이머 정보 전송
-        if (oldMapId != newMapId && !pc.isNoPlayerCK() && !pc.isNoPlayerck2()) {
-            DungeonTimeInformation dtInfo = DungeonTimeInformationLoader.getInstance().from_map_id(newMapId);
-            if (dtInfo != null) pc.send_dungeon_progress(dtInfo);
         }
     }
 

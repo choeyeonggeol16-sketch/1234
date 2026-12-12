@@ -1,0 +1,5 @@
+# 한글 항목	전투 번호	팀 번호	NPC 번호	X 좌표	Y 좌표
+@columns	combat_id	team_id	npc_id	x	y
+@keys	combat_id	team_id
+5	0	100000005	32801	32821
+5	1	100000006	32801	32843

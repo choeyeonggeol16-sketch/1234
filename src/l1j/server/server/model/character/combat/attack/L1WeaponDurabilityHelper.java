@@ -69,8 +69,8 @@ public final class L1WeaponDurabilityHelper {
 
     private static void applyDamage(final L1PcInstance pc, final L1ItemInstance weapon) {
         // "당신의 %0가 손상했습니다."
+        if (pc.getInventory().receiveDamage(weapon) == null) return;
         SC_ServerMessage.send(pc, MSG_DURABILITY_DAMAGED, weapon.getLogName());
-        pc.getInventory().receiveDamage(weapon);
         SC_SkillSound.send(pc, pc.getId(), DAMAGE_SOUND_GFX);
     }
 }

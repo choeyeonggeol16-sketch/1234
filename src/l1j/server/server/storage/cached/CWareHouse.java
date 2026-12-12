@@ -116,7 +116,7 @@ public final class CWareHouse {
             throw new SQLException("CacheD item flush timeout before loadItems: " + objId);
         }
         L1PendingCredit.recoverBeforeLoad(objId);
-        final String sql = "SELECT * FROM character_items WHERE char_id = ?";
+        final String sql = l1j.server.server.model.character.companion.instance.CPetDB.itemCardSelect("character_items", "char_id");
         ArrayList<L1ItemInstance> items = new ArrayList<>();
         try (Connection con = DatabaseFactory.getInstance().getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {

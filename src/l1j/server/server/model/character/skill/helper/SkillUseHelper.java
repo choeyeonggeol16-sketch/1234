@@ -118,7 +118,7 @@ public final class SkillUseHelper {
 		int[] iceBlock = {
 				SHOCK_STUN, EMPIRE, DECAY_POTION, WEAPON_BREAK, SLOW, CURSE_PARALYZE,
 				MANA_DRAIN, DARKNESS, FOG_OF_SLEEPING, ARMOR_BRAKE, EARTH_BIND,
-				WIND_SHACKLE, POLLUTE_WATER, STRIKER_GALE, GUARD_BREAK, FEAR,
+				WIND_SHACKLE, POLLUTE_WATER, STRIKER_GALE, NPC_STRIKER_GALE, NPC_MURYAN_HOLD, GUARD_BREAK, FEAR,
 				HORROR_OF_DEATH, PANIC, IllUSION_AVATAR, DESPERADO, POWERRIP
 		};
 		S_ICE_LANCE_BLOCK.addAll(iceBlock);
@@ -589,7 +589,8 @@ public final class SkillUseHelper {
 				|| skillId == L1SkillId.SOLID_CARRIAGE
 				|| skillId == L1SkillId.SAND_STORM
 				|| skillId == L1SkillId.HURRICANE
-				|| skillId == L1SkillId.FOCUS_WAVE);
+                || skillId == L1SkillId.FOCUS_WAVE
+                || skillId == L1SkillId.NPC_MURYAN_HOLD);
 	}
 
 	/** PC/NPC 공통: 얼림/바인드류면 damage/drain 무효 */

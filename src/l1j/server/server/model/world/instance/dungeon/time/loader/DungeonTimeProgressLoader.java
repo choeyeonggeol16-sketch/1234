@@ -27,6 +27,11 @@ public class DungeonTimeProgressLoader {
 
     public static long generation() { return generation; }
 
+    // Keep a reset from committing during a refill or an expiry transfer.
+    // Packet handlers must never wait for a database transaction.
+    public static boolean tryPinGeneration() { return RESET.readLock().tryLock(); }
+    public static void unpinGeneration() { RESET.readLock().unlock(); }
+
     public static void load(L1PcInstance pc) {
         applySnapshot(pc, readSnapshot(pc.getId(), pc.getAccountName()));
     }
@@ -34,8 +39,8 @@ public class DungeonTimeProgressLoader {
     public static boolean resetAll(Calendar boundary) {
         RESET.writeLock().lock();
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
-            CTransaction.requireTransactionalTables(con, "tb_dungeon_time_account_information",
-                    "tb_dungeon_time_char_information", "tb_index_stamp");
+            CTransaction.requireTransactionalTables(con, "dungeon_time_account_information",
+                    "dungeon_time_char_information", "index_stamp");
             con.setAutoCommit(false);
             try {
                 long committed = resetIfDue(con, new Timestamp(Math.floorDiv(boundary.getTimeInMillis(), 1000L) * 1000L));
@@ -65,7 +70,7 @@ public class DungeonTimeProgressLoader {
         final StampIndex index = StampIndex.SIDX_DUNGEON_TIME_TRUNCATE;
         final int stamp = index.to_int();
         index.ensureRow(con);
-        try (PreparedStatement lock = con.prepareStatement("SELECT stamp FROM tb_index_stamp WHERE idx=? FOR UPDATE")) {
+        try (PreparedStatement lock = con.prepareStatement("SELECT stamp FROM index_stamp WHERE idx=? FOR UPDATE")) {
             lock.setInt(1, stamp);
             try (ResultSet rows = lock.executeQuery()) {
                 if (!rows.next()) throw new SQLException("Missing dungeon reset stamp");
@@ -74,10 +79,10 @@ public class DungeonTimeProgressLoader {
             }
         }
         try (var statement = con.createStatement()) {
-            statement.executeUpdate("DELETE FROM tb_dungeon_time_account_information");
-            statement.executeUpdate("DELETE FROM tb_dungeon_time_char_information");
+            statement.executeUpdate("DELETE FROM dungeon_time_account_information");
+            statement.executeUpdate("DELETE FROM dungeon_time_char_information");
         }
-        try (PreparedStatement update = con.prepareStatement("UPDATE tb_index_stamp SET stamp=? WHERE idx=?")) {
+        try (PreparedStatement update = con.prepareStatement("UPDATE index_stamp SET stamp=? WHERE idx=?")) {
             update.setTimestamp(1, boundary);
             update.setInt(2, stamp);
             update.executeUpdate();
@@ -101,14 +106,14 @@ public class DungeonTimeProgressLoader {
         RESET.readLock().lock();
         try (Connection con = DatabaseFactory.getInstance().getConnection()) {
             try (PreparedStatement ps = con.prepareStatement(
-                    "select * from tb_dungeon_time_char_information where owner_info=?")) {
+                    "select * from dungeon_time_char_information where owner_info=?")) {
                 ps.setInt(1, characterId);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) rows.add(CharacterTimeProgress.newInstance(rs));
                 }
             }
             try (PreparedStatement ps = con.prepareStatement(
-                    "select * from tb_dungeon_time_account_information where owner_info=?")) {
+                    "select * from dungeon_time_account_information where owner_info=?")) {
                 ps.setString(1, accountName);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) rows.add(AccountTimeProgress.newInstance(rs));
@@ -142,7 +147,7 @@ public class DungeonTimeProgressLoader {
         submit(charId, epoch, () -> {
             try (Connection con = DatabaseFactory.getInstance().getConnection();
                  PreparedStatement ps = con.prepareStatement(
-                         "delete from tb_dungeon_time_char_information where owner_info=?")) {
+                         "delete from dungeon_time_char_information where owner_info=?")) {
                 ps.setInt(1, charId);
                 ps.executeUpdate();
             } catch (SQLException e) {
@@ -152,7 +157,7 @@ public class DungeonTimeProgressLoader {
         submit(CacheD.accountOrderKey(account), epoch, () -> {
             try (Connection con = DatabaseFactory.getInstance().getConnection();
                  PreparedStatement ps = con.prepareStatement(
-                         "delete from tb_dungeon_time_account_information where owner_info=?")) {
+                         "delete from dungeon_time_account_information where owner_info=?")) {
                 ps.setString(1, account);
                 ps.executeUpdate();
             } catch (SQLException e) {
@@ -167,8 +172,8 @@ public class DungeonTimeProgressLoader {
         final String account = pc.getAccountName();
         submit(isAccount ? CacheD.accountOrderKey(account) : charId, generation, () -> {
             String sql = isAccount
-                    ? "delete from tb_dungeon_time_account_information where owner_info=? and timer_id=?"
-                    : "delete from tb_dungeon_time_char_information where owner_info=? and timer_id=?";
+                    ? "delete from dungeon_time_account_information where owner_info=? and timer_id=?"
+                    : "delete from dungeon_time_char_information where owner_info=? and timer_id=?";
             try (Connection con = DatabaseFactory.getInstance().getConnection();
                  PreparedStatement ps = con.prepareStatement(sql)) {
                 if (isAccount) ps.setString(1, account);
@@ -212,7 +217,7 @@ public class DungeonTimeProgressLoader {
 
     private static void submitCharacterProgress(int charId, long epoch, int[] ids, int[] remain) {
         submit(charId, epoch, () -> {
-            final String sql = "insert into tb_dungeon_time_char_information set owner_info=?, timer_id=?, remain_seconds=? "
+            final String sql = "insert into dungeon_time_char_information set owner_info=?, timer_id=?, remain_seconds=? "
                     + "on duplicate key update remain_seconds=?";
             try (Connection con = DatabaseFactory.getInstance().getConnection();
                  PreparedStatement ps = con.prepareStatement(sql)) {
@@ -232,7 +237,7 @@ public class DungeonTimeProgressLoader {
 
     private static void submitAccountProgress(String account, long epoch, int[] ids, int[] remain) {
         submit(CacheD.accountOrderKey(account), epoch, () -> {
-            final String sql = "insert into tb_dungeon_time_account_information set owner_info=?, timer_id=?, remain_seconds=? "
+            final String sql = "insert into dungeon_time_account_information set owner_info=?, timer_id=?, remain_seconds=? "
                     + "on duplicate key update remain_seconds=?";
             try (Connection con = DatabaseFactory.getInstance().getConnection();
                  PreparedStatement ps = con.prepareStatement(sql)) {

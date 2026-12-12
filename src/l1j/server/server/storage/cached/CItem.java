@@ -79,6 +79,7 @@ public final class CItem extends CPendingState {
         item.set_bless_level2(rs.getInt("bless_level2"));
         item.set_item_level(rs.getInt("item_level"));         // 특수 인챈트 시스템
         item.setHotel_Town(rs.getString("Hotel_Town"));       // 여관 리뉴얼
+        l1j.server.server.model.character.companion.instance.CPetDB.readItemCard(rs, item);
         item.getLastStatus().updateAll();
         return item;
     }

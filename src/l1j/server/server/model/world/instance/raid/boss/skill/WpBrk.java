@@ -15,9 +15,8 @@ public class WpBrk extends TargetedRaidBossSkill{
     @Override
     protected void processAction(L1NpcInstance own, L1PcInstance pc){
         L1ItemInstance weapon = pc.getWeapon();
-        if(weapon != null){
+        if(weapon != null && pc.getInventory().receiveDamage(weapon, 5) != null){
             SC_ServerMessage.send(pc, 268, weapon.getLogName());
-            pc.getInventory().receiveDamage(weapon, 5);
         }
 
         // [TEST] S_OnlyEffect 임시 주석 처리 - 3.8 미지원 effectId 크래시 원인 확인용

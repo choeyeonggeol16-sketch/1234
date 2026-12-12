@@ -1,6 +1,6 @@
-# Cooking definitions. UTF-8. Fields are separated by tabs.
-# profile <name> <seconds> <icon> <group> <needs-full-food>
-# effect <option> <value>; item <item-id> <skill-id>; skill <skill-id>
+# 요리 정의 (UTF-8, 탭 구분)
+# profile / 프로필 이름 / 지속 시간(초) / 아이콘 / 그룹 / 만복도 필요 여부
+# effect / 옵션 / 값; item / 아이템 번호 / 스킬 번호; skill / 스킬 번호
 
 profile	1차 요리 0	900	0	COOKING	false
 effect	ATTR_RESIS	10

@@ -1,0 +1,8 @@
+# 한글 항목	맵 번호	맵 이름	경험치 배율
+@columns	map_id	map_name	magnification_by_exp
+@keys	map_id
+623	성장의 섬	50
+2041	생명의 숲 - 불	50
+2047	생명의 숲 - 물	50
+2053	생명의 숲 - 땅	50
+2059	생명의 숲 - 바람	50

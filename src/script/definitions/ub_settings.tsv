@@ -1,0 +1,5 @@
+# 한글 항목	무한대전 번호	무한대전 이름	무한대전 맵 번호	무한대전 범위 X 좌표 1	무한대전 범위 Y 좌표 1	무한대전 범위 X 좌표 2	무한대전 범위 Y 좌표 2	최소 레벨	최대 레벨	최대 참가 인원	군주 입장 허용	기사 입장 허용	마법사 입장 허용	요정 입장 허용	다크엘프 입장 허용	용기사 입장 허용	환술사 입장 허용	전사 입장 허용	남성 입장 허용	여성 입장 허용	물약 사용 허용	HP 회복 보너스	MP 회복 보너스
+@columns	ub_id	ub_name	ub_mapid	ub_area_x1	ub_area_y1	ub_area_x2	ub_area_y2	min_lvl	max_lvl	max_player	enter_royal	enter_knight	enter_mage	enter_elf	enter_darkelf	enter_dragonknight	enter_blackwizard	enter_전사	enter_male	enter_female	use_pot	hpr_bonus	mpr_bonus
+@keys	ub_id
+1	기란 콜로세움	88	33494	32724	33516	32746	40	99	30	1	1	1	1	1	1	1	1	1	1	1	0	0
+2	웰던 콜로세움	98	32682	32878	32717	32913	30	99	30	1	1	1	1	1	1	1	1	1	1	1	0	0

@@ -19,9 +19,9 @@
 package l1j.server.server.model;
 
 import l1j.server.server.datatables.CObjectDB;
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.SortedSet;
@@ -107,7 +107,7 @@ public class L1UltimateBattle {
 
 	private int _mpr;
 
-	private static int BEFORE_MINUTE = 5;
+	private static final int BEFORE_MINUTE = 5;
 
 	private CUltimateBattleTimer battleTimer;
 
@@ -197,14 +197,11 @@ public class L1UltimateBattle {
         sendMessage(notices[1]);
     }
 
-	private void removeRetiredMembers() {
-		L1PcInstance[] temp = getMembersArray();
-		for (int i = 0; i < temp.length; i++) {
-			if (temp[i].getMapId() != _mapId) {
-				removeMember(temp[i]);
-			}
-		}
-	}
+    private void removeRetiredMembers() {
+        // An accepted transfer may still be on its source map when admission closes.
+        _members.removeIf(pc -> pc.isLogoutStarted() || pc.getOnlineStatus() == 0
+                || (pc.getMapId() != _mapId && !pc.IsTeleportingTo(_mapId) && pc.getMapId() != _mapId));
+    }
 
 	private void sendMessage(String msg) {
 		try(var shared=new l1j.server.server.model.network.core.broadcast.CAsyncSendConstBuffer(
@@ -351,7 +348,7 @@ for (L1PcInstance pc : getMembersArray()) {
                 case NEXT_ROUND -> {
                     removeRetiredMembers();
                     if (++round <= roundWaits.length) startRound();
-                    else finish();
+                    else stop();
                 }
             }
         }
@@ -365,6 +362,7 @@ for (L1PcInstance pc : getMembersArray()) {
         }
 
         private void spawnNext() {
+            removeRetiredMembers();
             while (spawnIndex < spawns.size()) {
                 final L1UbSpawn spawn = spawns.get(spawnIndex++);
                 if (getMembersCount() > 0) spawn.spawnAll();
@@ -381,37 +379,85 @@ for (L1PcInstance pc : getMembersArray()) {
             AddTimer(roundWaits[round - 1] * 1_000L);
         }
 
-        private void finish() {
-            for (L1PcInstance pc : getMembersArray()) {
-                final CSetting settings = CSetting.getInstance();
-                final long point = settings.GetEscapePoint(pc);
-                pc.TeleportToLocation(settings.GetRestartX(point), settings.GetRestartY(point),
-                        settings.GetRestartMap(point), 5, 169, true, false);
-                removeMember(pc);
-            }
-            clearColosseum();
-            stop();
-        }
     }
 
     public synchronized void start() {
+        StartBattle(0L);
+    }
+
+    public synchronized void StartScheduledBattle(long now) {
+        // A late callback within the admission minute must not shift the first round.
+        StartBattle(Math.floorMod(now, 60_000L));
+    }
+
+    private void StartBattle(long elapsedMs) {
         if (battleTimer != null) return;
+        _pattern = 1;
+        battleTimer = new CUltimateBattleTimer();
+        try {
+            battleTimer.AddTimer((BEFORE_MINUTE * 60L - 15L) * 1_000L - elapsedMs);
+        } catch (RuntimeException failure) {
+            stop();
+            throw failure;
+        }
+        if (battleTimer == null) return;
+        setActive(true);
         if (getUbId() == 1) {
             CWorld.getInstance().broadcastServerMessage(
                     "5분 후 기란 마을의 무한대전이 시작됩니다. 지금부터 입장가능합니다.");
         }
-        _pattern = 1;
-        setActive(true);
-        battleTimer = new CUltimateBattleTimer();
-        battleTimer.AddTimer((BEFORE_MINUTE * 60L - 15L) * 1_000L);
     }
 
     public synchronized void stop() {
+        StopBattle(true);
+    }
+
+    /** Server shutdown owns character evacuation separately. */
+    public synchronized void StopBattle(boolean returnPlayers) {
         final CUltimateBattleTimer current = battleTimer;
         battleTimer = null;
-        if (current != null && current.deadline != null) current.deadline.cancel();
-        setActive(false);
-        setNowUb(false);
+        try {
+            if (current != null && current.deadline != null) current.deadline.cancel();
+            if (returnPlayers && current != null) {
+                for (L1PcInstance pc : _members) {
+                    try {
+                        synchronized (pc) {
+                            if (pc.isLogoutStarted() || pc.getOnlineStatus() == 0) continue;
+                            if (pc.IsTeleportingTo(_mapId)) pc.CancelTeleport();
+                            if (pc.getMapId() != _mapId || pc.get_teleport()) continue;
+                            final CSetting settings = CSetting.getInstance();
+                            final long point = settings.GetEscapePoint(pc);
+                            pc.TeleportToLocation(settings.GetRestartX(point), settings.GetRestartY(point),
+                                    settings.GetRestartMap(point), 5, 169, true, false);
+                        }
+                    } catch (RuntimeException problem) {
+                        _log.log(Level.WARNING, "Ultimate battle return failed for " + pc.getId(), problem);
+                    }
+                }
+                if (isNowUb()) clearColosseum();
+            }
+        } finally {
+            clearMembers();
+            setNowUb(false);
+            setActive(false);
+        }
+    }
+
+    /** Capacity, the first-round fence, and stop all use this same arena monitor. */
+    public synchronized String EnterEventMatch(L1PcInstance pc) {
+        if (!isActive() || pc.isLogoutStarted() || pc.getOnlineStatus() == 0 || !canPcEnter(pc)) return "colos2";
+        if (isNowUb()) return "colos1";
+        removeRetiredMembers();
+        if (isMember(pc)) return "";
+        if (getMembersCount() >= getMaxPlayer()) return "colos4";
+        L1Location loc = _location.randomLocation(10, false);
+        synchronized (pc) {
+            if (pc.get_teleport() || pc.isLogoutStarted()) return "colos2";
+            pc.TeleportToLocation(loc.getX(), loc.getY(), _mapId, pc.getHeading(), 169, true, false);
+            if (!pc.IsTeleportingTo(_mapId)) return "colos2";
+            addMember(pc);
+        }
+        return "";
     }
 
 	public void addMember(L1PcInstance pc) {
@@ -600,41 +646,33 @@ for (L1PcInstance pc : getMembersArray()) {
 		return _managers.contains(npcId);
 	}
 
-	public void addUbTime(int time) {
-		_ubTimes.add(time);
-	}
+    public void addUbTime(int time) {
+        if (time < 0 || time > 2359 || time % 100 > 59)
+            throw new IllegalArgumentException("Invalid ub_time " + time + " for arena " + _ubId);
+        _ubTimes.add(time);
+    }
 
-	public String getNextUbTime() {
-		return intToTimeFormat(nextUbTime());
-	}
+    public String getNextUbTime() {
+        if (_ubTimes.isEmpty()) return "-";
+        SortedSet<Integer> upcoming = _ubTimes.tailSet(localTime(System.currentTimeMillis()));
+        int time = (upcoming.isEmpty() ? _ubTimes : upcoming).first();
+        return time / 100 + ":" + time % 100 / 10 + time % 10;
+    }
 
-	private int nextUbTime() {
-		SimpleDateFormat sdf = new SimpleDateFormat("HHmm");
-		int nowTime = Integer.valueOf(sdf.format(getRealTime().getTime()));
-		SortedSet<Integer> tailSet = _ubTimes.tailSet(nowTime);
-		if (tailSet.isEmpty()) {
-			tailSet = _ubTimes;
-		}
-		return tailSet.first();
-	}
+    private static int localTime(long now) {
+        String zone = Config.TIME_ZONE;
+        ZoneId id = zone == null ? ZoneId.of("Asia/Seoul") : TimeZone.getTimeZone(zone).toZoneId();
+        var time = Instant.ofEpochMilli(now).atZone(id);
+        return time.getHour() * 100 + time.getMinute();
+    }
 
-	private static String intToTimeFormat(int n) {
-		return n / 100 + ":" + n % 100 / 10 + "" + n % 10;
-	}
+    public boolean checkUbTime() {
+        return checkUbTime(System.currentTimeMillis());
+    }
 
-	private static Calendar getRealTime() {
-		TimeZone _tz = TimeZone.getTimeZone(Config.TIME_ZONE);
-		Calendar cal = Calendar.getInstance(_tz);
-		return cal;
-	}
-
-	public boolean checkUbTime() {
-		SimpleDateFormat sdf = new SimpleDateFormat("HHmm");
-		Calendar realTime = getRealTime();
-		realTime.add(Calendar.MINUTE, BEFORE_MINUTE);
-		int nowTime = Integer.valueOf(sdf.format(realTime.getTime()));
-		return _ubTimes.contains(nowTime);
-	}
+    public boolean checkUbTime(long now) {
+        return !_ubTimes.isEmpty() && _ubTimes.contains(localTime(now + BEFORE_MINUTE * 60_000L));
+    }
 
 	private void setActive(boolean f) {
 		_active = f;
@@ -665,13 +703,12 @@ for (L1PcInstance pc : getMembersArray()) {
 		return true;
 	}
 
-	private String[] _ubInfo;
+	private volatile String[] _ubInfo;
 
 	public String[] makeUbInfoStrings() {
-		if (_ubInfo != null) {
-			return _ubInfo;
-		}
 		String nextUbTime = getNextUbTime();
+		String[] cached = _ubInfo;
+		if (cached != null && nextUbTime.equals(cached[0])) return cached;
 		StringBuilder classesBuff = new StringBuilder();
 		if (_enterBlackwizard) {
 			classesBuff.append("환술사 ");

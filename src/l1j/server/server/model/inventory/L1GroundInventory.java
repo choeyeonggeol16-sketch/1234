@@ -113,7 +113,8 @@ public class L1GroundInventory extends CInventory {
         // Timer admission is part of insertion and shares its cleanup.
         try {
             try {
-                item.OnSpawned();
+                if (restoring) item.OnSpawned(true);
+                else item.OnSpawned();
             } catch (java.util.concurrent.RejectedExecutionException unavailable) {
                 if (!restoring) throw unavailable;
                 _log.log(java.util.logging.Level.SEVERE,

@@ -7,12 +7,14 @@ import java.util.ArrayList;
 import java.util.concurrent.RejectedExecutionException;
 
 import l1j.server.Config;
+import l1j.server.server.model.character.companion.instance.CPetDB;
 import l1j.server.server.model.inventory.EquipmentTraits;
 import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.model.world.residence.L1HouseLocation;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.item.ItemTime;
+import l1j.server.server.model.item.drop.CContributeData;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.CWorld;
@@ -27,6 +29,10 @@ import l1j.server.server.utils.BytesOutputStream;
 import l1j.server.server.utils.ItemPresentOutStream;
 
 public class L1ItemInstance extends CWorldObject {
+    private transient volatile CPetDB petCard;
+    public final CPetDB GetPetCard() { return petCard; }
+    public final void SetPetCard(CPetDB card) { petCard = card; }
+
 
 	// Intrusive list membership; only CItemList may modify these links.
 	transient volatile CItemList inventoryLinkOwner;
@@ -429,6 +435,7 @@ public class L1ItemInstance extends CWorldObject {
 
 	public void setItem(L1Item item) {
         final int id = item.getItemId();
+        if (_itemId != id) petCard = null;
         for (;;) {
             final CItemList list = inventoryLinkOwner;
             if (list == null) {
@@ -481,6 +488,7 @@ public class L1ItemInstance extends CWorldObject {
 
     @Override
     public void setId(int id) {
+        if (getId() != id) petCard = null;
         for (;;) {
             final CItemList list = inventoryLinkOwner;
             if (list == null) {
@@ -562,6 +570,8 @@ public class L1ItemInstance extends CWorldObject {
      */
     public final void CopyItemAttributesFrom(L1ItemInstance source, int count, int charge,
             boolean copyPackage, boolean copyExpiry) {
+        if (getId() == source.getId() && getItemId() == source.getItemId())
+            petCard = source.petCard;
         setCount(count);
         setEnchantLevel(source.getEnchantLevel());
         setIdentified(source.isIdentified());
@@ -1321,6 +1331,7 @@ public class L1ItemInstance extends CWorldObject {
 	public transient double _expBonusDeltaExp = 0.0;
 	
 	public static final int TIMER_GROUND_DELETE = 1;
+    public static final int TIMER_CONTRIBUTE_EXPIRE = 2;
 
 	/*
 	 * ground timer generation.
@@ -1341,9 +1352,19 @@ public class L1ItemInstance extends CWorldObject {
 	 * 지면에 실제 spawn된 아이템만 삭제 타이머를 건다.
 	 */
 	public void OnSpawned() {
+        OnSpawned(false);
+    }
+
+    public void OnSpawned(boolean restoring) {
 		if (getId() <= 0 || getX() == 0) {
 			return;
 		}
+
+        // Rights also expire on non-deleting maps, in houses and on 40515.
+        final CContributeData rights = _contributeData;
+        // A rejected transfer reattaches the same world identity. Its
+        // contribution timer was never cancelled by the temporary unlink.
+        if (!restoring && rights != null) rights.AddTimer(this);
 
 		// 정령의 돌 제외.
 		if (getItemId() == 40515) {
@@ -1403,6 +1424,11 @@ public class L1ItemInstance extends CWorldObject {
 			int generation) {
 
 		switch (timerId) {
+        case TIMER_CONTRIBUTE_EXPIRE: {
+            final CContributeData rights = _contributeData;
+            if (rights != null) rights.TimerExpired(this, generation);
+            break;
+        }
 		case TIMER_GROUND_DELETE:
 			if (!isItemTimerCurrent(timerId, generation)) {
 				return;
@@ -1441,7 +1467,7 @@ public class L1ItemInstance extends CWorldObject {
             if (world.findObject(getId()) != this || getItemId() == 40515) return;
             if ("auto".equalsIgnoreCase(Config.ALT_ITEM_DELETION_TYPE)) {
                 if (L1HouseLocation.isInHouse(x, y, mapId)) return;
-                deferForViewer = !world.getVisiblePlayer(this, Config.ALT_ITEM_DELETION_RANGE).isEmpty();
+                deferForViewer = world.getClusterGrid().hasNearbyPlayer(this, Config.ALT_ITEM_DELETION_RANGE);
             }
         }
         synchronized (ground) {
@@ -1466,6 +1492,10 @@ public class L1ItemInstance extends CWorldObject {
 
     /** Wheel nodes contain only smart ID and primitive generation. */
     public final boolean isItemTimerCurrent(int timerId, int generation) {
+        if (timerId == TIMER_CONTRIBUTE_EXPIRE) {
+            final CContributeData rights = _contributeData;
+            return rights != null && rights.IsTimerCurrent(generation);
+        }
         return timerId == TIMER_GROUND_DELETE && generation != 0
                 && generation == _groundDeleteTimerGeneration;
     }
@@ -1487,12 +1517,22 @@ public class L1ItemInstance extends CWorldObject {
 		return Math.max(delayMs, 60_000L);
 	}
 	
-	private transient volatile l1j.server.server.model.item.drop.CContributeData _contributeData;
+    private transient volatile CContributeData _contributeData;
+    private static final java.util.concurrent.atomic.AtomicReferenceFieldUpdater<L1ItemInstance,CContributeData>
+            CONTRIBUTION = java.util.concurrent.atomic.AtomicReferenceFieldUpdater.newUpdater(
+                    L1ItemInstance.class, CContributeData.class, "_contributeData");
 
-    public l1j.server.server.model.item.drop.CContributeData GetContributeData() { return _contributeData; }
+    public CContributeData GetContributeData() { return _contributeData; }
 
-    public void SetContributeData(l1j.server.server.model.item.drop.CContributeData data) {
-        _itemOwner = null;
+    // Never call setItemOwner or SetContributeData(null) from the timer.
+    // Either would also clear a later pickup owner's independent protection.
+    public void ReleaseContributeData(CContributeData expected) {
+        if (expected != null && expected.IsExpired(System.nanoTime()))
+            CONTRIBUTION.compareAndSet(this, expected, null);
+    }
+
+    public void SetContributeData(CContributeData data) {
+        _itemOwnerIdentity = 0L;
         _itemOwnerUntilNs = 0L;
         _contributeData = data;
     }
@@ -1509,36 +1549,54 @@ public class L1ItemInstance extends CWorldObject {
         final boolean activeA = a != null && !a.IsExpired(now);
         final boolean activeB = b != null && !b.IsExpired(now);
         if (activeA || activeB) return activeA && activeB && a == b;
-        return getItemOwner() == null && other.getItemOwner() == null;
+        return activeItemOwner(now) == 0L && other.activeItemOwner(now) == 0L;
     }
 
-    private volatile L1PcInstance _itemOwner;
-	private volatile long _itemOwnerUntilNs;
+    // Low bits identify who may pick up the drop. The world generation limits
+    // party lookup to the original owner even if the character reconnects.
+    private transient volatile long _itemOwnerIdentity;
+    private transient volatile long _itemOwnerUntilNs;
 
-	public L1PcInstance getItemOwner() {
-	    final L1PcInstance owner = _itemOwner;
-	    if (owner == null) {
-	        return null;
-	    }
-	    final long until = _itemOwnerUntilNs;
-	    if (until != 0L && System.nanoTime() - until >= 0L) {
-	        return null;
-	    }
-	    return owner;
-	}
+    private long activeItemOwner(long now) {
+        final long identity = _itemOwnerIdentity;
+        if (identity == 0L) return 0L;
+        final long until = _itemOwnerUntilNs;
+        return until != 0L && now - until >= 0L ? 0L : identity;
+    }
 
-	public void setItemOwner(L1PcInstance pc) {
+    public boolean canPickByItemOwner(L1PcInstance picker, boolean allowParty) {
+        final long identity = activeItemOwner(System.nanoTime());
+        if (identity == 0L || (int) identity == picker.getId()) return true;
+        if (!allowParty || !(CWorld.getInstance().findObjectBySmartId(identity) instanceof L1PcInstance owner))
+            return false;
+        final var party = owner.getParty();
+        return party != null && party.isMember(picker);
+    }
+
+    public void setItemOwner(L1PcInstance pc) {
+        setItemOwner(pc, 0L);
+    }
+
+    public void startItemOwnerTimer(L1PcInstance pc) {
+        setItemOwner(pc, pc == null ? 0L : System.nanoTime() + 10_000_000_000L);
+    }
+
+    public void startItemOwnerTimerForOfflinePlayer(int playerId) {
+        clearItemOwner(System.nanoTime() + 10_000_000_000L);
+        _itemOwnerIdentity = Integer.toUnsignedLong(playerId);
+    }
+
+    private void clearItemOwner(long until) {
         _contributeData = null;
-	    _itemOwnerUntilNs = 0L;
-	    _itemOwner = pc;
-	}
+        _itemOwnerIdentity = 0L;
+        _itemOwnerUntilNs = until;
+    }
 
-	public void startItemOwnerTimer(L1PcInstance pc) {
-        _contributeData = null;
-	    _itemOwnerUntilNs = pc == null
-	            ? 0L
-	            : System.nanoTime() + 10_000_000_000L;
-
-	    _itemOwner = pc;
-	}
+    private void setItemOwner(L1PcInstance pc, long until) {
+        clearItemOwner(until);
+        if (pc != null) {
+            final long smartId = CWorld.getInstance().smartIdOf(pc);
+            _itemOwnerIdentity = smartId == 0L ? Integer.toUnsignedLong(pc.getId()) : smartId;
+        }
+    }
 }

@@ -1,5 +1,6 @@
 package l1j.server.server.model.item.function;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.character.combat.arena.stadium.StadiumManager;
 import l1j.server.server.ActionCodes;
 import l1j.server.server.model.Instance.L1CompanionInstance;
@@ -27,20 +28,12 @@ final class SpecialMapEscapeItems {
     static ItemActionResult handleReturnFromSpecialMap(ItemActionContext use) {
         L1PcInstance pc = use.player();
         L1ItemInstance item = use.item();
-        if (pc.getMapId() >= 1708 && pc.getMapId() == 1712 ||
-            pc.getMapId() == 7783 || pc.getMapId() == 3 ||
-            pc.getMapId() == 13004 || pc.getMapId() == 12152 ||
-            pc.getMapId() == 12149 || pc.getMapId() == 12154 ||
-            pc.getMapId() == 12358 || pc.getMapId() == 12153 ||
-            pc.getMapId() == 12146 || pc.getMapId() == 12147 ||
-            pc.getMapId() == 12148 || pc.getMapId() == 12258 ||
-            pc.getMapId() == 12150 || pc.getMapId() == 12257 ||
-            pc.getMapId() == 12358) {
+        if (AreaBasedRule.isSpecialReturnRestrictedMap(pc.getMapId())) {
             SC_SystemMessage.send(pc, "해당 위치 및 맵에서는 사용이 불가능 합니다.");
             return ItemActionResult.STOP;
         }
 
-        if (pc.getMap().isEscapable() || pc.isGm()) {
+        if (AreaBasedRule.canEscapeOrGm(pc)) {
             final int rx = GameRandom.nextInt(7);
             final int ux = 32768 + rx;
             final int uy = 32834 + rx;

@@ -100,15 +100,13 @@ public final class CS_InvitePartyTarget {
 		/*
 		 * 이미 파티에 속해 있음.
 		 */
-		if (pc.isInParty()) {
-			if (!pc.getParty().isLeader(pc)) {
-				SC_ServerMessage.send(pc, 416);
-				return;
-			}
-
-		}
-
-        final int kind = type == 1 || type == 5 ? CReplyChecker.RANDOM_PARTY : CReplyChecker.PARTY;
+        final var party = pc.getParty();
+        if (party != null && !party.isLeader(pc)) {
+            SC_ServerMessage.send(pc, 416);
+            return;
+        }
+        final boolean auto = party == null ? (type == 1 || type == 5) : party.GetRoutingType() == 1;
+        final int kind = auto ? CReplyChecker.RANDOM_PARTY : CReplyChecker.PARTY;
         if (!CReplyChecker.AttachReplyChecker(pc, targetPc, kind))
             SC_SystemMessage.send(pc, "이미 승인 대기 중이거나 초대할 수 없는 상태입니다.");
 	}
@@ -178,6 +176,6 @@ public final class CS_InvitePartyTarget {
 		}
 
 		final var currentParty = pc.getParty();
-		if (currentParty != null) currentParty.passLeader(pc, targetPc);
+		if (currentParty != null) currentParty.HandOverMaster(pc, targetPc);
 	}
 }

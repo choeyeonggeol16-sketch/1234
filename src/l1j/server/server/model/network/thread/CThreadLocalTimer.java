@@ -1,5 +1,7 @@
 package l1j.server.server.model.network.thread;
 
+import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.jctools.queues.MpmcArrayQueue;
@@ -14,6 +16,7 @@ import l1j.server.server.model.character.action.CCreatureController;
 import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.thread.CIOThreadCallback.CIOThread;
+import l1j.server.server.model.network.thread.CIOThreadCallback.NetworkTimeoutTask;
 import l1j.server.server.model.network.thread.CIOThreadCallback.TaskHandle;
 import l1j.server.server.model.network.thread.CIOThreadCallback.WheelTask;
 import l1j.server.server.model.network.thread.CIOThreadCallback.RetainedWheelTask;
@@ -22,6 +25,11 @@ public final class CThreadLocalTimer {
     private static final Logger LOGGER = Logger.getLogger(CIOThreadCallback.class.getName());
     private static final MpmcArrayQueue<Node> NODE_POOL = new MpmcArrayQueue<>(32768);
     private static final MpmcArrayQueue<CSlot> SLOT_POOL = new MpmcArrayQueue<>(4096);
+    private static final int SMALL_POOLED_SLOT_CAPACITY = 256;
+    private static final int MAX_LARGE_POOLED_SLOTS = 64;
+    private static final AtomicInteger LARGE_POOLED_SLOTS = new AtomicInteger();
+    private static final int INITIAL_DISTANT_CAPACITY = 32;
+    private static final int STALE_SCAN_BUDGET = 256;
 
 	private static final byte KIND_GENERIC = 0;
 	private static final byte KIND_ACTION = 1;
@@ -43,8 +51,9 @@ public final class CThreadLocalTimer {
     
     private boolean closed;
     
-    private Node[] distant = new Node[32];
+    private Node[] distant = new Node[INITIAL_DISTANT_CAPACITY];
     private int distantSize;
+    private int distantScanIndex;
 
     CThreadLocalTimer(int tickMs, int size, CIOThread owner) {
         if (tickMs <= 0 || size < 2) throw new IllegalArgumentException();
@@ -85,6 +94,7 @@ public final class CThreadLocalTimer {
         if (head == null || head.count == 1000) {
             CSlot next = SLOT_POOL.poll();
             if (next == null) next = new CSlot();
+            else if (next.entries.length > SMALL_POOLED_SLOT_CAPACITY) LARGE_POOLED_SLOTS.decrementAndGet();
             next.next = head;
             buckets[slot] = next;
             head = next;
@@ -164,35 +174,54 @@ public final class CThreadLocalTimer {
         if (handle.distantWheel == this) recycleNode(removeDistant(handle.distantIndex));
     }
 
+    /** Scan beyond the next deadline so live timers do not pin cancelled work behind them. */
+    private void removeStaleDistant() {
+        int remaining = Math.min(distantSize, STALE_SCAN_BUDGET);
+        while (remaining-- > 0 && distantSize != 0) {
+            if (distantScanIndex >= distantSize) distantScanIndex = 0;
+            if (isStaleDistantTimer(distant[distantScanIndex])) {
+                final Node stale = removeDistant(distantScanIndex);
+                // Bulk cancellations should release the nodes as well as their payloads.
+                if (stale.kind == KIND_GENERIC) recycleNode(stale);
+            } else {
+                distantScanIndex++;
+            }
+        }
+    }
+
+    private static boolean isStaleDistantTimer(Node node) {
+        if (node.kind == KIND_ITEM) {
+            final Object object = CWorld.getInstance().findObjectBySmartId(node.l0);
+            return !(object instanceof L1ItemInstance item) || !item.isItemTimerCurrent(node.p0, node.p1);
+        }
+        if (node.kind == KIND_NPC_MAKER) {
+            return !((CNpcMaker) node.payload).isNpcMakerTimerCurrent(node.p0, node.p1);
+        }
+        if (node.kind == KIND_NPC_TIMER) {
+            return !(CWorld.getInstance().findObjectBySmartId(node.l0) instanceof L1NpcInstance);
+        }
+        return node.kind == KIND_GENERIC && node.payload instanceof NetworkTimeoutTask timeout
+                && timeout.isCancelled();
+    }
+
+    private void shrinkDistantIfSparse() {
+        final int capacity = distant.length;
+        if (capacity <= INITIAL_DISTANT_CAPACITY || distantSize > (capacity >>> 2)) return;
+        int reduced = capacity >>> 1;
+        while (reduced > INITIAL_DISTANT_CAPACITY && distantSize <= (reduced >>> 2)) reduced >>>= 1;
+        distant = Arrays.copyOf(distant, reduced);
+    }
+
     /** Long-timer -> near wheel promotion during this shard's tick. */
     private void promoteDistant() {
         final long window = (long) (size - 1) * tickMs;
         final long threshold = tickAtMs > Long.MAX_VALUE - window
                 ? Long.MAX_VALUE : tickAtMs + window;
-        // A cancelled far-future item timer needs no world event and
-        // need not occupy the heap until its original deadline. Limit the
-        // extra work per tick; live timers preserve the ordinary promotion path.
-        int staleBudget = 64;
-        while (distantSize != 0) {
-            final Node head = distant[0];
-            if (staleBudget > 0 && head.kind == KIND_ITEM) {
-                final Object object = CWorld.getInstance().findObjectBySmartId(head.l0);
-                if (!(object instanceof L1ItemInstance item)
-                        || !item.isItemTimerCurrent(head.p0, head.p1)) {
-                    recycleNode(removeDistant(0));
-                    staleBudget--;
-                    continue;
-                }
-            }
-            if (staleBudget > 0 && head.kind == KIND_NPC_MAKER
-                    && ((CNpcMaker) head.payload).isRetired()) {
-                recycleNode(removeDistant(0));
-                staleBudget--;
-                continue;
-            }
-            if (head.dueMs > threshold) break;
-            Node node = removeDistant(0);
-            if (node.handle != null && node.handle.isCancelled()) {
+        while (distantSize != 0 && distant[0].dueMs <= threshold) {
+            final Node node = removeDistant(0);
+            if (isStaleDistantTimer(node)) {
+                if (node.kind == KIND_GENERIC) recycleNode(node);
+            } else if (node.handle != null && node.handle.isCancelled()) {
                 recycleNode(node);
             } else {
                 publish(node);
@@ -361,7 +390,9 @@ public final class CThreadLocalTimer {
             tickAtMs = owner.lastWheelAtMs;
             first = buckets[cursor];
             buckets[cursor] = null;
+            removeStaleDistant();
             promoteDistant();
+            shrinkDistantIfSparse();
         }
         CSlot slot = first;
         while (slot != null) {
@@ -433,8 +464,7 @@ public final class CThreadLocalTimer {
                 recycleNode(cur);
             }
             }
-            slot.clear();
-            SLOT_POOL.offer(slot);
+            recycleSlot(slot);
             slot = nextSlot;
         }
     }
@@ -501,7 +531,7 @@ public final class CThreadLocalTimer {
 			final CNpcMaker maker =
 					(CNpcMaker) node.payload;
 
-            if (maker != null && !maker.isRetired()) {
+            if (maker != null && maker.isNpcMakerTimerCurrent(node.p0, node.p1)) {
                 final CNPCServer npcServer = CNPCServer.getInstance();
                 return npcServer.isRunning() && !npcServer.postMakerTimer(maker, node.p0, node.p1);
             }
@@ -589,15 +619,17 @@ public final class CThreadLocalTimer {
                     if (node.payload instanceof CServerTimer timer) timer.discard();
                     recycleNode(node);
                 }
-                slot.clear();
-                SLOT_POOL.offer(slot);
+                recycleSlot(slot);
                 slot = next;
             }
         }
         for (;;) {
             final Node node;
             synchronized (this) {
-                if (distantSize == 0) break;
+                if (distantSize == 0) {
+                    shrinkDistantIfSparse();
+                    break;
+                }
                 node = removeDistant(0);
             }
             if (node.handle != null) node.handle.cancel();
@@ -612,6 +644,15 @@ public final class CThreadLocalTimer {
         if (task instanceof RetainedWheelTask retained) retained.releaseWheelReference();
 		NODE_POOL.offer(node);
 	}
+
+    private static void recycleSlot(CSlot slot) {
+        slot.clear();
+        if (slot.entries.length <= SMALL_POOLED_SLOT_CAPACITY) {
+            SLOT_POOL.offer(slot);
+        } else if (LARGE_POOLED_SLOTS.getAndIncrement() >= MAX_LARGE_POOLED_SLOTS || !SLOT_POOL.offer(slot)) {
+            LARGE_POOLED_SLOTS.decrementAndGet();
+        }
+    }
 
 	static final class Node {
 		byte kind;

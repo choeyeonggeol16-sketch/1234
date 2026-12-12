@@ -7,6 +7,7 @@ import l1j.server.server.model.character.skill.L1SkillId;
 import l1j.server.server.model.character.skill.L1SkillUse;
 import l1j.server.server.model.character.skill.passive.PassiveID;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
+import l1j.server.server.model.npc.CIceMan;
 import l1j.server.server.templates.L1Skills;
 import l1j.server.server.utils.CPCParamDB;
 
@@ -33,6 +34,12 @@ public enum SkillConsumeService {
 
 			currentMp = npc.getCurrentMp();
 			currentHp = npc.getCurrentHp();
+
+			// Ice Man can still cast Cone of Cold after spending MP on Ice Lance.
+			if (su.hdSkillId() == L1SkillId.CONE_OF_COLD_mob && npc.getNpcTemplate() != null
+					&& CIceMan.supports(npc.getNpcId())) {
+				mpConsume = 0;
+			}
 
 			su.exSetMpConsume(Math.max(0, mpConsume));
 			su.exSetHpConsume(Math.max(0, hpConsume));

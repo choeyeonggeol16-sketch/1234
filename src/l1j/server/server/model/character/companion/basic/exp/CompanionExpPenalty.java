@@ -5,7 +5,7 @@ import l1j.server.server.model.item.CDefinitionScript;
 
 
 public class CompanionExpPenalty {
-	private static int[] m_companion_penalties;
+	private static volatile int[] m_companion_penalties;
 	public static void do_load(){
 		int[] companion_penalties = new int[128];
 		try (var rs = CDefinitionScript.open("companion_penalty")) {

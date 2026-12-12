@@ -4,6 +4,7 @@ import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -32,7 +33,7 @@ public final class StatReset {
             SC_SystemMessage.send(pc, "스텟초기화는 51레벨 이상만 가능합니다.");
             return;
         }
-        if (!pc.getMap().isSafetyZone(pc.getX(), pc.getY())) {
+        if (!AreaBasedRule.isRawSafetyTile(pc)) {
             SC_SystemMessage.send(pc, "안전한 지역에서만 사용할 수 있습니다.");
             return;
         }

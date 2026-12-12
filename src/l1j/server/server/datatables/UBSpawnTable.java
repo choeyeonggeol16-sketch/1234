@@ -18,28 +18,34 @@
  */
 package l1j.server.server.datatables;
 
-import l1j.server.server.model.item.CDefinitionScript;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.logging.Logger;
 
 import l1j.server.server.model.L1UbPattern;
 import l1j.server.server.model.L1UbSpawn;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.templates.L1Npc;
 
 public class UBSpawnTable {
 	private static Logger _log = Logger.getLogger(UBSpawnTable.class.getName());
 
-	private static UBSpawnTable _instance;
+	private static volatile UBSpawnTable _instance;
 
-	private HashMap<Integer, L1UbSpawn> _spawnTable = new HashMap<Integer, L1UbSpawn>();;
+	private final HashMap<Integer, L1UbSpawn> _spawnTable = new HashMap<>();
+    private final HashMap<Integer, Integer> maxPatterns = new HashMap<>();
 
 	public static UBSpawnTable getInstance() {
-		if (_instance == null) {
-			_instance = new UBSpawnTable();
-		}
-		return _instance;
-	}
+        UBSpawnTable current = _instance;
+        if (current != null) return current;
+        synchronized (UBSpawnTable.class) {
+            if (_instance == null) _instance = new UBSpawnTable();
+            return _instance;
+        }
+    }
+
+    static UBSpawnTable readReplacement() { return new UBSpawnTable(); }
+    static synchronized void installReplacement(UBSpawnTable replacement) { _instance = replacement; }
 
 	private UBSpawnTable() {
 		loadSpawnTable();
@@ -51,6 +57,7 @@ public class UBSpawnTable {
 			L1Npc npcTemp = null;
 			L1UbSpawn spawnDat = null;
 			while (rs.next()) {
+                maxPatterns.merge(rs.getInt("ub_id"), rs.getInt("pattern"), Math::max);
 				npcTemp = CObjectDB.GetNPC(rs.getInt(6));
 				if (npcTemp == null) {
 					continue;
@@ -70,9 +77,7 @@ public class UBSpawnTable {
 				_spawnTable.put(spawnDat.getId(), spawnDat);
 			}
 		} catch (SQLException e) {
-			// problem with initializing spawn, go to next one
-			_log.warning("spawn couldnt be initialized:" + e);
-			System.out.println("spawn couldnt be initialized:" + e);
+            throw new IllegalStateException("Cannot load UB spawn definitions", e);
 		}
 		_log.config("UBmonster 배치 리스트 " + _spawnTable.size() + "건 로드");
 	}
@@ -86,14 +91,7 @@ public class UBSpawnTable {
 	}
 
 	static int queryMaxPattern(int ubId) {
-        int n = 0;
-        try (var rows = CDefinitionScript.open("spawnlist_ub")) {
-            while (rows.next())
-                if (rows.getInt("ub_id") == ubId) n = Math.max(n, rows.getInt("pattern"));
-        } catch (SQLException e) {
-            throw new IllegalStateException("Cannot load UB spawn pattern", e);
-        }
-        return n;
+        return getInstance().maxPatterns.getOrDefault(ubId, 0);
     }
 
 	public L1UbPattern getPattern(int ubId, int patternNumer) {

@@ -12,7 +12,7 @@ import l1j.server.server.model.world.instance.raid.objects.RaidValakas;
 
 /** 레이드 타입에 대한 템플릿을 정의한 클래스 **/
 public class RaidType {
-	public static final String 	TB_NAME 		= "tb_mjraid_types";
+	public static final String 	TB_NAME 		= "mjraid_types";
 	
 	/** 레이드 ID를 나타낸다. **/
 	public static final int		RID_ANTARAS 	= 1;	// 안타라스

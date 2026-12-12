@@ -46,7 +46,9 @@ import l1j.server.server.model.Instance.L1MerchantInstance;
 import l1j.server.server.model.Instance.L1MobTrapInstance;
 import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.npc.CDoppelganger;
+import l1j.server.server.model.npc.CIceMan;
 import l1j.server.server.model.npc.CTripleArrowArcher;
+import l1j.server.server.model.npc.ai.CClanHelpTable;
 import l1j.server.server.model.Instance.L1NpcCashShopInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.CMerchant;
@@ -440,6 +442,9 @@ public final class CObjectDB {
         }
         if (CTripleArrowArcher.supports(template.get_npcId())) {
             return new CTripleArrowArcher(template);
+        }
+        if (CIceMan.supports(template.get_npcId())) {
+            return new CIceMan(template);
         }
         return new L1MonsterInstance(template);
     }
@@ -1147,6 +1152,7 @@ public final class CObjectDB {
 
     	NpcData() {
     		loadNpcData();
+            CClanHelpTable.publishCatalog(_familyTypes.size());
     		_initialized = true;
     	}
 
@@ -1166,6 +1172,16 @@ public final class CObjectDB {
                 throw new IllegalStateException("Cannot load NPC born definitions", e);
     		}
     	}
+
+        private static int readNpcDefinitionInt(CDefinitionScript.Rows rs, String column) throws SQLException {
+            final String raw = rs.getString(column);
+            try {
+                if (raw == null || raw.isBlank()) throw new NumberFormatException("missing value");
+                return Integer.parseInt(raw.strip());
+            } catch (NumberFormatException invalid) {
+                throw new SQLException("NPC " + rs.getInt("npcid") + " invalid " + column, invalid);
+            }
+        }
 
     	private void loadNpcData() {
     		try (var rs = CDefinitionScript.open("npc")) {
@@ -1189,11 +1205,17 @@ public final class CObjectDB {
     				npc.set_hp(rs.getInt("hp"));
     				npc.set_mp(rs.getInt("mp"));
     				npc.set_ac(rs.getInt("ac"));
-    				npc.set_str(rs.getByte("str"));
-    				npc.set_con(rs.getByte("con"));
-    				npc.set_dex(rs.getByte("dex"));
-    				npc.set_wis(rs.getByte("wis"));
-    				npc.set_int(rs.getByte("intel"));
+    				npc.set_str(rs.getInt("str"));
+    				npc.set_con(rs.getInt("con"));
+    				npc.set_dex(rs.getInt("dex"));
+    				npc.set_wis(rs.getInt("wis"));
+    				npc.set_int(rs.getInt("intel"));
+                    npc.set_cha(rs.getInt("cha"));
+                    npc.setNcMagicStats(readNpcDefinitionInt(rs, "magic_level"),
+                            readNpcDefinitionInt(rs, "magic_bonus"), readNpcDefinitionInt(rs, "magic_evasion"));
+                    npc.setElementDamageRates(readNpcDefinitionInt(rs, "fire_resistance"),
+                            readNpcDefinitionInt(rs, "water_resistance"), readNpcDefinitionInt(rs, "air_resistance"),
+                            readNpcDefinitionInt(rs, "earth_resistance"));
     				npc.set_mr(rs.getInt("mr"));
     				npc.set_exp(rs.getInt("exp"));
     				npc.set_lawful(rs.getInt("lawful"));
@@ -1333,6 +1355,11 @@ public final class CObjectDB {
         }
 
     	private static void fillTable(CDefinitionScript.Rows rs, List<L1ArmorSets> loaded) throws SQLException {
+            final boolean hasMeleeDamage = rs.hasColumn("melee_damage");
+            final boolean hasDamageReduction = rs.hasColumn("damage_reduction");
+            final boolean hasMeleeHit = rs.hasColumn("melee_hit");
+            final boolean hasRangedDamage = rs.hasColumn("ranged_damage");
+            final boolean hasSpellPower = rs.hasColumn("spell_power");
     		while (rs.next()) {
     			L1ArmorSets as = new L1ArmorSets();
     			as.setId(rs.getInt("id"));
@@ -1355,6 +1382,11 @@ public final class CObjectDB {
     			as.set_defense_earth(rs.getInt("defense_earth"));
     			as.set_defense_wind(rs.getInt("defense_wind"));
     			as.set_defense_fire(rs.getInt("defense_fire"));
+				if (hasMeleeDamage) as.setMeleeDamage(rs.getInt("melee_damage"));
+				if (hasDamageReduction) as.setDamageReduction(rs.getInt("damage_reduction"));
+				if (hasMeleeHit) as.setMeleeHit(rs.getInt("melee_hit"));
+				if (hasRangedDamage) as.setRangedDamage(rs.getInt("ranged_damage"));
+				if (hasSpellPower) as.setSpellPower(rs.getInt("spell_power"));
     			
     			loaded.add(as);
     		}

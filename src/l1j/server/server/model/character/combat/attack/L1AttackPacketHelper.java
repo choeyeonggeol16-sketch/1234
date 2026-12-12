@@ -35,6 +35,7 @@ public final class L1AttackPacketHelper {
             case 190: return 2349;
             case 10000: return 8771;
             case 202011: return 8916;
+            case 7000136: return 2989; // 영웅의 활 무형 화살
             default: return -1;
         }
     }

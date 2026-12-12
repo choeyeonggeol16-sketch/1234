@@ -215,25 +215,52 @@ public class CQuestSystem {
         update.executeUpdate();
     }
 
-    /** Lock the main quest, prerequisite chest and current chest in ascending
-     * order; reuse the same two statements and write only after every check. */
-    public static void StageLukeinChest(L1InventoryTransaction tx, int characterId,
-            int expectedStep, int nextStep, int boxQuestId) {
-        if (boxQuestId < QUEST_TBOX1 || boxQuestId > QUEST_TBOX3)
-            throw new IllegalArgumentException("Invalid Lukein chest quest");
+    /** nextStep -1 means a read-only prerequisite. */
+    public record ScriptStep(int questId, int expectedStep, int nextStep) {}
+
+    /** Locks the primary row and scripted prerequisites in quest ID order. */
+    public static void StageScriptSteps(L1InventoryTransaction tx, int characterId,
+            int questId, int expectedStep, int nextStep, ScriptStep[] prerequisites) {
+        if (prerequisites.length == 0) {
+            StageQuestStep(tx, characterId, questId, expectedStep, nextStep, 0);
+            return;
+        }
+        if (questId <= 0) throw new IllegalArgumentException("Invalid scripted quest ID");
+        int previousId = 0;
+        for (ScriptStep prerequisite : prerequisites) {
+            if (prerequisite.questId() <= previousId || prerequisite.questId() == questId)
+                throw new IllegalArgumentException("Scripted quest prerequisites must be distinct and sorted");
+            previousId = prerequisite.questId();
+        }
         tx.requireTables("character_quests");
         tx.sql(con -> {
             try (PreparedStatement query = con.prepareStatement(LOCK_QUEST_STEP)) {
-                RequireLockedStep(query, characterId, QUEST_LUKEIN1, expectedStep);
-                if (boxQuestId != QUEST_TBOX1)
-                    RequireLockedStep(query, characterId, boxQuestId - 1, QUEST_END);
-                RequireLockedStep(query, characterId, boxQuestId, 0);
+                boolean mainLocked = false;
+                for (ScriptStep prerequisite : prerequisites) {
+                    if (!mainLocked && questId < prerequisite.questId()) {
+                        RequireLockedStep(query, characterId, questId, expectedStep);
+                        mainLocked = true;
+                    }
+                    RequireLockedStep(query, characterId, prerequisite.questId(), prerequisite.expectedStep());
+                }
+                if (!mainLocked) RequireLockedStep(query, characterId, questId, expectedStep);
             }
             try (PreparedStatement update = con.prepareStatement(WRITE_QUEST_STEP)) {
-                WriteQuestStep(update, characterId, QUEST_LUKEIN1, nextStep);
-                WriteQuestStep(update, characterId, boxQuestId, QUEST_END);
+                WriteQuestStep(update, characterId, questId, nextStep);
+                for (ScriptStep prerequisite : prerequisites) {
+                    if (prerequisite.nextStep() >= 0)
+                        WriteQuestStep(update, characterId, prerequisite.questId(), prerequisite.nextStep());
+                }
             }
         });
+    }
+
+    public final synchronized void applyCommittedScriptSteps(int questId, int step, ScriptStep[] prerequisites) {
+        if (questRows == null) return;
+        SetSelectedQuest(questId, step);
+        for (ScriptStep prerequisite : prerequisites) {
+            if (prerequisite.nextStep() >= 0) SetSelectedQuest(prerequisite.questId(), prerequisite.nextStep());
+        }
     }
 
     private synchronized boolean MatchesLoadedStep(int questId, int expectedStep) {
@@ -247,24 +274,33 @@ public class CQuestSystem {
      * Never wait for the DB worker while holding this quest monitor. */
     public final boolean RequestSetSelectedQuest(int questId, int expectedStep, int nextStep,
             Runnable afterCommitted) {
-        return RequestSetSelectedQuest(questId, expectedStep, nextStep, afterCommitted, null, false);
+        return RequestSetSelectedQuest(questId, expectedStep, nextStep, afterCommitted, null, false, null);
+    }
+
+    public final boolean RequestSetSelectedQuest(int questId, int expectedStep, int nextStep,
+            ScriptStep[] prerequisites, Runnable afterCommitted) {
+        return RequestSetSelectedQuest(questId, expectedStep, nextStep, afterCommitted, null, false, prerequisites);
     }
 
     /** XML continuation must run after owner replay and receipt retirement,
      * since its next action may itself submit an inventory/quest receipt. */
     public final boolean RequestSetSelectedQuestDeferred(int questId, int expectedStep, int nextStep,
             Runnable resume, Runnable rejected) {
-        return RequestSetSelectedQuest(questId, expectedStep, nextStep, resume, rejected, true);
+        return RequestSetSelectedQuest(questId, expectedStep, nextStep, resume, rejected, true, null);
     }
 
     private boolean RequestSetSelectedQuest(int questId, int expectedStep, int nextStep,
-            Runnable afterCommitted, Runnable rejected, boolean resumeAfterRelease) {
+            Runnable afterCommitted, Runnable rejected, boolean resumeAfterRelease, ScriptStep[] prerequisites) {
         if (questId <= 0 || !MatchesLoadedStep(questId, expectedStep)) return false;
         final int characterId = _owner.getId();
         final int resourceKey = CacheD.accountOrderKey("quest:", characterId);
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(_owner, resourceKey)) {
             if (!MatchesLoadedStep(questId, expectedStep)) return false;
-            StageQuestStep(tx, characterId, questId, expectedStep, nextStep, 0);
+            if (prerequisites == null || prerequisites.length == 0) {
+                StageQuestStep(tx, characterId, questId, expectedStep, nextStep, 0);
+            } else {
+                StageScriptSteps(tx, characterId, questId, expectedStep, nextStep, prerequisites);
+            }
             tx.onFailure(() -> {
                 SC_SystemMessage.send(_owner, "퀘스트 진행 상태를 저장하지 못했습니다.");
                 if (rejected != null) rejected.run();

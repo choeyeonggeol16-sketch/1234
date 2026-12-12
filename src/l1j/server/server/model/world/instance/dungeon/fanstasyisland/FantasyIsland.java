@@ -72,7 +72,7 @@ public final class FantasyIsland implements Runnable {
                 if (!ownsPlayer() || pc.getMap() != entranceMap || Thread.currentThread().isInterrupted()) return;
                 pc.isInFantasy = true;
                 started = true;
-                pc.TeleportToLocation(32798, 32865, _map, pc.getHeading(), 169, true, false);
+                zone.EnterZoneWithNoCheck(pc, 32798, 32865, pc.getHeading(), 169, true);
             }) || !started) return;
             LOG.info(() -> "Fantasy Island opened for " + pc.getName() + " on map " + _map);
             Thread.sleep(2000L);

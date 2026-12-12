@@ -1,5 +1,6 @@
 package l1j.server.server.model.character.skill;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.character.transform.TransformType;
 import l1j.server.server.model.character.transform.CTransformCombatData;
 import l1j.server.server.shared.GameRandom;
@@ -9,7 +10,7 @@ import java.util.Random;
 
 import l1j.server.Config;
 import l1j.server.server.ActionCodes;
-import l1j.server.server.model.world.CWorldWork;
+import l1j.server.server.model.character.action.CActiveMultiHit;
 import l1j.server.server.model.world.siege.CCastleSiegeManager;
 import l1j.server.server.model.character.transform.CTransformDB;
 import l1j.server.server.model.character.skill.CSkillDB;
@@ -20,8 +21,6 @@ import l1j.server.server.model.Instance.L1MonsterInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.Instance.L1SummonInstance;
-import l1j.server.server.model.Instance.L1TowerInstance;
-import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.character.effect.paralysis.CurseParalysis;
 import l1j.server.server.model.world.effect.L1EffectSpawn;
@@ -151,11 +150,11 @@ public final class CSkillEffectActivation {
 
 	@FunctionalInterface
 	interface SkillHandler extends CSkillEffect {
-		HandlerResult handle(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter);
+		HandlerResult handle(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter);
 
-		@Override default HandlerResult instant(L1SkillUse su, L1Character cha, L1SkillFunc magic,
+		@Override default HandlerResult instant(L1SkillUse su, L1Character cha,
 				int undeadType, Iterator<?> iter) {
-			return handle(su, cha, magic, undeadType, iter);
+			return handle(su, cha, undeadType, iter);
 		}
 	}
 
@@ -170,8 +169,8 @@ public final class CSkillEffectActivation {
 		registerStun(L1SkillId.EMPIRE, 50000066, CSkillEffectActivation::officialStun, true);
 		registerStun(L1SkillId.BONE_BREAK, 200020, (cast, target) -> SkillUseHelper.pickMillis(SkillUseHelper.BONE_BREAK_DUR), true);
 		CSkillInfo.registerInstant(L1SkillId.CANCELLATION, CSkillEffectActivation::onCancellation);
-		CSkillInfo.registerInstant(L1SkillId.RESURRECTION, CSkillEffectActivation::onResurrection);
-		CSkillInfo.registerInstant(L1SkillId.GREATER_RESURRECTION, CSkillEffectActivation::onResurrection);
+		CSkillInfo.registerInstant(L1SkillId.RESURRECTION, CSkillEffect_i_resurrection::Instant);
+		CSkillInfo.registerInstant(L1SkillId.GREATER_RESURRECTION, CSkillEffect_i_resurrection::Instant);
 
 
 		// multi-hit
@@ -214,7 +213,7 @@ public final class CSkillEffectActivation {
 
 
 		CSkillInfo.registerInstant(L1SkillId.REMOVE_CURSE, CSkillEffectActivation::onRemoveCurse);
-		CSkillInfo.registerInstant(L1SkillId.CALL_OF_NATURE, CSkillEffectActivation::onCallOfNature);
+		CSkillInfo.registerInstant(L1SkillId.CALL_OF_NATURE, CSkillEffect_i_resurrection::Instant);
 
 		CSkillInfo.registerCast(L1SkillId.SLOW, CSkillEffectActivation::castMovementSpeed, false);
 		CSkillInfo.registerCast(L1SkillId.MOB_SLOW_1, CSkillEffectActivation::castMovementSpeed, false);
@@ -275,7 +274,7 @@ public final class CSkillEffectActivation {
 		CSkillInfo.registerInstant(L1SkillId.NATURES_TOUCH, CSkillEffectActivation::onHealFamily);
 		CSkillInfo.registerInstant(L1SkillId.NATURES_BLESSING, CSkillEffectActivation::onHealFamily);
 
-		// 흡혈계열: heal = dmg/2 (데미지 계산 이후 훅에서 반영해야 함)
+		// HP drain is settled with the accepted damage receipt, not a handler override.
 		CSkillInfo.registerInstant(L1SkillId.CHILL_TOUCH, CSkillEffectActivation::onVampiricTouchLike);
 		CSkillInfo.registerInstant(L1SkillId.VAMPIRIC_TOUCH, CSkillEffectActivation::onVampiricTouchLike);
 
@@ -416,16 +415,16 @@ public final class CSkillEffectActivation {
 	}
 
 	static HandlerResult ignoreNonPlayerBuff(
-			L1SkillUse cast, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+			L1SkillUse cast, L1Character target, int undeadType, Iterator<?> targets) {
 		return HandlerResult.HANDLED;
 	}
 
-	public static int dispatch(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	public static int dispatch(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		final int id = su.hdSkillId();
 		final CSkillInfo effect = CSkillInfo.get(id);
 		if (effect == null) return HD_NOT_HANDLED;
 
-		final HandlerResult r = effect.activateSkillEffects(su, cha, magic, undeadType, iter);
+		final HandlerResult r = effect.activateSkillEffects(su, cha, undeadType, iter);
 		switch (r) {
 		case RETURN:
 			return HD_RETURN;
@@ -467,7 +466,7 @@ public final class CSkillEffectActivation {
 	// =========================
 	//  handler implementations
 	// =========================
-	static HandlerResult onShapeChange(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	static HandlerResult onShapeChange(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (cha == null) return HandlerResult.NOT_HANDLED;
 
 		final L1PcInstance caster = su.hdPlayer();
@@ -511,7 +510,6 @@ public final class CSkillEffectActivation {
 	private static HandlerResult onTrueTarget(
 	        L1SkillUse su,
 	        L1Character cha,
-	        L1SkillFunc magic,
 	        int undeadType,
 	        Iterator<?> iter) {
 
@@ -606,7 +604,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	}
 
 	private static void registerStun(int skillId, int gfx, StunDuration duration, boolean playerSkill) {
-		CSkillInfo.registerCast(skillId, (cast, target, magic, undeadType, targets) -> {
+		CSkillInfo.registerCast(skillId, (cast, target, undeadType, targets) -> {
 			if (target == null) return playerSkill ? HandlerResult.NOT_HANDLED : HandlerResult.HANDLED;
 			final int millis = duration.calculate(cast, target);
 			if (millis <= 0 && (skillId == L1SkillId.SHOCK_STUN || skillId == L1SkillId.EMPIRE))
@@ -629,7 +627,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return Math.clamp(2250 + delta * 80 + cast.hdRandom().nextInt(1600) - 800, 1000, 5000);
 	}
 
-    static HandlerResult castNpcStun(L1SkillUse cast, L1Character target, L1SkillFunc magic,
+    static HandlerResult castNpcStun(L1SkillUse cast, L1Character target,
             int undeadType, Iterator<?> targets) {
         if (!(cast.hdUser() instanceof L1NpcInstance) || target == null || target.isDead())
             return HandlerResult.HANDLED_WITHOUT_TIMER;
@@ -654,7 +652,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
         SC_Paralysis.send(pc, SC_Paralysis.TYPE_STUN, true);
     }
 
-	private static HandlerResult onCancellation(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onCancellation(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (cha == null) return HandlerResult.NOT_HANDLED;
 
 		try {
@@ -720,97 +718,11 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 				su.hdDetection((L1PcInstance) cha, false);
 			}
 
-			// =========================
-			// 캔슬  "절대 해제 불가"를 확실히 보호
-			// - 실제 걸린 효과만 remove
-			// =========================
-			final int skillsBegin = su.hdSkillsBegin();
-			final int skillsEnd   = su.hdSkillsEnd();
-
-			long ss = SC_SkillSound.pack(cha.getId(), 15846);
-
-			for (int skillNum = skillsBegin; skillNum <= skillsEnd; skillNum++) {
-				if (SkillUseHelper.isNotCancelable(skillNum) && !cha.isDead()) continue;
-				if (!cha.hasSkillEffect(skillNum)) continue;
-
-				// 폴리 보호
-				if (skillNum == L1SkillId.SHAPE_CHANGE) {
-					if (cha instanceof L1PcInstance) {
-						L1PcInstance pc = (L1PcInstance) cha;
-
-						if (pc.getRankLevel() >= 9 && CTransformDB.getInstance().isRankingPoly(pc.getCurrentSpriteId())) {
-							continue;
-						}
-						if (pc.hasSkillEffect(L1SkillId.POLY_RING_MASTER)) {
-							SC_SkillSound.sendPacked(pc, ss);
-							SC_SkillSound.broadcastFastPacked(pc, ss);
-							continue;
-						}
-					}
-				}
-				cha.removeSkillEffect(skillNum);
-			}
-
-			// =========================
-			// 상태(Status) 제거
-			// =========================
-			final int statusBegin = su.hdStatusBegin();
-			final int statusEnd   = su.hdStatusEnd();
-
-			for (int skillNum = statusBegin; skillNum <= statusEnd; skillNum++) {
-				// 예외 상태는 건너뜀
-				if (skillNum == su.hdStatusChatProhibited()
-						|| skillNum == su.hdStatusCurseBarlog()
-						|| skillNum == su.hdStatusCurseYahee()) {
-					continue;
-				}
-				if (SkillUseHelper.isNotCancelable(skillNum) && !cha.isDead()) continue;
-
-				if (!cha.hasSkillEffect(skillNum)) continue;
-				cha.removeSkillEffect(skillNum);
-			}
-
-			// 과일/포이즌/패럴 제거
-			try {
-				int fruit = su.hdStatusFruit();
-				if (fruit > 0 && cha.hasSkillEffect(fruit)) {
-					cha.removeSkillEffect(fruit);
-				}
-			} catch (Throwable t) {
-				// ignore
-			}
-
-			cha.curePoison();
-			cha.cureParalaysis();
-
-			// =========================
-			// 요리(Cooking) 제거 
-			// =========================
-			final int cookBegin = su.hdCookingBegin();
-			final int cookEnd   = su.hdCookingEnd();
-
-			for (int skillNum = cookBegin; skillNum <= cookEnd; skillNum++) {
-				if (SkillUseHelper.isNotCancelable(skillNum) && !cha.isDead()) continue;
-
-				if (!cha.hasSkillEffect(skillNum)) continue;
-				cha.removeSkillEffect(skillNum);
-			}
-
-			// =========================
-			// 헤이스트 아이템 착용이면 CONTINUE
-			// =========================
-			if (cha instanceof L1PcInstance) {
-				L1PcInstance pc = (L1PcInstance) cha;
-				if (pc.getHasteItemEquipped() > 0) {
-					return HandlerResult.CONTINUE;
-				}
-			}
-
-			// 프리즈 제거
-			int freeze = su.hdStatusFreeze();
-			if (freeze > 0 && cha.hasSkillEffect(freeze)) {
-				cha.removeSkillEffect(freeze);
-			}
+            // Preserve the cast's continuation decision even when another thread
+            // is draining the recipient. The pooled cast itself stays here.
+            final boolean haste = cha instanceof L1PcInstance pc && pc.getHasteItemEquipped() > 0;
+            CIOThreadCallback.getInstance().submitCharacterDispel(cha, haste ? KEEP_FREEZE : 0);
+            if (haste) return HandlerResult.CONTINUE;
 
 			// 핑크네임
 			if (cha instanceof L1PcInstance) {
@@ -827,7 +739,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		}
 	}
 
-	static HandlerResult castElementalFallDown(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	static HandlerResult castElementalFallDown(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		if (!(su.hdUser() instanceof L1PcInstance) || su.hdPlayer() == null) return HandlerResult.NOT_HANDLED;
 		final L1PcInstance caster = su.hdPlayer();
 		if (!(target instanceof L1PcInstance || target instanceof L1MonsterInstance)) return HandlerResult.NOT_HANDLED;
@@ -859,98 +771,11 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		if (attribute != 0 && target.hasSkillEffect(id)) target.applySkillModifierFromOwner(id, attribute);
 	}
 
-	private static HandlerResult onResurrection(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
-		final L1PcInstance caster = su.hdPlayer();
-		if (caster == null) return HandlerResult.NOT_HANDLED;
-
-		final int skillId = su.hdSkillId();
-
-		if (cha instanceof L1PcInstance) {
-			final L1PcInstance pc = (L1PcInstance) cha;
-
-			if (caster.getId() != pc.getId()) {
-
-				if (CWorld.getInstance().getVisiblePlayer(pc, 0).size() > 0) {
-					for (L1PcInstance visiblePc : CWorld.getInstance().getVisiblePlayer(pc, 0)) {
-						if (!visiblePc.isDead()) {
-							SC_ServerMessage.send(caster, 592);
-							return HandlerResult.RETURN;
-						}
-					}
-				}
-
-				int castle_id = L1CastleLocation.getCastleIdByArea(pc);
-				if (castle_id != 0) {
-					SC_SystemMessage.send(pc, "사용할 수 없는 지역입니다.");
-					return HandlerResult.RETURN;
-				}
-
-				if (pc.getCurrentHp() == 0 && pc.isDead()) {
-					if (pc.getMap().isUseResurrection()) {
-						if (skillId == L1SkillId.RESURRECTION) {
-							pc.setGres(false);
-						} else if (skillId == L1SkillId.GREATER_RESURRECTION) {
-							pc.setGres(true);
-						}
-						pc.setTempID(caster.getId());
-						SC_MessageYN.send(pc, 322, "");
-					}
-				}
-			}
-			return HandlerResult.HANDLED;
-		}
-
-		if (cha instanceof L1NpcInstance) {
-			if (!(cha instanceof L1TowerInstance)) {
-				final L1NpcInstance npc = (L1NpcInstance) cha;
-				final int npcId = npc.getNpcId();
-
-				if (npcId != 0) {
-					caster.sendPackets("부활 할 수 없습니다.");
-					return HandlerResult.RETURN;
-				}
-
-				if (npc.getNpcTemplate().isCantResurrect()
-						&& !(npc instanceof L1CompanionInstance)) {
-					return HandlerResult.RETURN;
-				}
-
-				if ((npc instanceof L1CompanionInstance )
-						&& CWorld.getInstance().getVisiblePlayer(npc, 0).size() > 0) {
-
-					for (L1PcInstance visiblePc : CWorld.getInstance().getVisiblePlayer(npc, 0)) {
-						if (!visiblePc.isDead()) {
-							SC_ServerMessage.send(caster, 592);
-							return HandlerResult.RETURN;
-						}
-					}
-				}
-
-				if (npc.getCurrentHp() == 0 && npc.isDead()) {
-					npc.resurrect(npc.getMaxHp() / 4);
-					npc.setResurrect(true);
-				}
-				return HandlerResult.HANDLED;
-			}
-		}
-
-		return HandlerResult.NOT_HANDLED;
-	}
-
-	// =====================================================
-	// Multi-hit hook (스킬별 before/after)
-	// =====================================================
-	@FunctionalInterface
-	private interface MultiHitHook {
-		void onHit(L1PcInstance a, L1Character t, int hitIndex, int hits, boolean before);
-		MultiHitHook NONE = (a, t, i, h, before) -> {};
-	}
-
 	// =====================================================
 	// Triple Arrow
 	// =====================================================
 	private static HandlerResult onTripleArrow(
-			L1SkillUse su, L1Character cha, L1SkillFunc magic,
+			L1SkillUse su, L1Character cha,
 			int undeadType, Iterator<?> iter) {
 
 		final L1PcInstance player = su.hdPlayer();
@@ -961,19 +786,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		if (wt != 20) return HandlerResult.NOT_HANDLED;
 		if (player.getCurrentSpriteId() == 3784) return HandlerResult.NOT_HANDLED;
 
-		final int hits = 3;
-		scheduleMultiHit(
-				player,
-				target,
-				hits,
-				80,
-				Integer.MAX_VALUE,
-				(a, t, idx, hs, before) -> {
-					if (!before && idx == hs - 1) {
-						sendSkillSoundOnce(a, 15103);
-					}
-				}
-				);
+		CActiveMultiHit.startTripleArrow(player, target);
 
 		return HandlerResult.HANDLED;
 	}
@@ -981,7 +794,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	// =====================================================
 	// Fou Slayer
 	// =====================================================
-	private static HandlerResult onFouSlayer(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onFouSlayer(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		final L1PcInstance player = su.hdPlayer();
 		final L1Character target = (cha != null ? cha : su.hdTarget());
 		if (player == null || target == null) return HandlerResult.NOT_HANDLED;
@@ -989,15 +802,8 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		final int wt = weaponType1(player);
 		if (!isOneOf(wt, 4, 11, 24, 50, 83)) return HandlerResult.NOT_HANDLED;
 
-		final int hits = 3;
-
-		// token 생성
 		final int token = player.newMultiHitToken();
-
-		// 현재 스택(충전) 스냅샷
-		final int charges = fouPeekCharges(player); // 0~4
-		player.fouBegin(token, charges, hits);
-
+		final int charges = fouPeekCharges(player);
 		WeakExposeHelper.consumeAllNowOnFouCast(player);
 
 		int effect = 6509;
@@ -1006,13 +812,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		}
 		sendSkillSoundBroadcast(target, effect);
 
-		scheduleMultiHitWithToken(player, target, hits, 80, Integer.MAX_VALUE, token, (a, t, idx, hs, before) -> {
-			if (!before) {
-				if (idx == hs - 1) {
-					sendSkillSoundOnce(a, 7020);
-				}
-			}
-		});
+		CActiveMultiHit.startFouSlayer(player, target, token, charges);
 
 		return HandlerResult.HANDLED;
 	}
@@ -1044,26 +844,26 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		if (support) refreshSkillEffectSecFromOwner(pc, skillId, duration);
 		final int hp = pc.getBaseMaxHp() / 5;
 		final int mp = pc.getBaseMaxMp() / 5;
-		pc.applySkillModifierFromOwner(skillId, ((long) mp << 32) | Integer.toUnsignedLong(hp));
+		final int handled = pc.ApplyInfectedSkillModifier(skillId, ((long) mp << 32) | Integer.toUnsignedLong(hp));
 
-		if (!support) refreshPartyStatusIfNeeded(pc);
-		SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-		if (support) refreshPartyStatusIfNeeded(pc);
-		SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
+		if (!support) pc.SendPartyStatusUpdate(handled);
+		pc.SendUserHPInfo(handled);
+		if (support) pc.SendPartyStatusUpdate(handled);
+		pc.SendUserMPInfo(handled);
 
 		if (!support) {
 			refreshSkillEffectSecFromOwner(pc, skillId, duration);
-			sendRestatBuffNoti(pc, skillId, duration, 1607, 0, 982, 982, 2180, true);
+			sendRestatBuffNoti(pc, skillId, duration, 1607, 10, 982, 982, 2180, true);
 		}
 	}
 
 	static void startScaledHp(L1PcInstance pc, int skillId, int duration) {
 		final var effect = skillId == L1SkillId.PRIDE ? CSkillEffect.MaxHp.PRIDE : CSkillEffect.MaxHp.GIGANTIC;
-		pc.applySkillModifierFromOwner(skillId, effect.capture(pc));
-		refreshPartyStatusIfNeeded(pc);
-		SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
+		final int handled = pc.ApplyInfectedSkillModifier(skillId, effect.capture(pc));
+		pc.SendPartyStatusUpdate(handled);
+		pc.SendUserHPInfo(handled);
 		refreshSkillEffectSecFromOwner(pc, skillId, duration);
-		sendRestatBuffNoti(pc, skillId, duration, effect.icon, 0,
+		sendRestatBuffNoti(pc, skillId, duration, effect.icon, 10,
 				effect.startMessage, effect.startMessage, effect.stopMessage, true);
 	}
 
@@ -1072,11 +872,11 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		CSkillInfo.applyFixedModifierFromOwner(pc, skillId);
 		sendSkillSoundOnce(pc, 9801);
 		applySkillEffectSec(pc, skillId, duration);
-		sendRestatBuffNoti(pc, skillId, duration, 3187, 10, 5109, 5111, 5110, true);
+		sendRestatBuffNoti(pc, skillId, duration, 3187, 10, 5109, 5111, 5110, false);
 		SC_OwnCharAttrDef.send(pc);
 	}
 
-	static HandlerResult castGuardBreakOnNpc(L1SkillUse su, L1Character target, L1SkillFunc magic,
+	static HandlerResult castGuardBreakOnNpc(L1SkillUse su, L1Character target,
 			int undeadType, Iterator<?> targets) {
 		if (target instanceof L1MonsterInstance || target instanceof L1SummonInstance
 				 || target instanceof L1CompanionInstance) {
@@ -1105,9 +905,9 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	}
 
 	static void startInventoryHealthBuff(L1PcInstance pc, int skillId, int duration) {
-		pc.applySkillModifierFromOwner(skillId, (50L << 32) | 50);
-		SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-		SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
+		final int handled = pc.ApplyInfectedSkillModifier(skillId, (50L << 32) | 50);
+		pc.SendUserHPInfo(handled);
+		pc.SendUserMPInfo(handled);
 		refreshSkillEffectSecFromOwner(pc, skillId, duration);
 		sendIvenBuffIcon(pc, skillId, duration);
 	}
@@ -1158,10 +958,10 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		if (timerFirst) applySkillEffectSec(pc, skillId, duration);
 		pc.applySkillModifierFromOwner(skillId, 0);
 		switch (skillId) {
-		case L1SkillId.BLESS_WEAPON -> sendRestatBuffNoti(pc, skillId, duration, 728, 0, 857, 857, 2167, true);
-		case L1SkillId.HOLY_WEAPON -> sendRestatBuffNoti(pc, skillId, duration, 777, 0, 685, 0, 718, true);
-		case L1SkillId.ENCHANT_WEAPON -> sendRestatBuffNoti(pc, skillId, duration, 5265, 0, 3064, 0, 2239, true);
-		case L1SkillId.SHADOW_FANG -> sendRestatBuffNoti(pc, skillId, duration, 1128, 0, 1339, 0, 2234, true);
+		case L1SkillId.BLESS_WEAPON -> sendRestatBuffNoti(pc, skillId, duration, 728, 10, 857, 857, 2167, true);
+		case L1SkillId.HOLY_WEAPON -> sendRestatBuffNoti(pc, skillId, duration, 777, 10, 685, 0, 718, true);
+		case L1SkillId.ENCHANT_WEAPON -> sendRestatBuffNoti(pc, skillId, duration, 5265, 10, 3064, 0, 2239, true);
+		case L1SkillId.SHADOW_FANG -> sendRestatBuffNoti(pc, skillId, duration, 1128, 10, 1339, 0, 2234, true);
 		default -> throw new IllegalArgumentException("Unknown weapon buff " + skillId);
 		}
 		if (!timerFirst) applySkillEffectSec(pc, skillId, duration);
@@ -1258,7 +1058,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return controller != null && controller.addExecutableCastBuff(pc, id, duration, option, gfx, party);
 	}
 
-	static HandlerResult castArmorBreak(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	static HandlerResult castArmorBreak(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		if (!(su.hdUser() instanceof L1PcInstance caster)) return HandlerResult.NOT_HANDLED;
 		if (!(target instanceof L1PcInstance victim) || victim == caster) return HandlerResult.HANDLED_WITHOUT_TIMER;
 		final long source = CWorld.getInstance().smartIdOf(caster);
@@ -1291,7 +1091,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return true;
 	}
 
-	static HandlerResult castCubeBuff(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	static HandlerResult castCubeBuff(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		final L1PcInstance caster = su.hdPlayer();
 		if (caster == null) return HandlerResult.NOT_HANDLED;
 		final int skillId = su.hdSkillId();
@@ -1321,18 +1121,32 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		sendRestatBuffNoti(pc, skillId, iconDuration, icon, 10, tooltip, tooltip, 0, true);
 	}
 
-	static HandlerResult castDeathHeal(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	static HandlerResult castDeathHeal(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		final L1Character recipient = target != null ? target : su.hdTarget();
 		if (!(recipient instanceof L1PcInstance pc)) return HandlerResult.HANDLED;
+		final int id = su.hdSkillId();
+		final boolean npcCast = id == L1SkillId.DEATH_HEAL_Mob || su.hdUser() instanceof L1NpcInstance;
+		if (npcCast && (pc.hasSkillEffect(L1SkillId.DEATH_HEAL)
+				|| pc.hasSkillEffect(L1SkillId.DEATH_HEAL_Mob))) {
+			return HandlerResult.HANDLED_WITHOUT_TIMER;
+		}
 		final Random random = su.hdRandom();
 		final int seconds = random != null ? random.nextInt(10) + 1 : GameRandom.next(1, 10);
 		final int originalTimerMs = target == pc ? DurationResolver.INSTANCE.resolveDurationMs(su) : 0;
-		return submitContextBuff(pc, su.hdSkillId(), originalTimerMs, seconds, 0, null)
+		// This contextual handler does not use the gfx argument. Carry the NPC
+		// origin through the existing owner FIFO, including NPCs using skill 73.
+		return submitContextBuff(pc, id, originalTimerMs, seconds, npcCast ? 1 : 0, null)
 				? HandlerResult.HANDLED_WITHOUT_TIMER : HandlerResult.CONTINUE;
 	}
 
-	static void startDeathHeal(L1PcInstance pc, int id, int originalTimerMs, int seconds, int gfx, boolean partyMember) {
+	static void startDeathHeal(L1PcInstance pc, int id, int originalTimerMs, int seconds, int npcCast, boolean partyMember) {
 		final int effect = L1SkillId.DEATH_HEAL;
+		// Several NPCs may have passed the cast check before this owner applied
+		// the first effect. Never refresh an active Death Heal with those jobs.
+		if ((npcCast != 0 || id == L1SkillId.DEATH_HEAL_Mob)
+				&& (pc.hasSkillEffect(effect) || pc.hasSkillEffect(L1SkillId.DEATH_HEAL_Mob))) {
+			return;
+		}
 		if (pc.hasSkillEffect(effect)) {
 			SC_InventoryIcon.icoReset(pc, effect, seconds, false);
 			pc.skillEffectRemoveFromOwner(effect, true);
@@ -1346,7 +1160,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	}
 
 
-	private static HandlerResult onCurePoison(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onCurePoison(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		final L1Character target = (cha != null ? cha : su.hdTarget());
 		if (target == null) return HandlerResult.NOT_HANDLED;
 
@@ -1356,17 +1170,17 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 	static void startSeonghyeolBuff(L1PcInstance pc, int skillId, int duration) {
 		final boolean refreshing = pc.hasSkillEffect(skillId);
-		pc.applySkillModifierFromOwner(skillId, 0);
+		final int handled = pc.ApplyInfectedSkillModifier(skillId, 0);
 		if (refreshing) SC_InventoryIcon.icoReset(pc, skillId, 3944, 3600, true);
 		else SC_InventoryIcon.icoNew(pc, skillId, 3944, 3600, true);
-		SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-		SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
+		pc.SendUserHPInfo(handled);
+		pc.SendUserMPInfo(handled);
 		SC_OwnCharAttrDef.send(pc);
 		SC_SPMR.send(pc);
 		refreshSkillEffectSecFromOwner(pc, skillId, duration);
 	}
 
-	private static HandlerResult onDetectionLike(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onDetectionLike(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (!(cha instanceof L1NpcInstance)) return HandlerResult.HANDLED;
 
 		final L1PcInstance caster = su.hdPlayer();
@@ -1380,10 +1194,10 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult onCounterDetection(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onCounterDetection(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		final L1PcInstance caster = su.hdPlayer();
-		if (caster != null && cha instanceof L1PcInstance && caster.getId() != cha.getId() && magic != null) {
-			su.hdSetCalculatedDamage(magic.calcMagicAttackDamage(L1SkillId.COUNTER_DETECTION));
+		if (caster != null && cha instanceof L1PcInstance && caster.getId() != cha.getId()) {
+			su.hdSetCalculatedDamage(L1SkillFunc.calcMagicAttackDamage(su, cha, L1SkillId.COUNTER_DETECTION));
 		} else {
 			if (caster != null && cha instanceof L1MonsterInstance npc
 					&& npc.getHiddenStatus() == L1NpcInstance.HIDDEN_STATUS_SINK) {
@@ -1394,10 +1208,10 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult onMindBreak(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onMindBreak(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		final L1Character target = (cha != null ? cha : su.hdTarget());
 		if (target == null) return HandlerResult.NOT_HANDLED;
-		if (target.getZoneType() == 1) {
+		if (AreaBasedRule.isSafetyZone(target)) {
 			return HandlerResult.HANDLED;
 		}
 		if (target.getCurrentMp() < 5) {
@@ -1409,7 +1223,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult onHealFamily(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onHealFamily(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (cha instanceof L1PcInstance) {
 			final L1PcInstance pc = (L1PcInstance) cha;
 			pc.killSkillEffectTimer(L1SkillId.WATER_LIFE);
@@ -1418,15 +1232,13 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult onVampiricTouchLike(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
-		final int dmg = su.hdGetDamage();
-		if (dmg > 0) {
-			su.hdSetHeal(dmg / 2);   
-		}
+	private static HandlerResult onVampiricTouchLike(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
+		// Keep the existing instant-handler classification. The target's damage
+		// commit now credits HP, including PvP stacking and rejected hits.
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult castMonsterBerserkers(L1SkillUse cast, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult castMonsterBerserkers(L1SkillUse cast, L1Character target, int undeadType, Iterator<?> targets) {
 		if (!(target instanceof L1NpcInstance npc)) return HandlerResult.HANDLED;
 		final int duration = DurationResolver.INSTANCE.resolveDurationMs(cast);
 		if (duration <= 0) return HandlerResult.HANDLED_WITHOUT_TIMER;
@@ -1446,7 +1258,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 
 
-	private static HandlerResult onElementalSummon(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onElementalSummon(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (!(cha instanceof L1PcInstance)) return HandlerResult.NOT_HANDLED;
 		final L1PcInstance pc = (L1PcInstance) cha;
 
@@ -1494,7 +1306,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	private static HandlerResult onTeleport(
 			L1SkillUse su,
 			L1Character cha,
-			L1SkillFunc magic,
 			int undeadType,
 			Iterator<?> iter) {
 
@@ -1516,11 +1327,11 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult onTeleportToMather(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onTeleportToMather(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (!(cha instanceof L1PcInstance)) return HandlerResult.NOT_HANDLED;
 		final L1PcInstance pc = (L1PcInstance) cha;
 
-		if (pc.getMap().isEscapable() || pc.isGm()) {
+		if (AreaBasedRule.canEscapeOrGm(pc)) {
 			pc.TeleportToLocation(33051, 32337, 4, 5, 169, true, true);
 		} else {
 			SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
@@ -1529,7 +1340,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult onBringStone(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onBringStone(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (!(cha instanceof L1PcInstance)) return HandlerResult.NOT_HANDLED;
 		final L1PcInstance pc = (L1PcInstance) cha;
 
@@ -1597,7 +1408,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 	private static final int MASS_IMMUNE = Integer.MIN_VALUE;
 
-	static HandlerResult castImmuneToHarm(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	static HandlerResult castImmuneToHarm(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		if (!(target instanceof L1PcInstance pc)) return HandlerResult.NOT_HANDLED;
 		final int useType = su.hdSkillUseType();
 		final L1PcInstance caster = (useType == L1SkillUse.TYPE_NORMAL || useType == L1SkillUse.TYPE_SPELLSC)
@@ -1634,7 +1445,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		}
 	}
 
-	private static HandlerResult onSummonMonster(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onSummonMonster(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (!(cha instanceof L1PcInstance)) return HandlerResult.NOT_HANDLED;
 		final L1PcInstance pc = (L1PcInstance) cha;
 
@@ -1718,7 +1529,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	}
 
 	// ===== TAMING_MONSTER =====
-	private static HandlerResult onTamingMonster(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onTamingMonster(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		// 원본: (_calcType==PC_NPC||NPC_NPC) 안에서 monster tamable 일 때만
 		final L1PcInstance caster = su.hdPlayer();
 		if (caster == null) return HandlerResult.NOT_HANDLED;
@@ -1732,7 +1543,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	}
 
 	// ===== CREATE_ZOMBIE =====
-	private static HandlerResult onCreateZombie(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onCreateZombie(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		final L1PcInstance caster = su.hdPlayer();
 		if (caster == null) return HandlerResult.NOT_HANDLED;
 
@@ -1745,7 +1556,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	}
 
 	// ===== WEAK_ELEMENTAL =====
-	private static HandlerResult onWeakElemental(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onWeakElemental(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (!(cha instanceof L1MonsterInstance)) return HandlerResult.NOT_HANDLED;
 
 		final L1Npc npcTemp = ((L1MonsterInstance) cha).getNpcTemplate();
@@ -1811,11 +1622,11 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		if (stance + 1 != blessing.number() || blessing.time() <= 0) return;
 		final int buffTime = blessing.time();
 		if (stance <= 1) pc.applySkillModifierFromOwner(skillId, 0);
+		refreshSkillEffectSecFromOwner(pc, skillId, buffTime);
 		if (skillId == L1SkillId.CLAN_BUFF2) sendAttrDef(pc);
 		SC_ActionUI2.send(pc, 2724 + stance, buffTime, 7, 7233 + 2 * stance, 4650 + stance);
 		SC_ServerMessage.send(pc, 4618, clanStanceName(skillId));
 		SC_SkillSound.send(pc, pc.getId(), 14482);
-		applySkillEffectSec(pc, skillId, duration);
 	}
 
 	static String clanStanceName(int skillId) {
@@ -1829,7 +1640,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	}
 
 	// ===== RETURN_TO_NATURE =====
-	private static HandlerResult onReturnToNature(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onReturnToNature(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (cha instanceof L1SummonInstance) {
 			final L1SummonInstance summon = (L1SummonInstance) cha;
 			SC_SkillSound.broadcastFast(summon, summon.getId(), 2245);
@@ -1875,7 +1686,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	}
 
 	// ===== POWERRIP =====
-	static HandlerResult onPowerRip(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	static HandlerResult onPowerRip(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		final L1Character target = (cha != null ? cha : su.hdTarget());
 		if (target == null) return HandlerResult.NOT_HANDLED;
 
@@ -1926,7 +1737,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	// =========================
 	// IMPACT (파티 시야 18셀 버프)
 	// =========================
-	static HandlerResult castImpact(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	static HandlerResult castImpact(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		final L1PcInstance caster = su.hdPlayer();
 		if (caster == null) return HandlerResult.NOT_HANDLED;
 		final int id = L1SkillId.IMPACT;
@@ -1940,7 +1751,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		applySkillEffectSec(pc, skillId, duration);
 	}
 
-	static HandlerResult castSleep(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	static HandlerResult castSleep(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		if (target == null) return HandlerResult.HANDLED_WITHOUT_TIMER;
 		final int id = su.hdSkillId();
 		final int durationMs = DurationResolver.INSTANCE.resolveDurationMs(su);
@@ -1979,7 +1790,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		SC_SkillSound.broadcastFast(target, target.getId(), 760);
 	}
 
-	static HandlerResult castWindShackle(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	static HandlerResult castWindShackle(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		if (!(target instanceof L1PcInstance pc)) return HandlerResult.HANDLED;
 		final int id = su.hdSkillId();
 		if (isDragonWindShackle(id) && pc.isDead()) return HandlerResult.CONTINUE;
@@ -2006,7 +1817,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		}
 	}
 
-	private static HandlerResult onTurnUndead(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onTurnUndead(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (cha == null) return HandlerResult.HANDLED;
 
 		if (undeadType == 1 || undeadType == 3) {
@@ -2024,7 +1835,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult onManaDrain(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onManaDrain(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (cha == null) return HandlerResult.HANDLED;
 
 		int chance = su.hdRandom().nextInt(5) + 10;
@@ -2048,7 +1859,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult onWeaponBreak(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onWeaponBreak(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (cha == null) return HandlerResult.HANDLED;
 
 		final int calcType = su.hdCalcType();
@@ -2059,8 +1870,8 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 				if (weapon != null) {
 					L1Character user = su.hdUser();
 					int weaponDamage = su.hdRandom().nextInt(user.GetTotalStatInt() / 3) + 1;
-					SC_ServerMessage.send(pc, 268, weapon.getLogName());
-					pc.getInventory().receiveDamage(weapon, weaponDamage);
+					if (pc.getInventory().receiveDamage(weapon, weaponDamage) != null)
+						SC_ServerMessage.send(pc, 268, weapon.getLogName());
 				}
 			}
 		} else {
@@ -2071,7 +1882,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	static HandlerResult castStatusFreeze(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	static HandlerResult castStatusFreeze(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		if (!(target instanceof L1PcInstance pc)) return HandlerResult.HANDLED;
 		return submitContextBuff(pc, su.hdSkillId(), DurationResolver.INSTANCE.resolveDurationMs(su), 0, 0, null)
 				? HandlerResult.HANDLED_WITHOUT_TIMER : HandlerResult.CONTINUE;
@@ -2085,7 +1896,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	// =========================
 	// GRACE_AVATAR (자기 + 파티 시야 18셀)
 	// =========================
-	static HandlerResult castGraceAvatar(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	static HandlerResult castGraceAvatar(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		final L1PcInstance caster = target instanceof L1PcInstance pc ? pc : su.hdPlayer();
 		if (caster == null) return HandlerResult.NOT_HANDLED;
 		return submitPartyBuff(caster, L1SkillId.GRACE_AVATAR, 15, 0, 0)
@@ -2101,10 +1912,12 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	}
 
 	static void startResistMagic(L1PcInstance pc, int skillId, int duration) {
-		resetEffect(pc, skillId);
+		if (duration <= 0) return;
+		// The same captured modifier is idempotent. A duration replacement must
+		// not issue an expiration message, icon removal or intermediate stats.
 		CSkillInfo.applyFixedModifierFromOwner(pc, skillId);
 		SC_SPMR.send(pc);
-		applySkillEffectSec(pc, skillId, duration);
+		refreshSkillEffectSecFromOwner(pc, skillId, duration);
 	}
 
 	static void startGodBuff(L1PcInstance pc, int skillId, int duration) {
@@ -2120,11 +1933,10 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 			default -> throw new IllegalArgumentException("Unknown armor buff " + skillId);
 		};
 		if (skillId == L1SkillId.BLESSED_ARMOR) {
-			resetEffect(pc, skillId);
 			final int millis = (int) Math.clamp(iconDuration * 1000L, 0, Integer.MAX_VALUE);
-			pc.setSkillEffect(skillId, millis);
+			pc.skillEffectRefreshFromOwner(skillId, millis);
 			pc.applySkillModifierFromOwner(skillId, bonus);
-			sendRestatBuffNoti(pc, skillId, iconDuration, 5316, 5316, 0, 3060, 3060, 2240, true);
+			sendRestatBuffNoti(pc, skillId, iconDuration, 5316, 5316, 10, 3060, 3060, 2240, true);
 			SC_OwnCharStatus.send(pc);
 			return;
 		}
@@ -2138,12 +1950,11 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		final boolean dexterity = skillId == L1SkillId.PHYSICAL_ENCHANT_DEX;
 		// Support grants and ordinary casts share the owner-side exclusion rule.
 		SkillUseHelper.deleteRepeatedSkills(pc, skillId);
-		resetEffect(pc, skillId);
 		CSkillInfo.applyFixedModifierFromOwner(pc, skillId);
 		final int duration = iconDuration > 0 ? iconDuration : durationSecForBuff(null, skillId);
 		if (dexterity) SC_Dexup.send(pc, pc, 5, duration);
 		else SC_Strup.send(pc, pc, 5, duration);
-		applySkillEffectSec(pc, skillId, duration);
+		refreshSkillEffectSecFromOwner(pc, skillId, duration);
 	}
 
 
@@ -2197,7 +2008,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		SC_SkillBrave.broadcastFast(pc, pc.getId(), mode, 0);
 	}
 
-	static HandlerResult castBlind(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	static HandlerResult castBlind(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		if (!(target instanceof L1PcInstance pc)) return HandlerResult.HANDLED;
 		final int durationMs = DurationResolver.INSTANCE.resolveDurationMs(su);
 		return submitContextBuff(pc, su.hdSkillId(), durationMs, su.hdStatusFloatingEye(), 0, null)
@@ -2205,13 +2016,81 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	}
 
 	static void startBlind(L1PcInstance pc, int id, int durationMs, int floatingEyeId, int gfx, boolean partyMember) {
-		final boolean floatingEye = pc.hasSkillEffect(floatingEyeId);
-		pc.sendPackets(floatingEye ? 2 : 1);
-		if (floatingEye && !pc.isBlind()) pc.showFloatingEyeToInvis();
-		if (durationMs > 0) pc.skillEffectSetFromOwner(id, durationMs);
+		if (durationMs <= 0) return;
+		final boolean wasDetected = pc.canDetectInvisible();
+		pc.skillEffectSetFromOwner(id, durationMs);
+		// The detection predicate reads the installed effect. Publish the mode first.
+		final boolean detected = pc.canDetectInvisible();
+		SC_CurseBlind.send(pc, detected ? SC_CurseBlind.BLIND_CHARACTER_ONLY : SC_CurseBlind.BLIND_ON);
+		if (!wasDetected && detected) pc.showFloatingEyeToInvis();
 	}
 
 
+
+    static HandlerResult castNpcStrikerGale(L1SkillUse su, L1Character target,
+            int undeadType, Iterator<?> targets) {
+        if (!(su.hdUser() instanceof L1NpcInstance) || !(target instanceof L1PcInstance pc)
+                || !canApplyNpcStrikerGale(pc)) return HandlerResult.HANDLED_WITHOUT_TIMER;
+        final int duration = su.exSkill().getBuffDuration();
+        if (duration <= 0) return HandlerResult.HANDLED_WITHOUT_TIMER;
+        return submitContextBuff(pc, L1SkillId.NPC_STRIKER_GALE, duration, 0, su.exSkill().getCastGfx(), null)
+                ? HandlerResult.HANDLED_WITHOUT_TIMER : HandlerResult.CONTINUE;
+    }
+
+    private static boolean canApplyNpcStrikerGale(L1PcInstance pc) {
+        return !pc.isDead() && pc.getCurrentHp() > 0 && !pc.isLogoutStarted()
+                && !pc.hasSkillEffect(L1SkillId.STRIKER_GALE)
+                && !pc.hasSkillEffect(L1SkillId.ABSOLUTE_BARRIER)
+                && !pc.hasSkillEffect(L1SkillId.ICE_LANCE);
+    }
+
+    static void startNpcStrikerGaleFromOwner(L1PcInstance pc, int skillId, int duration, int option, int gfx,
+            boolean partyMember) {
+        if (skillId != L1SkillId.NPC_STRIKER_GALE || duration <= 0 || !canApplyNpcStrikerGale(pc)) return;
+        // Share the canonical effect (including removal, login and ER calculation),
+        // not the player cast definition. Owner serialization prevents refresh races.
+        final int effect = L1SkillId.STRIKER_GALE;
+        pc.skillEffectSetFromOwner(effect, Math.clamp(duration * 1000L, 0, Integer.MAX_VALUE));
+        if (!pc.hasSkillEffect(effect)) return;
+        sendRestatBuffNoti(pc, effect, duration, 2357, 10, 1084, 1084, 2200, false);
+        SC_PacketBox.send(pc, SC_PacketBox.ER_UpDate, pc.getTotalER());
+        SC_OwnCharStatus.send(pc);
+        // Keep the modern buff notification on the victim. The legacy self effect
+        // may also generate a client-side message; keep the visual for other viewers.
+        if (gfx > 0) SC_SkillSound.broadcastFast(pc, pc.getId(), gfx);
+    }
+
+    static HandlerResult castNpcDisease(L1SkillUse su, L1Character target,
+            int undeadType, Iterator<?> targets) {
+        if (!(su.hdUser() instanceof L1NpcInstance) || !(target instanceof L1PcInstance pc)
+                || pc.isDead() || pc.getCurrentHp() <= 0 || pc.isLogoutStarted()
+                || CSkillInfo.hasDiseaseEffect(pc)) {
+            return HandlerResult.HANDLED_WITHOUT_TIMER;
+        }
+        final int duration = Math.clamp(su.exSkill().getBuffDuration() * 1000L, 0, Integer.MAX_VALUE);
+        if (duration == 0) return HandlerResult.HANDLED_WITHOUT_TIMER;
+        return submitContextBuff(pc, L1SkillId.NPC_DISEASE, duration, 0, su.exSkill().getCastGfx(), null)
+                ? HandlerResult.HANDLED_WITHOUT_TIMER : HandlerResult.CONTINUE;
+    }
+
+    static void startNpcDiseaseFromOwner(L1PcInstance pc, int skillId, int duration, int option, int gfx,
+            boolean partyMember) {
+        if (skillId != L1SkillId.NPC_DISEASE || duration <= 0 || pc.isDead()
+                || pc.getCurrentHp() <= 0 || pc.isLogoutStarted() || CSkillInfo.hasDiseaseEffect(pc)) return;
+        // A separate NPC cast definition shares the existing disease lifetime, stat
+        // source and removal/restore handler. Concurrent accepted casts cannot stack it.
+        final int effect = L1SkillId.DISEASE;
+        try {
+            pc.skillEffectSetFromOwner(effect, duration);
+            CSkillInfo.applyFixedModifierFromOwner(pc, effect);
+        } catch (RuntimeException | Error failure) {
+            pc.skillEffectRemoveFromOwner(effect, true);
+            pc.removeSkillModifierFromOwner(effect);
+            throw failure;
+        }
+        SC_OwnCharAttrDef.send(pc);
+        if (gfx > 0) sendSkillSoundBroadcast(pc, gfx);
+    }
 
 	static void startDisease(L1PcInstance pc, int skillId, int duration) {
 		if (duration < 0) {
@@ -2239,7 +2118,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 
 
-	static HandlerResult castInvisibility(L1SkillUse cast, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	static HandlerResult castInvisibility(L1SkillUse cast, L1Character target, int undeadType, Iterator<?> targets) {
 		if (!(target instanceof L1PcInstance pc)) return HandlerResult.NOT_HANDLED;
 		if (pc.is_combat_field() || CCastleSiegeManager.isNearActiveGuardianTower(pc)) return HandlerResult.RETURN;
 		final int id = cast.hdSkillId();
@@ -2271,7 +2150,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		applySkillEffectSec(pc, skillId, duration);
 	}
 
-	private static HandlerResult onAreaOfSilenceSound(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onAreaOfSilenceSound(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (!(cha instanceof L1PcInstance)) return HandlerResult.HANDLED;
 		L1PcInstance pc = (L1PcInstance) cha;
 
@@ -2280,7 +2159,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult onBossCounterBarrierEffect(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onBossCounterBarrierEffect(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (!(cha instanceof L1PcInstance)) return HandlerResult.HANDLED;
 		L1PcInstance pc = (L1PcInstance) cha;
 
@@ -2316,7 +2195,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 				durSec,
 				745,    // on icon
 				5279,   // off icon
-				0,      // priority
+				10,     // priority
 				861,    // tooltip
 				861,    // new
 				0,      // end 없음
@@ -2341,19 +2220,18 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 			sendRestatBuffNoti(pc, skillId, duration, 3117, 10, 1340, 1366, 2212, true);
 		} else if (skillId == L1SkillId.ENCHANT_ACURUCY) {
 			SC_SystemMessage.send(pc, "인챈트 어큐러시: 근거리 명중+5");
-			sendRestatBuffNoti(pc, skillId, duration, 9487, 0, 5888, 0, 0, true);
+			sendRestatBuffNoti(pc, skillId, duration, 9487, 10, 5888, 0, 0, true);
 		}
 	}
 
 	static void startShiningShield(L1PcInstance pc, int skillId, int iconDuration) {
-		resetEffect(pc, skillId);
 		final boolean shining = skillId == L1SkillId.SHINING_AURA;
 		pc.applySkillModifierFromOwner(skillId, shining ? -8 : -2);
 		SC_OwnCharAttrDef.send(pc);
 		if (shining) SC_SkillIconAura.send(pc, 114, iconDuration);
 		else SC_SkillIconShield.send(pc, 2, iconDuration);
 		int duration = iconDuration > 0 ? iconDuration : durationSecForBuff(null, skillId);
-		applySkillEffectSec(pc, skillId, duration);
+		refreshSkillEffectSecFromOwner(pc, skillId, duration);
 	}
 
 	static void startBraveAura(L1PcInstance pc, int skillId, int duration) {
@@ -2363,24 +2241,23 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	}
 
 	static void startShadowArmor(L1PcInstance pc, int skillId, int duration) {
-		resetEffect(pc, skillId);
+		if (duration <= 0) return;
 		pc.applySkillModifierFromOwner(skillId, 5L << 32);
 		SC_SPMR.send(pc);
-		applySkillEffectSec(pc, skillId, duration);
+		refreshSkillEffectSecFromOwner(pc, skillId, duration);
 	}
 
 	static void startDressStatBuff(L1PcInstance pc, int skillId, int iconDuration) {
 		final boolean dexterity = skillId == L1SkillId.DRESS_DEXTERITY;
-		resetEffect(pc, skillId);
 		pc.applySkillModifierFromOwner(skillId, dexterity ? 3 << 8 : 3);
 		if (dexterity) SC_Dexup.send(pc, pc, 2, iconDuration);
 		else SC_Strup.send(pc, pc, 2, iconDuration);
 		final int duration = iconDuration > 0 ? iconDuration : durationSecForBuff(null, skillId);
-		applySkillEffectSec(pc, skillId, duration);
+		refreshSkillEffectSecFromOwner(pc, skillId, duration);
 	}
 
 
-	static HandlerResult onDesperado(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	static HandlerResult onDesperado(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		final L1Character user = su.hdUser();
 		final L1PcInstance player = su.hdPlayer();
 		final L1Character target = (cha != null ? cha : su.hdTarget());
@@ -2419,14 +2296,14 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	static HandlerResult onThunderGrab(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	static HandlerResult onThunderGrab(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		if (cha == null) return HandlerResult.NOT_HANDLED;
 
 		final L1PcInstance player = su.hdPlayer();
 		// 확률 판정
 		boolean ok = false;
 		try {
-			if (magic != null) ok = magic.calcProbabilityMagic(su.hdSkillId());
+			ok = L1SkillFunc.calcProbabilityMagic(su, cha, su.hdSkillId());
 		} catch (Throwable ignore) {
 		}
 		if (!ok) return HandlerResult.HANDLED;
@@ -2464,7 +2341,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	private static HandlerResult onRemoveCurse(
 	        L1SkillUse su,
 	        L1Character cha,
-	        L1SkillFunc magic,
 	        int undeadType,
 	        Iterator<?> iter) {
 
@@ -2497,13 +2373,13 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	    return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult castFreeze(L1SkillUse cast, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult castFreeze(L1SkillUse cast, L1Character target, int undeadType, Iterator<?> targets) {
 		if (target == null) return HandlerResult.HANDLED_WITHOUT_TIMER;
 		final int id = cast.hdSkillId();
 		final boolean ice = id == L1SkillId.ICE_LANCE;
         final int type = cast.exSkill().getType();
         final boolean alreadyRolled = type == L1Skills.TYPE_CURSE || type == L1Skills.TYPE_PROBABILITY;
-		if (ice && !alreadyRolled && (magic == null || !magic.calcProbabilityMagic(id)))
+		if (ice && !alreadyRolled && !L1SkillFunc.calcProbabilityMagic(cast, target, id))
             return HandlerResult.HANDLED_WITHOUT_TIMER;
 		int duration = DurationResolver.INSTANCE.resolveDurationMs(cast);
 		final int visual = ice ? (int) Math.clamp(cast.hdGetBuffIconDuration() * 1000L, 0, Integer.MAX_VALUE) : 0;
@@ -2538,7 +2414,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		}
 	}
 
-	private static HandlerResult onDgUiAndKill(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onDgUiAndKill(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		final L1Character user = su.hdUser();
 		final L1PcInstance player = su.hdPlayer();
 
@@ -2555,7 +2431,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult onTeleportFront5(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	private static HandlerResult onTeleportFront5(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		// 10057 : 타겟 앞 5칸 소환
 		if (cha == null) return HandlerResult.HANDLED;
 		final L1Character user = su.hdUser();
@@ -2581,74 +2457,16 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 	static void startNpcBloodBuff(L1PcInstance pc, int skillId, int duration) {
 		final boolean showDefense = skillId == L1SkillId.BUFF_SAEL || skillId == L1SkillId.BUFF_GUNTER;
-		pc.applySkillModifierFromOwner(skillId, 0);
-		SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-		SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
+		final int handled = pc.ApplyInfectedSkillModifier(skillId, 0);
+		pc.SendUserHPInfo(handled);
+		pc.SendUserMPInfo(handled);
 		if (showDefense) SC_OwnCharAttrDef.send(pc);
 		SC_SPMR.send(pc);
 		if (showDefense) refreshSkillEffectSecFromOwner(pc, skillId, duration);
 		else applySkillEffectSec(pc, skillId, duration);
 	}
 
-	// =========================
-	//  CALL_OF_NATURE (부활계열)
-	// =========================
-	private static HandlerResult onCallOfNature(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
-		if (cha == null) return HandlerResult.NOT_HANDLED;
-
-		final L1PcInstance caster = su.hdPlayer();
-		if (caster == null) return HandlerResult.NOT_HANDLED;
-
-		// 대상이 PC
-		if (cha instanceof L1PcInstance) {
-			final L1PcInstance pc = (L1PcInstance) cha;
-			if (caster.getId() != pc.getId()) {
-				if (CWorld.getInstance().getVisiblePlayer(pc, 0).size() > 0) {
-					for (L1PcInstance v : CWorld.getInstance().getVisiblePlayer(pc, 0)) {
-						if (!v.isDead()) {
-							SC_ServerMessage.send(caster, 592);
-							return HandlerResult.RETURN;
-						}
-					}
-				}
-
-				// 죽어있으면 Y/N 부활창
-				if (pc.getCurrentHp() == 0 && pc.isDead()) {
-					pc.setTempID(caster.getId());
-					SC_MessageYN.send(pc, 322, "");
-				}
-			}
-			return HandlerResult.HANDLED;
-		}
-
-		// 대상이 NPC
-		if (cha instanceof L1NpcInstance) {
-			if (cha instanceof L1TowerInstance) return HandlerResult.HANDLED;
-
-			final L1NpcInstance npc = (L1NpcInstance) cha;
-			if ((npc instanceof L1CompanionInstance)
-					&& CWorld.getInstance().getVisiblePlayer(npc, 0).size() > 0) {
-				for (L1PcInstance v : CWorld.getInstance().getVisiblePlayer(npc, 0)) {
-					if (!v.isDead()) {
-						SC_ServerMessage.send(caster, 592);
-						return HandlerResult.RETURN;
-					}
-				}
-			}
-
-			// 죽어있으면 부활
-			if (npc.getCurrentHp() == 0 && npc.isDead()) {
-				npc.resurrect(cha.getMaxHp());
-				npc.resurrect(cha.getMaxMp() / 100);
-				npc.setResurrect(true);
-			}
-			return HandlerResult.HANDLED;
-		}
-
-		return HandlerResult.NOT_HANDLED;
-	}
-
-	private static HandlerResult castMovementSpeed(L1SkillUse cast, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult castMovementSpeed(L1SkillUse cast, L1Character target, int undeadType, Iterator<?> targets) {
 		final int id = cast.hdSkillId();
 		final boolean greater = id == L1SkillId.GREATER_HASTE;
 		if (target == null || (greater && !(target instanceof L1PcInstance))) return HandlerResult.NOT_HANDLED;
@@ -2734,12 +2552,18 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 	/**
 	 * 토마호크:
 	 */
-	static HandlerResult onTomahawk(L1SkillUse su, L1Character cha, L1SkillFunc magic, int undeadType, Iterator<?> iter) {
+	static HandlerResult onTomahawk(L1SkillUse su, L1Character cha, int undeadType, Iterator<?> iter) {
 		final L1PcInstance caster = su.hdPlayer();
 		if (caster == null) return HandlerResult.NOT_HANDLED;
 
 		final L1Character target = (cha != null ? cha : su.hdTarget());
 		if (target == null) return HandlerResult.NOT_HANDLED;
+
+		// Keep TYPE_ATTACK and its cast animation. Only an admitted FEAR roll
+		// may start or replace the victim's bleed generation.
+		if (!L1SkillFunc.calcProbabilityMagic(su, cha, L1SkillId.TOMAHAWK)) {
+			return HandlerResult.HANDLED_WITHOUT_TIMER;
+		}
 
 		if (target instanceof L1PcInstance pc) {
 			final int ticks = 2 + su.hdRandom().nextInt(5);
@@ -2770,32 +2594,18 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 			case L1SkillId.FEATHER_BUFF_B -> 2;
 			default -> 0;
 		};
-		pc.applySkillModifierFromOwner(skillId, reduction);
+		final int handled = pc.ApplyInfectedSkillModifier(skillId, reduction);
 		if (reduction != 0) sendSpMr(pc);
 		else sendAttrDef(pc);
 		if (skillId != L1SkillId.FEATHER_BUFF_D) {
-			refreshParty(pc);
-			sendHpMp(pc);
+			pc.SendPartyStatusUpdate(handled);
+			pc.SendUserHPInfo(handled);
+			pc.SendUserMPInfo(handled);
 		}
 		applySkillEffectSec(pc, skillId, duration);
 	}
 
 	// ===== helpers (CSkillEffectActivation 안에 같이 둬도 되고 Helper 클래스로 빼도 됨) =====
-
-	private static void refreshParty(L1PcInstance pc) {
-		try {
-			if (pc.isInParty() && pc.getParty() != null) {
-				pc.getParty().refreshPartyMemberStatus(pc);
-			}
-		} catch (Throwable ignore) {}
-	}
-
-	private static void sendHpMp(L1PcInstance pc) {
-		try {
-			SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-			SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
-		} catch (Throwable ignore) {}
-	}
 
 	private static void sendSpMr(L1PcInstance pc) {
 		try {
@@ -2826,7 +2636,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 	private static void sendEvasionIcon(L1PcInstance pc, int skillId, int duration,
 			int icon, int statusMessage, int endMessage) {
-		sendRestatBuffNoti(pc, skillId, duration, icon, icon, 0, statusMessage, statusMessage, endMessage, true);
+		sendRestatBuffNoti(pc, skillId, duration, icon, icon, 10, statusMessage, statusMessage, endMessage, true);
 	}
 
 	// =========================
@@ -2873,12 +2683,6 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		if (duration > 0) pc.skillEffectRefreshFromOwner(skillId, (int) Math.min(Integer.MAX_VALUE, duration * 1000L));
 	}
 
-	private static void refreshPartyStatusIfNeeded(L1PcInstance pc) {
-		if (pc != null && pc.isInParty() && pc.getParty() != null) {
-			pc.getParty().refreshPartyMemberStatus(pc);
-		}
-	}
-
 	private static void sendRestatBuffNoti(
 			final L1PcInstance pc,
 			final int spellId,
@@ -2898,7 +2702,7 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 		resetEffect(pc, skillId);
 		if (statModifier) pc.applySkillModifierFromOwner(skillId, 0);
 		applySkillEffectSec(pc, skillId, duration);
-		sendRestatBuffNoti(pc, skillId, duration, icon, icon, priority, tooltip, startMessage, endMessage, true);
+		sendRestatBuffNoti(pc, skillId, duration, icon, icon, priority, tooltip, startMessage, endMessage, skillId != L1SkillId.STRIKER_GALE);
 	}
 
 	private static void sendRestatBuffNoti(
@@ -2980,32 +2784,32 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 	// =====================================================
 
 	private static void registerNpcBossEffects(int id, int firstTemplate, boolean instant, SkillHandler... actions) {
-		CSkillInfo.registerCast(id, (su, target, magic, undeadType, targets) -> {
+		CSkillInfo.registerCast(id, (su, target, undeadType, targets) -> {
 			if (target == null || !(su.hdUser() instanceof L1NpcInstance npc)) return HandlerResult.HANDLED;
 			final L1Npc template = npc.getNpcTemplate();
 			if (template == null || template.get_npcId() < firstTemplate || template.get_npcId() > firstTemplate + 2)
 				return HandlerResult.HANDLED;
 			for (SkillHandler action : actions) {
-				final HandlerResult result = action.handle(su, target, magic, undeadType, targets);
+				final HandlerResult result = action.handle(su, target, undeadType, targets);
 				if (result != HandlerResult.HANDLED) return result;
 			}
 			return HandlerResult.HANDLED;
 		}, instant);
 	}
 
-	private static HandlerResult cancelBossTargetEffects(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult cancelBossTargetEffects(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		if (target instanceof L1PcInstance pc) applyBossCancellation(su, pc, 870, true);
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult antarasParalysisRoll(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult antarasParalysisRoll(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		// Keep the original RNG consumption even when the roll cannot inflict paralysis.
 		final int roll = su.hdRandom().nextInt(5) + 1;
 		if (target instanceof L1PcInstance pc && roll > 10) ParalysisPoison.doInfection(pc, su.hdSkillId());
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult antarasDamagePoison(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult antarasDamagePoison(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		final int damage = su.hdRandom().nextInt(50) + 1;
 		final int seconds = su.hdRandom().nextInt(15) + 1;
 		if (target instanceof L1PcInstance pc && seconds > 2) {
@@ -3015,7 +2819,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult antarasStun(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult antarasStun(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		final int duration = 4500 + 500 * su.hdRandom().nextInt(3);
 		su.hdSetShockStunDuration(duration);
 		final L1Character primary = su.hdTarget() != null ? su.hdTarget() : target;
@@ -3029,7 +2833,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult antarasWeaponBreak(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult antarasWeaponBreak(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		applyBossWeaponDamage(su, target, 3, false, false);
 		return HandlerResult.HANDLED;
 	}
@@ -3044,7 +2848,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 	}
 
 	private static HandlerResult onBlackElderDeathHell(
-			L1SkillUse su, L1Character cha, L1SkillFunc magic,
+			L1SkillUse su, L1Character cha,
 			int undeadType, Iterator<?> iter) {
 
 		final int chance =
@@ -3078,34 +2882,34 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 
 
 	private static void registerBossDamage(int id, int sound, boolean playerOnlySound) {
-		CSkillInfo.registerInstant(id, (su, target, magic, undeadType, targets) -> {
-			if (target == null || magic == null) return HandlerResult.HANDLED;
+		CSkillInfo.registerInstant(id, (su, target, undeadType, targets) -> {
+			if (target == null) return HandlerResult.HANDLED;
 			if (!playerOnlySound) SC_Sound.sendAndBroadcastFast(target, sound);
 			else if (target instanceof L1PcInstance) sendSkillSoundBroadcast(target, sound);
-            applyBossDamageIfNeeded(su, target, magic, id);
+            applyBossDamageIfNeeded(su, target, id);
 			return HandlerResult.HANDLED;
 		});
 	}
 
-	private static HandlerResult castMilpitasSummon(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
-		if (target == null || magic == null) return HandlerResult.HANDLED;
+	private static HandlerResult castMilpitasSummon(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
+		if (target == null) return HandlerResult.HANDLED;
 		SC_Sound.sendAndBroadcastFast(target, 11009);
 		SC_Sound.sendAndBroadcastFast(target, 11006);
 		SC_SkillSound.sendAndBroadcast(target, 11473);
 		if (target instanceof L1PcInstance pc) L1SpawnUtil.spawn(pc, 181163, 5, 6 * 2000, true);
-        applyBossDamageIfNeeded(su, target, magic, L1SkillId.TROGIR_MILPITAS2);
+        applyBossDamageIfNeeded(su, target, L1SkillId.TROGIR_MILPITAS2);
 		return HandlerResult.HANDLED;
 	}
 
-    private static void applyBossDamageIfNeeded(L1SkillUse su, L1Character target, L1SkillFunc magic, int skillId) {
+    private static void applyBossDamageIfNeeded(L1SkillUse su, L1Character target, int skillId) {
         // TargetSkillProcessor already resolved normal hostile attack damage.
         if (su.hdUser() == target || su.exSkill().getType() != L1Skills.TYPE_ATTACK) {
-            su.hdSetCalculatedDamage(magic.calcMagicAttackDamage(skillId));
+            su.hdSetCalculatedDamage(L1SkillFunc.calcMagicAttackDamage(su, target, skillId));
         }
     }
 
 	private static HandlerResult onConcentration(
-			L1SkillUse su, L1Character cha, L1SkillFunc magic,
+			L1SkillUse su, L1Character cha,
 			int undeadType, Iterator<?> iter) {
 
 		if (cha == null) return HandlerResult.HANDLED;
@@ -3119,19 +2923,19 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 	}
 	
 	static void startMetisBlessScroll(L1PcInstance pc, int skillId, int duration) {
-		pc.applySkillModifierFromOwner(skillId, 0);
+		final int handled = pc.ApplyInfectedSkillModifier(skillId, 0);
 		SC_SPMR.send(pc);
-		SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-		SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
+		pc.SendUserHPInfo(handled);
+		pc.SendUserMPInfo(handled);
 		refreshSkillEffectSecFromOwner(pc, skillId, duration);
 	}
 	
 	static void startSpecialBuff(L1PcInstance pc, int skillId, int iconDuration) {
 		if (pc.isDead()) return;
 		if (skillId != L1SkillId.BUFF_특별한성장축복) {
-			pc.applySkillModifierFromOwner(skillId, 0);
-			if (skillId == L1SkillId.BUFF_특별한방어축복) SC_HpUpdate.send(pc, pc.getCurrentHp(), pc.getMaxHp());
-			else SC_MpUpdate.send(pc, pc.getCurrentMp(), pc.getMaxMp());
+			final int handled = pc.ApplyInfectedSkillModifier(skillId, 0);
+			if (skillId == L1SkillId.BUFF_특별한방어축복) pc.SendUserHPInfo(handled);
+			else pc.SendUserMPInfo(handled);
 			SC_OwnCharAttrDef.send(pc);
 			SC_SPMR.send(pc);
 		}
@@ -3148,7 +2952,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 
 
 
-	private static HandlerResult castDesertParalysis(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult castDesertParalysis(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		if (!(target instanceof L1PcInstance pc) || pc.hasSkillEffect(L1SkillId.EARTH_BIND)
 				|| pc.hasSkillEffect(L1SkillId.ICE_LANCE) || pc.hasSkillEffect(L1SkillId.DESERT_SKILL1)
 				|| pc.hasSkillEffect(L1SkillId.DESERT_SKILL2)) return HandlerResult.HANDLED;
@@ -3165,7 +2969,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult castDesertManaDrain(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult castDesertManaDrain(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		if (target == null) return HandlerResult.HANDLED;
 		final int drain = su.hdRandom().nextInt(20);
 		if (target instanceof L1PcInstance pc) {
@@ -3176,7 +2980,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult castDesertPoison(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult castDesertPoison(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		if (target == null) return HandlerResult.HANDLED;
 		final int seconds = su.hdRandom().nextInt(5) + 1;
 		if (target instanceof L1PcInstance && seconds > 2) {
@@ -3185,7 +2989,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult castDesertDebuffs(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult castDesertDebuffs(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		if (!(target instanceof L1PcInstance pc)) return HandlerResult.HANDLED;
 
 		if (pc.isDead() || pc.hasSkillEffect(L1SkillId.CURSE_PARALYZE)) return HandlerResult.CONTINUE;
@@ -3209,7 +3013,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 		return true;
 	}
 
-	private static HandlerResult castDesertBlindness(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult castDesertBlindness(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		return !(target instanceof L1PcInstance pc) || applyDesertBlindness(pc) ? HandlerResult.HANDLED : HandlerResult.CONTINUE;
 	}
 
@@ -3221,7 +3025,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 		return true;
 	}
 
-	private static HandlerResult castDesertSleep(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult castDesertSleep(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		if (target == null) return HandlerResult.HANDLED;
 		final int id = L1SkillId.FOG_OF_SLEEPING;
 		if (target.isDead() || target.hasSkillEffect(id)) return HandlerResult.CONTINUE;
@@ -3235,12 +3039,12 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 		return HandlerResult.HANDLED_WITHOUT_TIMER;
 	}
 
-	private static HandlerResult castDesertSound(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult castDesertSound(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		if (target instanceof L1PcInstance pc) sendSkillSoundBroadcast(pc, 10082);
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult castDesertSummon(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult castDesertSummon(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		if (target == null || !(su.hdUser() instanceof L1NpcInstance npc)) return HandlerResult.HANDLED;
 		if (su.hdSkillId() == L1SkillId.DESERT_SKILL9) {
 			for (int wave = 0; wave < 4; wave++) {
@@ -3266,7 +3070,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 	}
 
 	private static HandlerResult onDrakeMassTeleport(
-			L1SkillUse su, L1Character cha, L1SkillFunc magic,
+			L1SkillUse su, L1Character cha,
 			int undeadType, Iterator<?> iter) {
 
 		if (!(cha instanceof L1PcInstance)) {
@@ -3296,7 +3100,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 
 
 	private static HandlerResult onEfreetSummon(
-			L1SkillUse su, L1Character cha, L1SkillFunc magic,
+			L1SkillUse su, L1Character cha,
 			int undeadType, Iterator<?> iter) {
 
 		summonBossMinions(
@@ -3318,7 +3122,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 		applySkillEffectSec(pc, skillId, duration);
 	}
 
-	private static HandlerResult summonPapMinions(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult summonPapMinions(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		final L1Character source = su.hdUser();
 		for (int wave = 0; wave < 2; wave++) {
 			for (int npcId = 900049; npcId <= 900052; npcId++) {
@@ -3329,20 +3133,20 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 		return HandlerResult.HANDLED;
 	}
 
-	private static HandlerResult papWeaponBreak(L1SkillUse su, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	private static HandlerResult papWeaponBreak(L1SkillUse su, L1Character target, int undeadType, Iterator<?> targets) {
 		applyBossWeaponDamage(su, target, 2, true, false);
 		return HandlerResult.HANDLED;
 	}
 
 	private static SkillHandler timedBossDebuff(int sound, int debuffId) {
-		return (su, target, magic, undeadType, targets) -> {
+		return (su, target, undeadType, targets) -> {
 			applyTimedBossDebuff(target, sound, debuffId);
 			return HandlerResult.HANDLED;
 		};
 	}
 
 	private static HandlerResult onDragonCancellation(
-			L1SkillUse su, L1Character cha, L1SkillFunc magic,
+			L1SkillUse su, L1Character cha,
 			int undeadType, Iterator<?> iter) {
 
 		if (su.hdRandom().nextInt(100) + 1 > 33
@@ -3359,7 +3163,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 	}
 
 	private static HandlerResult onPhoenixSummon(
-			L1SkillUse su, L1Character cha, L1SkillFunc magic,
+			L1SkillUse su, L1Character cha,
 			int undeadType, Iterator<?> iter) {
 
 		summonBossMinions(
@@ -3370,7 +3174,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 	}
 
 	private static HandlerResult onRindviorBow(
-			L1SkillUse su, L1Character cha, L1SkillFunc magic,
+			L1SkillUse su, L1Character cha,
 			int undeadType, Iterator<?> iter) {
 
 		// 원본은 cha가 아니라 primary _target 기준.
@@ -3436,7 +3240,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 
 
 	private static HandlerResult onRindviorPredicate(
-			L1SkillUse su, L1Character cha, L1SkillFunc magic,
+			L1SkillUse su, L1Character cha,
 			int undeadType, Iterator<?> iter) {
 
 		if (!(cha instanceof L1PcInstance)) {
@@ -3485,7 +3289,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 	}
 
 	private static HandlerResult onRindviorPredicateCancellation(
-			L1SkillUse su, L1Character cha, L1SkillFunc magic,
+			L1SkillUse su, L1Character cha,
 			int undeadType, Iterator<?> iter) {
 
 		if (su.hdRandom().nextInt(100) + 1 <= 33) {
@@ -3544,7 +3348,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 		return HandlerResult.HANDLED;
 	}
 
-	static HandlerResult castRindviorSilence(L1SkillUse cast, L1Character target, L1SkillFunc magic, int undeadType, Iterator<?> targets) {
+	static HandlerResult castRindviorSilence(L1SkillUse cast, L1Character target, int undeadType, Iterator<?> targets) {
 		if (!(target instanceof L1PcInstance pc)) return HandlerResult.HANDLED;
 		if (pc.isDead()) return HandlerResult.CONTINUE;
 		return submitContextBuff(pc, cast.hdSkillId(), DurationResolver.INSTANCE.resolveDurationMs(cast), 0, 0, null)
@@ -3559,7 +3363,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 	}
 
 	private static HandlerResult onRindviorSummon(
-			L1SkillUse su, L1Character cha, L1SkillFunc magic,
+			L1SkillUse su, L1Character cha,
 			int undeadType, Iterator<?> iter) {
 
 		final L1Character user = su.hdUser();
@@ -3595,7 +3399,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 	}
 
 	private static HandlerResult onRindviorSummonCloud(
-			L1SkillUse su, L1Character cha, L1SkillFunc magic,
+			L1SkillUse su, L1Character cha,
 			int undeadType, Iterator<?> iter) {
 
 		final L1Character user = su.hdUser();
@@ -3611,7 +3415,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 	}
 
 	private static HandlerResult onRindviorWeapon(
-			L1SkillUse su, L1Character cha, L1SkillFunc magic,
+			L1SkillUse su, L1Character cha,
 			int undeadType, Iterator<?> iter) {
 
 		return applyBossWeaponDamage(
@@ -3635,98 +3439,109 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 				pc,
 				soundGfx);
 
-		// 일반 스킬 효과
-		for (int skillNum = su.hdSkillsBegin();
-				skillNum <= su.hdSkillsEnd();
-				skillNum++) {
+        CIOThreadCallback.getInstance().submitCharacterDispel(pc,
+                BOSS_DISPEL | (preserveChatProhibited ? KEEP_CHAT : 0));
+    }
 
-			if (SkillUseHelper.isNotCancelable(skillNum)
-					&& !pc.isDead()) {
-				continue;
-			}
+    private static final int BOSS_DISPEL = 1;
+    private static final int KEEP_CHAT = 2;
+    private static final int KEEP_FREEZE = 4;
 
-			// 랭킹 변신 / 폴리링 보호
-			if (skillNum == L1SkillId.SHAPE_CHANGE) {
+    /** On the existing PC/NPC skill owner. Preserve skill-before-status and
+     * ascending ID order even though stopping a skill swaps the final slot in. */
+    public static void DispelByCategory(L1Character target, int flags) {
+        final var player = target instanceof L1PcInstance pc ? pc : null;
+        final var session = player == null ? null : player.BeginParamChange();
+        try {
+            dispelByCategoryFromOwner(target, flags);
+        } finally {
+            if (player != null) player.EndParamChange(session);
+        }
+    }
 
-				if (pc.getRankLevel() >= 9
-						&& CTransformDB.getInstance()
-								.isRankingPoly(
-										pc.getCurrentSpriteId())) {
-					continue;
-				}
+    private static void dispelByCategoryFromOwner(L1Character target, int flags) {
+        final boolean boss = (flags & BOSS_DISPEL) != 0;
+        dispelActive(target, L1SkillId.SKILLS_BEGIN, L1SkillId.SKILLS_END, flags, false);
+        dispelActive(target, L1SkillId.STATUS_BEGIN, L1SkillId.STATUS_END, flags, true);
+        if (!boss && target.hasSkillEffect(L1SkillId.STATUS_FRUIT)) {
+            stopDispelledSkill(target, L1SkillId.STATUS_FRUIT);
+        }
+        // Existing cooking bounds are intentionally empty. Do not broaden
+        // cancellation to unrelated item effects between noncontiguous IDs.
+        if (boss) dispelActive(target, L1SkillId.COOKING_BEGIN, L1SkillId.COOKING_END, flags, false);
+        target.curePoison();
+        target.cureParalaysis();
+        if (!boss) dispelActive(target, L1SkillId.COOKING_BEGIN, L1SkillId.COOKING_END, flags, false);
+        PostJobAfterDispel(target, flags);
+    }
 
-				if (pc.hasSkillEffect(L1SkillId.POLY_RING_MASTER)) {
-					continue;
-				}
-			}
+    private static void dispelActive(L1Character target, int begin, int end, int flags, boolean status) {
+        final boolean boss = (flags & BOSS_DISPEL) != 0;
+        for (int first = begin; first <= end; first += Long.SIZE) {
+            final int last = Math.min(first + Long.SIZE - 1, end);
+            long active = target.GetInfectedSkillMaskFromOwner(first, last);
+            for (; active != 0; active &= active - 1) {
+                final int id = first + Long.numberOfTrailingZeros(active);
+                if (status) {
+                    if (id == L1SkillId.STATUS_CHAT_PROHIBITED && (!boss || (flags & KEEP_CHAT) != 0)) continue;
+                    if (!boss && (id == L1SkillId.STATUS_CURSE_BARLOG || id == L1SkillId.STATUS_CURSE_YAHEE)) continue;
+                }
+                // Boss status removal deliberately bypasses the normal protection table.
+                if (!(boss && status) && SkillUseHelper.isNotCancelable(id) && !target.isDead()) continue;
+                if (!target.hasSkillEffect(id)) continue;
+                if (id == L1SkillId.SHAPE_CHANGE && target instanceof L1PcInstance pc) {
+                    if (isRankingTransform(pc)) continue;
+                    if (pc.hasSkillEffect(L1SkillId.POLY_RING_MASTER)) {
+                        if (!boss) {
+                            final long sound = SC_SkillSound.pack(pc.getId(), 15846);
+                            SC_SkillSound.sendPacked(pc, sound);
+                            SC_SkillSound.broadcastFastPacked(pc, sound);
+                        }
+                        continue;
+                    }
+                }
+                stopDispelledSkill(target, id);
+            }
+        }
+    }
 
-			pc.removeSkillEffect(
-					skillNum);
-		}
+    private static void stopDispelledSkill(L1Character target, int id) {
+        try {
+            target.skillEffectRemoveFromOwner(id, true);
+        } catch (RuntimeException failure) {
+            // One faulty stop callback must not strand the remaining effects
+            // now that the whole dispel shares a single controller entry.
+            java.util.logging.Logger.getLogger(CSkillEffectActivation.class.getName()).log(
+                    java.util.logging.Level.WARNING,
+                    "Dispel stop failed: actor=" + target.getId() + " skill=" + id, failure);
+        }
+    }
 
-		// 상태 효과
-		for (int skillNum = su.hdStatusBegin();
-				skillNum <= su.hdStatusEnd();
-				skillNum++) {
+    private static boolean isRankingTransform(L1PcInstance pc) {
+        return pc.getRankLevel() >= 9 && CTransformDB.getInstance().isRankingPoly(pc.getCurrentSpriteId());
+    }
 
-			if (preserveChatProhibited
-					&& skillNum
-							== L1SkillId.STATUS_CHAT_PROHIBITED) {
-				continue;
-			}
-
-			pc.removeSkillEffect(
-					skillNum);
-		}
-
-		// 요리
-		for (int skillNum = su.hdCookingBegin();
-				skillNum <= su.hdCookingEnd();
-				skillNum++) {
-
-			if (SkillUseHelper.isNotCancelable(skillNum)
-					&& !pc.isDead()) {
-				continue;
-			}
-
-			pc.removeSkillEffect(
-					skillNum);
-		}
-
-		pc.curePoison();
-		pc.cureParalaysis();
-
-		// 랭킹 변신 보호. 원본 그대로.
-		if (!(pc.getRankLevel() >= 9
-				&& CTransformDB.getInstance()
-						.isRankingPoly(
-								pc.getCurrentSpriteId()))) {
-
-			pc.CancelTransform();
-
-			SC_CharVisualUpdate.sendPacked(pc, SC_CharVisualUpdate.pack(pc));
-
-			SC_CharVisualUpdate.broadcastFastPacked(pc, SC_CharVisualUpdate.pack(pc));
-		}
-
-		if (pc.getHasteItemEquipped() > 0) {
-			pc.setMoveSpeed(0);
-
-			SC_SkillHaste.send(pc, pc.getId(), 0, 0);
-
-			SC_SkillHaste.broadcastFast(pc, pc.getId(), 0, 0);
-		}
-
-		removeBossInvisibility(pc);
-
-		pc.removeSkillEffect(
-				L1SkillId.STATUS_FREEZE);
-
-		/*
-		 * 원본 getTreePotionBuff(pc)는
-		 * 현재 원본에서도 본문 전체가 주석이라 실제 동작 없음.
-		 */
-	}
+    private static void PostJobAfterDispel(L1Character target, int flags) {
+        if ((flags & BOSS_DISPEL) != 0 && target instanceof L1PcInstance pc) {
+            // CancelTransform also clears the ring source. Both protections
+            // therefore have to survive the final appearance update as well.
+            if (!isRankingTransform(pc) && !pc.hasSkillEffect(L1SkillId.POLY_RING_MASTER)) {
+                pc.CancelTransform();
+                final long visual = SC_CharVisualUpdate.pack(pc);
+                SC_CharVisualUpdate.sendPacked(pc, visual);
+                SC_CharVisualUpdate.broadcastFastPacked(pc, visual);
+            }
+            if (pc.getHasteItemEquipped() > 0) {
+                pc.setMoveSpeed(0);
+                SC_SkillHaste.send(pc, pc.getId(), 0, 0);
+                SC_SkillHaste.broadcastFast(pc, pc.getId(), 0, 0);
+            }
+            removeBossInvisibility(pc);
+        }
+        if ((flags & KEEP_FREEZE) == 0 && target.hasSkillEffect(L1SkillId.STATUS_FREEZE)) {
+            stopDispelledSkill(target, L1SkillId.STATUS_FREEZE);
+        }
+    }
 
 	private static HandlerResult applyBossWeaponDamage(
 			L1SkillUse su,
@@ -3763,12 +3578,9 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 				su.hdRandom()
 						.nextInt(maxDamage) + 1;
 
+		if (pc.getInventory().receiveDamage(weapon, weaponDamage) == null)
+			return HandlerResult.HANDLED;
 		SC_ServerMessage.send(pc, 268, weapon.getLogName());
-
-		pc.getInventory()
-				.receiveDamage(
-						weapon,
-						weaponDamage);
 
 		sendSkillSoundBroadcast(
 				pc,
@@ -3867,7 +3679,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 	}
 
 	private static HandlerResult onOmanCancellation(
-			L1SkillUse su, L1Character cha, L1SkillFunc magic,
+			L1SkillUse su, L1Character cha,
 			int undeadType, Iterator<?> iter) {
 		if (cha instanceof L1PcInstance) {
 			applyBossCancellation(su, (L1PcInstance) cha, 870, true);
@@ -3890,7 +3702,7 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 	}
 
 	private static void registerSandWormCue(int id, int gfx) {
-		CSkillInfo.registerInstant(id, (su, target, magic, undeadType, targets) -> {
+		CSkillInfo.registerInstant(id, (su, target, undeadType, targets) -> {
 			final L1PcInstance player = su.hdPlayer();
 			final L1Character caster = su.hdUser();
 			if (player == null || caster == null) return HandlerResult.HANDLED;
@@ -4024,119 +3836,4 @@ private static void sendIvenBuffIcon(final L1PcInstance pc, final int skillId, f
 		pc.killSkillEffectTimer(skillId);
 	}
 
-	private static void scheduleMultiHit(final L1PcInstance attacker, final L1Character target, final int hits, 
-            final int intervalMs, final int maxRange, final MultiHitHook hook) {
-
-        if (attacker == null || target == null || hits <= 0) {
-            return;
-        }
-
-        final int token = attacker.newMultiHitToken();
-        scheduleMultiHitWithToken(attacker, target, hits, intervalMs, maxRange, token, hook);
-    }
-
-    // =====================================================
-    // token fixed multi-hit
-    // Runnable 1개만 생성해서 순차 재사용
-    // =====================================================
-    private static void scheduleMultiHitWithToken(final L1PcInstance attacker, final L1Character target, 
-            final int hits, final int intervalMs, final int maxRange, final int token, final MultiHitHook hook) {
-
-        if (attacker == null || target == null || hits <= 0) {
-            return;
-        }
-
-        if (attacker.isDead() || target.isDead()) {
-            return;
-        }
-
-        final int attackerId = attacker.getId();
-        final int targetId = target.getId();
-        final short mapId = attacker.getMapId();
-
-        final int delay = Math.max(0, intervalMs);
-        final MultiHitHook h = hook != null ? hook : MultiHitHook.NONE;
-        final long startNanos = System.nanoTime();
-
-        final Runnable task = new Runnable() {
-            private int hitIndex;
-
-            @Override
-            public void run() {
-                boolean cancelled = false;
-
-                try {
-                    final CWorld world = CWorld.getInstance();
-                    final CWorldObject attackerObj = world.findObject(attackerId);
-
-                    if (!(attackerObj instanceof L1PcInstance)) {
-                        cancelled = true;
-                        return;
-                    }
-
-                    final L1PcInstance a = (L1PcInstance) attackerObj;
-
-                    if (a.getMultiHitToken() != token) {
-                        cancelled = true;
-                        return;
-                    }
-
-                    final CWorldObject targetObj = world.findObject(targetId);
-
-                    if (!(targetObj instanceof L1Character)) {
-                        cancelled = true;
-                        return;
-                    }
-
-                    final L1Character t = (L1Character) targetObj;
-
-                    if (a.isDead() || t.isDead()) return;
-                    if (a.getMapId() != mapId || t.getMapId() != mapId) return;
-
-                    if (maxRange != Integer.MAX_VALUE) {
-                        final int dx = Math.abs(a.getX() - t.getX());
-                        final int dy = Math.abs(a.getY() - t.getY());
-
-                        if (Math.max(dx, dy) > maxRange) {
-                            return;
-                        }
-                    }
-                    h.onHit(a, t, hitIndex, hits, true);
-                    t.onAction(a);
-                    h.onHit(a, t, hitIndex, hits, false);
-
-                } catch (Throwable ignore) {
-                } finally {
-                    if (!cancelled) {
-                        scheduleNext();
-                    }
-                }
-            }
-
-            private void scheduleNext() {
-                final int nextHit = ++hitIndex;
-
-                if (nextHit >= hits) {
-                    return;
-                }
-                final long targetNanos = startNanos + ((long) nextHit * (long) delay * 1_000_000L);
-                final long remainNanos = targetNanos - System.nanoTime();
-                final long nextDelayMs;
-
-                if (remainNanos <= 0L) {
-                    nextDelayMs = 0L;
-                } else {
-                    nextDelayMs = (remainNanos + 999_999L) / 1_000_000L;
-                }
-
-                if (nextDelayMs <= 0L) {
-                    CWorldWork.execute(this);
-                } else {
-                    CWorldWork.scheduleRequired(this, nextDelayMs);
-                }
-            }
-        };
-
-        CWorldWork.execute(task);
-    }
 }

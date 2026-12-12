@@ -193,7 +193,7 @@ public final class CAccountContainer {
                         break;
                     }
                     _log.warning("[CAccountContainer] 중복 로그인 거부 - account=" + id);
-                    scheduleKickIfNeeded(existing.client, id);
+                    scheduleKickIfNeeded(existing, id);
                     throw new AccountAlreadyLoginException();
                 }
 
@@ -274,7 +274,7 @@ public final class CAccountContainer {
      * 같은 계정에 이미 유효한 kick 예약이 있으면 Runnable을 추가로 만들지 않는다.
      * 예약 시각이 이미 지났는데 작업이 아직 실행되지 않았다면 CAS로 새 예약을 건다.
      */
-    private void scheduleKickIfNeeded(final CUserSocket old, final String id) {
+    private void scheduleKickIfNeeded(final CClientSession old, final String id) {
         final long now = System.currentTimeMillis();
         final long dueAt = now + _reloginGraceMs;
         final Long dueBox = Long.valueOf(dueAt);
@@ -300,11 +300,12 @@ public final class CAccountContainer {
     }
 
     private void scheduleKick(
-            final CUserSocket old,
+            final CClientSession expected,
             final String id,
             final long dueAt,
             final Long dueBox) {
 
+        final CUserSocket old = expected.client;
         long delay = dueAt - System.currentTimeMillis();
         if (delay < 0L) {
             delay = 0L;
@@ -316,19 +317,20 @@ public final class CAccountContainer {
             @Override
             public void run() {
                 try {
-                    // An earlier grace-period callback must not close a new
-                    // session or bypass a newer kick reservation.
-                    if (_pendingKickUntil.get(id) != dueBox) return;
-                    final CClientSession current = _sessions.get(id);
-                    if (current == null || current.client != old) return;
-                    try {
-                        if (old.getActiveChar() != null) {
-                            SC_ServerMessage.send(old.getActiveChar(), 357);
+                    // A socket can return to login and be reused by another
+                    // account (or the same account). Match the original record,
+                    // not just the socket, and serialize against account logout.
+                    synchronized (old) {
+                        if (_pendingKickUntil.get(id) != dueBox || _sessions.get(id) != expected) return;
+                        try {
+                            if (old.getActiveChar() != null) {
+                                SC_ServerMessage.send(old.getActiveChar(), 357);
+                            }
+                        } catch (Throwable ignore) {
+                            // Message failure cannot prevent the network close.
                         }
-                    } catch (Throwable ignore) {
-                        // Message failure cannot prevent the network close.
+                        old.kick();
                     }
-                    old.kick();
                 } finally {
                     clearKick.run();
                 }

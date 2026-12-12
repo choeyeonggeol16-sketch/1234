@@ -43,10 +43,12 @@ public final class ClanBuffTable {
 		loadMapsFromDatabase();
 	}
 
-	public static synchronized void reload() {
-		final ClanBuffTable replacement = new ClanBuffTable();
-		if (replacement.loaded || _instance == null) _instance = replacement;
-	}
+	public static synchronized boolean reload() {
+        final ClanBuffTable replacement = new ClanBuffTable();
+        if (!replacement.loaded) return false;
+        _instance = replacement;
+        return true;
+    }
 
 	/**
 	 * MAP 정보를 받아와서 트로브 맵에 정보 저장한다.
@@ -101,7 +103,8 @@ public final class ClanBuffTable {
 	}
 
 	public static int getRandomBuff(L1Clan clan) {
-		ClanBuff[] values = _instance._ClanBuff.values(new ClanBuff[_instance._ClanBuff.size()]);
+		final ClanBuffTable current = _instance;
+        ClanBuff[] values = current._ClanBuff.values(new ClanBuff[current._ClanBuff.size()]);
 		if (values == null || values.length == 0) {
 			return 0;
 		}

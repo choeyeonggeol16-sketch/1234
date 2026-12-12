@@ -10,7 +10,7 @@ import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.shared.GameRandom;
 
 public class CompanionPotionInfo {
-	private static HashMap<Integer, CompanionPotionInfo> m_potions_info;
+	private static volatile HashMap<Integer, CompanionPotionInfo> m_potions_info;
 	public static void do_load(){
 		HashMap<Integer, CompanionPotionInfo> potions_info = new HashMap<Integer, CompanionPotionInfo>();
 		try (var rs = CDefinitionScript.open("companion_potion_info")) {

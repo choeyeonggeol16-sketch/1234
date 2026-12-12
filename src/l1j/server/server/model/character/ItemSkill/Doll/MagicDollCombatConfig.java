@@ -1,20 +1,18 @@
 package l1j.server.server.model.character.ItemSkill.Doll;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Properties;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import l1j.server.server.model.item.ItemScript;
 
 /** Immutable doll-proc configuration. File IO happens at start/reload only. */
 public final class MagicDollCombatConfig {
     private static final Logger LOG = Logger.getLogger(MagicDollCombatConfig.class.getName());
-    private static final Path FILE = Path.of("./config/MagicDollProc.properties");
+    private static final String FILE = "MagicDollProc.properties";
     private static final int DEFAULT_DEATH_KNIGHT_EFFECT = 13576;
 
     public record ExtraDollProc(int chance, int minDamage, int maxDamage, int effect) {}
@@ -45,7 +43,7 @@ public final class MagicDollCombatConfig {
         try {
             reload();
         } catch (IOException | IllegalArgumentException ex) {
-            LOG.log(Level.WARNING, "MagicDollProc.properties not loaded; keeping defaults", ex);
+            LOG.log(Level.WARNING, "script/MagicDollProc.properties not loaded; keeping defaults", ex);
         }
     }
 
@@ -56,20 +54,26 @@ public final class MagicDollCombatConfig {
     public static synchronized Settings reload() throws IOException {
         final Properties values = new Properties();
         final Set<String> seen = new HashSet<>();
-        try (BufferedReader reader = Files.newBufferedReader(FILE, StandardCharsets.UTF_8)) {
-            String raw;
-            int line = 0;
-            while ((raw = reader.readLine()) != null) {
-                ++line;
-                final String s = raw.trim();
-                if (s.isEmpty() || s.charAt(0) == '#' || s.charAt(0) == '!') continue;
-                final int eq = s.indexOf('=');
-                if (eq <= 0) throw new IllegalArgumentException("Doll proc line " + line + " must be Key=Value");
-                final String key = s.substring(0, eq).trim();
-                if (!known(key)) throw new IllegalArgumentException("Unknown doll proc key on line " + line + ": " + key);
-                if (!seen.add(key)) throw new IllegalArgumentException("Duplicate doll proc key on line " + line + ": " + key);
-                values.setProperty(key, s.substring(eq + 1).trim());
-            }
+        try {
+            ItemScript.load(FILE, "rkern.doll.proc.path", (source, reader) -> {
+                String raw;
+                int line = 0;
+                while ((raw = reader.readLine()) != null) {
+                    ++line;
+                    final String s = (line == 1 && raw.startsWith("\uFEFF") ? raw.substring(1) : raw).trim();
+                    if (s.isEmpty() || s.charAt(0) == '#' || s.charAt(0) == '!') continue;
+                    final int eq = s.indexOf('=');
+                    if (eq <= 0) throw new IllegalArgumentException("Doll proc line " + line + " must be Key=Value");
+                    final String key = s.substring(0, eq).trim();
+                    if (!known(key)) throw new IllegalArgumentException("Unknown doll proc key on line " + line + ": " + key);
+                    if (!seen.add(key)) throw new IllegalArgumentException("Duplicate doll proc key on line " + line + ": " + key);
+                    values.setProperty(key, s.substring(eq + 1).trim());
+                }
+                return Boolean.TRUE;
+            });
+        } catch (IllegalStateException ex) {
+            throw new IOException("Cannot load " + Path.of("script", FILE).toAbsolutePath().normalize()
+                    + ": " + ex.getMessage(), ex);
         }
         final Settings next = new Settings(
                 read(values, "Enabled", 1, 0, 1),

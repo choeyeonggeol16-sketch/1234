@@ -25,7 +25,22 @@ public class L1AuctionBoard {
 	public L1AuctionBoard() {
 	}
 
-	private int _houseId;
+	// A resale or a vacant relist is a new round even if house and price match.
+    private long auctionId;
+    private int openingPrice;
+    private int sellerClanId;
+    private volatile int bidderClanId;
+
+    public long getAuctionId() { return auctionId; }
+    public void setAuctionId(long id) { auctionId = id; }
+    public int getOpeningPrice() { return openingPrice; }
+    public void setOpeningPrice(int amount) { openingPrice = amount; }
+    public int getSellerClanId() { return sellerClanId; }
+    public void setSellerClanId(int id) { sellerClanId = id; }
+    public int getBidderClanId() { return bidderClanId; }
+    public void setBidderClanId(int id) { bidderClanId = id; }
+
+    private int _houseId;
 
 	public int getHouseId() {
 		return _houseId;
@@ -65,7 +80,7 @@ public class L1AuctionBoard {
 		_deadline = i;
 	}
 
-	private int _price;
+	private volatile int _price;
 
 	public int getPrice() {
 		return _price;
@@ -105,7 +120,7 @@ public class L1AuctionBoard {
 		_oldOwnerId = i;
 	}
 
-	private String _bidder;
+	private volatile String _bidder;
 
 	public String getBidder() {
 		return _bidder;
@@ -115,7 +130,7 @@ public class L1AuctionBoard {
 		_bidder = s;
 	}
 
-	private int _bidderId;
+	private volatile int _bidderId;
 
 	public int getBidderId() {
 		return _bidderId;

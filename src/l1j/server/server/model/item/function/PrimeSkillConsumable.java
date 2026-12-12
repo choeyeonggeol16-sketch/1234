@@ -3,8 +3,8 @@ package l1j.server.server.model.item.function;
 import static l1j.server.server.model.character.skill.L1SkillId.STATUS_FREEZE;
 
 import l1j.server.Config;
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.L1CastleLocation;
 import l1j.server.server.model.L1Clan;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
@@ -15,7 +15,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.model.world.siege.CCastleSiegeManager;
 
 /** Consumable active skill for item ID 70708. */
 final class PrimeSkillConsumable {
@@ -46,7 +45,7 @@ final class PrimeSkillConsumable {
             return;
         }
         DurableSkillReagentTransaction.useDurableSkillReagent(pc, 41246, 1000, () -> {
-            final boolean castle = isInWarAreaAndWarTime(pc);
+            final boolean castle = AreaBasedRule.isInActiveSiege(pc);
             final int skillId = castle ? L1SkillId.프라임1 : L1SkillId.프라임;
             final int level = pc.getLevel();
             final int tierId = level >= 95 ? L1SkillId.프라임95
@@ -93,8 +92,4 @@ final class PrimeSkillConsumable {
                 skillId, 600, tierId, caster.getId(), null);
     }
 
-    private static boolean isInWarAreaAndWarTime(L1PcInstance pc) {
-        int castleId = L1CastleLocation.getCastleIdByArea(pc);
-        return castleId != 0 && CCastleSiegeManager.getInstance().isNowWar(castleId);
-    }
 }

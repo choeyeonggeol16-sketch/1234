@@ -47,6 +47,21 @@ public final class SpellDamageFormula {
         return coefficientA100(totalInt + additionalSp, Math.clamp(elementResist, -100, 100));
     }
 
+    /** Historical PC-style additive elemental adjustment, with the previous NPC neutral
+     * balance preserved. Raw template 100 is neutral; 150 adds 0.50 to A, not 50%
+     * to the whole spell. Explicit template immunity (0) is handled by the caller.
+     * This NPC mapping is a reconstruction for comparison, not a certified NC formula. */
+    public static int spellNpcElementCoefficientA100(int totalInt, long additionalSp, int elementRate) {
+        if (elementRate < 0 || elementRate > 255) throw new IllegalArgumentException("Invalid NPC element rate");
+        return coefficientA100((long) totalInt + additionalSp, 200 - elementRate);
+    }
+
+    public static int scaleNpcElementDamage(int damage, int rate) {
+        if (rate < 0 || rate > 255) throw new IllegalArgumentException("Invalid NPC element rate");
+        if (rate == 100) return damage;
+        return Math.clamp((long) Math.max(0, damage) * rate / 100L, 0, Integer.MAX_VALUE);
+    }
+
     private static int coefficientA100(long intWithAdditionalSp, int elementResist) {
         final long hundredths = 100L + Math.floorDiv(75L * (intWithAdditionalSp - 12L), 8L) - elementResist;
         return Math.clamp(hundredths, 0, Integer.MAX_VALUE);

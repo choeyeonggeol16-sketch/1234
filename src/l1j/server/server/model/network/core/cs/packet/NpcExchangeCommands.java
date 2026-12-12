@@ -539,22 +539,25 @@ final class NpcExchangeCommands {
         }
     }
 
-    static void PiersItem(L1PcInstance pc, int objid, String npcName, int objectId, int checkEnchant, int adena) {
+    static void PiersItem(L1PcInstance pc, int objid, String npcName, int slot) {
+        final var selection = pc.getPiersSelection();
+        final int objectId = selection == null ? 0 : selection.objectIdAt(slot);
         final L1ItemInstance input = objectId > 0 ? pc.getInventory().GetByServerID(objectId) : null;
-        if (input == null || input.isEquipped() || input.getEnchantLevel() != checkEnchant
-                || !validPiersSelection(pc, input.getItemId(), checkEnchant, adena)) {
+        if (selection == null || input == null || input.isEquipped()
+                || input.getEnchantLevel() != selection.inputEnchant()
+                || !validPiersSelection(selection, input.getItemId())) {
             SC_NPCTalkReturn.send(pc, objid, "piers04");
             return;
         }
-        final int rewardId = pc.PiersItemId[16];
-        final int rewardEnchant = pc.PiersItemId[17];
+        final int rewardId = selection.rewardId();
         final L1Item definition = CObjectDB.LoadItem().getTemplate(rewardId);
         if (definition == null || definition.isStackable()) {
             SC_NPCTalkReturn.send(pc, objid, "piers04");
             return;
         }
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, 70908)) {
-            if (!tx.debit(input, 1) || !debitLegacy(tx, pc, 40308, adena)) {
+            if (pc.getPiersSelection() != selection
+                    || !tx.debit(input, 1) || !debitLegacy(tx, pc, 40308, selection.adena())) {
                 SC_NPCTalkReturn.send(pc, objid, "piers04");
                 return;
             }
@@ -563,7 +566,7 @@ final class NpcExchangeCommands {
                 SC_NPCTalkReturn.send(pc, objid, "piers04");
                 return;
             }
-            reward.setEnchantLevel(rewardEnchant);
+            reward.setEnchantLevel(selection.rewardEnchant());
             final String name = reward.getLogName();
             tx.onFailure(() -> SC_NPCTalkReturn.send(pc, objid, "piers04"));
             tx.commitAfterInventoryRelease(() -> {
@@ -571,7 +574,7 @@ final class NpcExchangeCommands {
                 SC_NPCTalkReturn.send(pc, objid, "");
             });
             // Invalidate on admission, not on a delayed response which could clear a newer menu.
-            clearPiersSelection(pc);
+            pc.clearPiersSelection(selection);
         } catch (RuntimeException e) {
             LOG.log(Level.WARNING, "NPC Piers exchange rejected", e);
             SC_NPCTalkReturn.send(pc, objid, "piers04");
@@ -579,9 +582,10 @@ final class NpcExchangeCommands {
     }
 
     static void PiersCheckItem(L1PcInstance pc, int objid, int enchant, int adena, int newItem, int newItemEnchant) {
-		clearPiersSelection(pc);
+		pc.setPiersSelection(null);
         int listcount = 0;
 		String[] list = new String[10];
+        int[] objectIds = null;
 		for (int i = 0; i < 10; i++) {
 			list[i] = " ";
 		}
@@ -590,38 +594,34 @@ final class NpcExchangeCommands {
             if (item.isEquipped() || item.getEnchantLevel() != enchant
                     || !pc.getInventory().HaveItemByClassId(40308, adena)) continue;
             list[listcount] = "+" + item.getEnchantLevel() + " " + item.getName();
-            pc.PiersItemId[listcount] = item.getId(); // bind exact owned object
-            pc.PiersEnchant[listcount] = enchant;
+            if (objectIds == null) objectIds = new int[list.length];
+            objectIds[listcount] = item.getId(); // bind exact owned object
             listcount++;
 		}
 		if (listcount == 0 || !pc.getInventory().HaveItemByClassId(40308, adena)) {
 			SC_NPCTalkReturn.send(pc, objid, "piers04");
 		} else {
-			pc.PiersItemId[16] = newItem;
-			pc.PiersItemId[17] = newItemEnchant;
-			pc.PiersItemId[18] = adena;
+            pc.setPiersSelection(new L1PcInstance.PiersSelection(objectIds, enchant, adena, newItem, newItemEnchant));
 			SC_NPCTalkReturn.send(pc, objid, "piers00", list);
 		}
 	}
-    private static void clearPiersSelection(L1PcInstance pc) {
-        java.util.Arrays.fill(pc.PiersItemId, 0);
-        java.util.Arrays.fill(pc.PiersEnchant, 0);
-    }
 
-    private static boolean validPiersSelection(L1PcInstance pc, int item, int enchant, int price) {
+    private static boolean validPiersSelection(L1PcInstance.PiersSelection selection, int item) {
         if (item != 13 && item != 81 && item != 162 && item != 177 && item != 194) return false;
-        final int reward = pc.PiersItemId[16];
-        final int rewardEnchant = pc.PiersItemId[17];
-        return price == pc.PiersItemId[18] && ((enchant == 8 && price == 5000000
+        final int reward = selection.rewardId();
+        final int rewardEnchant = selection.rewardEnchant();
+        final int enchant = selection.inputEnchant();
+        final int price = selection.adena();
+        return (enchant == 8 && price == 5000000
                 && rewardEnchant == 7 && (reward == 30018 || reward == 30019))
                 || (enchant == 9 && price == 10000000 && rewardEnchant == 8
-                && (reward == 30020 || reward == 30021)));
+                && (reward == 30020 || reward == 30021));
     }
 
 
     static String piers(L1PcInstance pc, L1NpcInstance npc, int objid, String command, String htmlid) {
         if (command.equals("a")) {
-            clearPiersSelection(pc); // opening a new top-level menu invalidates previous selections
+            pc.setPiersSelection(null); // opening a new top-level menu invalidates previous selections
             int flags = 0;
             for (L1ItemInstance item : pc.getInventory().GetUnequippedItemListByClassIDs(PIERS_INPUTS)) {
                 if (item.isEquipped()) continue;
@@ -638,8 +638,7 @@ final class NpcExchangeCommands {
         if (command.length() == 1) {
             final char c = command.charAt(0);
             if (c >= '0' && c <= '9') {
-                final int slot = c - '0';
-                PiersItem(pc, objid, npc.getNpcTemplate().get_name(), pc.PiersItemId[slot], pc.PiersEnchant[slot], pc.PiersItemId[18]);
+                PiersItem(pc, objid, npc.getNpcTemplate().get_name(), c - '0');
             } else {
                 switch (c) {
                     case 'A' -> PiersCheckItem(pc, objid, 8, 5000000, 30018, 7);

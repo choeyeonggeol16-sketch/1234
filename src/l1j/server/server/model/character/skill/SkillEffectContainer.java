@@ -1,5 +1,6 @@
 package l1j.server.server.model.character.skill;
 
+import l1j.server.server.model.AreaBasedRule;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.character.combat.CCreatureTrigger;
 import l1j.server.server.model.character.combat.CItemTriggerSkills;
@@ -113,7 +114,7 @@ public final class SkillEffectContainer {
         private static final long POISON_SILENCE_BIT = 1L << 59;
         private static final long CONFUSION_BIT = 1L << 60;
         private static final long ABSOLUTE_BARRIER_BIT = 1L << 61;
-        private static final long ETERNITY_BIT = 1L << 62;
+        private static final long NPC_MURYAN_HOLD_BIT = 1L << 62;
         private static final long SHADOW_BINDING_BIT = 1L << 63;
 
         private static final long PLAYER_STUN = SHOCK_STUN_BIT | BONE_BREAK_BIT | EMPIRE_BIT
@@ -128,7 +129,7 @@ public final class SkillEffectContainer {
         private static final long PLAYER_ACTION = PLAYER_STUN | FREEZE_PROTECTION;
         private static final long REACTION = STUN | FREEZE_PROTECTION | DESERT_SKILL2_BIT;
         private static final long MOVEMENT = STUN | FREEZE_PROTECTION | THUNDER_GRAB_BIT
-                | FOG_OF_SLEEPING_BIT | POWERRIP_BIT | DESPERADO_BIT;
+                | FOG_OF_SLEEPING_BIT | POWERRIP_BIT | DESPERADO_BIT | NPC_MURYAN_HOLD_BIT;
         private static final long NPC_CONTROL = STUN | SKILL_FREEZE;
         private static final long NPC_MOVEMENT = STATUS_FREEZE_BIT | POWERRIP_BIT | DESPERADO_BIT;
         private static final long CAST = NPC_CONTROL | STATUS_FREEZE_BIT;
@@ -138,7 +139,7 @@ public final class SkillEffectContainer {
         private static final long TELEPORT_ITEM = SHOCK_STUN_BIT | EMPIRE_BIT | BONE_BREAK_BIT
                 | SKILL_FREEZE | DESPERADO_BIT;
         private static final long SPELLBOOK_TELEPORT = (TELEPORT_ITEM & ~DESPERADO_BIT)
-                | THUNDER_GRAB_BIT | ETERNITY_BIT | SHADOW_BINDING_BIT;
+                | THUNDER_GRAB_BIT | SHADOW_BINDING_BIT;
 
         private static long restrictionBit(int skillId) {
             return switch (skillId) {
@@ -173,7 +174,7 @@ public final class SkillEffectContainer {
                 case STATUS_POISON_SILENCE -> POISON_SILENCE_BIT;
                 case CONFUSION -> CONFUSION_BIT;
                 case ABSOLUTE_BARRIER -> ABSOLUTE_BARRIER_BIT;
-                case 이터디스 -> ETERNITY_BIT;
+                case NPC_MURYAN_HOLD -> NPC_MURYAN_HOLD_BIT;
                 case 쉐도우제약 -> SHADOW_BINDING_BIT;
                 default -> 0L;
             };
@@ -250,7 +251,7 @@ public final class SkillEffectContainer {
 
         public static boolean CanVisionTeleport(L1Character creature) {
             return !creature.hasIndexedSkillEffect(
-                    STOPPED_TELEPORT | DESPERADO_BIT | ETERNITY_BIT | SHADOW_BINDING_BIT)
+                    STOPPED_TELEPORT | DESPERADO_BIT | SHADOW_BINDING_BIT)
                     && !creature.hasSkillEffect(버닝샷);
         }
 
@@ -266,8 +267,8 @@ public final class SkillEffectContainer {
             return !creature.hasIndexedSkillEffect(SHOCK_STUN_BIT | EMPIRE_BIT | SKILL_FREEZE);
         }
 
-        public static boolean HasEternityOrShadowBinding(L1Character creature) {
-            return creature.hasIndexedSkillEffect(ETERNITY_BIT | SHADOW_BINDING_BIT);
+        public static boolean HasShadowBinding(L1Character creature) {
+            return creature.hasIndexedSkillEffect(SHADOW_BINDING_BIT);
         }
 
         public static boolean HasTeleportItemRestriction(L1Character creature) {
@@ -444,12 +445,16 @@ public final class SkillEffectContainer {
 		applySkillModifier(skillId, captured, false);
 	}
 
-	private void applySkillModifier(int skillId, long captured, boolean changedOtherValues) {
+    public int ApplyInfectedSkillModifier(int skillId, long captured) {
+        return applySkillModifier(skillId, captured, false);
+    }
+
+	private int applySkillModifier(int skillId, long captured, boolean changedOtherValues) {
 		if (!CSkillInfo.isManaged(skillId)) throw new IllegalArgumentException("Unmanaged skill " + skillId);
 		CCreatureSkillMod state = m_SkillMod;
 		if (state == null) m_SkillMod = state = new CCreatureSkillMod();
 		int index = state.find(skillId);
-		if (index >= 0 && state.applied[index + 1] == captured && !changedOtherValues) return;
+		if (index >= 0 && state.applied[index + 1] == captured && !changedOtherValues) return 0;
 		if (index < 0) {
 			index = state.count * 2;
 			if (index == state.applied.length)
@@ -458,7 +463,7 @@ public final class SkillEffectContainer {
 			state.count++;
 		}
 		state.applied[index + 1] = captured;
-		validateSkillMod(true);
+        return ValidateSkillModAndNotify(true);
 	}
 
 	public void applyPotentialModifier(int hp, int mp, int mr, int sp, int er, int dg) {
@@ -473,10 +478,19 @@ public final class SkillEffectContainer {
 	}
 
 	public boolean removeSkillModifier(int skillId, boolean notify) {
+        return RemoveInfectedSkillModifier(skillId, notify) >= 0;
+    }
+
+    public int RemoveInfectedSkillModifier(int skillId) {
+        return Math.max(0, RemoveInfectedSkillModifier(skillId, true));
+    }
+
+    // Negative means absent. A zero mask is a valid removal with no vital changes.
+    private int RemoveInfectedSkillModifier(int skillId, boolean notify) {
 		CCreatureSkillMod state = m_SkillMod;
-		if (state == null) return false;
+		if (state == null) return -1;
 		int index = state.find(skillId);
-		if (index < 0) return false;
+		if (index < 0) return -1;
 		if (skillId == L1SkillId.포텐셜) state.potentialMagic = state.potentialEvasion = 0;
 		int last = --state.count * 2;
 		if (state.count == 0) {
@@ -487,11 +501,14 @@ public final class SkillEffectContainer {
 			state.applied[index] = state.applied[last];
 			state.applied[index + 1] = state.applied[last + 1];
 		}
-		validateSkillMod(notify);
-		return true;
-	}
+        return ValidateSkillModAndNotify(notify);
+    }
 
 	public void validateSkillMod(boolean notify) {
+        ValidateSkillModAndNotify(notify);
+    }
+
+    private int ValidateSkillModAndNotify(boolean notify) {
 		CCreatureSkillMod state = m_SkillMod;
 		if (state == null) {
 			final int changed = owner.setPumpedSkillModifiers(0, 0, 0, 0, 0, 0, 0, 0L, 0L, 0);
@@ -503,8 +520,7 @@ public final class SkillEffectContainer {
 				pc.SetRangedSkillCombatBonuses(0L);
 				pc.setPumpedPvPMagicDamageReduction(0);
 			}
-			if (notify) owner.NotifyPumpedSkillModifiers(changed, specialChanged, carryChanged);
-			return;
+            return notify ? owner.SendSkillStatusUpdate(changed, specialChanged, carryChanged) : 0;
 		}
 		state.initializeSkillMod();
 		for (int i = 0; i < state.count * 2; i += 2)
@@ -534,7 +550,7 @@ public final class SkillEffectContainer {
                     | Integer.toUnsignedLong(state.bowDamageRate));
             pc.setPumpedPvPMagicDamageReduction(state.pvpMagicReduction);
 		}
-		if (notify) owner.NotifyPumpedSkillModifiers(changed, specialChanged, carryChanged);
+        return notify ? owner.SendSkillStatusUpdate(changed, specialChanged, carryChanged) : 0;
 	}
 
 	private static int wardShift(int skillId) {
@@ -628,6 +644,25 @@ public final class SkillEffectContainer {
 			}
 		}
 	}
+
+    /** One ID window for the current owner's dispel. A scalar survives slot swaps
+     * and nested stop callbacks without allocating or reusing heartbeat scratch.
+     * The caller checks liveness again (including claimed wards) at removal. */
+    public long GetInfectedSkillMaskFromOwner(int first, int last) {
+        for (;;) {
+            final int before = revision;
+            if ((before & 1) != 0) { Thread.onSpinWait(); continue; }
+            final int count = size;
+            final int[] ids = skillIds;
+            if (count > ids.length) continue;
+            long mask = 0;
+            for (int i = 0; i < count; i++) {
+                final int id = ids[i];
+                if (id >= first && id <= last) mask |= 1L << (id - first);
+            }
+            if (before == revision) return mask;
+        }
+    }
 
     private static final long[] NO_ACTIVE_EFFECTS = new long[0];
 
@@ -799,8 +834,10 @@ public final class SkillEffectContainer {
 
 		if (removed) {
 			if (stop) {
-				try { L1SkillStop.stopSkill(owner, skillId); }
-				finally { retireModifierIfInactive(skillId); }
+				final var pc = owner instanceof L1PcInstance player ? player : null;
+				final var session = pc == null ? null : pc.BeginParamChange();
+				try { stopSkillAndRetire(skillId); }
+				finally { if (pc != null) pc.EndParamChange(session); }
 			} else {
 				removeSkillModifier(skillId, false);
 			}
@@ -928,9 +965,7 @@ public final class SkillEffectContainer {
 
 					if (skillIds[i] == L1SkillId.EXP_POTION
 							&& owner.getMap() != null
-							&& owner.getMap().isSafetyZone(
-									owner.getX(),
-									owner.getY())) {
+							&& AreaBasedRule.isRawSafetyTile(owner)) {
 
 						due += elapsedTicks * 1000L;
 						nextTickAtMillis[i] = due;
@@ -975,24 +1010,7 @@ public final class SkillEffectContainer {
 		 * same CIO owner, so those mutations execute directly and remain ordered.
 		 */
 		final int expiryRevision = expiredCount == 0 ? 0 : revision;
-		boolean invisibilityExpired = false;
-		for (int i = 0; i < expiredCount; i++) {
-			final int expiredId = expiredScratch[i];
-			// An earlier stop handler may have reapplied this same skill.
-			// Never remove the newly installed lifetime with an old expiry.
-			if (contains(expiredId)) continue;
-			if (expiredId == L1SkillId.INVISIBILITY
-					|| expiredId == L1SkillId.BLIND_HIDING) {
-				invisibilityExpired = true;
-			}
-			try {
-				L1SkillStop.stopSkill(owner, expiredId);
-			} catch (Throwable failure) {
-				LOG.log(Level.WARNING, "Skill expiry cleanup failed: " + expiredId, failure);
-			} finally {
-				retireModifierIfInactive(expiredId);
-			}
-		}
+		final boolean invisibilityExpired = expiredCount != 0 && stopExpiredSkills(expiredCount);
 		if (invisibilityExpired && owner instanceof L1PcInstance pc
 				&& !pc.isInvisble()) {
 			NpcEventFactory.onPlayerVisibilityRestored(pc);
@@ -1024,6 +1042,35 @@ public final class SkillEffectContainer {
 			return 1L;
 		}
 		return delay > 1000L ? 1000L : delay;
+	}
+
+	private boolean stopExpiredSkills(int expiredCount) {
+		final var pc = owner instanceof L1PcInstance player ? player : null;
+		final var session = pc == null ? null : pc.BeginParamChange();
+		boolean invisibilityExpired = false;
+		try {
+			for (int i = 0; i < expiredCount; i++) {
+				final int expiredId = expiredScratch[i];
+				// An earlier stop handler may have reapplied this same skill.
+				// Never remove the newly installed lifetime with an old expiry.
+				if (contains(expiredId)) continue;
+				if (expiredId == L1SkillId.INVISIBILITY || expiredId == L1SkillId.BLIND_HIDING)
+					invisibilityExpired = true;
+				try {
+					stopSkillAndRetire(expiredId);
+				} catch (Throwable failure) {
+					LOG.log(Level.WARNING, "Skill expiry cleanup failed: " + expiredId, failure);
+				}
+			}
+		} finally {
+			if (pc != null) pc.EndParamChange(session);
+		}
+		return invisibilityExpired;
+	}
+
+	private void stopSkillAndRetire(int id) {
+		try { L1SkillStop.stopSkill(owner, id); }
+		finally { retireModifierIfInactive(id); }
 	}
 
 	private void retireModifierIfInactive(int id) {
