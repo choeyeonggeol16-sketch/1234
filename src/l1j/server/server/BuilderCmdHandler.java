@@ -4541,15 +4541,12 @@ for (L1PcInstance tg : CWorld.getInstance(). getVisiblePlayer(pc)) {
 			StringTokenizer st = new StringTokenizer(arg);
 			int invid = Integer.parseInt(st.nextToken(), 10);
 			int count = Integer.parseInt(st.nextToken(), 10);
-			L1ItemInstance item = null;
-
 			for (int i = 0; i < count; i++) {
-				item = CObjectDB.LoadItem().createItem(40308);
-				item.getItem().setName(String.valueOf("$" + (invid + i)));
-				SC_SystemMessage.send(pc, (invid + i)+" : " + "$" + (invid + i));
+				int id = invid + i;
+				SC_SystemMessage.send(pc, id + " : $" + id);
 			}
 		} catch (Exception exception) {
-			SC_SystemMessage.send(pc, ".네임  [id] [출현시키는 수]로 입력해 주세요. ");
+			SC_SystemMessage.send(pc, "." + cmdName + " [id] [출현시키는 수]로 입력해 주세요. ");
 		}
 	}
 
@@ -5030,6 +5027,15 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 	}
 
 
+	private static int starterItemId(L1PcInstance pc) {
+		if (pc.isKnight() || pc.isCrown() || pc.isDragonknight()) return 35;
+		if (pc.isElf()) return 175;
+		if (pc.isWizard() || pc.isBlackwizard()) return 120;
+		if (pc.isDarkelf()) return 73;
+		if (pc.isWarrior()) return 203012;
+		return 0;
+	}
+
 	private static void BuilderCmd_fake_character(L1PcInstance pc, String cmdName, String arg) {
 		try {
 			StringTokenizer stringtokenizer = new StringTokenizer(arg);
@@ -5157,30 +5163,23 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			newPc.setGmInvis(false);
 			newPc.setNoPlayerck2(true);
 
-			L1ItemInstance  item = CObjectDB.CreateItem(35);//수련자의 한손검
-			L1ItemInstance item1 = CObjectDB.CreateItem(175);//수련자의 활
-			L1ItemInstance item2 = CObjectDB.CreateItem(120);//수련자의 지팡이
-			L1ItemInstance item3 = CObjectDB.CreateItem(73);// 수련자의 이도류
-			L1ItemInstance item4 = CObjectDB.CreateItem(203012);// 수련자의 도끼
-
-			if (newPc.isKnight() || newPc.isCrown() || newPc.isDragonknight()) {// 기사.군주.용기사
-				newPc.getInventory().CreateOrAddItem(item);
-				newPc.EquipItem(item);
-			} else if (newPc.isElf()){ //요정
-				newPc.getInventory().CreateOrAddItem(item1);
-				newPc.EquipItem(item1);
-			} else if (newPc.isWizard() || newPc.isBlackwizard()){//마법사. 환술사
-				newPc.getInventory().CreateOrAddItem(item2);
-				newPc.EquipItem(item2);
-			} else if (newPc.isDarkelf()){ //다크엘프
-				newPc.getInventory().CreateOrAddItem(item3);
-				newPc.EquipItem(item3);
-			} else if (newPc.isWarrior()){ //전사
-				newPc.getInventory().CreateOrAddItem(item4);
-				newPc.EquipItem(item4);
+			CWorld world = CWorld.getInstance();
+			try {
+				int itemId = starterItemId(newPc);
+				if (itemId != 0) {
+					L1ItemInstance item = newPc.getInventory().CreateOrAddItem(itemId, 1);
+					if (item == null) throw new IllegalStateException("Cannot create starter item " + itemId);
+					newPc.EquipItem(item);
+				}
+				world.storeAndEnterWorld(newPc);
+			} catch (RuntimeException failure) {
+				try {
+					if (world.findObject(newPc.getId()) == newPc) world.leaveAndRemoveObject(newPc);
+				} finally {
+					newPc.getInventory().clearItems();
+				}
+				throw failure;
 			}
-
-			CWorld.getInstance().storeAndEnterWorld(newPc);
 
 			newPc.setNetConnection(null);
 

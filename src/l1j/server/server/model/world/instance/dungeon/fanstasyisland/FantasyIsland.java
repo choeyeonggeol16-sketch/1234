@@ -11,8 +11,10 @@ import l1j.server.server.model.world.instance.CInstantZone;
 import l1j.server.server.model.world.instance.CInstantZoneManager;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.L1Location;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1NpcInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -321,12 +323,11 @@ public final class FantasyIsland implements Runnable {
 						} else if (rnd < 682) { itemId = 1136; //악몽의 장궁
 						} else if (rnd < 684) { itemId = 1137; //진노의 크로우
 						}
-						L1ItemInstance item = CObjectDB.LoadItem().createItem(810010);
-						CWorld.getInstance().getInventory(unicorn.getX(), unicorn.getY(), unicorn.getMapId()).CreateOrAddItem(item);
-						L1ItemInstance item1 = CObjectDB.LoadItem().createItem(itemId);
-						if (item1 != null) {
-							CWorld.getInstance().getInventory(unicorn.getX(), unicorn.getY(), unicorn.getMapId()).CreateOrAddItem(item1);
-						} 
+                        var rewardLocation = new L1Location(unicorn.getX(), unicorn.getY(), unicorn.getMap());
+                        L1GroundInventory.dropNewItem(rewardLocation, CObjectDB.GetItem(810010), 1, 0);
+                        if (itemId != 0) {
+                            L1GroundInventory.dropNewItem(rewardLocation, CObjectDB.GetItem(itemId), 1, 0);
+                        }
 
 						unicorn.deleteMe();
 						stage = 7;

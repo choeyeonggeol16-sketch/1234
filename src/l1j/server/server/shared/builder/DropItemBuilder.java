@@ -3,9 +3,9 @@ package l1j.server.server.shared.builder;
 import l1j.server.server.datatables.CObjectDB;
 
 import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.L1Location;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.shared.GameRandom;
@@ -57,26 +57,20 @@ public class DropItemBuilder {
 		return GameRandom.nextInt(100000 / division) <= (_dice);
 	}
 	
-	public L1ItemInstance build(int x, int y, L1Map m){
-		L1ItemInstance item = null;
-		
-		try{
-            item = CObjectDB.LoadItem().createItem(_itemId);
-			if(item == null || _min == 0 || _max == 0)
-				return null;
-			
-			if(_min_enchant != _max_enchant)
-				item.setEnchantLevel(GameRandom.next(_min_enchant, _max_enchant));
-			item.setCount(GameRandom.next(_min, _max));
-			item.setIdentified(true);
-			CInventory inv = CWorld.getInstance().getInventory(x, y, (short)m.getId());
-			inv.CreateOrAddItem(item);
-		}catch(Exception e){
-			e.printStackTrace();
-		}
-		return item;
-	}
-	
+    public L1ItemInstance build(int x, int y, L1Map map) {
+        if (map == null || _min <= 0 || _max < _min || _max_enchant < _min_enchant) return null;
+        try {
+            var template = CObjectDB.GetItem(_itemId);
+            if (template == null) return null;
+            int enchant = _min_enchant == _max_enchant ? 0 : GameRandom.next(_min_enchant, _max_enchant);
+            int count = GameRandom.next(_min, _max);
+            return L1GroundInventory.dropNewItem(new L1Location(x, y, map), template, count, enchant);
+        } catch (RuntimeException failure) {
+            failure.printStackTrace();
+            return null;
+        }
+    }
+
 	public L1ItemInstance build(int x, int y, L1Map m, int range){
 		int cx 	= 0;
 		int cy 	= 0;

@@ -1061,77 +1061,28 @@ public abstract class Warehouse extends CWorldObject {
 
 	}
 	
-	private static void present(ArrayList<String> accountList, int itemid,
-			int enchant, int count) throws Exception {
+    private static void present(ArrayList<String> accounts, int itemId, int enchant, int count) throws SQLException {
+        L1Item template = CObjectDB.GetItem(itemId);
+        if (template == null || count <= 0 || count > CInventory.MAX_AMOUNT)
+            throw new IllegalArgumentException("Invalid supplementary gift item or count");
 
-		L1Item temp = CObjectDB.GetItem(itemid);
-		if (temp == null) {
-			throw new Exception("존재하지 않는 아이템 ID");
-		}
-		Connection con = null;
-		PreparedStatement pstm = null;
-		try {
-			con = DatabaseFactory.getInstance().getConnection();
-			con.setAutoCommit(false);
-			L1ItemInstance item = null;
-			for (String account : accountList) {
-				if (temp.isStackable()) {
-					item = CObjectDB.CreateItem(itemid);
-					item.setEnchantLevel(enchant);
-					item.setCount(count);
-
-					pstm = con
-							.prepareStatement("INSERT INTO character_supplementary_service SET id = ?, account_name = ?, item_id = ?, item_name = ?, count = ?, is_equipped=0, enchantlvl = ?, is_id = ?, durability = ?, charge_count = ?, remaining_time = ?");
-					pstm.setInt(1, item.getId());
-					pstm.setString(2, account);
-					pstm.setInt(3, item.getItemId());
-					pstm.setString(4, item.getName());
-					pstm.setInt(5, item.getCount());
-					pstm.setInt(6, item.getEnchantLevel());
-					pstm.setInt(7, item.isIdentified() ? 1 : 0);
-					pstm.setInt(8, item.get_durability());
-					pstm.setInt(9, item.getChargeCount());
-					pstm.setInt(10, item.getRemainingTime());
-					pstm.executeUpdate();
-				} else {
-					item = null;
-					int createCount;
-					for (createCount = 0; createCount < count; createCount++) {
-						item = CObjectDB.CreateItem(itemid);
-						item.setEnchantLevel(enchant);
-
-						pstm = con
-								.prepareStatement("INSERT INTO character_supplementary_service SET id = ?, account_name = ?, item_id = ?, item_name = ?, count = ?, is_equipped=0, enchantlvl = ?, is_id = ?, durability = ?, charge_count = ?, remaining_time = ?");
-						pstm.setInt(1, item.getId());
-						pstm.setString(2, account);
-						pstm.setInt(3, item.getItemId());
-						pstm.setString(4, item.getName());
-						pstm.setInt(5, item.getCount());
-						pstm.setInt(6, item.getEnchantLevel());
-						pstm.setInt(7, item.isIdentified() ? 1 : 0);
-						pstm.setInt(8, item.get_durability());
-						pstm.setInt(9, item.getChargeCount());
-						pstm.setInt(10, item.getRemainingTime());
-						pstm.executeUpdate();
-					}
-				}
-			}
-
-			con.commit();
-			con.setAutoCommit(true);
-		} catch (SQLException e) {
-			try {
-				con.rollback();
-			} catch (SQLException ignore) {
-				// ignore
-			}
-			e.printStackTrace();
-			throw new Exception(".present 처리중에 에러가 발생했습니다.");
-		} finally {
-			SQLUtil.close(pstm);
-			SQLUtil.close(con);
-		}
-	}
+        // Gifts only exist as rows until the warehouse loads them. Preserve the
+        // identified flag and zero durability, charges and remaining time of a new item.
+        final int rowsPerAccount = template.isStackable() ? 1 : count;
+        final int quantity = template.isStackable() ? count : 1;
+        final int rows = Math.multiplyExact(accounts.size(), rowsPerAccount);
+        final String sql = "INSERT INTO character_supplementary_service "
+                + "(id,account_name,item_id,item_name,count,is_equipped,enchantlvl,is_id,durability,charge_count,remaining_time) "
+                + "VALUES (?,?,?,?,?,0,?,1,0,0,0)";
+        DatabaseFactory.executeBatch(sql, rows, (insert, index) -> {
+            insert.setInt(1, IdFactory.getInstance().nextId());
+            insert.setString(2, accounts.get(index / rowsPerAccount));
+            insert.setInt(3, template.getItemId());
+            insert.setString(4, template.getName());
+            insert.setInt(5, quantity);
+            insert.setInt(6, enchant);
+        });
+    }
 
 	public L1ItemInstance GetByServerID(int objectId) {
         assertWarehouseLoaded();

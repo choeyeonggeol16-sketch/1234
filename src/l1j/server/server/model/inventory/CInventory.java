@@ -267,12 +267,13 @@ public class CInventory extends CWorldObject {
         if (userInventory && (long) existingCount + count > MAX_AMOUNT) return null;
 		if (template.isStackable()) {
             final int classId = template.getItemId();
-            if (existingCount > 0 && !Warehouse.chargeMergeItem(classId)
+            if (existingCount > 0 && enchant == 0 && !Warehouse.chargeMergeItem(classId)
                     && !L1ItemInstance.HasOrdinaryNewItemExpiry(classId) && !CacheD.isItemTransferReplaying()) {
                 return CreateOrAddOrdinaryStack(template, count);
             }
 			final L1ItemInstance item = new L1ItemInstance(template, count);
-			if (!withEnchant) item.setIdentified(identified);
+			if (withEnchant) item.setEnchantLevel(enchant);
+			else item.setIdentified(identified);
 			return AddItemToInventory(item, false, false, 0, true);
 		}
         final int limit = userInventory ? CUserInventory.MAX_SIZE : Config.MAX_NPC_ITEM;
@@ -414,9 +415,11 @@ public class CInventory extends CWorldObject {
         if (item.isStackable()) {
             final L1ItemInstance target = findMergeItem(item);
             if (target != null) {
+                if (localNew && !target.IsAddableAmount(item.getCount())) return null;
                 changeStackCount(target, item.getCount());
                 return target;
             }
+            if (localNew && this instanceof CUserInventory && getSize() >= CUserInventory.MAX_SIZE) return null;
         }
 		if (localNew) return RegisterLocalNewItem(item);
         insertLinkedItem(item);
@@ -481,7 +484,37 @@ public class CInventory extends CWorldObject {
         return true;
     }
 
-	public synchronized L1ItemInstance storeTradeItem(L1ItemInstance item) {
+    /** Merge the common public drop before allocating an item or a persistent ID. */
+    final L1ItemInstance addNewGroundItem(L1Item template, int count, int enchant, boolean preserveProperties) {
+        assert Thread.holdsLock(this) && this instanceof L1GroundInventory;
+        final int id = template.getItemId();
+        if (template.isStackable() && enchant == 0 && !Warehouse.chargeMergeItem(id)
+                && (preserveProperties || !L1ItemInstance.HasOrdinaryNewItemExpiry(id))
+                && !CacheD.isItemTransferReplaying()) {
+            // Only shortcut the first candidate. The normal path handles multiple
+            // property sets, expired rights, reservations and settlement fences.
+            final L1ItemInstance first = _items.GetNextItemByClassID(id, null);
+            if (first != null && first.canMergePublicDrop(template,
+                    preserveProperties ? 0 : L1ItemInstance.GetInitialChargeCount(template),
+                    preserveProperties ? 0 : L1ItemInstance.GetInitialRemainingTime(template))) {
+                if (!first.IsAddableAmount(count)) return null;
+                changeStackCount(first, count);
+                if (preserveProperties) first.setGiveItem(false);
+                return first;
+            }
+        }
+        final L1ItemInstance item = new L1ItemInstance(template, count);
+        item.setBless(template.getBless());
+        item.setIdentified(true);
+        item.setEnchantLevel(enchant);
+        return preserveProperties ? storeTradeItem(item, true) : AddItemToInventory(item, false, false, 0, true);
+    }
+
+    public synchronized L1ItemInstance storeTradeItem(L1ItemInstance item) {
+        return storeTradeItem(item, false);
+    }
+
+    private L1ItemInstance storeTradeItem(L1ItemInstance item, boolean localNew) {
         if (!ValidateIncomingItem(item)) return null;
         if (this instanceof CUserInventory && !Warehouse.chargeMergeItem(item.getItemId())
                 && (long) GetItemAmount(item.getItemId()) + item.getCount() > MAX_AMOUNT) return null;
@@ -505,6 +538,7 @@ public class CInventory extends CWorldObject {
 			}
 		}
 		positionItem(item);
+        if (localNew) return RegisterLocalNewItem(item);
 		insertLinkedItem(item);
 
 		return item;

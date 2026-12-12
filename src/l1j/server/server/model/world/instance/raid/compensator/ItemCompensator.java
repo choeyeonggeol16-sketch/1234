@@ -2,9 +2,8 @@ package l1j.server.server.model.world.instance.raid.compensator;
 
 import l1j.server.server.datatables.CObjectDB;
 
-import l1j.server.server.model.Instance.L1ItemInstance;
-import l1j.server.server.model.inventory.CInventory;
-import l1j.server.server.model.CWorld;
+import l1j.server.server.model.L1Location;
+import l1j.server.server.model.inventory.L1GroundInventory;
 import l1j.server.server.shared.GameRandom;
 
 public class ItemCompensator implements CompensatorElement{
@@ -39,14 +38,13 @@ public class ItemCompensator implements CompensatorElement{
 			if(GameRandom.nextBoolean())
 				yi = -1;
 			
-			CInventory inv = CWorld.getInstance().getInventory(x + (GameRandom.nextInt(3) * xi), y + (GameRandom.nextInt(3) * yi), (short)mid);
-			L1ItemInstance item = CObjectDB.LoadItem().createItem(_itemid);
-			if(item == null){
-				System.out.println(String.format("레이드 보상 : %d 아이템을 찾을 수 없습니다.", _itemid));
-				return;
-			}
-			item.setCount(_count);
-			inv.storeTradeItem(item);			
+            var template = CObjectDB.GetItem(_itemid);
+            if (template == null) {
+                System.out.println("레이드 보상 아이템을 찾을 수 없습니다. ID " + _itemid);
+                return;
+            }
+            var location = new L1Location(x + GameRandom.nextInt(3) * xi, y + GameRandom.nextInt(3) * yi, mid);
+            L1GroundInventory.dropRaidReward(location, template, _count);
 		}catch(Exception e){
 			e.printStackTrace();
 		}

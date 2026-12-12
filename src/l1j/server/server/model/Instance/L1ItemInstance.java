@@ -1542,6 +1542,13 @@ public class L1ItemInstance extends CWorldObject {
         return data == null || data.TryPickItem(actor, System.nanoTime());
     }
 
+    /** Conservative shortcut for fresh public drops. Expired claims use the full rights check. */
+    public boolean canMergePublicDrop(L1Item template, int chargeCount, int remainingTime) {
+        return _contributeData == null && _itemOwnerIdentity == 0L
+                && !isGroundPickupPending() && !isGroundDropUnsettled()
+                && CanMergeNewStack(template, chargeCount, remainingTime);
+    }
+
     public boolean SameGroundLootRights(L1ItemInstance other) {
         final long now = System.nanoTime();
         final var a = _contributeData;

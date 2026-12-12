@@ -9,6 +9,8 @@ import l1j.server.server.datatables.CObjectDB;
 import javax.swing.JOptionPane;
 
 import l1j.server.server.model.inventory.CInventory;
+import l1j.server.server.model.inventory.CUserInventory;
+import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
@@ -16,8 +18,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.templates.L1Item;
 
 public class Give extends javax.swing.JFrame {
-
-	private JOptionPane jop = new JOptionPane();
 
 	/** Creates new form Give */
 	public Give(L1PcInstance pcc) {
@@ -122,54 +122,81 @@ public class Give extends javax.swing.JFrame {
 	}
 
 	private void GiveOkActionPerformed(java.awt.event.ActionEvent evt) {
+		final int itemId;
+		final int count;
+		final int enchant;
+		try {
+			itemId = Integer.parseInt(ItemNum.getText().trim());
+			count = Integer.parseInt(ItemCount.getText().trim());
+			enchant = Integer.parseInt(ItemEn.getText().trim());
+		} catch (NumberFormatException invalid) {
+			JOptionPane.showMessageDialog(this, "아이템 번호, 수량, 인챈을 숫자로 입력하세요.");
+			return;
+		}
 
-		int itemid = Integer.parseInt(ItemNum.getText());		
-		int count = Integer.parseInt(ItemCount.getText());
-		int enchant = Integer.parseInt(ItemEn.getText());		
-		String name2 = PcName.getText();		
-		for (L1PcInstance pc : CWorld.getInstance().getAllPlayers()) {
-			if(pc.getName().equalsIgnoreCase(name2)){					   
-				L1Item temp = CObjectDB.GetItem(itemid);
-				if (temp != null) {
-					L1ItemInstance item = CObjectDB.LoadItem().createItem(itemid);
-					item.setEnchantLevel(enchant);
-					item.setCount(count);					
-					item.setIdentified(true);
-					if (pc.getInventory().CheckAddable(item, count) == CInventory.OK) {
-						pc.getInventory().CreateOrAddItem(item);												
-						if(item.getItem().getType2() == 1 || item.getItem().getType2() == 2){
-							SC_SystemMessage.send(pc, "운영자가 +"+ enchant + " " + temp.getName() + " 을(를) 생성해 주었습니다.");
-							jop.showMessageDialog(this, name2+" : +"+enchant+" "+temp.getName());
-						}else{
-							SC_SystemMessage.send(pc, "운영자가 " + temp.getName() + "(" + count + ") 을(를) 생성해 주었습니다.");
-							jop.showMessageDialog(this, name2+" : "+temp.getName()+" "+count+"개");
-						}
-					} else {
-						L1ItemInstance item1 = null;
-						int createCount;
-						for (createCount = 0; createCount < count; createCount++) {
-							item1 = CObjectDB.LoadItem().createItem(itemid);
-							item1.setEnchantLevel(enchant);
-							if (pc.getInventory().CheckAddable(item, 1) == CInventory.OK) {
-								pc.getInventory().CreateOrAddItem(item);
-							} else
-								break;
-						}
-						if (createCount > 0) {
-							SC_SystemMessage.send(pc, "운영자가 " + temp.getName()+ "(을)를" + createCount + "개 생성해 주었습니다.");
-							jop.showMessageDialog(this, name2+" : "+temp.getName()+" "+count+"개");
-						}
-					}
-					jop.showMessageDialog(this, "선물 주기 완료");					
-					dispose();
-				} else if (temp == null) {
-					jop.showMessageDialog(this, "실패 : 아이템 번호 오류");
-				}		  
-			} else { 
-				if (!pc.getName().equalsIgnoreCase(name2)) {
+		L1PcInstance pc = CWorld.getInstance().getPlayer(PcName.getText());
+		if (pc == null || pc.isLogoutStarted()) {
+			JOptionPane.showMessageDialog(this, "해당 캐릭터가 접속 중이 아닙니다.");
+			return;
+		}
+		L1Item template = CObjectDB.GetItem(itemId);
+		if (template == null) {
+			JOptionPane.showMessageDialog(this, "아이템 번호를 확인하세요.");
+			return;
+		}
+		if (count <= 0 || count > CInventory.MAX_AMOUNT || enchant < -128 || enchant > 127
+				|| !AccessoryEnchantCap.canCreate(itemId, enchant)) {
+			JOptionPane.showMessageDialog(this, "수량과 인챈 범위를 확인하세요.");
+			return;
+		}
+
+		final int granted;
+		try {
+			granted = grant(pc.getInventory(), template, count, enchant);
+		} catch (RuntimeException failure) {
+			java.util.logging.Logger.getLogger(Give.class.getName()).log(java.util.logging.Level.WARNING,
+					"Manager grant failed for character " + pc.getId() + ", item " + itemId, failure);
+			JOptionPane.showMessageDialog(this, "지급 중 오류가 발생했습니다. 다시 지급하기 전에 보유 수량을 확인하세요.");
+			dispose();
+			return;
+		}
+		if (granted == 0) {
+			JOptionPane.showMessageDialog(this, "지급 실패. 인벤토리 공간과 무게를 확인하세요.");
+			return;
+		}
+		String name = template.getName();
+		if (template.getType2() == 1 || template.getType2() == 2) {
+			name = (enchant >= 0 ? "+" : "") + enchant + " " + name;
+		}
+		try {
+			SC_SystemMessage.SafeSend(pc, "운영자가 " + name + " " + granted + "개를 지급했습니다.");
+		} finally {
+			JOptionPane.showMessageDialog(this, pc.getName() + " — " + name + " " + granted + "/" + count + "개 지급");
+			dispose();
+		}
+	}
+
+	private static int grant(CUserInventory inventory, L1Item template, int requested, int enchant) {
+		synchronized (inventory) {
+			if (inventory.getOwner().isLogoutStarted()) return 0;
+			// Probe with a detached image. Only the inventory registers rows it keeps.
+			L1ItemInstance probe = new L1ItemInstance(template);
+			int count = Math.min(requested, CInventory.MAX_AMOUNT - inventory.GetItemAmount(template.getItemId()));
+			if (!template.isStackable()) count = Math.min(count, CUserInventory.MAX_SIZE - inventory.getSize());
+			if (count <= 0) return 0;
+			if (inventory.CheckAddable(probe, count, false) != CInventory.OK) {
+				// Preserve partial grants without iterating once per unit of a large stack.
+				int low = 0;
+				int high = count - 1;
+				while (low < high) {
+					int mid = low + (high - low + 1) / 2;
+					if (inventory.CheckAddable(probe, mid, false) == CInventory.OK) low = mid;
+					else high = mid - 1;
 				}
-				jop.showMessageDialog(this, "실패 : 해당캐릭 접속 오류");
+				count = low;
 			}
+			if (count == 0 || inventory.CreateOrAddItem(template.getItemId(), count, enchant) == null) return 0;
+			return count;
 		}
 	}
 

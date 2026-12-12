@@ -6,6 +6,8 @@ import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
+import l1j.server.server.model.L1Location;
+import l1j.server.server.templates.L1Item;
 import l1j.server.server.model.map.L1Map;
 import l1j.server.server.model.map.L1WorldMap;
 import l1j.server.server.model.inventory.warehouse.Warehouse;
@@ -32,6 +34,37 @@ public class L1GroundInventory extends CInventory {
     public L1GroundInventory(int objectId, int x, int y, L1Map terrain) {
         setId(objectId);
         SetPos(x, y, terrain);
+    }
+
+    public static L1ItemInstance dropNewItem(L1Location location, L1Item template, int count, int enchant) {
+        return spawn(location, template, count, enchant, false);
+    }
+
+    /** Raid drops use the trade path's original charge and lifetime properties. */
+    public static L1ItemInstance dropRaidReward(L1Location location, L1Item template, int count) {
+        return spawn(location, template, count, 0, true);
+    }
+
+    private static L1ItemInstance spawn(L1Location location, L1Item template, int count, int enchant,
+            boolean preserveProperties) {
+        if (template == null || count <= 0 || count > MAX_AMOUNT || (!template.isStackable() && count != 1))
+            return null;
+        final L1Map terrain = location.getMap();
+        final int x = location.getX(), y = location.getY();
+        if (terrain == null || !terrain.isInMap(x, y)) return null;
+        final CWorld world = CWorld.getInstance();
+        final L1GroundInventory tile = world.getInventory(location);
+        if (tile == null) return null;
+        synchronized (tile) {
+            // A pickup or an instance close can retire a tile between lookup and insertion.
+            if (tile.getMap() != terrain || world.findGroundInventory(x, y, (short) terrain.getId()) != tile)
+                return null;
+            try {
+                return tile.addNewGroundItem(template, count, enchant, preserveProperties);
+            } finally {
+                tile.retireEmptyTileAfterTransfer();
+            }
+        }
     }
 
     /** A ground item's visible identity is the item, not this tile bucket. */

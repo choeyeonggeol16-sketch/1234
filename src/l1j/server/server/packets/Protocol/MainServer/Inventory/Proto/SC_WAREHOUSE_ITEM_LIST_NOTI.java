@@ -6,6 +6,7 @@ import java.util.ArrayDeque;
 import java.util.LinkedList;
 import java.util.List;
 
+import l1j.server.server.IdFactory;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.L1Clan;
@@ -292,17 +293,20 @@ public final class SC_WAREHOUSE_ITEM_LIST_NOTI extends ProtoPacket {
         noti.set_checker(1);
         int real_size = 0;
 
-        L1ItemInstance item = CObjectDB.LoadItem().createItem(40005);
-        if(spQ != null){
+        // Preserve the per-list ID sequence, including empty lists, without publishing a preview.
+        L1Item template = CObjectDB.GetItem(40005);
+        int displayId = template == null ? 0 : IdFactory.getInstance().nextId();
+        if (spQ != null && !spQ.isEmpty()) {
+            if (template == null) throw new IllegalStateException("Missing spell display template 40005");
+            L1ItemInstance item = new L1ItemInstance(template);
+            item.setId(displayId);
+            item.setBless(template.getType2());
+            item.setIdentified(true);
             while(!spQ.isEmpty()){
                 CollectionSpell ct_spell = spQ.poll();
-                item.setId(item.getId());
-                item.setBless(item.getItem().getType2());
-                item.setIdentified(true);
-                item.setCount(1);
                 try {
-                    ItemInfo iInfo = ItemInfo.newInstance(item, item.getItem().getUseType(),
-                            ct_spell.name.toString().getBytes("MS949"), item.getBless());
+                    ItemInfo iInfo = ItemInfo.newInstance(item, template.getUseType(),
+                            ct_spell.name.getBytes("MS949"), item.getBless());
                     iInfo.set_icon_id(ct_spell.xicon);
                     WarehouseItemInfo wInfo = WarehouseItemInfo.newInstance()
                             .set_index(item.getId())
