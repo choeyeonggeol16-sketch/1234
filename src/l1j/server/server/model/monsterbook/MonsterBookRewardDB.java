@@ -3,7 +3,6 @@ package l1j.server.server.model.monsterbook;
 import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.logging.Level;
@@ -21,9 +20,6 @@ import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CUser.CharacterSnapshot;
 
 import l1j.server.DatabaseFactory;
-import l1j.server.server.model.monsterbook.MonsterBookReward;
-import l1j.server.server.model.monsterbook.MonsterBookExpReward;
-import l1j.server.server.model.monsterbook.MonsterBookItemReward;
 import l1j.server.server.model.Instance.L1PcInstance;
 
 public class MonsterBookRewardDB {
@@ -43,41 +39,50 @@ public class MonsterBookRewardDB {
         _instance = null;
     }
 
-	private HashMap<Integer, ArrayList<MonsterBookReward>> _rewards;
-	private MonsterBookRewardDB(){
-		loadRewards();
-	}
-	
-	private HashMap<Integer, ArrayList<MonsterBookReward>> createEmptyReward(){
-		HashMap<Integer, ArrayList<MonsterBookReward>> rewards = new HashMap<Integer, ArrayList<MonsterBookReward>>(3);
-		for(int i=3; i>=1; --i)
-			rewards.put(i, new ArrayList<MonsterBookReward>(4));
-		return rewards;
-	}
-	
-	private void loadRewards(){
-		_rewards = createEmptyReward();
-		try (var rs = CDefinitionScript.open("mbook_reward_info")) {
-			while(rs.next()){
-				MonsterBookExpReward reward = MonsterBookExpReward.newInstance(rs.getInt("reward_grade"), rs.getInt("reward_exp"));
-				_rewards.get(reward.getGrade()).add(reward);
-			}
-		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(MonsterBookRewardDB.class, "loadRewards", failure);
+    private final RewardData rewards;
+
+    private MonsterBookRewardDB() {
+        try {
+            rewards = RewardData.load();
+        } catch (Exception failure) {
+            DatabaseFactory.logOperationFailure(MonsterBookRewardDB.class, "loadRewards", failure);
             throw new IllegalStateException("Monster book definition load failed; previous generation retained", failure);
-		}
-		
-		try (var rs = CDefinitionScript.open("mbook_reward_items")) {
-			while(rs.next()){
-				MonsterBookItemReward reward = MonsterBookItemReward.newInstance(rs.getInt("reward_grade"), rs.getInt("reward_item_id"), rs.getInt("reward_amount"));
-				_rewards.get(reward.getGrade()).add(reward);
-			}
-		} catch (Exception failure) {
-			DatabaseFactory.logOperationFailure(MonsterBookRewardDB.class, "loadRewards", failure);
-            throw new IllegalStateException("Monster book definition load failed; previous generation retained", failure);
-		}
-	}
-	
+        }
+    }
+
+    /** Ordinary rewards apply to every card. Script grades start at one, card levels at zero. */
+    private record RewardData(List<List<MonsterBookReward>> levels) {
+        static RewardData load() throws SQLException {
+            final var byLevel = new ArrayList<List<MonsterBookReward>>(TrophyTable.LEVEL_COUNT);
+            for (int level = 0; level < TrophyTable.LEVEL_COUNT; level++) byLevel.add(new ArrayList<>());
+            try (var rows = CDefinitionScript.open("mbook_reward_info")) {
+                while (rows.next()) {
+                    final int grade = readGrade(rows);
+                    byLevel.get(grade - 1).add(MonsterBookExpReward.newInstance(grade, rows.getInt("reward_exp")));
+                }
+            }
+            try (var rows = CDefinitionScript.open("mbook_reward_items")) {
+                while (rows.next()) {
+                    final int grade = readGrade(rows);
+                    byLevel.get(grade - 1).add(MonsterBookItemReward.newInstance(grade,
+                            rows.getInt("reward_item_id"), rows.getInt("reward_amount")));
+                }
+            }
+            return new RewardData(byLevel.stream().map(List::copyOf).toList());
+        }
+
+        private static int readGrade(CDefinitionScript.Rows rows) throws SQLException {
+            final int grade = rows.getInt("reward_grade");
+            if (!TrophyTable.hasLevel(grade - 1))
+                throw new SQLException("Invalid monster book reward_grade: " + grade);
+            return grade;
+        }
+
+        List<MonsterBookReward> forLevel(int level) {
+            return levels.get(level);
+        }
+    }
+
     private static final Logger LOG = Logger.getLogger(MonsterBookRewardDB.class.getName());
     private record ExperienceCredit(int level, int before, int after) {
         int amount() { return after - before; }
@@ -114,7 +119,7 @@ public class MonsterBookRewardDB {
             final int level = achievementId - card.getAchievementId();
             final int grade = level + 1;
             final int characterId = pc.getId();
-            final List<MonsterBookReward> rewards = getInstance()._rewards.get(grade);
+            final List<MonsterBookReward> rewards = getInstance().rewards.forLevel(level);
             final ExperienceCredit experience = captureExperience(pc, rewards);
             try (var tx = L1InventoryTransaction.begin(pc, CacheD.accountOrderKey("monster-book:", characterId))) {
                 for (MonsterBookReward definition : rewards) {
@@ -222,12 +227,10 @@ public class MonsterBookRewardDB {
         SC_COMPLETED_ACHIEVEMENT_REWARD_ACK.send(pc, achievementId, result);
     }
 
-	public void dispose(){
-		if(_rewards != null){
-			for(ArrayList<MonsterBookReward> list : _rewards.values())
-				list.clear();
-			_rewards.clear();
-			_rewards = null;
-		}
-	}
+    public void dispose() {
+        // In-flight claims may still be reading this generation.
+        synchronized (MonsterBookRewardDB.class) {
+            if (_instance == this) _instance = null;
+        }
+    }
 }

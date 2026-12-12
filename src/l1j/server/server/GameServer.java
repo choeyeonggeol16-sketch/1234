@@ -176,7 +176,6 @@ public class GameServer {
 		
 		CraftProbability.getInstance();
 		CraftLoader.load();
-		SC_CRAFT_LIST_ALL_ACK.buildCaches();
 		SC_CRAFT_LIST_ALL_ACK.buildNpcCaches();
 		AlchemyProbability.getInstance();
 		SC_ALCHEMY_DESIGN_ACK.load(); 

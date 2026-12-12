@@ -3,6 +3,7 @@ package l1j.server.server.model.monsterbook;
 import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import l1j.server.DatabaseFactory;
@@ -37,9 +38,15 @@ public final class MonsterBookScript {
     private MonsterBookScript() {
         final TIntObjectHashMap<ArrayList<MonsterBookCard>> npcRows = new TIntObjectHashMap<>();
         final TIntObjectHashMap<ArrayList<MonsterBookCard>> weekRows = new TIntObjectHashMap<>(3);
+        // The TSV repeats thresholds on every row. Share equal tables only within
+        // this load so replacing definitions cannot retain obsolete combinations.
+        final var tables = new HashMap<TrophyTable, TrophyTable>();
         try (var rs = CDefinitionScript.open("mbook_information")) {
+            final TrophyTable.Columns columns = rs::getInt;
             while (rs.next()) {
-                final MonsterBookCard card = MonsterBookCard.newInstance(rs);
+                final TrophyTable thresholds = TrophyTable.read(columns);
+                final MonsterBookCard card = MonsterBookCard.newInstance(rs,
+                        tables.computeIfAbsent(thresholds, key -> key));
                 cards.put(card.getCriteriaId(), card);
                 add(npcRows, card.getNpcId(), card);
                 final int difficulty = card.getWeekDifficulty();

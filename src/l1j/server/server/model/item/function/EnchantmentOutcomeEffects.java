@@ -3,14 +3,13 @@ package l1j.server.server.model.item.function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import l1j.server.Config;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.model.inventory.CUserInventory;
 import l1j.server.server.model.item.enchant.AccessoryEnchantCap;
+import l1j.server.server.model.item.enchant.ItemEnchantAnnouncer;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.sc.packet.SC_OwnCharStatus;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
@@ -53,13 +52,7 @@ final class EnchantmentOutcomeEffects {
         final int type = item.getItem().getType2();
         if (current > item.getItem().get_safeenchant()) audit(pc, item, true);
         if (type == 2 || item.isEquipped()) sendStatus(pc);
-        if (Config.MASTERENCHANTMESS && current >= 10) {
-            final String text = "어느 아덴 용사 님께서 +" + previous + " " + item.getName() + " ";
-            try { SC_SystemMessage.broadcast(text + "\\fH인챈트에 성공하였습니다."); }
-            catch (RuntimeException failure) { noticeFailed("broadcast", failure); }
-            try { SC_PacketBox.broadcastGreen(text + "\\f2인챈트에 성공하였습니다."); }
-            catch (RuntimeException failure) { noticeFailed("green broadcast", failure); }
-        }
+        ItemEnchantAnnouncer.levelChange(item, previous, current, EnchantmentOutcomeEffects::noticeFailed);
         if (delta > 0 && previous != 0) {
             final String name = resultName(item, previous);
             final String color = type == 2 ? "은색으로" : "파랗게";

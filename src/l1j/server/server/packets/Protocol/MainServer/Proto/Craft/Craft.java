@@ -3,6 +3,8 @@ package l1j.server.server.packets.Protocol.MainServer.Proto.Craft;
 import java.io.IOException;
 import java.util.Map;
 
+import l1j.server.server.packets.Protocol.MainServer.Proto.CRecipeDB;
+
 import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Stream.ProtoInputStream;
 
@@ -23,10 +25,7 @@ public class Craft {
     private CraftOutputList _outputs;
     private int _batchDelaySec;
 
-    private static volatile Map<Integer, Craft> crafts = Map.of();
-
-    static void publish(Map<Integer, Craft> loaded) { crafts = java.util.Collections.unmodifiableMap(loaded); }
-    public static Map<Integer, Craft> all() { return crafts; }
+    public static Map<Integer, Craft> all() { return CRecipeDB.all(); }
 
     /** LEN 필드 본문을 바이트로 뽑아서 서브 파서에 넘김 */
     static byte[] readSub(ProtoInputStream in) throws IOException {

@@ -210,7 +210,7 @@ import l1j.server.server.model.item.L1TreasureBox;
 import l1j.server.server.model.item.function.L1HealingPotion;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ALCHEMY_DESIGN_ACK;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_CRAFT_LIST_ALL_ACK;
-import l1j.server.server.packets.Protocol.MainServer.Proto.Craft.CraftLoader;
+import l1j.server.server.packets.Protocol.MainServer.Proto.CRecipeDB;
 import l1j.server.server.model.Instance.L1SummonInstance;
 import l1j.server.server.model.CParty;
 
@@ -5817,9 +5817,8 @@ SC_SystemMessage.send(pc, "\\aHREAL:(S: " + target.GetTotalStatStr() + " / " + "
 			Config.loadCraftConfig();
 			gm.sendPackets("제작/인형 컨픽이 리로드 되었습니다.");
 		} else if(arg.equalsIgnoreCase("크레프트인포")){
-		    CraftLoader.load();
-		    SC_CRAFT_LIST_ALL_ACK.buildCaches(); 
-			gm.sendPackets("craftinfo.dat가 리로드 되었습니다.");
+			gm.sendPackets(CRecipeDB.reload() ? "craftinfo.dat가 리로드 되었습니다."
+					: "craftinfo.dat를 리로드하지 못했습니다. 서버 로그를 확인하세요.");
 		} else if(arg.equalsIgnoreCase("인형인포")){
 			SC_ALCHEMY_DESIGN_ACK.load(); 
 			gm.sendPackets("alchemyinfo.dat가 리로드 되었습니다.");

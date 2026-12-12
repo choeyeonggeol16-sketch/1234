@@ -95,8 +95,8 @@ public class UserCard {
     }
 
     public boolean onUpdateIsComplete(MonsterBookCard bqsInfo){
-        if (bqsInfo == null || !has_progress() || achievementLevel < 0 || achievementLevel >= 3) return false;
-        long achievementQuantity = bqsInfo.getBookStep(achievementLevel);
+        if (bqsInfo == null || !has_progress() || !TrophyTable.hasLevel(achievementLevel)) return false;
+        final long achievementQuantity = bqsInfo.getTrophyTable().GetKillCount(achievementLevel);
         if (quantity >= achievementQuantity) return false;
         presence |= QUANTITY_PRESENT;
         return ++quantity == achievementQuantity;

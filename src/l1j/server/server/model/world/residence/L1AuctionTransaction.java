@@ -21,7 +21,6 @@ import l1j.server.server.model.inventory.CInventory;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.network.thread.CIOThreadCallback;
-import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.storage.cached.CTransaction;
 
@@ -54,10 +53,11 @@ public final class L1AuctionTransaction {
         static Round capture(L1AuctionBoard board) {
             synchronized (board) {
                 Calendar deadline = board.getDeadline();
+                AuctionInfo bid = board.currentBid();
                 return new Round(board.getHouseId(), board.getAuctionId(),
                         deadline == null ? 0L : deadline.getTimeInMillis(), board.getOpeningPrice(),
-                        board.getPrice(), board.getOldOwnerId(), board.getSellerClanId(),
-                        board.getBidderId(), board.getBidderClanId());
+                        bid.price(), board.getOldOwnerId(), board.getSellerClanId(),
+                        bid.bidderId(), bid.bidderClanId());
             }
         }
 
@@ -93,13 +93,6 @@ public final class L1AuctionTransaction {
 
     static boolean validRound(L1AuctionBoard board) { return Round.capture(board).valid(); }
 
-    // The legacy migration assigns a house number only to its initial round.
-    private static long newRoundId(long previous) {
-        long id;
-        do { id = GameRandom.secureToken() | (1L << 32); } while (id == previous);
-        return id;
-    }
-
     public static void bid(L1PcInstance pc, int houseId, int amount, long expectedAuctionId) {
         if (pc == null || expectedAuctionId <= 0 || amount <= 0 || amount > CInventory.MAX_AMOUNT) return;
         final L1Clan clan = pc.getClan();
@@ -113,8 +106,7 @@ public final class L1AuctionTransaction {
         final String name = pc.getName();
         if (round.id != expectedAuctionId || round.deadline <= System.currentTimeMillis()
                 || amount <= round.price || bidder == round.sellerId || clanId == round.sellerClan) return;
-        for (L1AuctionBoard existing : boards.getAuctionBoardTableList())
-            if (existing.getBidderId() == bidder || existing.getBidderClanId() == clanId) return;
+        if (boards.isInAuction(bidder, clanId)) return;
         try (L1InventoryTransaction tx = L1InventoryTransaction.begin(pc, ORDER_KEY)) {
             if (RELOADING.get() || boards != AuctionBoardTable.getInstance()
                     || boards.getAuctionBoardTable(houseId) != board || !round.equals(Round.capture(board))) return;
@@ -125,10 +117,7 @@ public final class L1AuctionTransaction {
                     if (AuctionBoardTable.getInstance() != boards || boards.getAuctionBoardTable(houseId) != board
                             || !round.equals(Round.capture(board)))
                         throw new IllegalStateException("Auction memory changed after commit");
-                    board.setPrice(amount);
-                    board.setBidder(name);
-                    board.setBidderId(bidder);
-                    board.setBidderClanId(clanId);
+                    board.publishBid(new AuctionInfo(amount, name, bidder, clanId));
                 }
                 if (round.payerId > 0) L1PendingCredit.notifyOnline(round.payerId);
             });
@@ -215,7 +204,7 @@ public final class L1AuctionTransaction {
     public static void list(L1PcInstance pc,L1House house,int price) {
         if(pc==null || house==null || price<100000 || price>=CInventory.MAX_AMOUNT || pc.getClan()==null
                 || pc.getClan().getLeaderId()!=pc.getId() || pc.getClan().getHouseId()!=house.getHouseId() || house.isOnSale())return;
-        L1AuctionBoard board=boardFor(house,price);board.setOldOwner(pc.getName());board.setOldOwnerId(pc.getId());
+        L1AuctionBoard board=CAuctionAgit.open(house,price);board.setOldOwner(pc.getName());board.setOldOwnerId(pc.getId());
         board.setSellerClanId(pc.getClanid());
         final int seller = pc.getId();
         try(L1InventoryTransaction tx=L1InventoryTransaction.begin(pc,ORDER_KEY)) {
@@ -238,14 +227,6 @@ public final class L1AuctionTransaction {
                 CWorldAgitTimer.houseChanged(house.getHouseId());
             });
         } catch(RuntimeException failure){SC_SystemMessage.send(pc,"경매 등록을 완료하지 못했습니다.");}
-    }
-    private static L1AuctionBoard boardFor(L1House house,int price) {
-        L1AuctionBoard b=new L1AuctionBoard();b.setHouseId(house.getHouseId());b.setHouseName(house.getHouseName());
-        b.setHouseArea(house.getHouseArea());b.setLocation(house.getLocation());b.setPrice(price);
-        Calendar deadline=Calendar.getInstance(java.util.TimeZone.getTimeZone(Config.TIME_ZONE));deadline.add(Calendar.DATE,1);
-        deadline.set(Calendar.MINUTE,0);deadline.set(Calendar.SECOND,0);deadline.set(Calendar.MILLISECOND,0);
-        b.setAuctionId(newRoundId(0L));b.setOpeningPrice(price);
-        b.setDeadline(deadline);b.setOldOwner("");b.setOldOwnerId(0);b.setBidder("");b.setBidderId(0);return b;
     }
     private static void insert(java.sql.Connection con,L1AuctionBoard b)throws SQLException {
         if (!validRound(b)) throw new SQLException("Invalid auction listing");
@@ -424,7 +405,7 @@ public final class L1AuctionTransaction {
                 || boards.getAuctionBoardTable(house.getHouseId())!=null)return;
         final boolean previousBasement=house.isPurchaseBasement();
         final List<ClanHouseImage> clans=clanImages(world,house.getHouseId(),0);
-        final L1AuctionBoard board=boardFor(house,100000);
+        final L1AuctionBoard board=CAuctionAgit.open(house,100000);
         final Timestamp previous=new Timestamp(expectedDeadline);
         final Calendar next=(Calendar)board.getDeadline().clone();next.add(Calendar.DATE,Config.HOUSE_TAX_INTERVAL);
         runTimer(world, houses, boards, house, null, con->{
@@ -465,12 +446,8 @@ public final class L1AuctionTransaction {
         final boolean sold = round.payerId > 0 && owner.matches(round)
                 && eligibleClan(con, round.bidderClan, round.payerId);
         final boolean relist = !sold && ownerClan == 0;
-        final Calendar next = Calendar.getInstance(java.util.TimeZone.getTimeZone(Config.TIME_ZONE));
-        next.add(Calendar.DATE, relist ? 1 : Config.HOUSE_TAX_INTERVAL);
-        next.set(Calendar.MINUTE, 0);
-        next.set(Calendar.SECOND, 0);
-        next.set(Calendar.MILLISECOND, 0);
-        final long nextRound = relist ? newRoundId(round.id) : 0;
+        final Calendar next = CAuctionAgit.nextDeadline(relist ? 1 : Config.HOUSE_TAX_INTERVAL);
+        final long nextRound = relist ? CAuctionAgit.newRoundId(round.id) : 0;
         int recipient = 0;
 
         if (sold) {
@@ -549,19 +526,7 @@ public final class L1AuctionTransaction {
             Calendar next = Calendar.getInstance(java.util.TimeZone.getTimeZone(Config.TIME_ZONE));
             next.setTimeInMillis(result.nextDeadline);
             if (result.relist) {
-                // Replace the object, so a queued callback for the previous sale cannot target this one.
-                L1AuctionBoard fresh = new L1AuctionBoard();
-                fresh.setHouseId(houseId);
-                fresh.setHouseName(board.getHouseName());
-                fresh.setHouseArea(board.getHouseArea());
-                fresh.setLocation(board.getLocation());
-                fresh.setAuctionId(result.auctionId);
-                fresh.setDeadline(next);
-                fresh.setOpeningPrice(round.opening);
-                fresh.setPrice(round.opening);
-                fresh.setOldOwner("");
-                fresh.setBidder("");
-                boards.putCommitted(fresh);
+                boards.putCommitted(CAuctionAgit.relist(board, result.auctionId, round.opening, next));
             } else {
                 if (result.sold) {
                     verifyClanImages(world, clans, houseId, round.payerId);

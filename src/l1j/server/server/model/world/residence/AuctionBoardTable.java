@@ -69,16 +69,16 @@ public class AuctionBoardTable {
 				board.setHouseName(rs.getString(2));
 				board.setHouseArea(rs.getInt(3));
 				board.setDeadline(timestampToCalendar(rs.getTimestamp(4)));
-				board.setPrice(rs.getInt(5));
+				final int price = rs.getInt(5);
 				board.setLocation(rs.getString(6));
 				board.setOldOwner(rs.getString(7));
 				board.setOldOwnerId(rs.getInt(8));
-				board.setBidder(rs.getString(9));
-				board.setBidderId(rs.getInt(10));
+				final String bidder = rs.getString(9);
+				final int bidderId = rs.getInt(10);
 				board.setAuctionId(rs.getLong("auction_id"));
                 board.setOpeningPrice(rs.getInt("opening_price"));
                 board.setSellerClanId(rs.getInt("seller_clan_id"));
-                board.setBidderClanId(rs.getInt("bidder_clan_id"));
+                board.publishBid(new AuctionInfo(price, bidder, bidderId, rs.getInt("bidder_clan_id")));
                 if (!L1AuctionTransaction.validRound(board) || loaded.put(board.getHouseId(), board) != null)
                     throw new SQLException("Invalid auction round for house " + board.getHouseId());
 			}
@@ -96,6 +96,14 @@ public class AuctionBoardTable {
 	public L1AuctionBoard getAuctionBoardTable(int houseId) {
 		return _boards.get(houseId);
 	}
+
+    // Advisory check only. The transaction repeats it under the database locks.
+    boolean isInAuction(int payerId, int clanId) {
+        for (L1AuctionBoard board : _boards.values()) {
+            if (board.currentBid().matches(payerId, clanId)) return true;
+        }
+        return false;
+    }
 
     void putCommitted(L1AuctionBoard board) {
         _boards.put(board.getHouseId(), board);

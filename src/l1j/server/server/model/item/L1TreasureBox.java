@@ -20,18 +20,14 @@ import javax.xml.bind.annotation.XmlRootElement;
 import l1j.server.Config;
 import java.util.ArrayList;
 import l1j.server.server.model.inventory.L1InventoryTransaction;
+import l1j.server.server.model.item.RandomBoxItemAnnouncer.Announcement;
 import l1j.server.server.shared.GameRandom;
 import l1j.server.server.storage.CacheD;
 import l1j.server.server.templates.L1EtcItem;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.Instance.L1ItemInstance;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.model.network.core.sc.packet.SC_PacketBox;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
-import l1j.server.server.utils.TYUtil;
-import l1j.server.server.utils.MessageUtil;
 
 @XmlAccessorType(XmlAccessType.FIELD)
 public class L1TreasureBox {
@@ -115,7 +111,7 @@ public class L1TreasureBox {
 		}
 	}
 
-	private static enum TYPE {
+	enum TYPE {
 		RANDOM, SPECIFIC, RANDOM_SPECIFIC
 	}
 
@@ -211,18 +207,6 @@ public class L1TreasureBox {
         1,1,2,2,0,0,0,1,1,1,2,2,3,3,3,1,2,3,4,4,5
     };
 
-    private static final class TreasureNotice {
-        final int objectId, rewardId;
-        final String acquiredName, itemName;
-        final boolean randomReward;
-        TreasureNotice(int objectId, int rewardId, String acquiredName,
-                       String itemName, boolean randomReward) {
-            this.objectId=objectId;this.rewardId=rewardId;
-            this.acquiredName=acquiredName;this.itemName=itemName;
-            this.randomReward=randomReward;
-        }
-    }
-
     public void openAtomic(L1PcInstance pc, L1ItemInstance source) {
         openAtomic(pc,source,null);
     }
@@ -267,7 +251,7 @@ public class L1TreasureBox {
                 pc,CacheD.accountOrderKey("item-use:"+pc.getId()))) {
             if (delay>0 && afterCommitted==null) tx.change(source,image->image.SetLastUsedMillis(now));
             else if (!tx.debit(source,1)) return;
-            final ArrayList<TreasureNotice> outputs=new ArrayList<>();
+            final ArrayList<Announcement> outputs=new ArrayList<>();
             if (specialReward!=0) {
                 prepareReward(tx,outputs,specialReward,1,0,0,1,0,now,true);
             } else {
@@ -304,21 +288,12 @@ public class L1TreasureBox {
             if (prepareSettlement != null) prepareSettlement.accept(tx);
             tx.onFailure(()->SC_SystemMessage.send(pc,
                     "보물상자 사용을 저장하지 못했습니다. 보유 아이템을 확인해 주세요."));
+            final TYPE boxType = _type;
             final Runnable onCommitted=()->{
                 if(erzabe) pc._ErzabeBox=false;
                 if(sandworm) pc._SandwormBox=false;
                 if(pointDelta>0) clan.addWarPointCommitted(pointDelta);
-                for(TreasureNotice notice:outputs) {
-                    // Notification failures cannot unwind an already committed reward.
-                    try {
-                        L1ItemInstance live=pc.getInventory().GetByServerID(notice.objectId);
-                        if(live!=null) live.setOpenEffect(live.getItem().isEndedTimeMessage()?0x01:0x20);
-                        SC_ServerMessage.send(pc,403,notice.acquiredName);
-                        announceCommitted(pc,boxId,notice,erzabe,sandworm);
-                    } catch(RuntimeException notification) {
-                        _log.log(Level.WARNING,"Treasure notice failed after COMMIT: "+boxId,notification);
-                    }
-                }
+                RandomBoxItemAnnouncer.announceCommitted(pc, boxId, boxType, erzabe || sandworm, outputs);
                 try { SC_SkillSound.send(pc,pc.getId(),470); }
                 catch(RuntimeException e){_log.log(Level.WARNING,"Treasure sound failed",e);}
                 try { pc.getSharedReuseDelaysOfItems().UseDelayShareItem(source); }
@@ -339,7 +314,7 @@ public class L1TreasureBox {
         }
     }
 
-    private void prepareReward(L1InventoryTransaction tx,ArrayList<TreasureNotice> outputs,
+    private void prepareReward(L1InventoryTransaction tx,ArrayList<Announcement> outputs,
                                int itemId,int count,int enchant,int attr,int bless,
                                int minutes,long now,boolean randomReward) {
         if(count<=0) throw new IllegalStateException("Nonpositive treasure reward: "+itemId);
@@ -356,71 +331,6 @@ public class L1TreasureBox {
                 Math.multiplyExact(60000L,(long)minutes)));
         L1ItemInstance staged=tx.grant(reward);
         if(staged==null) throw new IllegalStateException("Cannot prepare treasure grant: "+itemId);
-        outputs.add(new TreasureNotice(staged.getId(),itemId,reward.getLogName(),reward.getName(),randomReward));
-    }
-
-    private static boolean oneOf(int id,int... options) {
-        for(int item:options) if(item==id) return true;
-        return false;
-    }
-
-    /** Announcements are never emitted while an inventory transaction is pending. */
-    private void announceCommitted(L1PcInstance pc,int boxId,TreasureNotice result,
-                                          boolean erzabe,boolean sandworm) {
-        final int id=result.rewardId;
-        final String name=result.itemName;
-        if(erzabe) {
-            SC_PacketBox.broadcastGreen("누군가가 에르자베의 알에서 "+name+" 를(을) 획득하였습니다.");return;
-        }
-        if(sandworm) {
-            SC_PacketBox.broadcastGreen("누군가가 샌드 웜의 모래 주머니에서 "+name+" 를(을) 획득하였습니다.");return;
-        }
-        String boxName=null;
-        if(boxId==4100177 && oneOf(id,900155,900156,900157,900158,900159,900160,900161,900162,900163))
-            boxName="상급 방어구 랜덤 상자";
-        else if(boxId==736 && id==737) boxName="산타의 행운 양말";
-        else if(boxId==4100138 && oneOf(id,900162,900163,4100136,900159,900160,900161,900157,900158,900168,900156))
-            boxName="오만한 황금 상자";
-        else if(boxId==4100020 && id>=4100023 && id<=4100032) boxName="변신 랜덤 상자";
-        if(boxName!=null) {
-            SC_PacketBox.broadcastGreen(pc.getName()+"님께서 "+boxName+"에서 \\f3("+name+")\\f2 를(을) 획득하였습니다.");
-            SC_SystemMessage.broadcast(pc.getName()+"님께서 "+boxName+"에서 ("+name+") 를(을) 획득하였습니다.");
-        } else if(boxId>=30152 && boxId<=30155 && oneOf(id,40222,41148,210125,5559,210130,210131,
-                210132,3000094,40346,40354,40362,40370)) {
-            SC_PacketBox.broadcastGreen("누군가가 빛나는 룬스톤에서 ("+name+") 를(을) 획득하였습니다.");
-            SC_SystemMessage.broadcast("누군가가 빛나는 룬스톤에서 ("+name+") 를(을) 획득하였습니다.");
-        } else if(boxId==30102 && oneOf(id,3000090,3000096,41148,20049,20050,222306,222304,20271)) {
-            SC_PacketBox.broadcastGreen("누군가가 에르자베의 알에서 ("+name+") 를(을) 획득하였습니다.");
-            SC_SystemMessage.broadcast("누군가가 에르자베의 알에서 ("+name+") 를(을) 획득하였습니다.");
-        } else if(boxId==30103 && oneOf(id,3000092,3000091,3000095,3000094,210125,5559,
-                20049,20050,222306,222304,20271)) {
-            SC_PacketBox.broadcastGreen("누군가가 샌드 웜의 모래 주머니에서 ("+name+") 를(을) 획득하였습니다.");
-            SC_SystemMessage.broadcast("누군가가 샌드 웜의 모래 주머니에서 ("+name+") 를(을) 획득하였습니다.");
-        } else if(boxId==4100145 && result.randomReward && oneOf(id,505011,505015,505012,
-                620,625,626,623,618,619,616,622,617)) {
-            SC_PacketBox.broadcastGreen("어느 아덴 용사 님께서 진 데스나이트의 유물 상자에서 \\f3("+name+")\\f2 를(을) 획득하였습니다.");
-            SC_SystemMessage.broadcast("어느 아덴 용사 님께서 진 데스나이트의 유물 상자에서 ("+name+") 를(을) 획득하였습니다.");
-        }
-        // These random-box branches broke out before reaching the dynamic boss
-        // notification block in the original implementation.
-        if(boxId==4100177 || boxId==736 || boxId==4100138 || boxId==4100020
-                || boxId==30102 || (boxId>=30152 && boxId<=30155)
-                || boxId==4100145 && result.randomReward) return;
-        if(boxId==30103 && oneOf(id,3000092,3000091,3000095,3000094,210125,5559,
-                20049,20050,222306,222304,20271)) return;
-        // A RANDOM_SPECIFIC fixed grant never entered the original boss-notice branch.
-        if(!result.randomReward && _type==TYPE.RANDOM_SPECIFIC) return;
-        {
-            final int[] boxIds=TYUtil.GetIntTokenizeIntArray(Config.BossAreaDropBossIds3);
-            final int[] rewardIds=TYUtil.GetIntTokenizeIntArray(Config.BossAreaDropBossIds2);
-            if(boxIds==null || rewardIds==null || !oneOf(boxId,boxIds) || !oneOf(id,rewardIds)) return;
-            if(result.randomReward) {
-                SC_SkillSound.send(pc,pc.getId(),3198);
-                SC_SkillSound.send(pc,pc.getId(),2046);
-            }
-            String actor=Config.SysMsg ? pc.getName()+(_type==TYPE.SPECIFIC ? " 용사가 " : "님께서 ") : "어느 용사가 ";
-            MessageUtil.toAllPlayers("아덴 월드의 "+actor+name+"\\fH를(을) 획득하였습니다.");
-            MessageUtil.greenMessageToAllPlayers("아덴 월드의 "+actor+name+"\\f2를(을) 획득하였습니다.");
-        }
+        outputs.add(new Announcement(staged.getId(),itemId,reward.getLogName(),reward.getName(),randomReward));
     }
 }

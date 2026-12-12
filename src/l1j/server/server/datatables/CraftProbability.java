@@ -1,54 +1,49 @@
 package l1j.server.server.datatables;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import l1j.server.server.model.item.CDefinitionScript;
 
-import java.util.HashMap;
-
-
-
+/** A lookup already in progress can finish on the table it acquired. */
 public class CraftProbability {
-	private static volatile CraftProbability _instance;
-	public static CraftProbability getInstance(){
-		if(_instance == null)
-			_instance = new CraftProbability();
-		return _instance;
-	}
-	
-	public static synchronized void reload(){
-		_instance = new CraftProbability();
-	}
-	
-	public static void release(){
-		if(_instance != null){
-			_instance.dispose();
-			_instance = null;
-		}
-	}
-	
-	private HashMap<Integer, Integer> _craft_probabilities;
-	private CraftProbability(){
-		_craft_probabilities = load_probabilities();
-	}
-	
-	private HashMap<Integer, Integer> load_probabilities(){
-		HashMap<Integer, Integer> probs = new HashMap<Integer, Integer>(256);
-		try (var rs = CDefinitionScript.open("craft_probability")) {
-			while(rs.next())
-				probs.put(rs.getInt("craft_id"), rs.getInt("prob_by_million"));
-		} catch (Exception failure) {
-			throw new IllegalStateException("Cannot load CraftProbability definition", failure);
-		}
-		return probs;
-	}
-	
-	public Integer get(Integer craft_id){
-		return _craft_probabilities.get(craft_id);
-	}
-	
-	public void dispose(){
-		if(_craft_probabilities != null){
-			_craft_probabilities.clear();
-			_craft_probabilities = null;
-		}
-	}
+    private static volatile CraftProbability instance;
+    private final Map<Integer, Integer> probabilities;
+
+    public static CraftProbability getInstance() {
+        final CraftProbability snapshot = instance;
+        if (snapshot != null) return snapshot;
+        synchronized (CraftProbability.class) {
+            if (instance == null) instance = new CraftProbability();
+            return instance;
+        }
+    }
+
+    public static synchronized void reload() {
+        instance = new CraftProbability();
+    }
+
+    public static synchronized void release() {
+        instance = null;
+    }
+
+    private CraftProbability() {
+        final var loaded = new HashMap<Integer, Integer>(256);
+        try (var rs = CDefinitionScript.open("craft_probability")) {
+            while (rs.next()) loaded.put(rs.getInt("craft_id"), rs.getInt("prob_by_million"));
+        } catch (Exception failure) {
+            throw new IllegalStateException("Cannot load CraftProbability definition", failure);
+        }
+        probabilities = loaded;
+    }
+
+    public Integer get(Integer craftId) {
+        return probabilities.get(craftId);
+    }
+
+    public void dispose() {
+        synchronized (CraftProbability.class) {
+            if (instance == this) instance = null;
+        }
+    }
 }

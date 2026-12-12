@@ -151,18 +151,7 @@ public class L1ClanJoin {
                         new int[]{CacheD.accountOrderKey(account)})) {
             tx.requireTables("clan_data", "characters", "character_quests");
             tx.sql(con -> {
-                try (PreparedStatement ps = con.prepareStatement(
-                        "SELECT clan_name,join_type,join_password FROM clan_data WHERE clan_id=? FOR UPDATE")) {
-                    ps.setInt(1, clanId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (!rs.next() || !clanName.equals(rs.getString(1)))
-                            throw new SQLException("Clan no longer exists");
-                        if (expectedPolicy != null && (rs.getInt(2) != expectedPolicy.type()
-                                || (expectedPolicy.type() == 2
-                                    && !expectedPolicy.password().equalsIgnoreCase(rs.getString(3)))))
-                            throw new SQLException("Clan admission policy changed");
-                    }
-                }
+                CPledgeJoinSystem.CheckLockedPledge(con, clanId, clanName, expectedPolicy);
                 if (account != null && !CheckAccountPledge(con, account, characterId, 0, clanId, true))
                     throw new SQLException("Account pledge restriction changed before COMMIT");
                 // The world roster is a fast preliminary bound; the DB row
@@ -442,8 +431,7 @@ public class L1ClanJoin {
 
     public boolean ClanJoinUsingPolicy(L1Clan clan, L1PcInstance joinPc, L1Clan.JoinPolicy policy,
             Consumer<Boolean> result) {
-        if (clan == null || policy == null || clan.getJoinPolicy() != policy
-                || (policy.type() != 0 && (policy.type() != 2 || policy.password() == null))) return false;
+        if (!CPledgeJoinSystem.CanJoinDirectly(clan, policy)) return false;
         return joinClanAtomic(clan, joinPc, -1, false, result, null, policy);
     }
 

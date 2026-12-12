@@ -6,11 +6,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import l1j.server.server.IdFactory;
 import l1j.server.server.model.L1Character;
 import l1j.server.server.model.L1Clan;
-import l1j.server.server.model.L1ClanJoin;
+import l1j.server.server.model.CPledgeJoinSystem;
 import l1j.server.server.model.CWorldObject;
 import l1j.server.server.model.CWorld;
 import l1j.server.server.model.character.skill.L1SkillId;
-import l1j.server.server.model.network.core.sc.packet.SC_MessageYN;
 import l1j.server.server.model.network.core.sc.packet.SC_WorldPutObject;
 import l1j.server.server.model.network.packet.CServerPacket;
 import l1j.server.server.shared.L1Type;
@@ -304,30 +303,19 @@ public class L1ClanJoinInstance extends CWorldObject{
 			return;
 		
 		try{
-			L1PcInstance management = clan.getonline간부();
-			final L1Clan.JoinPolicy policy = clan.getJoinPolicy();
-			switch(policy.type()){
-			case 0:
-                if (!L1ClanJoin.getInstance().ClanJoinUsingPolicy(clan, joinner, policy,
-                        committed -> joinner.sendPackets(String.format(
-                                committed ? "%s 혈맹에 가입하였습니다." : "%s 혈맹 가입에 실패하였습니다.",
-                                clan.getClanName())))) {
-                    joinner.sendPackets(String.format("%s 혈맹 가입에 실패하였습니다.", clan.getClanName()));
-                }
-				break;
-			case 1:
-				if(management == null){
-					joinner.sendPackets(String.format("%s 혈맹은 현재 가입 불가 상태입니다.", clan.getClanName()));
-					return;
-				}
-				management.setTempID(joinner.getId());
-				SC_MessageYN.send(management, 97, joinner.getName());
-				joinner.sendPackets(String.format("%s 혈맹 가입 승인을 기다리는 중입니다.", clan.getClanName()));
-				break;
-			default:
-				joinner.sendPackets(String.format("%s 혈맹은 현재 가입 불가 상태입니다.", clan.getClanName()));
-				break;
-			}
+            final var request = CPledgeJoinSystem.Inst().RequestPledgeJoin(clan, joinner, null,
+                    committed -> joinner.sendPackets(String.format(
+                            committed ? "%s 혈맹에 가입하였습니다." : "%s 혈맹 가입에 실패하였습니다.",
+                            clan.getClanName())));
+            switch (request) {
+                case SUBMITTED -> { } // The transaction callback sends the result.
+                case REJECTED -> joinner.sendPackets(String.format(
+                        "%s 혈맹 가입에 실패하였습니다.", clan.getClanName()));
+                case WAITING_FOR_APPROVAL -> joinner.sendPackets(String.format(
+                        "%s 혈맹 가입 승인을 기다리는 중입니다.", clan.getClanName()));
+                case WRONG_PASSWORD, UNAVAILABLE -> joinner.sendPackets(String.format(
+                        "%s 혈맹은 현재 가입 불가 상태입니다.", clan.getClanName()));
+            }
 		}catch(Exception e){
 			e.printStackTrace();
 		}

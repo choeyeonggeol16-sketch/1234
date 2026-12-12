@@ -6,20 +6,16 @@ import l1j.server.server.model.item.function.TeleportItemPayment;
 
 import java.sql.ResultSet;
 
-import l1j.server.server.model.monsterbook.MonsterBookManager;
 import l1j.server.server.model.Instance.L1PcInstance;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ACHIEVEMENT_TELEPORT_ACk.eResultCode;
 
 public class MonsterBookCard {
 	public static MonsterBookCard newInstance(ResultSet rs) throws Exception{
-		MonsterBookCard mInfo = newInstance();
+		MonsterBookCard mInfo = new MonsterBookCard(TrophyTable.read(rs::getInt));
 		mInfo.criteriaId = rs.getInt("criteria_id");
 		mInfo.achievementId =  MonsterBookManager.criteriaIdToAchievementId(mInfo.criteriaId, 1);
 		mInfo.npcId = rs.getInt("npc_id");
 		mInfo.npcName = rs.getString("npc_name");
-		mInfo.bookSteps[0] = rs.getInt("book_step_first");
-		mInfo.bookSteps[1] = rs.getInt("book_step_second");
-		mInfo.bookSteps[2] = rs.getInt("book_step_third");
 		mInfo.week_difficulty = rs.getInt("week_difficulty");
 		mInfo.week_completed_count = rs.getInt("week_completed_count");
 		mInfo.teleport_x = rs.getInt("tel_x");
@@ -31,14 +27,15 @@ public class MonsterBookCard {
 	}
 
     public static MonsterBookCard newInstance(CDefinitionScript.Rows rs) throws Exception{
-		MonsterBookCard mInfo = newInstance();
+        return newInstance(rs, TrophyTable.read(rs::getInt));
+    }
+
+    static MonsterBookCard newInstance(CDefinitionScript.Rows rs, TrophyTable table) throws Exception {
+        MonsterBookCard mInfo = new MonsterBookCard(table);
 		mInfo.criteriaId = rs.getInt("criteria_id");
 		mInfo.achievementId =  MonsterBookManager.criteriaIdToAchievementId(mInfo.criteriaId, 1);
 		mInfo.npcId = rs.getInt("npc_id");
 		mInfo.npcName = rs.getString("npc_name");
-		mInfo.bookSteps[0] = rs.getInt("book_step_first");
-		mInfo.bookSteps[1] = rs.getInt("book_step_second");
-		mInfo.bookSteps[2] = rs.getInt("book_step_third");
 		mInfo.week_difficulty = rs.getInt("week_difficulty");
 		mInfo.week_completed_count = rs.getInt("week_completed_count");
 		mInfo.teleport_x = rs.getInt("tel_x");
@@ -50,14 +47,14 @@ public class MonsterBookCard {
 	}
 	
 	public static MonsterBookCard newInstance(){
-		return new MonsterBookCard();
+		return new MonsterBookCard(TrophyTable.EMPTY);
 	}
 	
 	private int criteriaId;
 	private int achievementId;
 	private int npcId;
 	private String npcName;
-	private int[] bookSteps;
+	private final TrophyTable trophyTable;
 	private int week_difficulty;
 	private int week_completed_count;
 	private int teleport_x;
@@ -65,8 +62,8 @@ public class MonsterBookCard {
 	private short teleport_mapId;
 	private int	teleport_need_item_id;
 	private int teleport_need_item_amount;
-	private MonsterBookCard(){
-		bookSteps = new int[]{0, 0, 0};
+	private MonsterBookCard(TrophyTable table){
+		trophyTable = table;
 	}
 	
 	public int getCriteriaId(){
@@ -85,8 +82,13 @@ public class MonsterBookCard {
 		return npcName;
 	}
 	
+	public TrophyTable getTrophyTable(){
+		return trophyTable;
+	}
+
 	public int getBookStep(int step){
-		return bookSteps[step];
+		if (!TrophyTable.hasLevel(step)) throw new ArrayIndexOutOfBoundsException(step);
+		return trophyTable.GetKillCount(step);
 	}
 	
 	public int getWeekDifficulty(){

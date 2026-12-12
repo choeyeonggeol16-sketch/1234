@@ -4,6 +4,7 @@ import l1j.server.server.model.item.CDefinitionScript;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -45,7 +46,6 @@ public final class SC_CRAFT_LIST_ALL_ACK {
     public static final int RP_ERROR_SAME_HASH_VAL = 3;
     public static final int RP_ERROR_INVALID_HASH_VAL = 4;
 
-    private static volatile ArrayList<byte[]> _craftCaches;
     private static final byte[] SAME_HASH_REPLY = makeErrorCache(RP_ERROR_SAME_HASH_VAL);
     private record NpcCatalog(byte[] ack, int[] craftIds) {}
     private static volatile java.util.Map<Integer, NpcCatalog> npcCatalogs = java.util.Map.of();
@@ -57,10 +57,14 @@ public final class SC_CRAFT_LIST_ALL_ACK {
     // ------------------------------------------------------------------
 
     public static void buildCaches() {
+        CRecipeDB.rebuildPackets();
+    }
+
+    static List<byte[]> encodeRecipes(Iterable<Craft> crafts) {
         final ArrayList<byte[]> caches = new ArrayList<>();
 
         try (ProtoWriter w = ProtoWriter.borrow()) {
-            final ArrayList<Craft> crafts = new ArrayList<>(Craft.all().values());
+            final int maxCount = Config.CRAFT_FLAGMENTATION_SIZE;
             int inChunk = 0;
             int resultType = RP_CRAFT_LOAD_START;
 
@@ -76,7 +80,7 @@ public final class SC_CRAFT_LIST_ALL_ACK {
                 ++inChunk;
 
                 // 개수 제한 + body size 이중 제한
-                if (w.length() >= SAFE_CHUNK_BYTES || inChunk >= Config.CRAFT_FLAGMENTATION_SIZE) {
+                if (w.length() >= SAFE_CHUNK_BYTES || inChunk >= maxCount) {
                     caches.add(w.finishWithTrailer(ProtoMsg.SC_CRAFT_LIST_ALL_ACK));
                     w.reset();
                     inChunk = 0;
@@ -93,11 +97,7 @@ public final class SC_CRAFT_LIST_ALL_ACK {
             w.enumV(1, RP_CRAFT_LOAD_FINISH);
             caches.add(w.finishWithTrailer(ProtoMsg.SC_CRAFT_LIST_ALL_ACK));
 
-            // startup 이후 읽기 전용
-            _craftCaches = caches;
-
-        } catch (Exception e) {
-            _log.log(Level.SEVERE, "[SC_CRAFT_LIST_ALL_ACK] cache build failed", e);
+            return List.copyOf(caches);
         }
     }
 
@@ -117,7 +117,7 @@ public final class SC_CRAFT_LIST_ALL_ACK {
             return;
         }
 
-        final ArrayList<byte[]> caches = _craftCaches;
+        final List<byte[]> caches = CRecipeDB.packets();
         if (caches == null) {
             Proto.sendRaw(pc, SAME_HASH_REPLY);
             return;
@@ -188,7 +188,7 @@ public final class SC_CRAFT_LIST_ALL_ACK {
     private static void sendNextChunk(
             final L1PcInstance pc, 
             final CUserSocket client, 
-            final ArrayList<byte[]> caches, 
+            final List<byte[]> caches,
             final long sendId, 
             final int stamp,
             final int index, 
@@ -261,7 +261,7 @@ public final class SC_CRAFT_LIST_ALL_ACK {
     private static void scheduleNextChunk(
             final L1PcInstance pc, 
             final CUserSocket client, 
-            final ArrayList<byte[]> caches, 
+            final List<byte[]> caches,
             final long sendId, 
             final int stamp,
             final int index, 

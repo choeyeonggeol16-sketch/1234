@@ -35,7 +35,7 @@ public class MonsterBookManager implements Command{
     }
     
     public static int criteriaIdToAchievementId(int criteria_id, int achievement_level){
-        int result = (criteria_id * 3) - (3 - achievement_level);
+        int result = (criteria_id - 1) * TrophyTable.LEVEL_COUNT + achievement_level;
         if(criteria_id > 577)
             result += 31;
         return result;
@@ -46,7 +46,7 @@ public class MonsterBookManager implements Command{
         if(achievement_id >= 1763)
             temp -= 31;
         
-        return ((temp - 1) / 3) + 1;
+        return ((temp - 1) / TrophyTable.LEVEL_COUNT) + 1;
     }
     
     public static int achievementIdToAchievementLevel(int achievement_id){
@@ -54,7 +54,7 @@ public class MonsterBookManager implements Command{
         if(achievement_id >= 1763){
             temp -= 31;
         }
-        return ((temp - 1) % 3) + 1;
+        return ((temp - 1) % TrophyTable.LEVEL_COUNT) + 1;
     }
     
     public static void loadBqsUpdateCalendar(){

@@ -182,7 +182,7 @@ public class UserMonsterBookDB {
 
     static void ApplyOrdinaryReward(Connection con, int characterId,
             int criteriaId, int achievementId, int level, byte[] preimage) throws SQLException {
-        if (characterId <= 0 || criteriaId <= 0 || level < 0 || level >= 3
+        if (characterId <= 0 || criteriaId <= 0 || !TrophyTable.hasLevel(level)
                 || achievementId != MonsterBookManager.criteriaIdToAchievementId(criteriaId, level + 1))
             throw new SQLException("Invalid ordinary Monster Book claim");
         final UserMonsterBook incoming = UserMonsterBook.load(preimage);

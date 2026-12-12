@@ -345,7 +345,7 @@ public class UserMonsterBook {
             add_progresses(progress);
         }
         final int level = progress.get_current_ahcievement_level();
-        if (level < 0 || level >= 3 || !progress.has_progress()) return false;
+        if (!TrophyTable.hasLevel(level) || !progress.has_progress()) return false;
         final long before = progress.getCurrentQuantity();
         final boolean complete = progress.onUpdateIsComplete(card);
         if (progress.getCurrentQuantity() == before) return false;
@@ -412,7 +412,7 @@ public class UserMonsterBook {
         final UserCard progress = get_progress(card.getCriteriaId());
         if (progress == null) return eResultCode.REQUEST_REWARD_FAIL;
         final int level = progress.get_current_ahcievement_level();
-        if (level < 0 || level >= 3) return eResultCode.REQUEST_REWARD_FAIL;
+        if (!TrophyTable.hasLevel(level)) return eResultCode.REQUEST_REWARD_FAIL;
         if (achievementId != card.getAchievementId() + level)
             return eResultCode.REQUEST_REWARD_FAIL_NOT_COMPLETED;
         final CompletedAchievement achievement = get_achievement(achievementId);

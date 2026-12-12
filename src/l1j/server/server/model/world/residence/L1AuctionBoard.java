@@ -29,7 +29,7 @@ public class L1AuctionBoard {
     private long auctionId;
     private int openingPrice;
     private int sellerClanId;
-    private volatile int bidderClanId;
+    private volatile AuctionInfo currentBid = AuctionInfo.EMPTY;
 
     public long getAuctionId() { return auctionId; }
     public void setAuctionId(long id) { auctionId = id; }
@@ -37,8 +37,19 @@ public class L1AuctionBoard {
     public void setOpeningPrice(int amount) { openingPrice = amount; }
     public int getSellerClanId() { return sellerClanId; }
     public void setSellerClanId(int id) { sellerClanId = id; }
-    public int getBidderClanId() { return bidderClanId; }
-    public void setBidderClanId(int id) { bidderClanId = id; }
+    AuctionInfo currentBid() { return currentBid; }
+
+    // SQL loads and successful receipts publish all bidder fields in one write.
+    synchronized void publishBid(AuctionInfo bid) {
+        currentBid = java.util.Objects.requireNonNull(bid);
+    }
+
+    public int getBidderClanId() { return currentBid.bidderClanId(); }
+    public void setBidderClanId(int id) {
+        synchronized (this) {
+            currentBid = new AuctionInfo(currentBid.price(), currentBid.bidder(), currentBid.bidderId(), id);
+        }
+    }
 
     private int _houseId;
 
@@ -80,15 +91,12 @@ public class L1AuctionBoard {
 		_deadline = i;
 	}
 
-	private volatile int _price;
-
-	public int getPrice() {
-		return _price;
-	}
-
-	public void setPrice(int i) {
-		_price = i;
-	}
+    public int getPrice() { return currentBid.price(); }
+    public void setPrice(int amount) {
+        synchronized (this) {
+            currentBid = new AuctionInfo(amount, currentBid.bidder(), currentBid.bidderId(), currentBid.bidderClanId());
+        }
+    }
 
 	private String _location;
 
@@ -120,24 +128,17 @@ public class L1AuctionBoard {
 		_oldOwnerId = i;
 	}
 
-	private volatile String _bidder;
+    public String getBidder() { return currentBid.bidder(); }
+    public void setBidder(String name) {
+        synchronized (this) {
+            currentBid = new AuctionInfo(currentBid.price(), name, currentBid.bidderId(), currentBid.bidderClanId());
+        }
+    }
 
-	public String getBidder() {
-		return _bidder;
-	}
-
-	public void setBidder(String s) {
-		_bidder = s;
-	}
-
-	private volatile int _bidderId;
-
-	public int getBidderId() {
-		return _bidderId;
-	}
-
-	public void setBidderId(int i) {
-		_bidderId = i;
-	}
-
+    public int getBidderId() { return currentBid.bidderId(); }
+    public void setBidderId(int id) {
+        synchronized (this) {
+            currentBid = new AuctionInfo(currentBid.price(), currentBid.bidder(), id, currentBid.bidderClanId());
+        }
+    }
 }
