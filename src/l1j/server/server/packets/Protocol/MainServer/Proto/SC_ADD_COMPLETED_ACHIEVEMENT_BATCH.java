@@ -70,6 +70,12 @@ public final class SC_ADD_COMPLETED_ACHIEVEMENT_BATCH extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
+        writeFields(w, _totalPages, _currentPage, _achievements);
+    }
+
+
+    /** Direct serialization with primitive presence bits; no message instance. */
+    public static void writeFields(ProtoWriter w, int _totalPages, int _currentPage, List<Achievement> _achievements) {
         w.uint32(1, _totalPages);
         w.uint32(2, _currentPage);
         for (Achievement a : _achievements) {
@@ -77,18 +83,6 @@ public final class SC_ADD_COMPLETED_ACHIEVEMENT_BATCH extends ProtoPacket {
             a.body(w);
             w.end();
         }
-    }
-
-
-    /** Direct serialization with primitive presence bits; no message instance. */
-    public static void writeFields(ProtoWriter w, int _totalPages, int _currentPage, List<Achievement> _achievements) {
-        w.uint32(1, _totalPages);
-            w.uint32(2, _currentPage);
-            for (Achievement a : _achievements) {
-                w.msg(3);
-                a.body(w);
-                w.end();
-            }
     }
 
     public static boolean sendFields(User recipient, int _totalPages, int _currentPage, List<Achievement> _achievements) {

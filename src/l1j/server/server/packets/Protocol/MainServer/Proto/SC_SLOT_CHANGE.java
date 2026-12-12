@@ -12,6 +12,7 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 public final class SC_SLOT_CHANGE extends ProtoPacket {
 
 	public static final int SLOT_CHANGE = 32;
+	private static final int[] NO_ITEMS = new int[0];
 
 	private final int _slotNumber;
 	private final int[] _slot0Items;
@@ -32,8 +33,8 @@ public final class SC_SLOT_CHANGE extends ProtoPacket {
 
 		if (type != SLOT_CHANGE || pc == null) {
 			_slotNumber = 0;
-			_slot0Items = new int[0];
-			_slot1Items = new int[0];
+			_slot0Items = NO_ITEMS;
+			_slot1Items = NO_ITEMS;
 			_valid = false;
 			return;
 		}
@@ -46,8 +47,8 @@ public final class SC_SLOT_CHANGE extends ProtoPacket {
 
 	private SC_SLOT_CHANGE(int type, int slot) {
 		_slotNumber = slot;
-		_slot0Items = new int[0];
-		_slot1Items = new int[0];
+		_slot0Items = NO_ITEMS;
+		_slot1Items = NO_ITEMS;
 		_pcMode = false;
 		_valid = type == SLOT_CHANGE;
 	}
@@ -59,29 +60,12 @@ public final class SC_SLOT_CHANGE extends ProtoPacket {
 
 	@Override
 	protected void body(ProtoWriter w) {
-		if (!_valid) return;
-
-		w.int32(1, _slotNumber);
-
-		if (!_pcMode) return;
-
-		w.msg(2).int32(1, 0);
-		for (int itemId : _slot0Items)
-			w.int32(2, itemId);
-		w.end();
-
-		w.msg(2).int32(1, 1);
-		for (int itemId : _slot1Items)
-			w.int32(2, itemId);
-		w.end();
-
-		w.int32(3, 2)
-		 .int32(4, 1);
+		writeFields(w, _slotNumber, _slot0Items, _slot1Items, _pcMode, _valid);
 	}
 
 	private static int[] snapshot(List<Integer> items) {
 		if (items == null || items.isEmpty())
-			return new int[0];
+			return NO_ITEMS;
 
 		final int[] out = new int[items.size()];
 		int n = 0;
@@ -92,6 +76,7 @@ public final class SC_SLOT_CHANGE extends ProtoPacket {
 			}
 		}
 
+		if (n == 0) return NO_ITEMS;
 		if (n == out.length) {
 			return out;
 		}
@@ -104,15 +89,23 @@ public final class SC_SLOT_CHANGE extends ProtoPacket {
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _slotNumber, int[] _slot0Items, int[] _slot1Items, boolean _pcMode, boolean _valid) {
         if (!_valid) return;
-            w.int32(1, _slotNumber);
-            if (!_pcMode) return;
-            w.msg(2).int32(1, 0);
-            for (int itemId : _slot0Items) w.int32(2, itemId);
-            w.end();
-            w.msg(2).int32(1, 1);
-            for (int itemId : _slot1Items) w.int32(2, itemId);
-            w.end();
-            w.int32(3, 2).int32(4, 1);
+
+        w.int32(1, _slotNumber);
+
+        if (!_pcMode) return;
+
+        w.msg(2).int32(1, 0);
+        for (int itemId : _slot0Items)
+            w.int32(2, itemId);
+        w.end();
+
+        w.msg(2).int32(1, 1);
+        for (int itemId : _slot1Items)
+            w.int32(2, itemId);
+        w.end();
+
+        w.int32(3, 2)
+         .int32(4, 1);
     }
 
     public static boolean sendFields(User recipient, int _slotNumber, int[] _slot0Items, int[] _slot1Items, boolean _pcMode, boolean _valid) {
@@ -136,43 +129,14 @@ public final class SC_SLOT_CHANGE extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_SLOT_CHANGE);
     }
 
-    private static boolean sendCtor(CUserSocket protoRecipient, int type, User pc) {
-        int proto60_slotNumber = 0;
-        int[] proto60_slot0Items = null;
-        int[] proto60_slot1Items = null;
-        boolean proto60_pcMode = false;
-        boolean proto60_valid = false;
-
-            proto60_pcMode = true;
-            if (type != SLOT_CHANGE || pc == null) {
-                proto60_slotNumber = 0;
-                proto60_slot0Items = new int[0];
-                proto60_slot1Items = new int[0];
-                proto60_valid = false;
-                return sendFields(protoRecipient, proto60_slotNumber, proto60_slot0Items, proto60_slot1Items, proto60_pcMode, proto60_valid);
-            }
-            proto60_slotNumber = pc.getSlotNumber();
-            proto60_slot0Items = snapshot(pc.getSlotItems(0));
-            proto60_slot1Items = snapshot(pc.getSlotItems(1));
-            proto60_valid = true;
-
-        return sendFields(protoRecipient, proto60_slotNumber, proto60_slot0Items, proto60_slot1Items, proto60_pcMode, proto60_valid);
+    private static boolean sendCtor(CUserSocket recipient, int type, User pc) {
+        if (type != SLOT_CHANGE || pc == null) return sendFields(recipient, 0, NO_ITEMS, NO_ITEMS, true, false);
+        return sendFields(recipient, pc.getSlotNumber(), snapshot(pc.getSlotItems(0)),
+                snapshot(pc.getSlotItems(1)), true, true);
     }
 
-    private static boolean sendCtor(CUserSocket protoRecipient, int type, int slot) {
-        int proto61_slotNumber = 0;
-        int[] proto61_slot0Items = null;
-        int[] proto61_slot1Items = null;
-        boolean proto61_pcMode = false;
-        boolean proto61_valid = false;
-
-            proto61_slotNumber = slot;
-            proto61_slot0Items = new int[0];
-            proto61_slot1Items = new int[0];
-            proto61_pcMode = false;
-            proto61_valid = type == SLOT_CHANGE;
-
-        return sendFields(protoRecipient, proto61_slotNumber, proto61_slot0Items, proto61_slot1Items, proto61_pcMode, proto61_valid);
+    private static boolean sendCtor(CUserSocket recipient, int type, int slot) {
+        return sendFields(recipient, slot, NO_ITEMS, NO_ITEMS, false, type == SLOT_CHANGE);
     }
 
     public static boolean sendCreate(CUserSocket protoRecipient, int type, User pc) {

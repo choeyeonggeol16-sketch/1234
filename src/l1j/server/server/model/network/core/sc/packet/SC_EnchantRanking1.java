@@ -4,10 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Calendar;
-import java.util.TimeZone;
 
-import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.User;
@@ -31,7 +28,7 @@ public final class SC_EnchantRanking1 {
 	// 레거시 호출부 호환용 생성자
 	private Data(User pc, int number) {
 		_number = number;
-		_date = time();
+		_date = RankingBoardPacket.date();
 		
 		String title = "수표 랭킹";
 		switch (number) {
@@ -116,28 +113,14 @@ public final class SC_EnchantRanking1 {
 		return new Data(pc, number);
 	}
 
-
-
-	private static String time() {
-		TimeZone tz = TimeZone.getTimeZone(Config.TIME_ZONE);
-		Calendar cal = Calendar.getInstance(tz);
-		int year = cal.get(Calendar.YEAR) - 2000;
-		String year2 = year < 10 ? "0" + year : Integer.toString(year);
-		int Month = cal.get(Calendar.MONTH) + 1;
-		String Month2 = Month < 10 ? "0" + Month : Integer.toString(Month);
-		int date = cal.get(Calendar.DATE);
-		String date2 = date < 10 ? "0" + date : Integer.toString(date);
-		return year2 + "/" + Month2 + "/" + date2;
-	}
-
-	private static void writeImpl(Assemble buffer, Data obj) {
+	private static void writeImpl(Assemble buffer, Data obj, String content) {
 		buffer.writeC(Opcodes.S_BOARD_READ);
 		buffer.writeD(obj._number);
 		buffer.writeS("GM");
 		buffer.writeS(obj._title);
 		buffer.writeS(obj._date);
 
-		buffer.writeS(obj.content());
+		buffer.writeS(content);
 	}
 
     public static Runnable prepareRead(CUserSocket receiver, int number) {
@@ -145,17 +128,15 @@ public final class SC_EnchantRanking1 {
         return () -> sendPrepared(receiver, packet);
     }
 
-    private static int bytesOf(String s) {
-        return (s == null ? 0 : s.getBytes(java.nio.charset.Charset.forName("MS949")).length) + 1;
-    }
-
     private static boolean sendPrepared(CUserSocket conn, Data obj) {
         if (conn == null || !conn.isClientConnected()) return false;
-        final CIOFrame frame = conn.beginDirectFrame(2 + 1 + 4 + bytesOf("GM") + bytesOf(obj._title) + bytesOf(obj._date) + bytesOf(obj.content()));
+        final String content = obj.content();
+        final CIOFrame frame = conn.beginDirectFrame(2 + 1 + 4 + Assemble.GetStringSize("GM") + Assemble.GetStringSize(obj._title)
+                + Assemble.GetStringSize(obj._date) + Assemble.GetStringSize(content));
         if (frame == null) return false;
         boolean committed = false;
         try {
-            writeImpl(frame.buffer(), obj);
+            writeImpl(frame.buffer(), obj, content);
             committed = conn.commitDirectFrame(frame);
             return committed;
         } finally {

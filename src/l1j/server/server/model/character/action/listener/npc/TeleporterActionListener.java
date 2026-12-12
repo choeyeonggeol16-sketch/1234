@@ -19,7 +19,7 @@ import l1j.server.server.shared.arrangement.ArrangeParser;
 import l1j.server.server.shared.geometry.GamePoint;
 import l1j.server.server.templates.CItemConstInfo;
 
-public class TeleporterActionListener extends NpcActionListener{
+public class TeleporterActionListener extends EntryActionListener {
 	public static TeleporterActionListener newInstance(NpcActionListener listener, ResultSet rs) throws SQLException {
 	    return readDefinition(listener, CDefinitionScript.Row.jdbc(rs));
 	}
@@ -197,18 +197,6 @@ public class TeleporterActionListener extends NpcActionListener{
 	public String result_short_level(User pc){
 		pc.sendPackets(String.format("%s 은(는) %d레벨 부터 입장이 가능합니다.", get_destination_name(), get_need_level())); 
 		return super.result_short_level(pc);
-	}
-	
-	@Override
-	public String result_no_buff(User pc){
-		pc.sendPackets("입장 조건을 충족하지 않습니다.");
-		return super.result_no_buff(pc);
-	}
-	
-	@Override
-	public String result_no_pc_buff(User pc){
-		pc.sendPackets("PC방 이용권을 사용중에만 사용 가능한 행동입니다.");
-		return super.result_no_pc_buff(pc);
 	}
 	
 	@Override

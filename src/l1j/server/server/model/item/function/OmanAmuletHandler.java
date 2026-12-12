@@ -1,8 +1,6 @@
 package l1j.server.server.model.item.function;
 
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.SkillEffectContainer.CCreatureSkillMod;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -26,10 +24,7 @@ public class OmanAmuletHandler {
         if (CCreatureSkillMod.IsParalyzedOrAsleep(pc) || pc.isDead()) return;
         
         // 2. 텔레포트 금지 스킬 체크 
-        if (isTeleportBlocked(pc)) {
-            SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-            return;
-        }
+        if (TowerTeleportRestriction.rejectIfBlocked(pc)) return;
 
         if (!pc.getMap().isEscapable()) {
             SC_SystemMessage.send(pc, "이곳에서는 부적을 사용할 수 없습니다.");
@@ -54,11 +49,6 @@ public class OmanAmuletHandler {
             pc.TeleportToLocation(FLOOR_X[floor - 1], FLOOR_Y[floor - 1], 100 + floor,
                     pc.getHeading(), 169, true, pc.getAutoHunt());
         }
-    }
-
-    private boolean isTeleportBlocked(User pc) {
-        return pc.hasSkillEffect(CSkillId.쉐도우제약) ||
-               pc.hasSkillEffect(CSkillId.버닝샷);
     }
     
     // 필요 시 동상 좌표 체크 로직 활성화 가능

@@ -3,16 +3,18 @@ package l1j.server.server.model.monsterbook;
 import l1j.server.server.model.item.CDefinitionScript;
 
 import java.sql.ResultSet;
+import java.sql.SQLException;
 
 public class WeeklyMonsterBookInfo {
-	public static WeeklyMonsterBookInfo newInstance(ResultSet rs) throws Exception{
-		WeeklyMonsterBookInfo wqInfo = new WeeklyMonsterBookInfo();
-		wqInfo._start_level = rs.getInt("start_level");
-		wqInfo._completion_rate = rs.getDouble("completion_rate") * 0.01D;
-		return wqInfo;
+	public static WeeklyMonsterBookInfo newInstance(ResultSet rs) throws Exception {
+		return readDefinition(CDefinitionScript.Row.jdbc(rs));
 	}
 
-    public static WeeklyMonsterBookInfo newInstance(CDefinitionScript.Rows rs) throws Exception{
+	public static WeeklyMonsterBookInfo newInstance(CDefinitionScript.Rows rs) throws Exception {
+		return readDefinition(rs);
+	}
+
+	private static WeeklyMonsterBookInfo readDefinition(CDefinitionScript.Row rs) throws SQLException {
 		WeeklyMonsterBookInfo wqInfo = new WeeklyMonsterBookInfo();
 		wqInfo._start_level = rs.getInt("start_level");
 		wqInfo._completion_rate = rs.getDouble("completion_rate") * 0.01D;

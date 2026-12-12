@@ -9,6 +9,9 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
 
 public final class SC_MAP_TELEPORT_INFO_NOTI extends ProtoPacket {
 
+    private static final String[] NO_ACTIONS = new String[0];
+    private static final int[] NO_PRICES = new int[0];
+
     private final int _objId;
     private final int _mapCount;
     private final String[] _action;
@@ -21,8 +24,8 @@ public final class SC_MAP_TELEPORT_INFO_NOTI extends ProtoPacket {
     public SC_MAP_TELEPORT_INFO_NOTI(int objId, String[] action, int[] price, int mapCount) {
         _objId = objId;
         _mapCount = Math.max(0, mapCount);
-        _action = action != null ? action : new String[0];
-        _price = price != null ? price : new int[0];
+        _action = action != null ? action : NO_ACTIONS;
+        _price = price != null ? price : NO_PRICES;
     }
 
     @Override
@@ -32,6 +35,12 @@ public final class SC_MAP_TELEPORT_INFO_NOTI extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
+        writeFields(w, _objId, _mapCount, _action, _price);
+    }
+
+
+    /** Direct serialization with primitive presence bits; no message instance. */
+    public static void writeFields(ProtoWriter w, int _objId, int _mapCount, String[] _action, int[] _price) {
         w.int32(1, _objId);
 
         final int count = Math.min(_mapCount, Math.min(_action.length, _price.length));
@@ -50,25 +59,6 @@ public final class SC_MAP_TELEPORT_INFO_NOTI extends ProtoPacket {
                 w.end();
             w.end();
         }
-    }
-
-
-    /** Direct serialization with primitive presence bits; no message instance. */
-    public static void writeFields(ProtoWriter w, int _objId, int _mapCount, String[] _action, int[] _price) {
-        w.int32(1, _objId);
-            final int count = Math.min(_mapCount, Math.min(_action.length, _price.length));
-            for (int i = 0; i < count; i++) {
-                final String action = _action[i] != null ? _action[i] : "";
-                final int price = _price[i];
-                w.msg(2);
-                w.string(1, action);
-                w.msg(2);
-                w.int32(1, 7);
-                w.int32(2, price);
-                w.int32(3, 1);
-                w.end();
-                w.end();
-            }
     }
 
     public static boolean sendFields(User recipient, int _objId, int _mapCount, String[] _action, int[] _price) {
@@ -92,18 +82,9 @@ public final class SC_MAP_TELEPORT_INFO_NOTI extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_MAP_TELEPORT_INFO_NOTI);
     }
 
-    private static boolean sendCtor(CUserSocket protoRecipient, int objId, String[] action, int[] price, int mapCount) {
-        int proto67_objId = 0;
-        int proto67_mapCount = 0;
-        String[] proto67_action = null;
-        int[] proto67_price = null;
-
-            proto67_objId = objId;
-            proto67_mapCount = Math.max(0, mapCount);
-            proto67_action = action != null ? action : new String[0];
-            proto67_price = price != null ? price : new int[0];
-
-        return sendFields(protoRecipient, proto67_objId, proto67_mapCount, proto67_action, proto67_price);
+    private static boolean sendCtor(CUserSocket recipient, int objId, String[] action, int[] price, int mapCount) {
+        return sendFields(recipient, objId, Math.max(0, mapCount),
+                action != null ? action : NO_ACTIONS, price != null ? price : NO_PRICES);
     }
 
     public static boolean sendCreate(CUserSocket protoRecipient, int objId, String[] action, int[] price, int mapCount) {

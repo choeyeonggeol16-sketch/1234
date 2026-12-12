@@ -85,18 +85,8 @@ public final class SC_TOP_RANKER_ACK extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.int32(1, _resultCode);                    // required — 항상 방출
-        if (_hasVersion) w.int64(2, _version);
-        if (_hasPageFields) {
-            w.int32(3, _classId)
-             .int32(4, _totalPage)
-             .int32(5, _currentPage);
-        }
-        for (Ranker r : _rankers) {
-            w.msg(6);
-            writeRankerBody(w, r);
-            w.end();
-        }
+        writeFields(w, _resultCode, _version, _classId, _totalPage, _currentPage, _hasVersion, _hasPageFields,
+                _rankers);
     }
 
     private static void writeRankerBody(ProtoWriter w, Ranker r) {
@@ -113,16 +103,18 @@ public final class SC_TOP_RANKER_ACK extends ProtoPacket {
 
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _resultCode, long _version, int _classId, int _totalPage, int _currentPage, boolean _hasVersion, boolean _hasPageFields, List<Ranker> _rankers) {
-        w.int32(1, _resultCode);
-            if (_hasVersion) w.int64(2, _version);
-            if (_hasPageFields) {
-                w.int32(3, _classId).int32(4, _totalPage).int32(5, _currentPage);
-            }
-            for (Ranker r : _rankers) {
-                w.msg(6);
-                writeRankerBody(w, r);
-                w.end();
-            }
+        w.int32(1, _resultCode);                    // required — 항상 방출
+        if (_hasVersion) w.int64(2, _version);
+        if (_hasPageFields) {
+            w.int32(3, _classId)
+             .int32(4, _totalPage)
+             .int32(5, _currentPage);
+        }
+        for (Ranker r : _rankers) {
+            w.msg(6);
+            writeRankerBody(w, r);
+            w.end();
+        }
     }
 
     public static boolean sendFields(User recipient, int _resultCode, long _version, int _classId, int _totalPage, int _currentPage, boolean _hasVersion, boolean _hasPageFields, List<Ranker> _rankers) {

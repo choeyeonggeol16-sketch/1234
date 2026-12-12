@@ -52,6 +52,12 @@ public final class SC_ADD_CRITERIA_PROGRESS_BATCH extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
+        writeFields(w, _totalPages, _currentPage, _progresses);
+    }
+
+
+    /** Direct serialization with primitive presence bits; no message instance. */
+    public static void writeFields(ProtoWriter w, int _totalPages, int _currentPage, List<Progress> _progresses) {
         w.uint32(1, _totalPages);      // 구: writeUInt32(1, ...)
         w.uint32(2, _currentPage);     // 구: writeUInt32(2, ...)
         for (Progress p : _progresses) {
@@ -59,18 +65,6 @@ public final class SC_ADD_CRITERIA_PROGRESS_BATCH extends ProtoPacket {
             p.body(w);                 //      서브메시지 본문 기록
             w.end();                   //      길이 백패치
         }
-    }
-
-
-    /** Direct serialization with primitive presence bits; no message instance. */
-    public static void writeFields(ProtoWriter w, int _totalPages, int _currentPage, List<Progress> _progresses) {
-        w.uint32(1, _totalPages);
-            w.uint32(2, _currentPage);
-            for (Progress p : _progresses) {
-                w.msg(3);
-                p.body(w);
-                w.end();
-            }
     }
 
     public static boolean sendFields(User recipient, int _totalPages, int _currentPage, List<Progress> _progresses) {

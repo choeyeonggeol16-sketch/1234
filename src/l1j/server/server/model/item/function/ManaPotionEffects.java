@@ -2,7 +2,6 @@ package l1j.server.server.model.item.function;
 
 
 
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import static l1j.server.server.model.character.skill.CSkillId.DECAY_POTION;
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_BLUE_POTION;
 import static l1j.server.server.model.character.skill.CSkillId.STATUS_BLUE_POTION2;
@@ -12,7 +11,6 @@ import l1j.server.server.model.Instance.User;
 
 
 
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 
 import l1j.server.server.model.network.core.sc.packet.SC_SkillIconWisdomPotion;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillIconGFX;
@@ -53,13 +51,12 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 /** ManaPotionEffects: original item effect implementation, without changing use order. */
 final class ManaPotionEffects {
-    private static final java.util.logging.Logger LOG =
-            java.util.logging.Logger.getLogger(ManaPotionEffects.class.getName());
+    private static final PotionNotifications NOTICE = new PotionNotifications(ManaPotionEffects.class, "Mana");
     private ManaPotionEffects() {}
 
 	public static void useBluePotion(User pc, int itemId) {
 		if (pc.hasSkillEffect(DECAY_POTION)) {// 디케이 포션
-			sendMessage(pc, 698);
+			NOTICE.sendMessage(pc, 698);
 			return;
 		}
 		int time = 0;
@@ -87,19 +84,19 @@ final class ManaPotionEffects {
 		if (pc.hasSkillEffect(STATUS_BLUE_POTION)) pc.removeSkillEffect(STATUS_BLUE_POTION);
 		if (pc.hasSkillEffect(STATUS_BLUE_POTION2)) pc.removeSkillEffect(STATUS_BLUE_POTION2);
 		sendBlueIcon(pc, 34, time, true);
-		sendSound(pc, pc.getId(), 190);
-		broadcastSound(pc, pc.getId(), 190);
+		NOTICE.sendSound(pc, pc.getId(), 190);
+		NOTICE.broadcastSound(pc, pc.getId(), 190);
 		if (itemId == 41142) {
 			pc.setSkillEffect(STATUS_BLUE_POTION2, time * 1000);
 		} else {
 			pc.setSkillEffect(STATUS_BLUE_POTION, time * 1000);
 		}
-		sendMessage(pc, 1007);// MP 회복 속도가 빨라집니다.
+		NOTICE.sendMessage(pc, 1007);// MP 회복 속도가 빨라집니다.
 	}
 
 	public static void useWisdomPotion(User pc, int item_id) {
 		if (pc.hasSkillEffect(71) == true) { // 디케이포션 상태
-			sendMessage(pc, 698); // \f1마력에 의해 아무것도 마실 수가
+			NOTICE.sendMessage(pc, 698); // \f1마력에 의해 아무것도 마실 수가
 			// 없습니다.
 			return;
 		}
@@ -112,32 +109,17 @@ final class ManaPotionEffects {
 		pc.applySkillModifierFromOwner(STATUS_WISDOM_POTION, 0);
 		pc.setSkillEffect(STATUS_WISDOM_POTION, time * 1000);
 		sendWisdomIcon(pc, pc.getSkillEffectTimeSec(STATUS_WISDOM_POTION));
-		sendSound(pc, pc.getId(), 750);
-		broadcastSound(pc, pc.getId(), 750);
+		NOTICE.sendSound(pc, pc.getId(), 750);
+		NOTICE.broadcastSound(pc, pc.getId(), 750);
 
 	}
 
-    private static void noticeFailure(String packet, RuntimeException failure) {
-        LOG.log(java.util.logging.Level.WARNING, "Mana potion " + packet + " delivery failed", failure);
-    }
-    private static void sendMessage(User pc, int message) {
-        try { SC_ServerMessage.send(pc, message); }
-        catch (RuntimeException e) { noticeFailure("message", e); }
-    }
     private static void sendBlueIcon(User pc, int icon, int time, boolean flag) {
         try { SC_SkillIconGFX.send(pc, icon, time, flag); }
-        catch (RuntimeException e) { noticeFailure("blue icon", e); }
+        catch (RuntimeException e) { NOTICE.noticeFailure("blue icon", e); }
     }
     private static void sendWisdomIcon(User pc, int time) {
         try { SC_SkillIconWisdomPotion.send(pc, time); }
-        catch (RuntimeException e) { noticeFailure("wisdom icon", e); }
-    }
-    private static void sendSound(User pc, int id, int sound) {
-        try { SC_SkillSound.send(pc, id, sound); }
-        catch (RuntimeException e) { noticeFailure("sound", e); }
-    }
-    private static void broadcastSound(User pc, int id, int sound) {
-        try { SC_SkillSound.broadcast(pc, id, sound); }
-        catch (RuntimeException e) { noticeFailure("sound broadcast", e); }
+        catch (RuntimeException e) { NOTICE.noticeFailure("wisdom icon", e); }
     }
 }

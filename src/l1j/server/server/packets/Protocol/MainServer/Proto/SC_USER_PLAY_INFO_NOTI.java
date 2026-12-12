@@ -43,14 +43,7 @@ public final class SC_USER_PLAY_INFO_NOTI extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        for (MapTimeLimitInfo info : _infos) {
-            w.msg(1)                     // repeated 요소 하나 열기
-             .uint32(1, info.serial)
-             .bytes(2, info.description) // 이미 MS949 — String 아님
-             .uint32(3, info.remained)
-             .uint32(4, info.stay)
-             .end();                     // 길이 백패치
-        }
+        writeFields(w, _infos);
     }
 
     public static void send(User pc) {
@@ -78,8 +71,13 @@ public final class SC_USER_PLAY_INFO_NOTI extends ProtoPacket {
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, List<MapTimeLimitInfo> _infos) {
         for (MapTimeLimitInfo info : _infos) {
-                w.msg(1).uint32(1, info.serial).bytes(2, info.description).uint32(3, info.remained).uint32(4, info.stay).end();
-            }
+            w.msg(1)                     // repeated 요소 하나 열기
+             .uint32(1, info.serial)
+             .bytes(2, info.description) // 이미 MS949 — String 아님
+             .uint32(3, info.remained)
+             .uint32(4, info.stay)
+             .end();                     // 길이 백패치
+        }
     }
 
     public static boolean sendFields(User recipient, List<MapTimeLimitInfo> _infos) {

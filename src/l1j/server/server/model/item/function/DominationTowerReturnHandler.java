@@ -1,12 +1,10 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.model.AreaBasedRule;
-import l1j.server.server.model.network.core.sc.packet.SC_Paralysis;
 
 import l1j.server.server.model.CSetting;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
-import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
@@ -29,10 +27,7 @@ public class DominationTowerReturnHandler {
         if (pc == null || item == null) return false;
 
         // 텔포 금지 스킬 체크
-        if (isTeleportBlocked(pc)) {
-            SC_Paralysis.send(pc, SC_Paralysis.TYPE_TELEPORT_UNLOCK, false);
-            return false;
-        }
+        if (TowerTeleportRestriction.rejectIfBlocked(pc)) return false;
 
         // 특수 맵 체크 
         if (pc.getMapId() == 13005) {
@@ -71,13 +66,5 @@ public class DominationTowerReturnHandler {
         TeleportItemPayment.use(pc, item, destX, destY, destMap, pc.getAutoHunt(),
                 () -> pc.cancelAbsoluteBarrier(), true);
         return true;
-    }
-
-    /**
-     * 텔레포트 차단 스킬 상태 확인
-     */
-    private boolean isTeleportBlocked(User pc) {
-        return pc.hasSkillEffect(CSkillId.쉐도우제약) ||
-               pc.hasSkillEffect(CSkillId.버닝샷);
     }
 }

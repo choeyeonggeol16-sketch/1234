@@ -70,16 +70,7 @@ public final class SC_ALCHEMY_MAKE_ACK extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.int32(1, _resultCode.toInt());     // required — 항상
-        if (_outputItems != null) {
-            for (OutputItem item : _outputItems) {
-                w.msg(2);
-                w.int32(1, item._itemId)
-                 .int32(2, item._iconId)
-                 .int32(3, item._blessCode);
-                w.end();
-            }
-        }
+        writeFields(w, _resultCode, _outputItems);
     }
 
     private static final class OutputItem {
@@ -100,14 +91,16 @@ public final class SC_ALCHEMY_MAKE_ACK extends ProtoPacket {
 
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, ResultCode _resultCode, java.util.LinkedList<OutputItem> _outputItems) {
-        w.int32(1, _resultCode.toInt());
-            if (_outputItems != null) {
-                for (OutputItem item : _outputItems) {
-                    w.msg(2);
-                    w.int32(1, item._itemId).int32(2, item._iconId).int32(3, item._blessCode);
-                    w.end();
-                }
+        w.int32(1, _resultCode.toInt());     // required — 항상
+        if (_outputItems != null) {
+            for (OutputItem item : _outputItems) {
+                w.msg(2);
+                w.int32(1, item._itemId)
+                 .int32(2, item._iconId)
+                 .int32(3, item._blessCode);
+                w.end();
             }
+        }
     }
 
     public static boolean sendFields(User recipient, ResultCode _resultCode, java.util.LinkedList<OutputItem> _outputItems) {

@@ -100,22 +100,6 @@ public final class CStandAction {
     public static void onEnd(
             final CNPC creature,
             final byte result) {
-
-        if (creature == null) {
-            return;
-        }
-
-        switch (result) {
-        case CNpcController.RESULT_DONE:
-        case CNpcController.RESULT_INVALID:
-            CNpcController.doPendingAction(creature);
-            return;
-
-        case CNpcController.RESULT_RUNNING:
-        case CNpcController.RESULT_BLOCKED:
-        case CNpcController.RESULT_STOP:
-        default:
-            return;
-        }
+        CNpcActionEnd.resumePending(creature, result);
     }
 }

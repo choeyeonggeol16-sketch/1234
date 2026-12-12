@@ -54,23 +54,18 @@ public final class SC_ATTENDANCE_BONUS_GROUP_INFO extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.int32(1, _groupType.toInt());
-        for(AttendanceBonusGroup val : _bonusGroup){
-            w.msg(2);
-            val.writeTo(w);      // 도메인 오브젝트가 스스로 직렬화
-            w.end();
-        }
+        writeFields(w, _groupType, _bonusGroup);
     }
 
 
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, AttendanceGroupType _groupType, ArrayList<AttendanceBonusGroup> _bonusGroup) {
         w.int32(1, _groupType.toInt());
-            for (AttendanceBonusGroup val : _bonusGroup) {
-                w.msg(2);
-                val.writeTo(w);
-                w.end();
-            }
+        for(AttendanceBonusGroup val : _bonusGroup){
+            w.msg(2);
+            val.writeTo(w);      // 도메인 오브젝트가 스스로 직렬화
+            w.end();
+        }
     }
 
     public static boolean sendFields(User recipient, AttendanceGroupType _groupType, ArrayList<AttendanceBonusGroup> _bonusGroup) {

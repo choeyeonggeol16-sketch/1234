@@ -52,10 +52,7 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.uint32(1, _deckIndex);
-        if (_grade != null)  w.enumV(2, _grade.toInt());   
-        if (_result != null) w.enumV(3, _result.toInt());
-        if (_hasRewardExp)   w.uint32(4, _rewardExpAmount);
+        writeFields(w, _deckIndex, _grade, _result, _rewardExpAmount, _hasRewardExp);
     }
     
     public enum eResultCode{
@@ -98,9 +95,9 @@ public final class SC_MONSTER_BOOK_V2_REWARD_ACK extends ProtoPacket {
             ProtoWriter w, int _deckIndex, eMonsterBookV2RewardGrade _grade, eResultCode _result, int _rewardExpAmount,
             boolean _hasRewardExp) {
         w.uint32(1, _deckIndex);
-            if (_grade != null) w.enumV(2, _grade.toInt());
-            if (_result != null) w.enumV(3, _result.toInt());
-            if (_hasRewardExp) w.uint32(4, _rewardExpAmount);
+        if (_grade != null)  w.enumV(2, _grade.toInt());
+        if (_result != null) w.enumV(3, _result.toInt());
+        if (_hasRewardExp)   w.uint32(4, _rewardExpAmount);
     }
 
     public static boolean sendFields(

@@ -31,34 +31,16 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 	private static SC_ALCHEMY_DESIGN_ACK _instance;
 
 	private static ArrayList<byte[]> createAlchemyInfoCache(){
-		ArrayList<byte[]> caches = new ArrayList<byte[]>(4);
-
-		SC_ALCHEMY_DESIGN_ACK ack = new SC_ALCHEMY_DESIGN_ACK();
-		ack.set_result_code(ResultCode.RC_ALCHEMY_LOAD_START);
-		ack.set_inputLists(_instance.get_inputLists());
-		caches.add(ack.encodeToBytes());
-
-		ack = new SC_ALCHEMY_DESIGN_ACK();
-		ack.set_result_code(ResultCode.RC_ALCHEMY_LOADING);
-		ack.set_outputLists(_instance.get_outputLists());
-		caches.add(ack.encodeToBytes());
-
-		ack = new SC_ALCHEMY_DESIGN_ACK();
-		ack.set_result_code(ResultCode.RC_ALCHEMY_LOADING);
-		ack.set_alchemies(_instance.get_alchemies());
-		caches.add(ack.encodeToBytes());
-
-		ack = new SC_ALCHEMY_DESIGN_ACK();
-		ack.set_result_code(ResultCode.RC_ALCHEMY_LOAD_FINISH);
-		caches.add(ack.encodeToBytes());
-
+		ArrayList<byte[]> caches = new ArrayList<>(4);
+		caches.add(encodeFields(ResultCode.RC_ALCHEMY_LOAD_START, _instance.get_inputLists(), null, null,
+				true, true, false, false));
+		caches.add(encodeFields(ResultCode.RC_ALCHEMY_LOADING, null, _instance.get_outputLists(), null,
+				true, false, true, false));
+		caches.add(encodeFields(ResultCode.RC_ALCHEMY_LOADING, null, null, _instance.get_alchemies(),
+				true, false, false, true));
+		caches.add(encodeFields(ResultCode.RC_ALCHEMY_LOAD_FINISH, null, null, null,
+				true, false, false, false));
 		return caches;
-	}
-
-	private byte[] encodeToBytes(){
-		ProtoWriter w = ProtoWriter.tl();
-		body(w);
-		return w.finishWithTrailer(msgId());
 	}
 
 	public static void reloadedAlchemyCaches(){
@@ -66,9 +48,8 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 	}
 
 	public static void reloadedAlchemySameCaches(){
-		SC_ALCHEMY_DESIGN_ACK ack = new SC_ALCHEMY_DESIGN_ACK();
-		ack.set_result_code(ResultCode.RC_ALCHEMY_SAME_HASH_VAL);
-		_alchemySameCache = ack.encodeToBytes();
+		_alchemySameCache = encodeFields(ResultCode.RC_ALCHEMY_SAME_HASH_VAL, null, null, null,
+				true, false, false, false);
 	}
 
 	/** alchemyInfo.dat 로드 + 캐시 구축 — 서버 시작 시 1회 */
@@ -271,30 +252,8 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
 
 	@Override
 	protected void body(ProtoWriter w) {
-		if (_hasResultCode) {
-			w.int32(1, _result_code.toInt());
-		}
-		if (_hasInputLists) {
-			for (InputList val : _inputLists) {
-				w.msg(2);
-				val.writeTo(w);
-				w.end();
-			}
-		}
-		if (_hasOutputLists) {
-			for (OutputList val : _outputLists) {
-				w.msg(3);
-				val.writeTo(w);
-				w.end();
-			}
-		}
-		if (_hasAlchemies) {
-			for (Alchemy val : _alchemies) {
-				w.msg(4);
-				val.writeTo(w);
-				w.end();
-			}
-		}
+		writeFields(w, _result_code, _inputLists, _outputLists, _alchemies,
+				_hasResultCode, _hasInputLists, _hasOutputLists, _hasAlchemies);
 	}
 
 	// ────────────── ResultCode ──────────────
@@ -664,29 +623,29 @@ public class SC_ALCHEMY_DESIGN_ACK extends ProtoPacket {
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, ResultCode _result_code, LinkedList<InputList> _inputLists, LinkedList<OutputList> _outputLists, LinkedList<Alchemy> _alchemies, boolean _hasResultCode, boolean _hasInputLists, boolean _hasOutputLists, boolean _hasAlchemies) {
         if (_hasResultCode) {
-                w.int32(1, _result_code.toInt());
+            w.int32(1, _result_code.toInt());
+        }
+        if (_hasInputLists) {
+            for (InputList val : _inputLists) {
+                w.msg(2);
+                val.writeTo(w);
+                w.end();
             }
-            if (_hasInputLists) {
-                for (InputList val : _inputLists) {
-                    w.msg(2);
-                    val.writeTo(w);
-                    w.end();
-                }
+        }
+        if (_hasOutputLists) {
+            for (OutputList val : _outputLists) {
+                w.msg(3);
+                val.writeTo(w);
+                w.end();
             }
-            if (_hasOutputLists) {
-                for (OutputList val : _outputLists) {
-                    w.msg(3);
-                    val.writeTo(w);
-                    w.end();
-                }
+        }
+        if (_hasAlchemies) {
+            for (Alchemy val : _alchemies) {
+                w.msg(4);
+                val.writeTo(w);
+                w.end();
             }
-            if (_hasAlchemies) {
-                for (Alchemy val : _alchemies) {
-                    w.msg(4);
-                    val.writeTo(w);
-                    w.end();
-                }
-            }
+        }
     }
 
     public static boolean sendFields(User recipient, ResultCode _result_code, LinkedList<InputList> _inputLists, LinkedList<OutputList> _outputLists, LinkedList<Alchemy> _alchemies, boolean _hasResultCode, boolean _hasInputLists, boolean _hasOutputLists, boolean _hasAlchemies) {

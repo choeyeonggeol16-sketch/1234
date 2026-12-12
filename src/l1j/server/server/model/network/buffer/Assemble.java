@@ -721,45 +721,9 @@ public class Assemble {
     // L1J primitive aliases
     // -------------------------------------------------------------------------
 
-    public void writeC(int value) {
-        final int position = _position;
-
-        try {
-            _buf.put(_base + position, (byte) (value & 0xff));
-        } catch (IndexOutOfBoundsException e) {
-            ensureSizeSlow(position + 1);
-            throw e; // unreachable: ensureSizeSlow always throws
-        }
-
-        _position = position + 1;
-    }
-
-    public void writeH(int value) {
-        final int position = _position;
-
-        try {
-            _buf.putShort(_base + position, (short) value);
-        } catch (IndexOutOfBoundsException e) {
-            ensureSizeSlow(position + 2);
-            throw e; // unreachable: ensureSizeSlow always throws
-        }
-
-        _position = position + 2;
-    }
-
-    public void writeD(int value) {
-        final int position = _position;
-
-        try {
-            _buf.putInt(_base + position, value);
-        } catch (IndexOutOfBoundsException e) {
-            ensureSizeSlow(position + 4);
-            throw e; // unreachable: ensureSizeSlow always throws
-        }
-
-        _position = position + 4;
-    }
-
+    public void writeC(int value) { writeByte((byte) value); }
+    public void writeH(int value) { writeShort((short) value); }
+    public void writeD(int value) { writeInt(value); }
     public void writeL(long value) { writeLong(value); }
     public void writeF(double value) { writeDouble(value); }
     public void writeP(int value) { writeByte((byte) value); }

@@ -2534,7 +2534,7 @@ public final class UserPacketCallbackMap {
             if (limit - pos >= 2) pos += 2;
             if (limit - pos >= 4) pos += 4;
 
-            final long var = readCraftVarInt(buffer, pos, limit);
+            final long var = readVarIntAt(buffer, pos, limit);
             p1 = (int) var;
             pos = (int) (var >>> 32);
 
@@ -2564,7 +2564,7 @@ public final class UserPacketCallbackMap {
             if (limit - pos >= 2) pos += 2;
             if (limit - pos >= 2) pos += 2;
 
-            final long var = readCraftVarInt(buffer, pos, limit);
+            final long var = readVarIntAt(buffer, pos, limit);
             p1 = ((int) var) - 2724;
             break;
         }
@@ -2573,7 +2573,7 @@ public final class UserPacketCallbackMap {
             if (limit - pos >= 2) pos += 2;
             if (limit - pos >= 2) pos += 2;
 
-            final long var = readCraftVarInt(buffer, pos, limit);
+            final long var = readVarIntAt(buffer, pos, limit);
             p1 = (int) var;
             break;
         }
@@ -2805,7 +2805,7 @@ public final class UserPacketCallbackMap {
      * high 32bit = next position
      * low  32bit = decoded value
      */
-    private static long readCraftVarInt(Disassemble buffer, int pos, int limit) {
+    private static long readVarIntAt(Disassemble buffer, int pos, int limit) {
         if (pos >= limit) {
             return ((long) pos << 32);
         }
@@ -2895,7 +2895,7 @@ public final class UserPacketCallbackMap {
             break;
 
         case ACTION_NEWSHOP: {
-            final long lengthResult = readActionVarInt(buffer, pos, limit);
+            final long lengthResult = readVarIntAt(buffer, pos, limit);
             final int newShopLength = (int) lengthResult;
             pos = (int) (lengthResult >>> 32);
 
@@ -2937,7 +2937,7 @@ public final class UserPacketCallbackMap {
                         }
 
                         if (code2 == 0x08 || code2 == 0x10 || code2 == 0x18) {
-                            final long valueResult = readActionVarInt(buffer, pos, limit);
+                            final long valueResult = readVarIntAt(buffer, pos, limit);
                             final int value = (int) valueResult;
                             pos = (int) (valueResult >>> 32);
 
@@ -3172,32 +3172,6 @@ public final class UserPacketCallbackMap {
         return new String(chars);
     }
 
-    /*
-     * high 32bit = next position
-     * low  32bit = value
-     */
-    private static long readActionVarInt(Disassemble buffer, int pos, int limit) {
-        if (pos >= limit) {
-            return ((long) pos << 32);
-        }
-
-        int value = 0;
-        int shift = 0;
-        int current = pos;
-
-        while (current < limit && shift < 35) {
-            final int b = buffer.readByte(current) & 0xFF;
-            current++;
-            value |= (b & 0x7F) << shift;
-
-            if ((b & 0x80) == 0) {
-                break;
-            }
-            shift += 7;
-        }
-        return ((long) current << 32) | (value & 0xFFFFFFFFL);
-    }
-    
     private static String readActionFixedEucKr(Disassemble buffer, int pos, int requestedLength, int limit) {
         if (requestedLength <= 0 || pos >= limit) {
             return null;

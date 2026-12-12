@@ -4,10 +4,8 @@ import l1j.server.server.model.character.skill.BraveSpeedEffects;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.character.skill.CSkillId;
 import l1j.server.server.model.character.skill.MovementSpeedEffects;
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
 import l1j.server.server.model.network.core.sc.packet.SC_SkillHaste;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import static l1j.server.server.model.character.skill.CSkillId.DANCING_BLADES;
 import static l1j.server.server.model.character.skill.CSkillId.DECAY_POTION;
 import static l1j.server.server.model.character.skill.CSkillId.FOCUS_WAVE;
@@ -24,8 +22,7 @@ import static l1j.server.server.model.character.skill.CSkillId.STATUS_HASTE;
 import static l1j.server.server.model.item.function.CreatureItemActions.cancelAbsoluteBarrier;
 
 final class MovementPotionEffects {
-    private static final java.util.logging.Logger LOG =
-            java.util.logging.Logger.getLogger(MovementPotionEffects.class.getName());
+    private static final PotionNotifications NOTICE = new PotionNotifications(MovementPotionEffects.class, "Movement");
     private MovementPotionEffects() {}
 
     static boolean canUseHaste(User pc, int itemId) {
@@ -62,7 +59,7 @@ final class MovementPotionEffects {
 
     public static void useGreenPotion(User pc, int itemId) {
 		if (pc.hasSkillEffect(71) == true) { // 디케이포션 상태
-			sendMessage(pc, 698); // \f1마력에 의해 아무것도 마실 수가
+			NOTICE.sendMessage(pc, 698); // \f1마력에 의해 아무것도 마실 수가
 			// 없습니다.
 			return;
 		}
@@ -70,9 +67,9 @@ final class MovementPotionEffects {
 		int time = PotionEffects.GetAbnormalTime(STATUS_HASTE, itemId);
 		if (time <= 0) return; // Reject unrecognized duration before timer and barrier mutation.
 		cancelAbsoluteBarrier(pc);
-		sendSound(pc, pc.getId(), 191);
-		broadcastSound(pc, pc.getId(), 191);
-		sendMessage(pc, 183);
+		NOTICE.sendSound(pc, pc.getId(), 191);
+		NOTICE.broadcastSound(pc, pc.getId(), 191);
+		NOTICE.sendMessage(pc, 183);
 		if (pc.getHasteItemEquipped() > 0) {
 			return;
 		}
@@ -110,7 +107,7 @@ final class MovementPotionEffects {
 
 public static void useBravePotion(User pc, int item_id) {
 		if (pc.hasSkillEffect(71) == true) { // 디케이포션 상태
-			sendMessage(pc, 698);// \f1마력에 의해 아무것도 마실 수가
+			NOTICE.sendMessage(pc, 698);// \f1마력에 의해 아무것도 마실 수가
 			// 없습니다.
 			return;
 		}
@@ -168,8 +165,8 @@ public static void useBravePotion(User pc, int item_id) {
 			sendBrave(pc, pc.getId(), 1, pc.getSkillEffectTimeSec(skill));
 			broadcastBrave(pc, pc.getId(), 1, 0);
 		}
-		sendSound(pc, pc.getId(), 751);
-		broadcastSound(pc, pc.getId(), 751);
+		NOTICE.sendSound(pc, pc.getId(), 751);
+		NOTICE.broadcastSound(pc, pc.getId(), 751);
 	}
 
 
@@ -178,7 +175,7 @@ public static void useBravePotion(User pc, int item_id) {
 
 public static void useFruit(User pc, int item_id) {
 		if (pc.hasSkillEffect(DECAY_POTION) == true) {
-			sendMessage(pc, 698);
+			NOTICE.sendMessage(pc, 698);
 			return;
 		}
 		if (item_id != 210036 && item_id != 30077 && item_id != 713) return;
@@ -200,42 +197,26 @@ public static void useFruit(User pc, int item_id) {
 		//TODO 다크호스 추가
 		sendBrave(pc, pc.getId(), pc.getBraveSpeed(), time);
 		broadcastBrave(pc, pc.getId(), pc.getBraveSpeed(), 0);
-		sendSound(pc, pc.getId(), 7110);
-		broadcastSound(pc, pc.getId(), 7110);
+		NOTICE.sendSound(pc, pc.getId(), 7110);
+		NOTICE.broadcastSound(pc, pc.getId(), 7110);
 
 	}
 
 
-    // Each output is optional presentation. Never throw across a committed debit.
-    private static void noticeFailure(String packet, RuntimeException failure) {
-        LOG.log(java.util.logging.Level.WARNING, "Movement potion " + packet + " delivery failed", failure);
-    }
-    private static void sendMessage(User pc, int message) {
-        try { SC_ServerMessage.send(pc, message); }
-        catch (RuntimeException e) { noticeFailure("message", e); }
-    }
-    private static void sendSound(User pc, int id, int sound) {
-        try { SC_SkillSound.send(pc, id, sound); }
-        catch (RuntimeException e) { noticeFailure("sound", e); }
-    }
-    private static void broadcastSound(User pc, int id, int sound) {
-        try { SC_SkillSound.broadcast(pc, id, sound); }
-        catch (RuntimeException e) { noticeFailure("sound broadcast", e); }
-    }
     private static void sendHaste(User pc, int id, int type, int time) {
         try { SC_SkillHaste.send(pc, id, type, time); }
-        catch (RuntimeException e) { noticeFailure("haste", e); }
+        catch (RuntimeException e) { NOTICE.noticeFailure("haste", e); }
     }
     private static void broadcastHaste(User pc, int id, int type, int time) {
         try { SC_SkillHaste.broadcast(pc, id, type, time); }
-        catch (RuntimeException e) { noticeFailure("haste broadcast", e); }
+        catch (RuntimeException e) { NOTICE.noticeFailure("haste broadcast", e); }
     }
     private static void sendBrave(User pc, int id, int type, int time) {
         try { SC_SkillBrave.send(pc, id, type, time); }
-        catch (RuntimeException e) { noticeFailure("brave", e); }
+        catch (RuntimeException e) { NOTICE.noticeFailure("brave", e); }
     }
     private static void broadcastBrave(User pc, int id, int type, int time) {
         try { SC_SkillBrave.broadcast(pc, id, type, time); }
-        catch (RuntimeException e) { noticeFailure("brave broadcast", e); }
+        catch (RuntimeException e) { NOTICE.noticeFailure("brave broadcast", e); }
     }
 }

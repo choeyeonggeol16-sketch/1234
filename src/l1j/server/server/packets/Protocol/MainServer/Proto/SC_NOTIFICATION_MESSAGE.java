@@ -67,19 +67,18 @@ public final class SC_NOTIFICATION_MESSAGE extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
+        writeFields(w, _pos, _desc, _messageRGB, _duration, _serverno, _hasServerno);
+    }
+
+
+    /** Direct serialization with primitive presence bits; no message instance. */
+    public static void writeFields(ProtoWriter w, int _pos, String _desc, byte[] _messageRGB, int _duration, int _serverno, boolean _hasServerno) {
         w.int32(1, _pos)
          .string(2, _desc)
          .bytes(3, _messageRGB)
          .int32(4, _duration);
         if (_hasServerno)
             w.int32(5, _serverno);
-    }
-
-
-    /** Direct serialization with primitive presence bits; no message instance. */
-    public static void writeFields(ProtoWriter w, int _pos, String _desc, byte[] _messageRGB, int _duration, int _serverno, boolean _hasServerno) {
-        w.int32(1, _pos).string(2, _desc).bytes(3, _messageRGB).int32(4, _duration);
-            if (_hasServerno) w.int32(5, _serverno);
     }
 
     public static boolean sendFields(User recipient, int _pos, String _desc, byte[] _messageRGB, int _duration, int _serverno, boolean _hasServerno) {

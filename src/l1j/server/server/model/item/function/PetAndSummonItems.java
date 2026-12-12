@@ -1,9 +1,6 @@
 package l1j.server.server.model.item.function;
 
 import l1j.server.server.datatables.CObjectDB;
-import static l1j.server.server.model.item.function.ItemReceiptOperations.UseDurableTwoInput;
-import static l1j.server.server.model.item.function.PotionEffects.useFruit;
-import static l1j.server.server.model.item.function.SpecialEnchantScrolls.isOwnedScrollTarget;
 
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
@@ -27,8 +24,7 @@ final class PetAndSummonItems {
     }
 
     static ItemActionResult handleSpecialFlute(ItemActionContext use) {
-        SC_SystemMessage.send(use.player(), "구형 펫 기능은 이용할 수 없습니다.");
-        return ItemActionResult.STOP;
+        return handlePlayRaceFlute(use);
     }
 
     static ItemActionResult handleSummonMonster(ItemActionContext use) {

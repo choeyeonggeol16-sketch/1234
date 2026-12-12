@@ -23,33 +23,25 @@ public class BytesInputStream extends InputStream{
 	}
 	
 	public BytesInputStream(byte[] data, int offset, int length){
-		if(data == null)
-			throw new NullPointerException();
-		
-		if(offset < 0 || offset + length > data.length || length < 0)
-			throw new IndexOutOfBoundsException();
-		
-		_buf 		= data;
-		_idx 		= offset;
-		_limit 		= offset + length;
-		_mark		= offset;
-		_isClosed 	= false;
+		resetBuffer(data, offset, length);
 	}
-	
-	public void setBuff(byte[] data, int offset, int length) throws IOException{
-		if(data == null)
-			throw new NullPointerException();
-		
-		if(offset < 0 || offset + length > data.length || length < 0)
-			throw new IndexOutOfBoundsException();
-		
-		_buf 		= data;
-		_idx 		= offset;
-		_limit 		= offset + length;
-		_mark		= offset;
-		_isClosed 	= false;		
+
+	public void setBuff(byte[] data, int offset, int length) throws IOException {
+		resetBuffer(data, offset, length);
 	}
-	
+
+	private void resetBuffer(byte[] data, int offset, int length) {
+		if (data == null) throw new NullPointerException();
+		if (offset < 0 || offset + length > data.length || length < 0)
+			throw new IndexOutOfBoundsException();
+
+		_buf = data;
+		_idx = offset;
+		_limit = offset + length;
+		_mark = offset;
+		_isClosed = false;
+	}
+
 	public int readD() throws IOException{
 		if(_isClosed)
 			throw new IOException("BytesInputStream Closed...");

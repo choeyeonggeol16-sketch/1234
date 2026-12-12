@@ -60,14 +60,8 @@ public final class SC_MY_RANKING_ACK extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.int32(1, _resultCode);
-        if (_hasRankFields) {       
-            w.int64(2, _version)
-             .int32(3, _classRank)
-             .int32(4, _prevClassRank)
-             .int32(5, _allRank)
-             .int32(6, _prevAllRank);
-        }
+        writeFields(w, _resultCode, _version, _classRank, _prevClassRank, _allRank, _prevAllRank,
+                _hasRankFields);
     }
 
     public static void send_not_service(User pc) {
@@ -92,9 +86,13 @@ public final class SC_MY_RANKING_ACK extends ProtoPacket {
             ProtoWriter w, int _resultCode, long _version, int _classRank, int _prevClassRank, int _allRank,
             int _prevAllRank, boolean _hasRankFields) {
         w.int32(1, _resultCode);
-            if (_hasRankFields) {
-                w.int64(2, _version).int32(3, _classRank).int32(4, _prevClassRank).int32(5, _allRank).int32(6, _prevAllRank);
-            }
+        if (_hasRankFields) {
+            w.int64(2, _version)
+             .int32(3, _classRank)
+             .int32(4, _prevClassRank)
+             .int32(5, _allRank)
+             .int32(6, _prevAllRank);
+        }
     }
 
     public static boolean sendFields(

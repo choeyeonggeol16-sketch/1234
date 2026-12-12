@@ -37,6 +37,12 @@ public final class SC_CRAFT_MAKE_ACK extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
+        writeFields(w, _eResult, _item);
+    }
+
+
+    /** Direct serialization with primitive presence bits; no message instance. */
+    public static void writeFields(ProtoWriter w, int _eResult, CraftOutputItem _item) {
         w.int32(1, _eResult);
 
         if (_item != null) {
@@ -56,28 +62,6 @@ public final class SC_CRAFT_MAKE_ACK extends ProtoPacket {
             w.end();
         }
         // field 3(limit_craft_info) 미전송 — 클라가 기본값 처리
-    }
-
-
-    /** Direct serialization with primitive presence bits; no message instance. */
-    public static void writeFields(ProtoWriter w, int _eResult, CraftOutputItem _item) {
-        w.int32(1, _eResult);
-            if (_item != null) {
-                w.msg(2);
-                w.int32(1, _item.get_nameId());
-                w.int32(2, _item.get_count());
-                w.int32(3, _item.get_slot());
-                w.int32(4, _item.get_enchant());
-                w.int32(5, _item.get_bless());
-                w.int32(6, _item.get_elementalType());
-                w.int32(7, _item.get_elementalLevel());
-                w.string(8, _item.get_desc());
-                w.int32(9, _item.get_systemDesc());
-                w.int32(10, _item.get_broadcastDesc());
-                w.int32(11, _item.get_iconId());
-                w.string(12, _item.get_url());
-                w.end();
-            }
     }
 
     public static boolean sendFields(User recipient, int _eResult, CraftOutputItem _item) {
@@ -101,18 +85,11 @@ public final class SC_CRAFT_MAKE_ACK extends ProtoPacket {
         return writer.finishWithTrailer(ProtoMsg.SC_CRAFT_MAKE_ACK);
     }
 
-    private static boolean sendCtor(CUserSocket protoRecipient, int eResult, CraftOutputItem item) {
-        int proto28_eResult = 0;
-        CraftOutputItem proto28_item = null;
-
-            proto28_eResult = eResult;
-            proto28_item = item;
-
-        return sendFields(protoRecipient, proto28_eResult, proto28_item);
+    public static boolean sendConstructed(CUserSocket protoRecipient, int eResult, CraftOutputItem item) {
+        return sendFields(protoRecipient, eResult, item);
     }
-    public static boolean sendConstructed(CUserSocket protoRecipient, int eResult, CraftOutputItem item) { return sendCtor(protoRecipient, eResult, item); }
 
-    public static boolean sendConstructed(
-            User protoRecipient, int eResult, CraftOutputItem item) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), eResult, item); }
-
+    public static boolean sendConstructed(User protoRecipient, int eResult, CraftOutputItem item) {
+        return sendFields(protoRecipient, eResult, item);
+    }
 }

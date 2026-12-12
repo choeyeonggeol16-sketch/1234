@@ -81,23 +81,18 @@ public final class SC_COMPANION_NAME_CHANGE_ACK extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        if (_result != null) {
-            w.enumV(1, _result.toInt());        // 구: writeEnum(1, ...)
-        }
-        if (_newName != null) {
-            w.bytes(2, _newName);               // 구: writeBytes(2, ...)
-        }
+        writeFields(w, _result, _newName);
     }
 
 
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, eResult _result, byte[] _newName) {
         if (_result != null) {
-                w.enumV(1, _result.toInt());
-            }
-            if (_newName != null) {
-                w.bytes(2, _newName);
-            }
+            w.enumV(1, _result.toInt());        // 구: writeEnum(1, ...)
+        }
+        if (_newName != null) {
+            w.bytes(2, _newName);               // 구: writeBytes(2, ...)
+        }
     }
 
     public static boolean sendFields(User recipient, eResult _result, byte[] _newName) {

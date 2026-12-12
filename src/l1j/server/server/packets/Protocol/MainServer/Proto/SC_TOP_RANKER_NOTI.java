@@ -361,20 +361,10 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
 
     @Override
     protected void body(ProtoWriter w) {
-        if (_hasTotalRanker) {
-            w.msg(1);
-            _total_ranker.writeTo(w);
-            w.end();
-        }
-        if (_hasClassRanker) {
-            w.msg(2);
-            _class_ranker.writeTo(w);
-            w.end();
-        }
-        if (_hasUpperTotal) w.bool(3, _almost_upper_total);
-        if (_hasLowerTotal) w.bool(4, _almost_lower_total);
-        if (_hasUpperClass) w.bool(5, _almost_upper_class);
-        if (_hasLowerClass) w.bool(6, _almost_lower_class);
+        // Object ID, session, experience and class are server metadata, not wire fields.
+        writeFields(w, 0, null, 0, 0, _total_ranker, _class_ranker,
+                _almost_upper_total, _almost_lower_total, _almost_upper_class, _almost_lower_class,
+                _hasTotalRanker, _hasClassRanker, _hasUpperTotal, _hasLowerTotal, _hasUpperClass, _hasLowerClass);
     }
 
     @Override
@@ -390,19 +380,19 @@ public class SC_TOP_RANKER_NOTI extends ProtoPacket implements Comparable<SC_TOP
             boolean _almost_lower_class, boolean _hasTotalRanker, boolean _hasClassRanker, boolean _hasUpperTotal,
             boolean _hasLowerTotal, boolean _hasUpperClass, boolean _hasLowerClass) {
         if (_hasTotalRanker) {
-                w.msg(1);
-                _total_ranker.writeTo(w);
-                w.end();
-            }
-            if (_hasClassRanker) {
-                w.msg(2);
-                _class_ranker.writeTo(w);
-                w.end();
-            }
-            if (_hasUpperTotal) w.bool(3, _almost_upper_total);
-            if (_hasLowerTotal) w.bool(4, _almost_lower_total);
-            if (_hasUpperClass) w.bool(5, _almost_upper_class);
-            if (_hasLowerClass) w.bool(6, _almost_lower_class);
+            w.msg(1);
+            _total_ranker.writeTo(w);
+            w.end();
+        }
+        if (_hasClassRanker) {
+            w.msg(2);
+            _class_ranker.writeTo(w);
+            w.end();
+        }
+        if (_hasUpperTotal) w.bool(3, _almost_upper_total);
+        if (_hasLowerTotal) w.bool(4, _almost_lower_total);
+        if (_hasUpperClass) w.bool(5, _almost_upper_class);
+        if (_hasLowerClass) w.bool(6, _almost_lower_class);
     }
 
     public static boolean sendFields(

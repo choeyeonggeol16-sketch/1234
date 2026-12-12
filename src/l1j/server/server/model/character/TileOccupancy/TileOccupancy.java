@@ -1,16 +1,6 @@
 package l1j.server.server.model.character.TileOccupancy;
 
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.VarHandle;
-import java.util.concurrent.locks.StampedLock;
-import org.agrona.collections.Long2LongHashMap;
-
-import l1j.server.server.model.CWorldObject;
-import l1j.server.server.model.CWorld;
 import l1j.server.server.model.map.CMap;
-import l1j.server.server.model.map.CWorldMap;
-import l1j.server.server.model.Instance.CNPC;
-import l1j.server.server.model.Instance.User;
 
 public final class TileOccupancy {
 
@@ -58,270 +48,39 @@ public final class TileOccupancy {
                 && ctx.move(ctx.getKey(sx, sy), ctx.getKey(dx, dy), actorId);
     }
 
-    private boolean ownReservationClear(MapContext ctx, long key, int actorId) {
-        final int owner = ctx.getReservedBy(key, System.currentTimeMillis());
-        return owner == 0 || owner == actorId;
-    }
-
-    private boolean teleportGuarded(MapContext source, MapContext target,
-                                    int oldX, int oldY, int newMapId,
-                                    int newX, int newY, int actorId) {
-        if (!peerClear(newMapId, newX, newY, actorId)
-                || !ownReservationClear(target, target.getKey(newX, newY), actorId)
-                || !target.tryOccupy(target.getKey(newX, newY), actorId)) return false;
-        if (source != null) source.release(source.getKey(oldX, oldY), actorId);
-        return true;
-    }
-
-    // =========================================================
-    // 1. MapContext 
-    // =========================================================
-    private static final class MapContext {
-        private final CMap terrain;
-        private final Long2LongHashMap grid;     // Key: 좌표 -> Value: objectId
-        private final Long2LongHashMap reserves; // Key: 좌표 -> Value: Packed(objectId | expireAt)
-        private final StampedLock lock = new StampedLock();
-
-        MapContext(CMap terrain, int initialCapacity) {
-            this.terrain = terrain;
-            // 초기용량을 고정하여 메모리 폭발 방지 (Agrona가 필요 시 자동 리사이징)
-            this.grid = new Long2LongHashMap(initialCapacity, 0.5f, 0L);
-            this.reserves = new Long2LongHashMap(512, 0.5f, 0L);
+    private static final class MapContext extends TileOccupancyContext {
+        MapContext(CMap terrain) {
+            super(terrain, 2048, 512);
         }
 
-        private long getKey(int x, int y) {
-            return ((long) x << 32) | (y & 0xFFFFFFFFL);
-        }
-
-        public int getOccupier(long key) {
-            final long stamp = lock.readLock();
-            try {
-                return (int) grid.get(key);
-            } finally {
-                lock.unlockRead(stamp);
-            }
-        }
-
-        public boolean tryOccupy(long key, int objectId) {
-            long stamp = lock.writeLock();
-            int cur;
-            try {
-                cur = (int) grid.get(key);
-                if (cur == 0 || cur == objectId) {
-                    grid.put(key, objectId);
-                    return true;
-                }
-            } finally {
-                lock.unlockWrite(stamp);
-            }
-
-            if (TileOccupancy.INSTANCE.isGhostOccupier(cur)) {
-                stamp = lock.writeLock();
-                try {
-                    long reCheck = grid.get(key);
-                    if (reCheck == 0 || reCheck == cur || reCheck == objectId) {
-                        grid.put(key, objectId);
-                        return true;
-                    }
-                } finally {
-                    lock.unlockWrite(stamp);
-                }
-            }
-            return false;
-        }
-
-        public void release(long key, int objectId) {
-            long stamp = lock.writeLock();
-            try {
-                if (grid.get(key) == objectId) {
-                    grid.remove(key);
-                }
-            } finally {
-                lock.unlockWrite(stamp);
-            }
-        }
-
-        private boolean reservedForOther(long key, int objectId) {
-            final long reservation = reserves.get(key);
-            return reservation != 0L
-                    && (int) (reservation >>> 32) != objectId
-                    && (int) reservation - (int) System.currentTimeMillis() > 0;
-        }
-
-        public boolean move(long srcKey, long dstKey, int objectId) {
-            long stamp = lock.writeLock();
-            int curDst;
-            try {
-                curDst = (int) grid.get(dstKey);
-                if ((curDst == 0 || curDst == objectId)
-                        && !reservedForOther(dstKey, objectId)) {
-                    grid.put(dstKey, objectId);
-                    long curSrc = grid.get(srcKey);   
-                    if (curSrc == objectId && srcKey != dstKey) {  // ← 내 것만 제거
-                        grid.remove(srcKey);
-                    }
-                    return true;
-                }
-            } finally {
-                lock.unlockWrite(stamp);
-            }
-            
-            if (TileOccupancy.INSTANCE.isGhostOccupier(curDst)) {
-                stamp = lock.writeLock();
-                try {
-                    long reCheck = grid.get(dstKey);
-                    if ((reCheck == 0 || reCheck == curDst || reCheck == objectId)
-                            && !reservedForOther(dstKey, objectId)) {
-                        grid.put(dstKey, objectId);
-                        long curSrc = grid.get(srcKey);   
-                        if (curSrc == objectId && srcKey != dstKey) {  // ← 내 것만 제거
-                            grid.remove(srcKey);
-                        }
-                        return true;
-                    }
-                } finally {
-                    lock.unlockWrite(stamp);
-                }
-            }
-            return false;
-        }
-
-        public boolean tryReserve(long key, int objectId, long ttlMs, long nowMs) {
-            long stamp = lock.writeLock();
-            int curOcc;
-            try {
-                curOcc = (int) grid.get(key);
-                if (curOcc == 0 || curOcc == objectId) {
-                    return reserveInternal(key, objectId, ttlMs, nowMs);
-                }
-            } finally {
-                lock.unlockWrite(stamp);
-            }
-
-            if (TileOccupancy.INSTANCE.isGhostOccupier(curOcc)) {
-                stamp = lock.writeLock();
-                try {
-                    long reCheck = grid.get(key);
-                    if (reCheck == 0 || reCheck == curOcc || reCheck == objectId) {
-                        return reserveInternal(key, objectId, ttlMs, nowMs);
-                    }
-                } finally {
-                    lock.unlockWrite(stamp);
-                }
-            }
-            return false;
-        }
-
-        private boolean reserveInternal(long key, int objectId, long ttlMs, long nowMs) {
-            long resVal = reserves.get(key);
-            if (resVal != 0) {
-                int owner = (int) (resVal >>> 32);
-                int expLow = (int) resVal;
-                int nowLow = (int) nowMs;
-
-                if ((expLow - nowLow) > 0 && owner != objectId) {
-                    return false;
-                }
-            }
-
-            long expMs = nowMs + Math.max(140L, ttlMs);
-            long packed = (((long) objectId & 0xFFFFFFFFL) << 32) | (expMs & 0xFFFFFFFFL);
-            reserves.put(key, packed);
-            return true;
-        }
-
-        public void releaseReserve(long key, int objectId) {
-            long stamp = lock.writeLock();
-            try {
-                long resVal = reserves.get(key);
-                if (resVal != 0 && (int) (resVal >>> 32) == objectId) {
-                    reserves.remove(key);
-                }
-            } finally {
-                lock.unlockWrite(stamp);
-            }
-        }
-
-        public int getReservedBy(long key, long nowMs) {
-            final long stamp = lock.readLock();
-            final long resVal;
-            try {
-                resVal = reserves.get(key);
-            } finally {
-                lock.unlockRead(stamp);
-            }
-
-            if (resVal == 0) return 0;
-            if (((int) resVal - (int) nowMs) <= 0) return 0;
-
-            return (int) (resVal >>> 32);
-        }
-
-        public void clear() {
-            long stamp = lock.writeLock();
-            try {
-                grid.clear();
-                reserves.clear();
-            } finally {
-                lock.unlockWrite(stamp);
-            }
+        @Override
+        boolean canClaimAfterGhostCheck(long current, int previous, int actorId) {
+            return current == 0 || current == previous || current == actorId;
         }
     }
 
-    private static final VarHandle CONTEXT =
-            MethodHandles.arrayElementVarHandle(MapContext[].class);
-    private final MapContext[] contexts = new MapContext[32768];
-    private final Object initLock = new Object();
+    private final TileContextRegistry<MapContext> registry =
+            new TileContextRegistry<>(MapContext[]::new, MapContext::new);
 
     private MapContext peekContext(int id) {
-        if (id < 0 || id >= contexts.length) return null;
-        MapContext ctx = (MapContext) CONTEXT.getAcquire(contexts, id);
-        return ctx != null && ctx.terrain == CWorldMap.getInstance().findMap(id) ? ctx : null;
+        return registry.peekContext(id);
     }
 
     private MapContext getContext(int id) {
-        if (id < 0 || id >= contexts.length) return null;
-        MapContext ctx = peekContext(id);
-        if (ctx != null) return ctx;
-        synchronized (initLock) {
-            CMap terrain = CWorldMap.getInstance().findMap(id);
-            if (terrain == null || terrain.isNull()) return null;
-            ctx = (MapContext) CONTEXT.getAcquire(contexts, id);
-            if (ctx == null || ctx.terrain != terrain) {
-                ctx = new MapContext(terrain, 2048);
-                CONTEXT.setRelease(contexts, id, ctx);
-            }
-            return ctx;
-        }
+        return registry.getContext(id);
     }
 
     public void retireMap(CMap terrain) {
-        int id = terrain.getId();
-        if (id < 0 || id >= contexts.length) return;
-        synchronized (initLock) {
-            MapContext ctx = (MapContext) CONTEXT.getAcquire(contexts, id);
-            if (ctx != null && ctx.terrain == terrain) CONTEXT.setRelease(contexts, id, null);
-        }
+        registry.retireMap(terrain);
     }
-
 
     // =========================================================
     // Public APIs
     // =========================================================
 
     public int getOccupier(int mapId, int x, int y) {
-        MapContext ctx = peekContext(mapId);
-        if (ctx == null) return 0;
-
-        long k = ctx.getKey(x, y);
-        int occupierId = ctx.getOccupier(k);
-        if (occupierId == 0) return 0;
-
-        if (isGhostOccupier(occupierId)) {
-            ctx.release(k, occupierId);
-            return 0;
-        }
-        return occupierId;
+        final MapContext ctx = peekContext(mapId);
+        return ctx == null ? 0 : ctx.liveOccupier(x, y);
     }
 
     public boolean tryOccupyNow(int mapId, int x, int y, int objectId) {
@@ -341,7 +100,7 @@ public final class TileOccupancy {
         if (ctx == null) return false;
         synchronized (gate(gateIndex(mapId, x, y))) {
             return peerClear(mapId, x, y, objectId)
-                    && ownReservationClear(ctx, ctx.getKey(x, y), objectId)
+                    && ctx.reservationClear(ctx.getKey(x, y), objectId)
                     && ctx.tryOccupy(ctx.getKey(x, y), objectId);
         }
     }
@@ -390,8 +149,8 @@ public final class TileOccupancy {
         final int b = gateIndex(newMapId, newX, newY);
         synchronized (gate(Math.min(a, b))) {
             synchronized (gate(Math.max(a, b))) {
-                return teleportGuarded(src, dst, oldX, oldY,
-                        newMapId, newX, newY, objectId);
+                return peerClear(newMapId, newX, newY, objectId)
+                        && dst.teleportGuarded(src, oldX, oldY, newX, newY, objectId);
             }
         }
     }
@@ -449,18 +208,11 @@ public final class TileOccupancy {
 
     public int getReservedBy(int mapId, int x, int y) {
         final MapContext ctx = peekContext(mapId);
-        return ctx == null ? 0 : ctx.getReservedBy(
-                ctx.getKey(x, y), System.currentTimeMillis());
+        return ctx == null ? 0 : ctx.reservationOwner(ctx.getKey(x, y));
     }
 
     public void resetAll() {
-        for (int i = 0; i < contexts.length; i++) {
-            final MapContext ctx = (MapContext) CONTEXT.getAcquire(contexts, i);
-            if (ctx != null) {
-                ctx.clear();
-                CONTEXT.setRelease(contexts, i, null);
-            }
-        }
+        registry.resetAll();
     }
 
     public void destroy() {
@@ -472,19 +224,7 @@ public final class TileOccupancy {
     // =========================================================
 
     public boolean isGhostOccupier(int occupierId) {
-        if (occupierId == 0) return true;
-
-        CWorldObject obj = CWorld.getInstance().findObject(occupierId);
-        if (obj == null) return true;
-
-        if (obj instanceof User) {
-            User pc = (User) obj;
-            return pc.isDead() || pc.isGhost() || pc.isGmInvis();
-        } else if (obj instanceof CNPC) {
-            CNPC npc = (CNPC) obj;
-            return npc.isDead() || npc.getHiddenStatus() != 0 || npc.isPassableNpc();
-        }
-        return false;
+        return TileOccupancyContext.isGhostOccupier(occupierId);
     }
 
 }

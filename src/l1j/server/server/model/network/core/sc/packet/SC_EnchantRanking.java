@@ -4,65 +4,21 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Calendar;
-import java.util.TimeZone;
 
-import l1j.server.Config;
 import l1j.server.DatabaseFactory;
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import java.nio.charset.Charset;
 
 import l1j.server.server.utils.SQLUtil;
 
 public final class SC_EnchantRanking {
 
-	
-	
-	
-	
-	
-	
-	
-
     public static Runnable prepareRead(CUserSocket receiver, int number) {
         final Data packet = new Data(null, number);
-        return () -> packet.writeTo(receiver);
+        return () -> RankingBoardPacket.writeTo(receiver, packet, Data::frameLength, Data::writeImpl);
     }
-
-	// 레거시 호출부 호환용 생성자
-	
-
-	
-
-	private static String time() {
-		TimeZone tz = TimeZone.getTimeZone(Config.TIME_ZONE);
-		Calendar cal = Calendar.getInstance(tz);
-		int year = cal.get(Calendar.YEAR) - 2000;
-		String year2 = year < 10 ? "0" + year : Integer.toString(year);
-		int Month = cal.get(Calendar.MONTH) + 1;
-		String Month2 = Month < 10 ? "0" + Month : Integer.toString(Month);
-		int date = cal.get(Calendar.DATE);
-		String date2 = date < 10 ? "0" + date : Integer.toString(date);
-		return year2 + "/" + Month2 + "/" + date2;
-	}
-
-	
-
-	
-
-    private static final Charset MS949 = Charset.forName("MS949");
-
-    private static int bytesOf(String s) {
-        return (s == null ? 0 : s.getBytes(MS949).length) + 1;
-    }
-
-    
-
-    
 
     public static final class Data {
 private final int _number;
@@ -81,7 +37,7 @@ private final int[] _value = new int[10];
 
 public Data(User pc, int number) {
 		_number = number;
-		_date = time();
+		_date = RankingBoardPacket.date();
 		
 		String title = "랭킹";
 		switch (number) {
@@ -194,7 +150,7 @@ private void loadRankData(int number) {
 		}
 	}
 
-private void writeImpl(CUserSocket client, Assemble buffer) {
+        private void writeImpl(Assemble buffer) {
 		buffer.writeC(Opcodes.S_BOARD_READ);
 		buffer.writeD(_number);
 		buffer.writeS("메티스");
@@ -227,25 +183,9 @@ private String buildContent() {
 		return sb.toString();
 	}
 
-private boolean writeTo(CUserSocket client) {
-        if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client;
-        if (connection == null || !connection.isClientConnected()) return false;
-        final CIOFrame frame = connection.beginDirectFrame(frameLength());
-        if (frame == null) return false;
-        boolean committed = false;
-        try {
-            writeImpl(client, frame.buffer());
-            committed = connection.commitDirectFrame(frame);
-            return committed;
-        } finally {
-            if (!committed) connection.abortDirectFrame(frame);
+        private int frameLength() {
+            return 2 + 1 + 4 + Assemble.GetStringSize("메티스") + Assemble.GetStringSize(_title)
+                    + Assemble.GetStringSize(_date) + Assemble.GetStringSize(_content);
         }
-    }
-
-private int frameLength() {
-        return 2 + 1 + 4 + bytesOf("메티스") + bytesOf(_title)
-                + bytesOf(_date) + bytesOf(_content);
-    }
     }
 }

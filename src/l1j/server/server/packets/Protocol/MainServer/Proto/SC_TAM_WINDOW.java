@@ -107,14 +107,12 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
 
 
 	public static SC_TAM_WINDOW createBuff(long timeMillis, int buffType) {
-		long sec = timeMillis > 0L ? timeMillis / 1000L : 0L;
-		int timeSec = sec > Integer.MAX_VALUE
-				? Integer.MAX_VALUE
-				: (int) sec;
-
-		return new SC_TAM_WINDOW(timeSec, buffType);
+		return new SC_TAM_WINDOW(buffSeconds(timeMillis), buffType);
 	}
 
+	private static int buffSeconds(long timeMillis) {
+		return (int) Math.min(Integer.MAX_VALUE, Math.max(0L, timeMillis) / 1000L);
+	}
 
 	private SC_TAM_WINDOW(TamCharacterSnapshot[] characters) {
 		_mode = MODE_ACCOUNT_TAM;
@@ -144,27 +142,23 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
 
 	@Override
 	public int msgId() {
-		return _mode == MODE_BUFF
-				? SC_SPELL_BUFF_NOTI
-				: SC_ACCOUNT_TAM;
+		return messageId(_mode);
 	}
 
+	private static int messageId(int mode) {
+		return mode == MODE_BUFF ? SC_SPELL_BUFF_NOTI : SC_ACCOUNT_TAM;
+	}
 
 	@Override
 	protected void body(ProtoWriter w) {
-		if (_mode == MODE_BUFF) {
-			writeBuff(w);
-		} else {
-			writeAccountTam(w);
-		}
+		writeFields(w, _mode, _timeSec, _buffType, _characters);
 	}
-
 
 	// ========================================================================
 	// 0x006E - SC_SPELL_BUFF_NOTI
 	// ========================================================================
 
-	private void writeBuff(ProtoWriter w) {
+	private static void writeBuff(ProtoWriter w, int _timeSec, int _buffType) {
 
 		w.int32(1, 2);
 		w.int32(2, 2272);
@@ -212,7 +206,7 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
 	// 0x01CD - ACCOUNT TAM
 	// ========================================================================
 
-	private void writeAccountTam(ProtoWriter w) {
+	private static void writeAccountTam(ProtoWriter w, TamCharacterSnapshot[] _characters) {
 
 		for (TamCharacterSnapshot c : _characters) {
 
@@ -311,10 +305,10 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _mode, int _timeSec, int _buffType, TamCharacterSnapshot[] _characters) {
         if (_mode == MODE_BUFF) {
-                writeBuffDirect(w, _mode, _timeSec, _buffType, _characters);
-            } else {
-                writeAccountTamDirect(w, _mode, _timeSec, _buffType, _characters);
-            }
+            writeBuff(w, _timeSec, _buffType);
+        } else {
+            writeAccountTam(w, _characters);
+        }
     }
 
     public static boolean sendFields(User recipient, int _mode, int _timeSec, int _buffType, TamCharacterSnapshot[] _characters) {
@@ -322,7 +316,7 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
     }
 
     public static boolean sendFields(CUserSocket recipient, int _mode, int _timeSec, int _buffType, TamCharacterSnapshot[] _characters) {
-        final ProtoWriter writer = Proto.begin(recipient, _mode == MODE_BUFF ? SC_SPELL_BUFF_NOTI : SC_ACCOUNT_TAM, capacityFor(_characters));
+        final ProtoWriter writer = Proto.begin(recipient, messageId(_mode), capacityFor(_characters));
         if (writer == null) return false;
         try {
             writeFields(writer, _mode, _timeSec, _buffType, _characters);
@@ -335,93 +329,16 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
     public static byte[] encodeFields(int _mode, int _timeSec, int _buffType, TamCharacterSnapshot[] _characters) {
         final ProtoWriter writer = ProtoWriter.tl();
         writeFields(writer, _mode, _timeSec, _buffType, _characters);
-        return writer.finishWithTrailer(_mode == MODE_BUFF ? SC_SPELL_BUFF_NOTI : SC_ACCOUNT_TAM);
-    }
-
-    private static void writeBuffDirect(ProtoWriter w, int _mode, int _timeSec, int _buffType, TamCharacterSnapshot[] _characters) {
-        w.int32(1, 2);
-            w.int32(2, 2272);
-            w.int32(3, _timeSec);
-            w.int32(4, 8);
-            switch (_buffType) {
-            case 2:
-                w.int32(5, 6547);
-                w.int32(6, 0);
-                w.int32(7, 3);
-                w.int32(8, 4178);
-                w.int32(9, 4182);
-                break;
-
-            case 3:
-                w.int32(5, 6546);
-                w.int32(6, 0);
-                w.int32(7, 3);
-                w.int32(8, 4179);
-                w.int32(9, 4183);
-                break;
-
-            case 1:
-
-            default:
-                w.int32(5, 6100);
-                w.int32(6, 0);
-                w.int32(7, 3);
-                w.int32(8, 3913);
-                w.int32(9, 4181);
-                break;
-
-            }
-            w.int32(10, 0);
-            w.int32(11, 1);
-            w.int32(12, 0);
-            w.int32(13, 0);
-            w.int32(14, 0);
-    }
-
-    private static void writeAccountTamDirect(ProtoWriter w, int _mode, int _timeSec, int _buffType, TamCharacterSnapshot[] _characters) {
-        for (TamCharacterSnapshot c : _characters) {
-                w.msg(1);
-                w.int32(1, 0);
-                w.int32(2, c.objId);
-                w.int32(3, c.remainSec);
-                w.int32(4, c.tamWait);
-                w.string(5, c.name);
-                w.int32(6, c.level);
-                w.int32(7, c.clazz);
-                w.int32(8, c.sex);
-                w.end();
-            }
-            w.int32(2, 3);
-            w.int32(3, 0);
-            w.int32(4, 0);
+        return writer.finishWithTrailer(messageId(_mode));
     }
 
     private static boolean sendCtor(CUserSocket protoRecipient, TamCharacterSnapshot[] characters) {
-        int proto65_mode = 0;
-        int proto65_timeSec = 0;
-        int proto65_buffType = 0;
-        TamCharacterSnapshot[] proto65_characters = null;
-
-            proto65_mode = MODE_ACCOUNT_TAM;
-            proto65_timeSec = 0;
-            proto65_buffType = 0;
-            proto65_characters = characters != null ? characters : new TamCharacterSnapshot[0];
-
-        return sendFields(protoRecipient, proto65_mode, proto65_timeSec, proto65_buffType, proto65_characters);
+        return sendFields(protoRecipient, MODE_ACCOUNT_TAM, 0, 0,
+                characters != null ? characters : new TamCharacterSnapshot[0]);
     }
 
     private static boolean sendCtor(CUserSocket protoRecipient, int timeSec, int buffType) {
-        int proto66_mode = 0;
-        int proto66_timeSec = 0;
-        int proto66_buffType = 0;
-        TamCharacterSnapshot[] proto66_characters = null;
-
-            proto66_mode = MODE_BUFF;
-            proto66_timeSec = Math.max(0, timeSec);
-            proto66_buffType = buffType;
-            proto66_characters = null;
-
-        return sendFields(protoRecipient, proto66_mode, proto66_timeSec, proto66_buffType, proto66_characters);
+        return sendFields(protoRecipient, MODE_BUFF, Math.max(0, timeSec), buffType, null);
     }
 
     public static boolean sendCreate(CUserSocket protoRecipient, String account) {
@@ -433,12 +350,7 @@ public final class SC_TAM_WINDOW extends ProtoPacket {
     }
 
     public static boolean sendCreateBuff(CUserSocket protoRecipient, long timeMillis, int buffType) {
-        long sec = timeMillis > 0L ? timeMillis / 1000L : 0L;
-                int timeSec = sec > Integer.MAX_VALUE
-                        ? Integer.MAX_VALUE
-                        : (int) sec;
-
-                return sendCtor(protoRecipient, timeSec, buffType);
+        return sendCtor(protoRecipient, buffSeconds(timeMillis), buffType);
     }
 
     public static boolean sendCreateBuff(User protoRecipient, long timeMillis, int buffType) {

@@ -53,17 +53,17 @@ public final class SC_ATTENDANCE_BONUS_INFO_EXTEND extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.int32(1, _checkInterval)
-         .int32(2, _resetPeriod)
-         .int32(3, _dailyMaxCount)
-         .int32(4, _weekendMaxCount)
-         .int32(5, _totalBonusGroupCount);
+        writeFields(w, _checkInterval, _resetPeriod, _dailyMaxCount, _weekendMaxCount, _totalBonusGroupCount);
     }
 
 
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _checkInterval, int _resetPeriod, int _dailyMaxCount, int _weekendMaxCount, int _totalBonusGroupCount) {
-        w.int32(1, _checkInterval).int32(2, _resetPeriod).int32(3, _dailyMaxCount).int32(4, _weekendMaxCount).int32(5, _totalBonusGroupCount);
+        w.int32(1, _checkInterval)
+         .int32(2, _resetPeriod)
+         .int32(3, _dailyMaxCount)
+         .int32(4, _weekendMaxCount)
+         .int32(5, _totalBonusGroupCount);
     }
 
     public static boolean sendFields(

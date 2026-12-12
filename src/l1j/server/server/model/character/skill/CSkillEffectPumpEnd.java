@@ -107,16 +107,16 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.N_BUFF_FIRE,      CSkillEffectPumpEnd::offNBuffFire);
 		register(CSkillId.N_BUFF_ALL_RESIST,CSkillEffectPumpEnd::offNBuffAllResist);
 
-		register(CSkillId.FEAR,             CSkillEffectPumpEnd::offFear);
+		register(CSkillId.FEAR,             CSkillEffectPumpEnd::offPlayerModifier);
 
 		register(CSkillId.EXP_POTION,       CSkillEffectPumpEnd::offExpPotion);
 		register(CSkillId.TOGO_BUFF,        CSkillEffectPumpEnd::offSimpleInventoryIcon);
 		register(CSkillId.TELEPORT_RULER,   CSkillEffectPumpEnd::offNoop);
 		register(CSkillId.miso1, CSkillEffectPumpEnd::offMiso1);
-		register(CSkillId.miso2, CSkillEffectPumpEnd::offMiso2);
-		register(CSkillId.miso3, CSkillEffectPumpEnd::offMiso3);
+		register(CSkillId.miso2, CSkillEffectPumpEnd::offPlayerModifierAndRefreshSpmrAndDefense);
+		register(CSkillId.miso3, CSkillEffectPumpEnd::offPlayerModifierAndRefreshSpmrAndDefense);
 
-		register(CSkillId.DRAGON_SET, CSkillEffectPumpEnd::offDragonSet);
+		register(CSkillId.DRAGON_SET, CSkillEffectPumpEnd::offPlayerModifierAndRefreshSpmrAndDefense);
 
 		register(CSkillId.HUNTER_BLESS,  CSkillEffectPumpEnd::offMiso1);
 		register(CSkillId.HUNTER_BLESS1, CSkillEffectPumpEnd::offHunterBless1);
@@ -152,28 +152,28 @@ public final class CSkillEffectPumpEnd {
 
 		register(CSkillId.TOMAHAWK,   CSkillEffectPumpEnd::offMiso1);
 		register(CSkillId.완력빙수,   CSkillEffectPumpEnd::offStrIce);
-		register(CSkillId.민첩빙수,   CSkillEffectPumpEnd::offDexIce);
+		register(CSkillId.민첩빙수,   CSkillEffectPumpEnd::offModifierIfPlayer);
 		register(CSkillId.지식빙수,   CSkillEffectPumpEnd::offIntIce);
 
 		register(CSkillId.LIGHT,          CSkillEffectPumpEnd::offLight);
 		register(CSkillId.TRUE_TARGET,    CSkillEffectPumpEnd::offTrueTarget);
 		register(CSkillId.GLOWING_AURA, CSkillEffectPumpEnd::offGlowingWeapon);
-		register(CSkillId.God_buff,       CSkillEffectPumpEnd::offGodBuff);
+		register(CSkillId.God_buff,       CSkillEffectPumpEnd::offPlayerModifier);
 
 		register(CSkillId.BUFF_SAEL,      CSkillEffectPumpEnd::offNpcBloodBuff);
 		register(CSkillId.SHINING_AURA, CSkillEffectPumpEnd::offShiningShield);
 		register(CSkillId.BRAVE_AURA,   CSkillEffectPumpEnd::offBraveMental);
 		register(CSkillId.SHIELD,         CSkillEffectPumpEnd::offShield);
 		register(CSkillId.BLIND_HIDING,   CSkillEffectPumpEnd::offBlindHiding);
-		register(CSkillId.SHADOW_ARMOR,   CSkillEffectPumpEnd::offShadowArmor);
+		register(CSkillId.SHADOW_ARMOR,   CSkillEffectPumpEnd::offModifierAndRefreshSpmr);
 		register(CSkillId.DRESS_DEXTERITY,CSkillEffectPumpEnd::offDressDexterity);
 		register(CSkillId.DRESS_MIGHTY,   CSkillEffectPumpEnd::offDressMighty);
 		
 
-		register(CSkillId.PATIENCE, CSkillEffectPumpEnd::offPatience);
+		register(CSkillId.PATIENCE, CSkillEffectPumpEnd::offPlayerModifier);
 		
 		register(CSkillId.EARTH_GUARDIAN, CSkillEffectPumpEnd::offEarthGuardian);
-		register(CSkillId.RESIST_MAGIC,   CSkillEffectPumpEnd::offResistMagic);
+		register(CSkillId.RESIST_MAGIC,   CSkillEffectPumpEnd::offModifierAndRefreshSpmr);
 
 		register(CSkillId.RESIST_ELEMENTAL,      CSkillEffectPumpEnd::offResistElemental);
 		register(CSkillId.ELEMENTAL_PROTECTION, CSkillEffectPumpEnd::offElementalProtection);
@@ -182,7 +182,7 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.FIRE_SHIELD,          CSkillEffectPumpEnd::offFireShield);
 		register(CSkillId.PHYSICAL_ENCHANT_STR, CSkillEffectPumpEnd::offPhysicalEnchantStr);
 		register(CSkillId.PHYSICAL_ENCHANT_DEX, CSkillEffectPumpEnd::offPhysicalEnchantDex);
-		register(CSkillId.EARTH_WEAPON,         CSkillEffectPumpEnd::offEarthWeapon);
+		register(CSkillId.EARTH_WEAPON,         CSkillEffectPumpEnd::offCreatureModifier);
 
 		register(CSkillId.INFERNO,        CSkillEffectPumpEnd::offInferno);
 
@@ -195,12 +195,12 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.BUFF_Vala,      CSkillEffectPumpEnd::offNpcBloodBuff);
 		register(CSkillId.BUFF_GUNTER,    CSkillEffectPumpEnd::offNpcBloodBuff);
 
-		register(CSkillId.UNCANNY_DODGE,  CSkillEffectPumpEnd::offUncannyDodge);
+		register(CSkillId.UNCANNY_DODGE,  CSkillEffectPumpEnd::offModifierAndRefreshDefenseIfPlayer);
 		register(CSkillId.BURNING_WEAPON, CSkillEffectPumpEnd::offBurningWeapon);
-		register(CSkillId.MIRROR_IMAGE,   CSkillEffectPumpEnd::offUncannyDodge);
-		register(CSkillId.AQUA_SHOT,      CSkillEffectPumpEnd::offAquaShot);
+		register(CSkillId.MIRROR_IMAGE,   CSkillEffectPumpEnd::offModifierAndRefreshDefenseIfPlayer);
+		register(CSkillId.AQUA_SHOT,      CSkillEffectPumpEnd::offCreatureModifier);
 
-		register(CSkillId.INSIGHT,     CSkillEffectPumpEnd::offInsight);
+		register(CSkillId.INSIGHT,     CSkillEffectPumpEnd::offModifierAndResetMrIfPlayer);
 
 		register(CSkillId.Tam_Fruit1,  CSkillEffectPumpEnd::offTamFruitSync);
 		register(CSkillId.Tam_Fruit2,  CSkillEffectPumpEnd::offTamFruitSync);
@@ -225,15 +225,15 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.CURSE_PARALYZE,       CSkillEffectPumpEnd::offCurseParalyzeFamily);
 		register(CSkillId.DESERT_SKILL1,        CSkillEffectPumpEnd::offCurseParalyzeFamily);
 
-		register(CSkillId.WEAKNESS,             CSkillEffectPumpEnd::offWeaknessFamily);
-		register(CSkillId.MOB_WEAKNESS_1,       CSkillEffectPumpEnd::offWeaknessFamily);
+		register(CSkillId.WEAKNESS,             CSkillEffectPumpEnd::offModifierIfPlayer);
+		register(CSkillId.MOB_WEAKNESS_1,       CSkillEffectPumpEnd::offModifierIfPlayer);
 
-		register(CSkillId.DISEASE,              CSkillEffectPumpEnd::offDiseaseFamily);
-		register(CSkillId.MOB_DISEASE_1,        CSkillEffectPumpEnd::offDiseaseFamily);
-		register(CSkillId.MOB_DISEASE_30,       CSkillEffectPumpEnd::offDiseaseFamily);
+		register(CSkillId.DISEASE,              CSkillEffectPumpEnd::offModifierAndRefreshDefenseIfPlayer);
+		register(CSkillId.MOB_DISEASE_1,        CSkillEffectPumpEnd::offModifierAndRefreshDefenseIfPlayer);
+		register(CSkillId.MOB_DISEASE_30,       CSkillEffectPumpEnd::offModifierAndRefreshDefenseIfPlayer);
 
-		register(CSkillId.HORROR_OF_DEATH,      CSkillEffectPumpEnd::offHorrorOfDeath);
-		register(CSkillId.PANIC,                CSkillEffectPumpEnd::offPanic);
+		register(CSkillId.HORROR_OF_DEATH,      CSkillEffectPumpEnd::offModifierIfPlayer);
+		register(CSkillId.PANIC,                CSkillEffectPumpEnd::offModifierAndResetMrIfPlayer);
 
 		register(CSkillId.ICE_LANCE,            CSkillEffectPumpEnd::offFreezeFamily);
 
@@ -321,12 +321,12 @@ public final class CSkillEffectPumpEnd {
 
 		register(CSkillId.STATUS_DRAGON_PEARL, CSkillEffectPumpEnd::offDragonPearl);
 
-		register(CSkillId.BOUNCE_ATTACK, CSkillEffectPumpEnd::offBounceAttack);
+		register(CSkillId.BOUNCE_ATTACK, CSkillEffectPumpEnd::offModifierIfPlayer);
 
-		register(CSkillId.COUNTER_MIRROR, CSkillEffectPumpEnd::offCounterMirror);
+		register(CSkillId.COUNTER_MIRROR, CSkillEffectPumpEnd::offModifierIfPlayer);
 
-		register(CSkillId.DECREASE_WEIGHT, CSkillEffectPumpEnd::offReduceOrDecreaseWeight);
-		register(CSkillId.REDUCE_WEIGHT,   CSkillEffectPumpEnd::offReduceOrDecreaseWeight);
+		register(CSkillId.DECREASE_WEIGHT, CSkillEffectPumpEnd::offModifierIfPlayer);
+		register(CSkillId.REDUCE_WEIGHT,   CSkillEffectPumpEnd::offModifierIfPlayer);
 
 		register(CSkillId.RINDVIOR_WIND_SHACKLE,   CSkillEffectPumpEnd::offWindShackleIcon);
 		register(CSkillId.RINDVIOR_WIND_SHACKLE_1, CSkillEffectPumpEnd::offWindShackleIcon);
@@ -334,7 +334,7 @@ public final class CSkillEffectPumpEnd {
 
 		register(CSkillId.STORM_EYE,  CSkillEffectPumpEnd::offStormEye);
 		register(CSkillId.STORM_SHOT, CSkillEffectPumpEnd::offStormShot);
-		register(CSkillId.BERSERKERS, CSkillEffectPumpEnd::offBerserkers);
+		register(CSkillId.BERSERKERS, CSkillEffectPumpEnd::offCreatureModifier);
 		
 		register(CSkillId.MAJESTY, CSkillEffectPumpEnd::offMajesty);
 		register(CSkillId.BURNING_SPIRIT, CSkillEffectPumpEnd::offNoop);
@@ -438,7 +438,7 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.GREATER_HASTE,   CSkillEffectPumpEnd::offHasteFamily);
 		
 		register(CSkillId.매직실드1, CSkillEffectPumpEnd::offNoop);
-		register(CSkillId.버닝샷, CSkillEffectPumpEnd::offBurningShot);
+		register(CSkillId.버닝샷, CSkillEffectPumpEnd::offPlayerModifier);
 		register(CSkillId.매직실드2, CSkillEffectPumpEnd::offMagicShield2);
 		register(CSkillId.엠파이어오버로드DG, CSkillEffectPumpEnd::offStunControlOverloadDg);
 		register(CSkillId.이뮨투함블레이드, CSkillEffectPumpEnd::offImmuneBladeCustom);
@@ -451,8 +451,8 @@ public final class CSkillEffectPumpEnd {
 		register(CSkillId.어벤저대기, CSkillEffectPumpEnd::offCooldownNotice);
 		register(CSkillId.버닝샷대기, CSkillEffectPumpEnd::offCooldownNotice);
 		register(CSkillId.DRAGON_HUNTER_BLESS, CSkillEffectPumpEnd::offNoop);
-		register(CSkillId.격전의주문서, CSkillEffectPumpEnd::offBattleScroll);
-		register(CSkillId.루돌프의버프, CSkillEffectPumpEnd::offRudolphBuff);
+		register(CSkillId.격전의주문서, CSkillEffectPumpEnd::offPlayerModifierAndRefreshSpmrAndDefense);
+		register(CSkillId.루돌프의버프, CSkillEffectPumpEnd::offPlayerModifierAndRefreshSpmrAndDefense);
 		register(CSkillId.HUNTER_BLESS2, CSkillEffectPumpEnd::offNoop);
 		register(CSkillId.프라임, CSkillEffectPumpEnd::offPrime);
 		register(CSkillId.프라임1, CSkillEffectPumpEnd::offPrime1);
@@ -543,18 +543,6 @@ public final class CSkillEffectPumpEnd {
 		PcClanBuffEffects.notifyChange(pc, skillId);
 		return StopResult.HANDLED;
 	}
-
-	private static StopResult offBurningShot(CCreature cha, int skillId) {
-		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
-		User pc = (User) cha;
-
-		pc.removeSkillModifierFromOwner(skillId);
-
-		return StopResult.HANDLED;
-	}
-
-
-
 
 	// ===== N_BUFF =====
 
@@ -724,14 +712,6 @@ public final class CSkillEffectPumpEnd {
 
 	// ===== misc =====
 
-	private static CSkillEffectPumpEnd.StopResult offFear(CCreature cha, int skillId) {
-		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
-		User pc = (User) cha;
-
-		pc.removeSkillModifierFromOwner(skillId);
-		return StopResult.HANDLED;
-	}
-
 	private static CSkillEffectPumpEnd.StopResult offExpPotion(CCreature cha, int skillId) {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
 		User pc = (User) cha;
@@ -749,27 +729,7 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	private static StopResult offMiso2(CCreature cha, int skillId) {
-		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
-		User pc = (User) cha;
-
-		cha.removeSkillModifierFromOwner(skillId);
-		SC_SPMR.send(pc);
-		SC_OwnCharAttrDef.send(pc);
-		return StopResult.HANDLED;
-	}
-
-	private static StopResult offMiso3(CCreature cha, int skillId) {
-		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
-		User pc = (User) cha;
-
-		cha.removeSkillModifierFromOwner(skillId);
-		SC_SPMR.send(pc);
-		SC_OwnCharAttrDef.send(pc);
-		return StopResult.HANDLED;
-	}
-
-	private static StopResult offDragonSet(CCreature cha, int skillId) {
+	private static StopResult offPlayerModifierAndRefreshSpmrAndDefense(CCreature cha, int skillId) {
 		if (!(cha instanceof User pc)) return StopResult.NOT_HANDLED;
 		pc.removeSkillModifierFromOwner(skillId);
 		SC_SPMR.send(pc);
@@ -886,13 +846,6 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	private static StopResult offDexIce(CCreature cha, int skillId) {
-		if (cha instanceof User  pc) {
-			pc.removeSkillModifierFromOwner(skillId);
-		}
-		return StopResult.HANDLED;
-	}
-
 	private static StopResult offIntIce(CCreature cha, int skillId) {
 		if (cha instanceof User  pc) {
 			pc.removeSkillModifierFromOwner(skillId);
@@ -930,15 +883,6 @@ public final class CSkillEffectPumpEnd {
 		}
 		return StopResult.HANDLED;
 	}
-
-	private static StopResult offGodBuff(CCreature cha, int skillId) {
-		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
-		User pc = (User) cha;
-
-		pc.removeSkillModifierFromOwner(skillId);
-		return StopResult.HANDLED;
-	}
-
 
 	private static StopResult offNpcBloodBuff(CCreature cha, int skillId) {
 		if (!(cha instanceof User pc)) return StopResult.NOT_HANDLED;
@@ -983,16 +927,6 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	private static StopResult offShadowArmor(CCreature cha, int skillId) {
-		cha.removeSkillModifierFromOwner(skillId);
-		if (cha instanceof User) {
-			User pc = (User) cha;
-			SC_SPMR.send(pc);
-			// SC_SkillIconShield.send(pc, 3, 0);
-		}
-		return StopResult.HANDLED;
-	}
-
 	private static StopResult offDressDexterity(CCreature cha, int skillId) {
 		cha.removeSkillModifierFromOwner(skillId);
 		if (cha instanceof User) {
@@ -1011,14 +945,6 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 	
-	private static StopResult offPatience(CCreature cha, int skillId) {
-		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
-		User pc = (User) cha;
-		
-	    pc.removeSkillModifierFromOwner(skillId);
-		return StopResult.HANDLED;
-	}
-
 	private static StopResult offEarthGuardian(CCreature cha, int skillId) {
 		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
 		User pc = (User) cha;
@@ -1028,10 +954,9 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	private static StopResult offResistMagic(CCreature cha, int skillId) {
+	private static StopResult offModifierAndRefreshSpmr(CCreature cha, int skillId) {
 		cha.removeSkillModifierFromOwner(skillId);
-		if (cha instanceof User) {
-			User pc = (User) cha;
+		if (cha instanceof User pc) {
 			SC_SPMR.send(pc);
 		}
 		return StopResult.HANDLED;
@@ -1105,7 +1030,7 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	private static StopResult offEarthWeapon(CCreature cha, int skillId) {
+	private static StopResult offCreatureModifier(CCreature cha, int skillId) {
 		cha.removeSkillModifierFromOwner(skillId);
 		return StopResult.HANDLED;
 	}
@@ -1132,9 +1057,8 @@ public final class CSkillEffectPumpEnd {
 
 
 	// UI DG표시
-	private static StopResult offUncannyDodge(CCreature cha, int skillId) {
-		if (cha instanceof User) {
-			User pc = (User) cha;
+	private static StopResult offModifierAndRefreshDefenseIfPlayer(CCreature cha, int skillId) {
+		if (cha instanceof User pc) {
 			pc.removeSkillModifierFromOwner(skillId);
 			SC_OwnCharAttrDef.send(pc);
 		}
@@ -1151,14 +1075,8 @@ public final class CSkillEffectPumpEnd {
 	}
 
 
-	private static StopResult offAquaShot(CCreature cha, int skillId) {
-		cha.removeSkillModifierFromOwner(skillId);
-		return StopResult.HANDLED;
-	}
-
-	private static StopResult offInsight(CCreature cha, int skillId) {
-		if (cha instanceof User) {
-			User pc = (User) cha;
+	private static StopResult offModifierAndResetMrIfPlayer(CCreature cha, int skillId) {
+		if (cha instanceof User pc) {
 			pc.removeSkillModifierFromOwner(skillId);
 			pc.resetBaseMr();
 		}
@@ -1203,36 +1121,10 @@ public final class CSkillEffectPumpEnd {
 		return StopResult.HANDLED;
 	}
 
-	private static StopResult offWeaknessFamily(CCreature cha, int skillId) {
-		if (cha instanceof User) {
-			User pc = (User) cha;
+	// Unlike offPlayerModifier, the effect is consumed for non-player targets too.
+	private static StopResult offModifierIfPlayer(CCreature cha, int skillId) {
+		if (cha instanceof User pc) {
 			pc.removeSkillModifierFromOwner(skillId);
-		}
-		return StopResult.HANDLED;
-	}
-
-	private static StopResult offDiseaseFamily(CCreature cha, int skillId) {
-		if (cha instanceof User) {
-			User pc = (User) cha;
-			pc.removeSkillModifierFromOwner(skillId);
-			SC_OwnCharAttrDef.send(pc);
-		}
-		return StopResult.HANDLED;
-	}
-
-	private static StopResult offHorrorOfDeath(CCreature cha, int skillId) {
-		if (cha instanceof User) {
-			User pc = (User) cha;
-			pc.removeSkillModifierFromOwner(skillId);
-		}
-		return StopResult.HANDLED;
-	}
-
-	private static StopResult offPanic(CCreature cha, int skillId) {
-		if (cha instanceof User) {
-			User pc = (User) cha;
-			pc.removeSkillModifierFromOwner(skillId);
-			pc.resetBaseMr();
 		}
 		return StopResult.HANDLED;
 	}
@@ -1424,27 +1316,6 @@ public final class CSkillEffectPumpEnd {
 	    return StopResult.HANDLED;
 	}
 
-	private static StopResult offBounceAttack(CCreature cha, int skillId) {
-	    if (cha instanceof User) {
-	        cha.removeSkillModifierFromOwner(skillId);
-	    }
-	    return StopResult.HANDLED;
-	}
-
-	private static StopResult offCounterMirror(CCreature cha, int skillId) {
-	    if (cha instanceof User pc) {
-	    	cha.removeSkillModifierFromOwner(skillId);
-	    }
-	    return StopResult.HANDLED;
-	}
-
-	private static StopResult offReduceOrDecreaseWeight(CCreature cha, int skillId) {
-	    if (cha instanceof User pc) {
-	    	cha.removeSkillModifierFromOwner(skillId);
-	    }
-	    return StopResult.HANDLED;
-	}
-
 	private static StopResult offWindShackleIcon(CCreature cha, int skillId) {
 	    if (cha instanceof User) {
 	        User pc = (User) cha;
@@ -1471,10 +1342,6 @@ public final class CSkillEffectPumpEnd {
 	    return StopResult.HANDLED;
 	}
 
-	private static StopResult offBerserkers(CCreature cha, int skillId) {
-	    cha.removeSkillModifierFromOwner(skillId);
-	    return StopResult.HANDLED;
-	}
 	
 	private static StopResult offMajesty(CCreature cha, int skillId) {
 	    if (cha instanceof User) {
@@ -1930,23 +1797,6 @@ public final class CSkillEffectPumpEnd {
 
 		SC_SystemMessage.send(pc, msg);
 		SC_PacketBox.send(pc, SC_PacketBox.GREEN_MESSAGE, msg);
-		return StopResult.HANDLED;
-	}
-
-	private static StopResult offBattleScroll(CCreature cha, int skillId) {
-		if (!(cha instanceof User pc)) return StopResult.NOT_HANDLED;
-		pc.removeSkillModifierFromOwner(skillId);
-		SC_SPMR.send(pc);
-		SC_OwnCharAttrDef.send(pc);
-		return StopResult.HANDLED;
-	}
-
-	private static StopResult offRudolphBuff(CCreature cha, int skillId) {
-		if (!(cha instanceof User)) return StopResult.NOT_HANDLED;
-		User pc = (User) cha;
-		pc.removeSkillModifierFromOwner(skillId);
-		SC_SPMR.send(pc);
-		SC_OwnCharAttrDef.send(pc);
 		return StopResult.HANDLED;
 	}
 

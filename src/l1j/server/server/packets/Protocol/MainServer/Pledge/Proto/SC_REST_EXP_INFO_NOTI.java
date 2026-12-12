@@ -96,11 +96,7 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
 
     @Override
     protected void body(ProtoWriter w) {
-        w.int32(1, _restGauge)
-         .int32(2, _defaultRation)
-         .int32(3, _extraExpRatio)
-         .int32(4, _reduceEfficiency)
-         .bool(5, _blessOfBloodPledge);
+        writeFields(w, _restGauge, _defaultRation, _extraExpRatio, _reduceEfficiency, _blessOfBloodPledge);
     }
 
     public static void send(User pc) {
@@ -132,7 +128,11 @@ public final class SC_REST_EXP_INFO_NOTI extends ProtoPacket {
 
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _restGauge, int _defaultRation, int _extraExpRatio, int _reduceEfficiency, boolean _blessOfBloodPledge) {
-        w.int32(1, _restGauge).int32(2, _defaultRation).int32(3, _extraExpRatio).int32(4, _reduceEfficiency).bool(5, _blessOfBloodPledge);
+        w.int32(1, _restGauge)
+         .int32(2, _defaultRation)
+         .int32(3, _extraExpRatio)
+         .int32(4, _reduceEfficiency)
+         .bool(5, _blessOfBloodPledge);
     }
 
     public static boolean sendFields(

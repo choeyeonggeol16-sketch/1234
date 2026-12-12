@@ -186,39 +186,21 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 
 	@Override
 	public int msgId() {
-		switch (_mode) {
-		case MODE_STAT_VIEW:
-			return SC_STAT_VIEW;
-
-		case MODE_STAT_REFRESH:
-			return SC_STAT_REFRESH;
-
-		case MODE_CLIENT_ALLOC:
-		case MODE_PC_STAT_CHANGE:
-		default:
-			return SC_STAT_DETAIL;
-		}
+		return messageId(_mode);
 	}
 
+	private static int messageId(int mode) {
+		return switch (mode) {
+			case MODE_STAT_VIEW -> SC_STAT_VIEW;
+			case MODE_STAT_REFRESH -> SC_STAT_REFRESH;
+			default -> SC_STAT_DETAIL;
+		};
+	}
 
 	@Override
 	protected void body(ProtoWriter w) {
-		switch (_mode) {
-		case MODE_CLIENT_ALLOC:
-		case MODE_PC_STAT_CHANGE:
-			writeStatDetail(w, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6, _baseMaximum);
-			break;
-
-		case MODE_STAT_REFRESH:
-			writeStatRefresh(w);
-			break;
-
-		case MODE_STAT_VIEW:
-			writeStatView(w);
-			break;
-		}
+		writeFields(w, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6, _baseMaximum);
 	}
-
 
 	private static void writeStatDetail(ProtoWriter w, int _mode, int _type, int _value,
 			int _v1, int _v2, int _v3, int _v4, int _v5, int _v6, int baseMaximum) {
@@ -290,7 +272,8 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 	}
 
 
-	private void writeStatRefresh(ProtoWriter w) {
+	private static void writeStatRefresh(ProtoWriter w, int _type,
+			int _v1, int _v2, int _v3, int _v4, int _v5, int _v6) {
 		if (_type != STAT_REFRESH)
 			return;
 
@@ -303,7 +286,7 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 	}
 
 
-	private void writeStatView(ProtoWriter w) {
+	private static void writeStatView(ProtoWriter w, int _type, int _value) {
 		if (_type != STAT_VIEW)
 			return;
 
@@ -408,40 +391,14 @@ public final class SC_CHAR_STAT extends ProtoPacket {
         writeFields(w, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6, NO_BASE_MAXIMUM);
     }
 
-    private static void writeFields(ProtoWriter w, int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6, int baseMaximum) {
+    private static void writeFields(ProtoWriter w, int _mode, int _type, int _value,
+            int _v1, int _v2, int _v3, int _v4, int _v5, int _v6, int baseMaximum) {
         switch (_mode) {
-            case MODE_CLIENT_ALLOC:
-
-            case MODE_PC_STAT_CHANGE:
+            case MODE_CLIENT_ALLOC, MODE_PC_STAT_CHANGE ->
                 writeStatDetail(w, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6, baseMaximum);
-                break;
-
-            case MODE_STAT_REFRESH:
-                writeStatRefreshDirect(w, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6);
-                break;
-
-            case MODE_STAT_VIEW:
-                writeStatViewDirect(w, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6);
-                break;
-
-            }
-    }
-    private static int messageIdFields(int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6) {
-        switch (_mode) {
-            case MODE_STAT_VIEW:
-                return SC_STAT_VIEW;
-
-            case MODE_STAT_REFRESH:
-                return SC_STAT_REFRESH;
-
-            case MODE_CLIENT_ALLOC:
-
-            case MODE_PC_STAT_CHANGE:
-
-            default:
-                return SC_STAT_DETAIL;
-
-            }
+            case MODE_STAT_REFRESH -> writeStatRefresh(w, _type, _v1, _v2, _v3, _v4, _v5, _v6);
+            case MODE_STAT_VIEW -> writeStatView(w, _type, _value);
+        }
     }
 
     public static boolean sendFields(User recipient, int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6) {
@@ -453,7 +410,7 @@ public final class SC_CHAR_STAT extends ProtoPacket {
     }
 
     private static boolean sendFields(CUserSocket recipient, int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6, int baseMaximum) {
-        final ProtoWriter writer = Proto.begin(recipient, messageIdFields(_mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6), Proto.capacityBound(1024L));
+        final ProtoWriter writer = Proto.begin(recipient, messageId(_mode), Proto.capacityBound(1024L));
         if (writer == null) return false;
         try {
             writeFields(writer, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6, baseMaximum);
@@ -466,89 +423,14 @@ public final class SC_CHAR_STAT extends ProtoPacket {
     public static byte[] encodeFields(int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6) {
         final ProtoWriter writer = ProtoWriter.tl();
         writeFields(writer, _mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6);
-        return writer.finishWithTrailer(messageIdFields(_mode, _type, _value, _v1, _v2, _v3, _v4, _v5, _v6));
-    }
-
-    private static void writeStatRefreshDirect(ProtoWriter w, int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6) {
-        if (_type != STAT_REFRESH) return;
-            w.int32(1, _v1);
-            w.int32(2, _v2);
-            w.int32(3, _v3);
-            w.int32(4, _v4);
-            w.int32(5, _v5);
-            w.int32(6, _v6);
-    }
-
-    private static void writeStatViewDirect(ProtoWriter w, int _mode, int _type, int _value, int _v1, int _v2, int _v3, int _v4, int _v5, int _v6) {
-        if (_type != STAT_VIEW) return;
-            final int level = _value;
-            if (level == 45) {
-                writeView4(w, 1, level, 3, 3, 1);
-                writeView4(w, 2, level, 3, 3, 1);
-                w.msg(3);
-                w.int32(1, level);
-                w.int32(2, 3);
-                w.int32(3, 3);
-                w.int32(7, 150);
-                w.end();
-                writeView4(w, 4, level, 3, 3, 1);
-                w.msg(5);
-                w.int32(1, level);
-                w.int32(2, 3);
-                w.int32(3, 2);
-                w.int32(6, 150);
-                w.end();
-            } else {
-                writeView3(w, 1, level, 1, 1);
-                writeView3(w, 2, level, 1, 1);
-                w.msg(3);
-                w.int32(1, level);
-                w.int32(2, 1);
-                w.int32(3, 1);
-                w.int32(7, level == 35 ? 100 : 50);
-                w.end();
-                writeView3(w, 4, level, 1, 1);
-                w.msg(5);
-                w.int32(1, level);
-                w.int32(2, 1);
-                if (level != 25) w.int32(3, 1);
-                w.int32(6, level == 25 ? 50 : 100);
-                w.end();
-            }
-            w.msg(6);
-            w.int32(1, 0);
-            w.end();
-    }
-
-    private static boolean sendCtor(CUserSocket protoRecipient, int mode, int type, int value, int v1, int v2, int v3, int v4, int v5, int v6) {
-        int proto19_mode = 0;
-        int proto19_type = 0;
-        int proto19_value = 0;
-        int proto19_v1 = 0;
-        int proto19_v2 = 0;
-        int proto19_v3 = 0;
-        int proto19_v4 = 0;
-        int proto19_v5 = 0;
-        int proto19_v6 = 0;
-
-            proto19_mode = mode;
-            proto19_type = type;
-            proto19_value = value;
-            proto19_v1 = v1;
-            proto19_v2 = v2;
-            proto19_v3 = v3;
-            proto19_v4 = v4;
-            proto19_v5 = v5;
-            proto19_v6 = v6;
-
-        return sendFields(protoRecipient, proto19_mode, proto19_type, proto19_value, proto19_v1, proto19_v2, proto19_v3, proto19_v4, proto19_v5, proto19_v6);
+        return writer.finishWithTrailer(messageId(_mode));
     }
 
     public static boolean sendCreate(CUserSocket protoRecipient, CUserSocket client, StatContext stx) {
         if (client == null || stx == null) return false;
 
         final int[] detail = allocationDetail(client.getActiveChar(), stx);
-        return sendCtor(protoRecipient, MODE_CLIENT_ALLOC, stx.getTargetType(), stx.getStatValue() * 2,
+        return sendFields(protoRecipient, MODE_CLIENT_ALLOC, stx.getTargetType(), stx.getStatValue() * 2,
                 detail[0], detail[1], detail[2], detail[3], detail[4], detail[5]);
     }
 
@@ -579,10 +461,10 @@ public final class SC_CHAR_STAT extends ProtoPacket {
 
     public static boolean sendCreate(CUserSocket protoRecipient, User pc, int code) {
         if (pc == null) {
-                    return sendCtor(protoRecipient, MODE_STAT_REFRESH, code, 0, 0, 0, 0, 0, 0, 0);
+                    return sendFields(protoRecipient, MODE_STAT_REFRESH, code, 0, 0, 0, 0, 0, 0, 0);
                 }
 
-                return sendCtor(
+                return sendFields(
                         protoRecipient, MODE_STAT_REFRESH, code, 0, pc.GetStatStr(), pc.GetStatInt(),
                         pc.GetStatWis(), pc.GetStatDex(), pc.GetStatCon(),
                         pc.GetStatCha());
@@ -593,16 +475,16 @@ public final class SC_CHAR_STAT extends ProtoPacket {
     }
 
     public static boolean sendCreate(CUserSocket protoRecipient, int code, int levelThreshold) {
-        return sendCtor(protoRecipient, MODE_STAT_VIEW, code, levelThreshold, 0, 0, 0, 0, 0, 0);
+        return sendFields(protoRecipient, MODE_STAT_VIEW, code, levelThreshold, 0, 0, 0, 0, 0, 0);
     }
 
     public static boolean sendCreate(User protoRecipient, int code, int levelThreshold) {
         return sendCreate(protoRecipient == null ? null : protoRecipient.getNetConnection(), code, levelThreshold);
     }
     public static boolean sendConstructed(
-            CUserSocket protoRecipient, int mode, int type, int value, int v1, int v2, int v3, int v4, int v5, int v6) { return sendCtor(protoRecipient, mode, type, value, v1, v2, v3, v4, v5, v6); }
+            CUserSocket protoRecipient, int mode, int type, int value, int v1, int v2, int v3, int v4, int v5, int v6) { return sendFields(protoRecipient, mode, type, value, v1, v2, v3, v4, v5, v6); }
 
     public static boolean sendConstructed(
-            User protoRecipient, int mode, int type, int value, int v1, int v2, int v3, int v4, int v5, int v6) { return sendCtor(protoRecipient == null ? null : protoRecipient.getNetConnection(), mode, type, value, v1, v2, v3, v4, v5, v6); }
+            User protoRecipient, int mode, int type, int value, int v1, int v2, int v3, int v4, int v5, int v6) { return sendFields(protoRecipient == null ? null : protoRecipient.getNetConnection(), mode, type, value, v1, v2, v3, v4, v5, v6); }
 
 }

@@ -40,19 +40,18 @@ public final class SC_DOLL_ON_OFF extends ProtoPacket {
 
 	@Override
 	protected void body(ProtoWriter w) {
-		w.int32(1, _dollTime)
-		 .int32(2, _dollType)
-		 .int32(3, _itemId);
-
-		if (_statusBytes != null && _statusBytes.length > 0)
-			w.bytes(4, _statusBytes);
+		writeFields(w, _dollTime, _dollType, _itemId, _statusBytes);
 	}
 
 
     /** Direct serialization with primitive presence bits; no message instance. */
     public static void writeFields(ProtoWriter w, int _dollTime, int _dollType, int _itemId, byte[] _statusBytes) {
-        w.int32(1, _dollTime).int32(2, _dollType).int32(3, _itemId);
-            if (_statusBytes != null && _statusBytes.length > 0) w.bytes(4, _statusBytes);
+        w.int32(1, _dollTime)
+         .int32(2, _dollType)
+         .int32(3, _itemId);
+
+        if (_statusBytes != null && _statusBytes.length > 0)
+            w.bytes(4, _statusBytes);
     }
 
     public static boolean sendFields(User recipient, int _dollTime, int _dollType, int _itemId, byte[] _statusBytes) {

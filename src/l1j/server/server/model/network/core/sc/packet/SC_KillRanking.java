@@ -1,7 +1,5 @@
 package l1j.server.server.model.network.core.sc.packet;
 
-import java.util.Calendar;
-import java.util.TimeZone;
 
 import l1j.server.Config;
 import l1j.server.server.Opcodes;
@@ -10,8 +8,6 @@ import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
-import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import java.nio.charset.Charset;
 
 
 public final class SC_KillRanking {
@@ -28,59 +24,20 @@ public final class SC_KillRanking {
 		"   KILL [71위 ~ 80위]"
 	};
 
-	 // 1: 게시판 목록, 2: 게시글 읽기
-	
-	
-	
-	
-	
-	
-
     public static Runnable prepareRead(CUserSocket receiver, int number) {
         final Data packet = new Data(null, number);
-        return () -> packet.writeTo(receiver);
+        return () -> RankingBoardPacket.writeTo(receiver, packet, Data::frameLength, Data::writeImpl);
     }
-
-	// 레거시 호출부 호환용 생성자 1 (게시판 목록)
-	
-
-	// 레거시 호출부 호환용 생성자 2 (게시글 읽기 - DB 조회 및 가공 사전 수행)
-	
-
-	
 
 	private static void loadRankData(int number, String[] names, int[] kills) {
         final int offset = number >= 1 && number <= 8 ? (number - 1) * 10 : 0;
         CUserKillDeathDB.getInstance().fillKillRanking(offset, names, kills);
     }
 
-	private static String formatDate() {
-		TimeZone tz = TimeZone.getTimeZone(Config.TIME_ZONE);
-		Calendar cal = Calendar.getInstance(tz);
-		int year = cal.get(Calendar.YEAR) - 2000;
-		String year2 = (year < 10) ? "0" + year : Integer.toString(year);
-
-		int month = cal.get(Calendar.MONTH) + 1;
-		String month2 = (month < 10) ? "0" + month : Integer.toString(month);
-
-		int date = cal.get(Calendar.DATE);
-		String date2 = (date < 10) ? "0" + date : Integer.toString(date);
-
-		return year2 + "/" + month2 + "/" + date2;
-	}
-
-    private static final Charset MS949 = Charset.forName("MS949");
-
-    private static int bytesOf(String s) {
-        return (s == null ? 0 : s.getBytes(MS949).length) + 1;
-    }
-
-    
-
-    
-
     public static boolean sendList(User pc, CNPC board) {
-        return pc != null && new Data(board).writeTo(pc.getNetConnection());
+        if (pc == null) return false;
+        final Data packet = new Data(board);
+        return RankingBoardPacket.writeTo(pc.getNetConnection(), packet, Data::frameLength, Data::writeImpl);
     }
 
     public static final class Data {
@@ -113,7 +70,7 @@ public Data(User pc, int number) {
 		_boardObjId = 0;
 		_rankConfig = 0;
 		_number = number;
-		_date = formatDate();
+		_date = RankingBoardPacket.date();
 
 		if (number >= 1 && number <= 8) {
 			int startRank = (number - 1) * 10 + 1;
@@ -143,7 +100,7 @@ public Data(User pc, int number) {
 		_content = sb.toString();
 	}
 
-private void writeImpl(CUserSocket client, Assemble buffer) {
+        private void writeImpl(Assemble buffer) {
 		if (_mode == 1) { // 게시판 목록 출력
 			buffer.writeC(Opcodes.S_BOARD_LIST);
 			buffer.writeC(0x00);
@@ -170,32 +127,16 @@ private void writeImpl(CUserSocket client, Assemble buffer) {
 		}
 	}
 
-private boolean writeTo(CUserSocket client) {
-        if (client == null || !client.isConnected()) return false;
-        final CUserSocket connection = client;
-        if (connection == null || !connection.isClientConnected()) return false;
-        final CIOFrame frame = connection.beginDirectFrame(frameLength());
-        if (frame == null) return false;
-        boolean committed = false;
-        try {
-            writeImpl(client, frame.buffer());
-            committed = connection.commitDirectFrame(frame);
-            return committed;
-        } finally {
-            if (!committed) connection.abortDirectFrame(frame);
-        }
-    }
-
-private int frameLength() {
-        if (_mode == 1) {
-            int length = 2 + 1 + 1 + 4 + 4 + 2 + 2;
-            for (String title : BOARD_TITLES) {
-                length += 4 + bytesOf("") + bytesOf("") + bytesOf(title);
+        private int frameLength() {
+            if (_mode == 1) {
+                int length = 2 + 1 + 1 + 4 + 4 + 2 + 2;
+                for (String title : BOARD_TITLES) {
+                    length += 4 + 2 + Assemble.GetStringSize(title); // two empty strings
+                }
+                return length;
             }
-            return length;
+            return 2 + 1 + 4 + Assemble.GetStringSize("운영자") + Assemble.GetStringSize(_title)
+                    + Assemble.GetStringSize(_date) + Assemble.GetStringSize(_content);
         }
-        return 2 + 1 + 4 + bytesOf("운영자") + bytesOf(_title)
-                + bytesOf(_date) + bytesOf(_content);
-    }
     }
 }

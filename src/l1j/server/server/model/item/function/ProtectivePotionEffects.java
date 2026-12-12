@@ -4,7 +4,6 @@ package l1j.server.server.model.item.function;
 import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 
 import l1j.server.server.model.network.core.sc.packet.SC_MpUpdate;
-import l1j.server.server.model.network.core.sc.packet.SC_SkillSound;
 import l1j.server.server.model.network.core.sc.packet.SC_HpUpdate;
 import static l1j.server.server.model.character.skill.CSkillId.CURSE_BLIND;
 import static l1j.server.server.model.character.skill.CSkillId.DANCING_BLADES;
@@ -44,7 +43,6 @@ import l1j.server.server.model.item.CItemId;
 
 import l1j.server.server.model.network.core.sc.packet.SC_InventoryIcon;
 
-import l1j.server.server.model.network.core.sc.packet.SC_ServerMessage;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 
 import l1j.server.server.model.network.core.sc.packet.SC_SkillBrave;
@@ -90,8 +88,7 @@ import static l1j.server.server.model.item.function.CreatureItemActions.*;
 
 /** ProtectivePotionEffects: original item effect implementation, without changing use order. */
 final class ProtectivePotionEffects {
-    private static final java.util.logging.Logger LOG =
-            java.util.logging.Logger.getLogger(ProtectivePotionEffects.class.getName());
+    private static final PotionNotifications NOTICE = new PotionNotifications(ProtectivePotionEffects.class, "Protection");
     private ProtectivePotionEffects() {}
 
 	private static int breathDuration(int itemId, int remaining) {
@@ -109,7 +106,7 @@ final class ProtectivePotionEffects {
 
 	public static void useBlessOfEva(User pc, int item_id) {
 		if (pc.hasSkillEffect(71) == true) { // 디케이포션 상태
-			sendMessage(pc, 698); // \f1마력에 의해 아무것도 마실 수가
+			NOTICE.sendMessage(pc, 698); // \f1마력에 의해 아무것도 마실 수가
 			// 없습니다.
 			return;
 		}
@@ -120,13 +117,13 @@ final class ProtectivePotionEffects {
 		pc.setSkillEffect(STATUS_UNDERWATER_BREATH, time * 1000);
 		final int remaining = pc.getSkillEffectTimeSec(STATUS_UNDERWATER_BREATH);
 		sendBreathIcon(pc, pc.getId(), pc.getEquipment().evaIconDuration(remaining));
-		sendSound(pc, pc.getId(), 190);
-		broadcastSound(pc, pc.getId(), 190);
+		NOTICE.sendSound(pc, pc.getId(), 190);
+		NOTICE.broadcastSound(pc, pc.getId(), 190);
 	}
 
 	public static void useBlindPotion(User pc) {
 		if (pc.hasSkillEffect(DECAY_POTION)) {
-			sendMessage(pc, 698); // \f1마력에 의해 아무것도 마실 수가
+			NOTICE.sendMessage(pc, 698); // \f1마력에 의해 아무것도 마실 수가
 			// 없습니다.
 			return;
 		}
@@ -152,32 +149,17 @@ final class ProtectivePotionEffects {
 			try {
                 pc.showFloatingEyeToInvis();
             } catch (RuntimeException failure) {
-                noticeFailure("floating-eye reveal", failure);
+                NOTICE.noticeFailure("floating-eye reveal", failure);
             }
 		}
 	}
 
-    private static void noticeFailure(String packet, RuntimeException failure) {
-        LOG.log(java.util.logging.Level.WARNING, "Protection potion " + packet + " delivery failed", failure);
-    }
-    private static void sendMessage(User pc, int message) {
-        try { SC_ServerMessage.send(pc, message); }
-        catch (RuntimeException e) { noticeFailure("message", e); }
-    }
     private static void sendBreathIcon(User pc, int id, int time) {
         try { SC_SkillIconBlessOfEva.send(pc, id, time); }
-        catch (RuntimeException e) { noticeFailure("breath icon", e); }
-    }
-    private static void sendSound(User pc, int id, int sound) {
-        try { SC_SkillSound.send(pc, id, sound); }
-        catch (RuntimeException e) { noticeFailure("sound", e); }
-    }
-    private static void broadcastSound(User pc, int id, int sound) {
-        try { SC_SkillSound.broadcast(pc, id, sound); }
-        catch (RuntimeException e) { noticeFailure("sound broadcast", e); }
+        catch (RuntimeException e) { NOTICE.noticeFailure("breath icon", e); }
     }
     private static void sendBlind(User pc, int mode) {
         try { SC_CurseBlind.send(pc, mode); }
-        catch (RuntimeException e) { noticeFailure("blind", e); }
+        catch (RuntimeException e) { NOTICE.noticeFailure("blind", e); }
     }
 }
