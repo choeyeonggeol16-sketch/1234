@@ -1,0 +1,21 @@
+[379fa6e = c5e0713]
+listing=88/한옥/13/마을/100000/100000//0/0//0/0
+legacy getters/setters and invalid listing checks passed
+loaded=7 bid lookup matched by payer, clan and absent
+stale-id=Invalid auction bid
+low-bid=Invalid auction bid
+seller=Invalid auction bid
+too-late=Auction ended or bidder changed
+future-close=Auction deadline changed
+stale-row=Auction round changed
+duplicate=Auction bidder already active
+outbid=1/집1/7/방1/100000/120000/s10/10/100/second/30/300
+settle=2 sold=false relist=true credit=0
+stale-relist-2=Auction round changed
+settle=3 sold=true relist=false credit=40
+settle=4 sold=false relist=false credit=0
+settle=5 sold=false relist=true credit=80
+stale-relist-5=Auction round changed
+settle=6 sold=true relist=false credit=0
+credits=20/110000/AUCTION_REFUND 40/140001/AUCTION_PROCEEDS 80/155557/AUCTION_REFUND
+owners=100/1 500/3 600/4 700/6

@@ -1,0 +1,13 @@
+before compiled 1689 Java sources
+after compiled 1697 Java sources
+PASS public API 22 changed top-level files, 280 existing public members
+PASS RecipeCheck 4c19ad7342ecdfce63ed91e35efe537df5b22eec0f8917f4fa8dcdf8d79debb3
+PASS MonsterBookCheck 90faaf3ac836e8a343e9cd493b7db438bbc40c2ead733cd71961ce2a45d2aa8f
+PASS AuctionEquivalence 75737a81314a455ac9e77f3cdc67fdc54ace145f89f46bb5db4b436c623a5cab
+PASS JoinCheck be978b59f5b93499abbf3428235101770f0d7776b5410c0678fad6c27b6d5952
+PASS BoxCheck fa0c386045b4a330583dedc75678a1a255f3f9f1abeb6511867035c73ccaa16c
+PASS EnchantCheck 304a7a866b4914845b64156c82cd51b1941c11978cac591c57a9f2d4600c21ba
+before configured miss, boxes=4 rewards=6 n=100000 allocationBytes=99316072 perCall=993.161
+after configured miss, boxes=4 rewards=6 n=100000 allocationBytes=0 perCall=0.000
+published=500000 observed=500000 mixed=0
+boards=250 missChecks=10000 copyBytes=20880000 directBytes=560000

@@ -1,0 +1,30 @@
+compiled 1697 production files
+compiled 27 test files
+PASS RaceQuit
+PASS RaceRetention
+PASS RankRetention
+PASS RaceConcurrent
+PASS RankReload
+PASS TimerTest-normal
+PASS TimerTest-near
+PASS TimerTest-far
+PASS TicketTest
+PASS InnKeyTest
+PASS PrideTest
+PASS ProtectionTest
+PASS RaceTest
+PASS WorldEventTest
+PASS NpcLifecycle
+PASS ManagerListTest
+PASS CacheOwnershipTest
+PASS PoolCheck
+PASS ZoneTest
+PASS ScratchCheck
+PASS AdditionalScratch
+PASS GrantTest
+PASS GroundTest
+PASS WarehouseTest
+PASS DisplayTest
+PASS GroundEdges
+PASS GiveUiTest
+after 27/27 tests completed

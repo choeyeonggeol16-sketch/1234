@@ -1,0 +1,21 @@
+[379fa6e]
+cards=637 NPCs=612 shared NPCs=25 weekly=42 distinct threshold objects=637
+level=0 encoded=15629 sha256=a99dc887456987f905ab72ed8810fd6fd1ec9ac3525a9226f4c73a61a92526b4
+level=1 encoded=23883 sha256=35654ecd23f688b1920fda226be3a374788721ae2165bdba6ac336667f08af03
+level=2 encoded=32742 sha256=aa27fe939f4d89d26d5ac6909a1263e1a86c6595343c730cd3cbb32097b3d077
+ordinary progress transitions=1911 user-card boundary cases=11466
+failed card reload keeps old script; valid reload has independent thresholds
+rewards grade1:exp=50000;grade2:exp=500000;grade3:800112x5
+old reward list size after dispose=0
+custom order, empty grade, failed reward reload and restored defaults OK
+
+[c5e0713]
+cards=637 NPCs=612 shared NPCs=25 weekly=42 distinct threshold objects=4
+level=0 encoded=15629 sha256=a99dc887456987f905ab72ed8810fd6fd1ec9ac3525a9226f4c73a61a92526b4
+level=1 encoded=23883 sha256=35654ecd23f688b1920fda226be3a374788721ae2165bdba6ac336667f08af03
+level=2 encoded=32742 sha256=aa27fe939f4d89d26d5ac6909a1263e1a86c6595343c730cd3cbb32097b3d077
+ordinary progress transitions=1911 user-card boundary cases=11466
+failed card reload keeps old script; valid reload has independent thresholds
+rewards grade1:exp=50000;grade2:exp=500000;grade3:800112x5
+old reward list size after dispose=1
+custom order, empty grade, failed reward reload and restored defaults OK
