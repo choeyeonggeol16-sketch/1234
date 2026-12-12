@@ -1,3 +1,13 @@
+## 2026-12-13 RKern 누적 소스 및 DB 이관 SQL
+
+[**전체 ZIP 다운로드**](https://github.com/choeyeonggeol16-sketch/1234/archive/53c9f774d854afe04b099e2313e0feebca5b1135.zip) · [소스 코드](https://github.com/choeyeonggeol16-sketch/1234/tree/53c9f774d854afe04b099e2313e0feebca5b1135/src) · [DB 이관 SQL 5종](https://github.com/choeyeonggeol16-sketch/1234/tree/53c9f774d854afe04b099e2313e0feebca5b1135/database) · [적용 안내](https://github.com/choeyeonggeol16-sketch/1234/blob/53c9f774d854afe04b099e2313e0feebca5b1135/00_README_KO.txt)
+
+최신 배포본은 [`download/src-only-20261213-rkern-full-db`](https://github.com/choeyeonggeol16-sketch/1234/tree/download/src-only-20261213-rkern-full-db)에 있습니다. 용 레이드, 잊혀진 섬, 무한대전, 부활, 컴패니언, 개인상점, 장비 프리셋과 버프 전송 수정을 포함합니다.
+
+직전 누적본 사용자는 `src`를 교체하고 Java 21에서 UTF-8과 기존 preview 옵션으로 클린 빌드하세요. 구버전 사용자는 적용 안내에 따라 외부 스크립트를 병합하고 필요한 SQL만 실행하세요. **SQL 전체를 일괄 실행하지 마세요.** `legacy-net`의 카드 이관 SQL은 구형 `net` DB 전용입니다.
+
+---
+
 ## 2026-11-11 — aden.zip 네트워크 코어 검토 보고서
 
 [**상세 보고서 읽기**](reports/aden_network_review_20261111/REPORT_KO.md) · [보고서·재현 로그 다운로드](downloads/aden_network_review_20261111.zip) · [개선 목록 CSV](reports/aden_network_review_20261111/findings.csv)
