@@ -1,7 +1,6 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
+import l1j.server.server.model.Attendance.VipAttendanceDB;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.packets.Protocol.MainServer.Proto.Proto;
 import java.util.ArrayList;
@@ -18,45 +17,25 @@ import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoWriter;
  *  1 group_type enum [required]
  *  2 bonus_group repeated AttendanceBonusGroup (도메인 오브젝트, DB 로드)
  *
- * NORMAL/PC_CAFE 두 그룹 — 서버 시작 시 DB 로드 후 인코딩 1회 캐시, 전원 Raw 공유
+ * NORMAL/PC_CAFE 두 그룹 — VipAttendanceDB에서 각 그룹을 한 번 인코딩하고 공유
  */
 public final class SC_ATTENDANCE_BONUS_GROUP_INFO extends ProtoPacket {
 
     private final AttendanceGroupType _groupType;
     private final ArrayList<AttendanceBonusGroup> _bonusGroup;
 
-    private SC_ATTENDANCE_BONUS_GROUP_INFO(AttendanceGroupType groupType, ArrayList<AttendanceBonusGroup> bonusGroup){
+    public SC_ATTENDANCE_BONUS_GROUP_INFO(AttendanceGroupType groupType, ArrayList<AttendanceBonusGroup> bonusGroup){
         _groupType = groupType;
         _bonusGroup = bonusGroup;
     }
 
     /** — 두 그룹 모두 전송 */
     public static void send(L1PcInstance pc){
-        AttendanceGroupType.NORMAL.send(pc);
-        AttendanceGroupType.PC_CAFE.send(pc);
+        VipAttendanceDB.send(pc);
     }
 
-    /**  DB에서 그룹 로드 → AttendanceGroupType에 캐시 */
     public static synchronized void load() {
-        SC_ATTENDANCE_BONUS_GROUP_INFO normal = new SC_ATTENDANCE_BONUS_GROUP_INFO(
-                AttendanceGroupType.NORMAL, new ArrayList<AttendanceBonusGroup>(32));
-        createAttendanceBonusGroup(normal, "attendance_item");
-        SC_ATTENDANCE_BONUS_GROUP_INFO cafe = new SC_ATTENDANCE_BONUS_GROUP_INFO(
-                AttendanceGroupType.PC_CAFE, new ArrayList<AttendanceBonusGroup>(32));
-        createAttendanceBonusGroup(cafe, "attendance_item_pc");
-        // Validate encoding for both groups before publishing either.
-        normal.encode(); cafe.encode();
-        AttendanceGroupType.NORMAL.setGroupInfo(normal);
-        AttendanceGroupType.PC_CAFE.setGroupInfo(cafe);
-    }
-
-    private static void createAttendanceBonusGroup(SC_ATTENDANCE_BONUS_GROUP_INFO gInfo, String table) {
-        try (var rs = CDefinitionScript.open(table)) {
-            int idx = 0;
-            while (rs.next()) gInfo.add_bonusGroup(AttendanceBonusGroup.newInstance(rs, ++idx));
-        } catch (Exception e) {
-            throw new IllegalStateException("Cannot load attendance definition " + table, e);
-        }
+        VipAttendanceDB.load();
     }
 
     // ────────────── setter/getter (AttendanceGroupType이 참조) ──────────────

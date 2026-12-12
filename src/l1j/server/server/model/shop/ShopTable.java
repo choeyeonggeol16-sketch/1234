@@ -1,26 +1,21 @@
 package l1j.server.server.model.shop;
 
-import l1j.server.server.model.item.CDefinitionScript;
-
 import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import gnu.trove.map.hash.TIntIntHashMap;
 import l1j.server.Config;
+import l1j.server.server.model.item.CDefinitionScript;
 import l1j.server.server.model.item.L1ItemId;
 import l1j.server.server.templates.L1ShopItem;
 
 public final class ShopTable {
     private static final Logger LOG = Logger.getLogger(ShopTable.class.getName());
     private static volatile ShopTable instance;
-    private final ConcurrentMap<Integer, CBuySell> shops = new ConcurrentHashMap<>();
+    private final BuySellListCache shops;
 
-    private ShopTable() {}
+    private ShopTable(BuySellListCache shops) { this.shops = shops; }
 
     public static ShopTable getInstance() {
         ShopTable current = instance;
@@ -31,7 +26,7 @@ public final class ShopTable {
                     instance = load();
                 } catch (SQLException failure) {
                     LOG.log(Level.SEVERE, "Initial NPC shop catalog could not load", failure);
-                    instance = new ShopTable();
+                    instance = new ShopTable(new BuySellListCache());
                 }
             }
             return instance;
@@ -49,52 +44,18 @@ public final class ShopTable {
     }
 
     private static ShopTable load() throws SQLException {
-        ShopTable result = new ShopTable();
+        ShopTable result;
         try (var rows = CDefinitionScript.open("shop")) {
-            rows.orderByInt(false, "npc_id", "order_id");
-            int npcId = -1;
-            List<L1ShopItem> sales = new ArrayList<>();
-            List<L1ShopItem> purchases = new ArrayList<>();
-            while (rows.next()) {
-                int next = rows.getInt("npc_id");
-                if (npcId != next) {
-                    if (npcId != -1) {
-                        result.addShop(npcId, new CBuySell(npcId, sales, purchases));
-                        sales.clear();
-                        purchases.clear();
-                    }
-                    npcId = next;
-                }
-                readOffer(rows, sales, purchases);
-            }
-            if (npcId != -1) result.addShop(npcId, new CBuySell(npcId, sales, purchases));
+            result = new ShopTable(BuySellListCache.load(rows));
         }
         if (Config.IS_VALIDSHOP) result.reportBuybackPrices();
         return result;
     }
 
-    private static void readOffer(CDefinitionScript.Rows rows, List<L1ShopItem> sales, List<L1ShopItem> purchases)
-            throws SQLException {
-        int itemId = rows.getInt("item_id");
-        int selling = rows.getInt("selling_price");
-        int purchasing = rows.getInt("purchasing_price");
-        int packCount = Math.max(1, rows.getInt("pack_count"));
-        int enchant = rows.getInt("enchant");
-        boolean limited = rows.getBoolean("time_limit");
-        if (selling >= 0) sales.add(new L1ShopItem(itemId, selling, packCount, enchant, limited));
-        if (purchasing >= 0) purchases.add(new L1ShopItem(itemId, purchasing, packCount, enchant, limited));
-    }
-
     public void Reload(int npcId) {
         synchronized (ShopTable.class) {
             try (var rows = CDefinitionScript.open("shop")) {
-                rows.orderByInt(false, "order_id");
-                List<L1ShopItem> sales = new ArrayList<>();
-                List<L1ShopItem> purchases = new ArrayList<>();
-                while (rows.next()) if (rows.getInt("npc_id") == npcId) readOffer(rows, sales, purchases);
-                ShopTable current = getInstance();
-                if (sales.isEmpty() && purchases.isEmpty()) current.delShop(npcId);
-                else current.addShop(npcId, new CBuySell(npcId, sales, purchases));
+                getInstance().shops.reload(npcId, rows);
             } catch (SQLException failure) {
                 LOG.log(Level.WARNING, "NPC shop reload failed for " + npcId, failure);
             }
@@ -102,8 +63,9 @@ public final class ShopTable {
     }
 
     private void reportBuybackPrices() {
+        var catalogs = shops.catalogs();
         TIntIntHashMap sales = new TIntIntHashMap();
-        for (CBuySell shop : shops.values()) {
+        for (CBuySell shop : catalogs) {
             if (!shop.policy().capsBuyback(shop.getNpcId())
                     || shop.policy().buybackCurrency(shop.getNpcId()) != L1ItemId.ADENA) continue;
             for (L1ShopItem offer : shop.getSellingItems()) {
@@ -112,7 +74,7 @@ public final class ShopTable {
                 if (existing > offer.getPrice()) sales.put(offer.getItemId(), offer.getPrice());
             }
         }
-        for (CBuySell shop : shops.values()) {
+        for (CBuySell shop : catalogs) {
             if (!shop.policy().capsBuyback(shop.getNpcId())
                     || shop.policy().buybackCurrency(shop.getNpcId()) != L1ItemId.ADENA) continue;
             for (L1ShopItem offer : shop.getBuyingItems()) {
@@ -124,7 +86,7 @@ public final class ShopTable {
         }
     }
 
-    public CBuySell get(int npcId) { return shops.get(npcId); }
-    public void addShop(int npcId, CBuySell shop) { shops.put(npcId, shop); }
+    public CBuySell get(int npcId) { return shops.getList(npcId); }
+    public void addShop(int npcId, CBuySell shop) { shops.register(npcId, shop); }
     public void delShop(int npcId) { shops.remove(npcId); }
 }

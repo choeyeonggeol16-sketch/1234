@@ -2,19 +2,12 @@ package l1j.server.server.model;
 
 import java.lang.ref.WeakReference;
 import java.sql.Timestamp;
-import java.util.AbstractList;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.Iterator;
 import java.util.List;
-import java.util.ListIterator;
-import java.util.RandomAccess;
-import java.util.Spliterator;
 import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import javolution.util.FastTable;
 
 import l1j.server.Config;
@@ -29,18 +22,18 @@ import l1j.server.server.model.world.siege.War;
 import l1j.server.server.utils.IntRange;
 
 public class L1Clan {
-	static public class ClanMember {
+	public static class ClanMember extends CPledgeMember {
 		public volatile String name;
 		public volatile int rank;
 		public final int memberId;
-        // Temporary position in the online index, guarded by the owning list.
-        private int m_nOnlineIndex;
 
 		public ClanMember(String name, int rank, int memberId) {
 			this.name = name;
 			this.rank = rank;
 			this.memberId = memberId;
 		}
+
+		@Override final int GetDBID() { return memberId; }
 	}
 
 	public static final int CLAN_RANK_LEAGUE_PUBLIC = 2;
@@ -147,264 +140,7 @@ public class L1Clan {
 	private int _bot_style;
 	private int _bot_level;
 	/** 혈맹자동가입 */
-    private static final ClanMember[] EMPTY_MEMBERS = new ClanMember[0];
     private static final L1PcInstance[] EMPTY_ONLINE = new L1PcInstance[0];
-
-    private static final class CPledgeMemberList extends AbstractList<ClanMember> implements RandomAccess {
-        private final Int2ObjectOpenHashMap<ClanMember> memberById = new Int2ObjectOpenHashMap<>(4);
-        private final List<ClanMember> view = Collections.unmodifiableList(this);
-        private ClanMember[] entries = EMPTY_MEMBERS;
-        private int count;
-        private volatile ClanMember[] published = EMPTY_MEMBERS;
-        private volatile long rosterRevision;
-        private long countedClanRevision = Long.MIN_VALUE;
-        private int countedClanId;
-        private long countedMembers;
-
-        // Bucket order is login order, but client-facing pledge operations use
-        // roster order. Keep only offsets, never PCs, sockets or a stale bucket.
-        private record OnlineOrder(long revision, long roster, int clanId, int[] positions) {}
-        private volatile OnlineOrder onlineOrder;
-
-        private synchronized OnlineOrder PrepareOnlineOrder(CWorld world, int clanId, CWorldUsers.OnlineClanPlayers index) {
-            OnlineOrder current = onlineOrder;
-            if (current != null && current.revision == index.revision() && current.roster == rosterRevision
-                    && current.clanId == clanId) return current;
-
-            final L1PcInstance[] players = index.players();
-            for (int i = 0; i < players.length; i++) {
-                final L1PcInstance pc = players[i];
-                if (pc == null) continue;
-                final ClanMember member = memberById.get(pc.getId());
-                if (member != null) member.m_nOnlineIndex = i;
-            }
-            final int[] order = new int[Math.min(count, players.length)];
-            int selected = 0;
-            // Once per changed roster/bucket, check the secondary index against
-            // world identity. A partial or racing publication uses the uncached path.
-            for (int i = 0; i < count; i++) {
-                final ClanMember member = entries[i];
-                final L1PcInstance pc = FindOnlineMember(world, clanId, member);
-                final int position = member.m_nOnlineIndex;
-                final L1PcInstance candidate = position < players.length ? players[position] : null;
-                if (pc == null) {
-                    if (candidate != null && candidate.getId() == member.memberId) return null;
-                    continue;
-                }
-                if (candidate != pc || selected == order.length) return null;
-                order[selected++] = position;
-            }
-            if (world.getOnlineClanCandidates(clanId) != index) return null;
-            current = new OnlineOrder(index.revision(), rosterRevision, clanId,
-                    selected == order.length ? order : Arrays.copyOf(order, selected));
-            onlineOrder = current;
-            return current;
-        }
-
-        void ServeForAllMember(L1Clan clan, CPledgeMemberService service, L1PcInstance speaker,
-                int channel, CAsyncSendConstBuffer shared) {
-            final CWorld world = CWorld.getInstance();
-            final int clanId = clan.getClanId();
-            if (clanId == 0 || clan.IsDismissed() || world.getClan(clanId) != clan) return;
-            final CWorldUsers.OnlineClanPlayers index = world.getOnlineClanCandidates(clanId);
-            OnlineOrder order = onlineOrder;
-            if (index.revision() == 0) order = null;
-            else if (order == null || order.revision != index.revision() || order.roster != rosterRevision
-                    || order.clanId != clanId) order = PrepareOnlineOrder(world, clanId, index);
-
-            // Never call a service with a roster lock held, or restart a
-            // partially served audience when membership changes mid-send.
-            if (order == null) {
-                for (ClanMember member : snapshot()) {
-                    final L1PcInstance pc = FindOnlineMember(world, clanId, member);
-                    if (pc != null && GetDbMember(member.memberId) == member)
-                        service.Serve(clan, pc, speaker, channel, shared);
-                }
-                return;
-            }
-            final L1PcInstance[] players = index.players();
-            for (int position : order.positions) {
-                final L1PcInstance pc = players[position];
-                if (clan.isOnlineMember(pc)) service.Serve(clan, pc, speaker, channel, shared);
-            }
-        }
-
-
-        // Only structural writers use the monitor. A published array is never
-        // mutated, including while another shard holds an old iterator.
-        private void ensureWritable(int required) {
-            final int capacity = entries.length;
-            if (required > capacity) {
-                final int grown = Math.max(required, Math.max(4, capacity + (capacity >>> 1)));
-                entries = Arrays.copyOf(entries, grown);
-            } else if (published == entries) {
-                entries = Arrays.copyOf(entries, capacity);
-            }
-        }
-
-        ClanMember[] snapshot() {
-            ClanMember[] result = published;
-            if (result != null) return result;
-            synchronized (this) {
-                result = published;
-                if (result == null) {
-                    if (count == 0) entries = EMPTY_MEMBERS;
-                    else if (entries.length != count) entries = Arrays.copyOf(entries, count);
-                    result = entries;
-                    published = result;
-                }
-                return result;
-            }
-        }
-
-        @Override public synchronized int size() { return count; }
-        @Override public ClanMember get(int index) {
-            final ClanMember[] members = snapshot();
-            if (index < 0 || index >= members.length) throw new IndexOutOfBoundsException(index);
-            return members[index];
-        }
-
-        @Override public Iterator<ClanMember> iterator() {
-            return listIterator(0);
-        }
-
-        @Override public ListIterator<ClanMember> listIterator(int index) {
-            return Collections.unmodifiableList(Arrays.asList(snapshot())).listIterator(index);
-        }
-
-        @Override public Spliterator<ClanMember> spliterator() {
-            return java.util.Spliterators.spliterator(snapshot(),
-                    Spliterator.ORDERED | Spliterator.IMMUTABLE);
-        }
-
-        @Override public Object[] toArray() {
-            final ClanMember[] members = snapshot();
-            return Arrays.copyOf(members, members.length, Object[].class);
-        }
-
-        @Override public <T> T[] toArray(T[] array) {
-            return Arrays.asList(snapshot()).toArray(array);
-        }
-
-        @Override public List<ClanMember> subList(int from, int to) {
-            return Collections.unmodifiableList(Arrays.asList(snapshot()).subList(from, to));
-        }
-
-        synchronized ClanMember GetDbMember(int memberId) {
-            return memberById.get(memberId);
-        }
-
-        synchronized int GetDbMemberCount() {
-            return memberById.size();
-        }
-
-        synchronized void AddDbMember(String name, int rank, int memberId) {
-            countedClanRevision = Long.MIN_VALUE;
-            ClanMember member = memberById.get(memberId);
-            if (member != null) {
-                member.name = name;
-                member.rank = rank;
-                rosterRevision++;
-                return;
-            }
-            member = new ClanMember(name, rank, memberId);
-            ensureWritable(count + 1);
-            memberById.put(memberId, member);
-            entries[count++] = member;
-            published = null;
-            rosterRevision++;
-        }
-
-        synchronized ClanMember RemoveDbMember(int memberId) {
-            ClanMember member = memberById.get(memberId);
-            if (member == null) return null;
-            countedClanRevision = Long.MIN_VALUE;
-            int index = 0;
-            while (index < count && entries[index] != member) index++;
-            if (index == count)
-                throw new IllegalStateException("Pledge roster index mismatch: " + memberId);
-            ensureWritable(count);
-            final int moved = count - index - 1;
-            if (moved != 0) System.arraycopy(entries, index + 1, entries, index, moved);
-            entries[--count] = null;
-            if (count == 0) entries = EMPTY_MEMBERS;
-            memberById.remove(memberId);
-            published = null;
-            rosterRevision++;
-            return member;
-        }
-
-        synchronized ClanMember RemoveDbMember(String name) {
-            for (int i = 0; i < count; i++) {
-                final ClanMember member = entries[i];
-                if (member.name.equals(name)) return RemoveDbMember(member.memberId);
-            }
-            return null;
-        }
-
-        synchronized void invalidateRosterDetails() {
-            rosterRevision++;
-        }
-
-        synchronized void setMemberRank(int memberId, int rank) {
-            final ClanMember member = memberById.get(memberId);
-            if (member != null && member.rank != rank) {
-                member.rank = rank;
-                rosterRevision++;
-            }
-        }
-
-        synchronized void renameMember(int memberId, String oldName, String newName) {
-            final ClanMember member = memberById.get(memberId);
-            if (member != null && oldName.equals(member.name) && !oldName.equals(newName)) {
-                member.name = newName;
-                rosterRevision++;
-            }
-        }
-
-        synchronized long getMemberCounts(L1Clan clan) {
-            final int clanId = clan.getClanId();
-            final CWorld world = CWorld.getInstance();
-            final long revision = world.getOnlineClanCandidates(clanId).revision();
-            if (clanId != 0 && revision != 0L && countedClanId == clanId && countedClanRevision == revision)
-                return countedMembers;
-            int online = 0;
-            for (int i = 0; i < count; i++) {
-                if (FindOnlineMember(world, clanId, entries[i]) != null) online++;
-            }
-            final long result = ((long) count << 32) | Integer.toUnsignedLong(online);
-            // Empty buckets reuse revision zero. A scan against changing live
-            // actors must not leave a result cached under that reused value.
-            if (clanId != 0 && revision != 0L && world.getOnlineClanCandidates(clanId).revision() == revision) {
-                countedMembers = result;
-                countedClanId = clanId;
-                countedClanRevision = revision;
-            } else {
-                countedClanRevision = Long.MIN_VALUE;
-            }
-            return result;
-        }
-
-        synchronized int countOnlineMembers(int clanId, int limit) {
-            final CWorld world = CWorld.getInstance();
-            final CWorldUsers.OnlineClanPlayers indexed = world.getOnlineClanCandidates(clanId);
-            if (clanId != 0 && countedClanId == clanId && countedClanRevision == indexed.revision())
-                return Math.min(limit, (int) countedMembers);
-            int online = 0;
-            if (clanId != 0 && indexed.players().length < count) {
-                for (L1PcInstance pc : indexed.players()) {
-                    final ClanMember member = memberById.get(pc.getId());
-                    if (member != null && FindOnlineMember(world, clanId, member) == pc && ++online == limit)
-                        break;
-                }
-            } else {
-                for (int i = 0; i < count; i++) {
-                    if (FindOnlineMember(world, clanId, entries[i]) != null && ++online == limit) break;
-                }
-            }
-            return online;
-        }
-    }
 
     private volatile int m_Dismissed;
     private static final java.util.concurrent.atomic.AtomicIntegerFieldUpdater<L1Clan> DISMISSED =
@@ -417,10 +153,10 @@ public class L1Clan {
 
     private final CPledgeMemberList clanMemberList = new CPledgeMemberList();
 
-    public List<ClanMember> getClanMemberList() { return clanMemberList.view; }
+    public List<ClanMember> getClanMemberList() { return clanMemberList.view(); }
 
     public List<ClanMember> getClanMemberSnapshot() {
-        return Collections.unmodifiableList(Arrays.asList(clanMemberList.snapshot()));
+        return clanMemberList.snapshotView();
     }
 
     public ClanMember GetDbMember(int memberId) {
@@ -462,7 +198,7 @@ public class L1Clan {
     }
 
     public long getRosterRevision() {
-        return clanMemberList.rosterRevision;
+        return clanMemberList.getRosterRevision();
     }
 
     public void invalidateRosterDetails() {
@@ -615,19 +351,8 @@ public class L1Clan {
 		_alliance = alliance;
 	}
 
-    /** CPledge GetAllMember: resolve member IDs through the existing world registry.
-     *  A stale ID must never deliver a pledge operation to another character. */
     private L1PcInstance FindOnlineMember(ClanMember member) {
-        return FindOnlineMember(CWorld.getInstance(), getClanId(), member);
-    }
-
-    private static L1PcInstance FindOnlineMember(CWorld world, int clanId, ClanMember member) {
-        if (world.findObject(member.memberId) instanceof L1PcInstance pc
-                && pc.getClanid() == clanId
-                && pc.getOnlineStatus() == 1
-                && !pc.isLogoutStarted()
-                && world.isOnlinePlayer(pc)) return pc;
-        return null;
+        return member.FindOnlineMember(CWorld.getInstance(), getClanId());
     }
 
     public boolean isOnlineMember(L1PcInstance pc) {
@@ -643,12 +368,6 @@ public class L1Clan {
     public boolean hasAtLeastOnlineMembers(int minimum) {
         if (minimum <= 0) return true;
         return clanMemberList.countOnlineMembers(getClanId(), minimum) == minimum;
-    }
-
-    private boolean isOnlineMember(ClanMember member) {
-        synchronized (clanMemberList) {
-            return clanMemberList.GetDbMember(member.memberId) == member && FindOnlineMember(member) != null;
-        }
     }
 
     public int getOnlineMemberCount() {
@@ -962,7 +681,7 @@ public class L1Clan {
 	}
 
 	public Stream<ClanMember> createOnlineMembers() {
-		return createMembersStream().filter(this::isOnlineMember);
+		return createMembersStream().filter(member -> clanMemberList.isOnlineMember(this, member));
 	}
 
 	

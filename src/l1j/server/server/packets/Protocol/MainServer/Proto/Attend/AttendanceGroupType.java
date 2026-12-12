@@ -1,19 +1,15 @@
 package l1j.server.server.packets.Protocol.MainServer.Proto.Attend;
 
-import java.util.List;
-
+import l1j.server.server.model.Attendance.VipAttendanceDB;
 import l1j.server.server.model.Instance.L1PcInstance;
-import l1j.server.server.packets.Protocol.MainServer.Proto.ProtoPacketWriter;
 import l1j.server.server.packets.Protocol.MainServer.Proto.SC_ATTENDANCE_BONUS_GROUP_INFO;
 
 public enum AttendanceGroupType{
     NORMAL(0),
     PC_CAFE(1);
-    private record BonusCatalog(List<AttendanceBonusGroup> days, ProtoPacketWriter.Raw packet) {}
 
     private final int value;
     private final int _checkSum;
-    private volatile BonusCatalog catalog;
     AttendanceGroupType(int val){
         value = val;
         _checkSum = 1 << val;
@@ -35,24 +31,19 @@ public enum AttendanceGroupType{
     }
     
     public int getBonusSize(){
-        final BonusCatalog current = catalog;
-        return current == null ? 0 : current.days().size();
+        return VipAttendanceDB.getBonusSize(this);
     }
-    
+
     public void setGroupInfo(SC_ATTENDANCE_BONUS_GROUP_INFO gInfo){
-        catalog = new BonusCatalog(List.copyOf(gInfo.get_bonusGroup()), new ProtoPacketWriter.Raw(gInfo.encode()));
+        VipAttendanceDB.setGroupInfo(this, gInfo);
     }
-    
+
     public void send(L1PcInstance pc){
-        final BonusCatalog current = catalog;
-        if (current != null) pc.sendPackets(current.packet(), false);
+        VipAttendanceDB.send(pc, this);
     }
-    
+
     public AttendanceBonusGroup getBonus(int index) {
-        final BonusCatalog current = catalog;
-        if (current == null || index < 0 || index >= current.days().size()) return null;
-        final AttendanceBonusGroup bonus = current.days().get(index);
-        return bonus.get_attendaceIndex() == index + 1 ? bonus : null;
+        return VipAttendanceDB.getBonus(this, index);
     }
     
     public static AttendanceGroupType fromInt(int i){

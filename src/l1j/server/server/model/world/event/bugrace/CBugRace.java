@@ -34,7 +34,6 @@ import l1j.server.server.model.network.core.sc.packet.SC_NpcChatPacket;
 import l1j.server.server.model.network.core.sc.packet.SC_SystemMessage;
 import l1j.server.server.model.shop.CBuySell;
 import l1j.server.server.shared.GameRandom;
-import l1j.server.server.shared.PropertyReader;
 import l1j.server.server.templates.L1Npc;
 import l1j.server.server.templates.L1RaceTicket;
 import l1j.server.server.templates.L1Racer;
@@ -43,13 +42,10 @@ import l1j.server.server.templates.L1ShopItem;
 public final class CBugRace extends CEvent {
     private static final Logger LOG = Logger.getLogger(CBugRace.class.getName());
     private static final long RETRY_MS = 1_000L;
-    private static final int LANES = 5;
+    private static final int LANES = CMonRaceDB.LANES;
     private static final int ODDS_SEED_PER_LANE = 20;
     private static final int[] SHOP_NPCS = {70035, 70041, 70042};
     private static final int MAX_TOTAL_TICKETS = Integer.MAX_VALUE / 500;
-    private static final int[][] COURSE = {
-            {45, 4, 5, 6}, {42, 6, 5, 7}, {39, 8, 5, 8}, {36, 10, 5, 9}, {33, 12, 5, 10}
-    };
 
     private final BugRacePersistence persistence = new BugRacePersistence();
     private final AtomicBoolean tickInFlight = new AtomicBoolean();
@@ -126,32 +122,11 @@ public final class CBugRace extends CEvent {
         return now + RETRY_MS;
     }
 
-    private record RaceSettings(int speed, double minRate, double[] maxRates,
-            boolean autoTumble, int tumbleProbability) {}
-    private static volatile RaceSettings settings =
-            new RaceSettings(250, 1.2, new double[]{10, 9, 8, 7, 6}, true, 100);
-
     public static void load_config() {
-        PropertyReader reader = null;
         try {
-            reader = new PropertyReader("./config/bug_race.properties");
-            final int speed = reader.readInt("BugBasicSpeed", "250");
-            final double minRate = reader.readDouble("BugMinRate", "1.2");
-            final double[] maxRates = reader.readDoubleArray("BugMaxRates", "10,9,8,7,6", "\\,");
-            final boolean autoTumble = reader.readBoolean("IsAutoTumble", "true");
-            final int probability = reader.readInt("MaxTumbleProbability", "100");
-            if (speed < 5 || !Double.isFinite(minRate) || minRate < 0 || minRate >= 10
-                    || maxRates.length != LANES || probability < 1)
-                throw new IllegalArgumentException("Invalid BugRace settings");
-            for (double maxRate : maxRates) {
-                if (!Double.isFinite(maxRate) || maxRate < 1 || maxRate > 10)
-                    throw new IllegalArgumentException("Invalid BugRace maximum odds");
-            }
-            settings = new RaceSettings(speed, minRate, maxRates, autoTumble, probability);
+            CMonRaceDB.reload();
         } catch (Exception failure) {
             LOG.log(Level.WARNING, "Could not load BugRace settings", failure);
-        } finally {
-            if (reader != null) reader.dispose();
         }
     }
 
@@ -176,14 +151,14 @@ public final class CBugRace extends CEvent {
 	L1NpcInstance[] _npc = new L1NpcInstance[3];
 	MessengerInstance _box_npc;
 
-	public int[] _ticketCount = new int[5];
+	public int[] _ticketCount = new int[LANES];
 	private final DecimalFormat _df = new DecimalFormat("#.#", DecimalFormatSymbols.getInstance(Locale.ROOT));
 
 	int _ranking;
 	boolean _complete;
 
 	List<L1ShopItem> _purchasingList = new CopyOnWriteArrayList<L1ShopItem>();
-	private final L1NpcInstance[] _littleBugBear = new L1NpcInstance[5];
+	private final L1NpcInstance[] _littleBugBear = new L1NpcInstance[LANES];
 
 	int Lucky = 0;
 
@@ -203,50 +178,23 @@ public final class CBugRace extends CEvent {
 	 * 경기 종료 후 템플릿을 제거해도 과거 기본 티켓 환전에는 영향이 없다.
 	 */
 	private final ArrayList<Integer> _temporaryTicketIds = new ArrayList<Integer>(16);
-	private int Start_X[] = { 33522, 33520, 33518, 33516, 33514 };
-	private int Start_Y[] = { 32861, 32863, 32865, 32867, 32869 };
 
-	private static final ArrayList<BugStruct> _bugs;
-	static{
-
-		//TODO 버경
-		_bugs = new ArrayList<BugStruct>(32);
-		_bugs.add(new BugStruct(1, 3478, "배크두"));
-		_bugs.add(new BugStruct(2, 3479, "투투"));
-		_bugs.add(new BugStruct(3, 3480, "버기"));
-		_bugs.add(new BugStruct(4, 3481, "얼루"));
-		_bugs.add(new BugStruct(5, 3497, "제프리"));
-		_bugs.add(new BugStruct(6, 3498, "카이"));
-		_bugs.add(new BugStruct(7, 3499, "아돌프"));
-		_bugs.add(new BugStruct(8, 3500, "오버풋"));
-		_bugs.add(new BugStruct(9, 3501, "럼프스"));
-		_bugs.add(new BugStruct(10, 3502, "부카"));
-		_bugs.add(new BugStruct(11, 3503, "그룩"));
-		_bugs.add(new BugStruct(12, 3504, "쿤드라"));
-		_bugs.add(new BugStruct(13, 3505, "쿠마토"));
-		_bugs.add(new BugStruct(14, 3506, "두렉"));
-		_bugs.add(new BugStruct(15, 3507, "그로돈"));
-		_bugs.add(new BugStruct(16, 3508, "퀘니버"));
-		_bugs.add(new BugStruct(17, 3509, "플루토"));
-		_bugs.add(new BugStruct(18, 3510, "두리바"));
-		_bugs.add(new BugStruct(19, 3511, "버루얼"));
-		_bugs.add(new BugStruct(20, 3512, "일레자"));
-	}
+    private final List<CMonRaceData> runnerOrder = new ArrayList<>(CMonRaceDB.RUNNERS);
 
 	private final int[] _time = new int[LANES];
 
 
-	public int[] _ticket = { 0, 0, 0, 0, 0 };
+	public int[] _ticket = new int[LANES];
 
 	private final ConcurrentHashMap<Integer, BugTicketInfo> m_tickets = new ConcurrentHashMap<Integer, BugTicketInfo>(32);
 
 	// 승률 초기화
-	private final double[] _winRate = { 0, 0, 0, 0, 0 };
-	private final double[] _winViewRate = { 0, 0, 0, 0, 0 };
+	private final double[] _winRate = new double[LANES];
+	private final double[] _winViewRate = new double[LANES];
 	// 상태 초기화
 	private final String[] _bugCondition = { "매우좋음", "좋음", "나쁨", "매우나쁨", "보통" };
 	// 배율 초기화
-	public double _ration[] = { 0, 0, 0, 0, 0 };
+	public double _ration[] = new double[LANES];
 
 	private final boolean[] _is_downs = new boolean[LANES];
 
@@ -403,7 +351,7 @@ public final class CBugRace extends CEvent {
     }
 
 	private void initTicketCount() {
-		for (int row = 0; row < 5; row++) {
+		for (int row = 0; row < LANES; row++) {
 			this._ticketCount[row] = ODDS_SEED_PER_LANE;
 			_ration[row] = 5.0D;
 		}
@@ -434,7 +382,7 @@ public final class CBugRace extends CEvent {
     private void initShopNpc() { publishShops(List.of()); }
 
 	private void sleepTime() {
-		for (int i = 0; i < 5; i++) {
+		for (int i = 0; i < LANES; i++) {
 			int bugState = GameRandom.nextInt(5);
 			int addValue = 0;
 
@@ -460,14 +408,14 @@ public final class CBugRace extends CEvent {
 				addValue = 0;
 				break;
 			}
-			_time[i] = settings.speed() + addValue;
+			_time[i] = CMonRaceDB.settings().speed() + addValue;
 		}
 	}
 
 	// 승률처리
 	private void initWinRate() {
 		double presentation_rate = GameRandom.next_double(20, 30);
-		for (int i = 0; i < 5; i++) {
+		for (int i = 0; i < LANES; i++) {
 			_winRate[i] = Double.parseDouble(_df.format(GameRandom.next_double(20.1, 21)));
 			 _winViewRate[i] = Double.parseDouble(_df.format(presentation_rate));
 		}
@@ -494,24 +442,25 @@ public final class CBugRace extends CEvent {
 	}
 
     private void loadDog() {
-        GameRandom.shuffle(_bugs);
+        GameRandom.shuffle(runnerOrder);
         final CWorld world = CWorld.getInstance();
         for (int lane = 0; lane < LANES; lane++) {
-            final BugStruct definition = _bugs.get(lane);
+            final CMonRaceData definition = runnerOrder.get(lane);
+            final var track = CMonRaceDB.track(lane);
             final L1Npc template = new L1Npc();
             template.set_family(0);
             template.set_agrofamily(0);
             template.set_picupitem(false);
             final L1NpcInstance racer = new L1NpcInstance(template);
             _littleBugBear[lane] = racer;
-            racer.setCurrentSprite(definition.gfx);
+            racer.setCurrentSprite(definition.sprite());
             if (racer.getCurrentSprite() == null)
                 throw new IllegalStateException("Missing sprite timing for race lane " + lane);
-            racer.setNameId(String.format("#%d%s", definition.id, definition.name));
-            racer.setName(definition.name);
-            racer.set_num(definition.id);
-            racer.setX(Start_X[lane]);
-            racer.setY(Start_Y[lane]);
+            racer.setNameId(String.format("#%d%s", definition.id(), definition.name()));
+            racer.setName(definition.name());
+            racer.set_num(definition.id());
+            racer.setX(track.startX());
+            racer.setY(track.startY());
             racer.setMap((short) 4);
             racer.setHeading(6);
             racer.setId(IdFactory.getInstance().nextId());
@@ -673,7 +622,7 @@ public final class CBugRace extends CEvent {
 	}
 
 	private boolean broadcastBettingRate() {
-		if (_currentBroadcastRacer == 5) {
+		if (_currentBroadcastRacer == LANES) {
 			return true;
 		}
 
@@ -689,10 +638,10 @@ public final class CBugRace extends CEvent {
 	}
 
     private void SettingRate() {
-        final RaceSettings current = settings;
+        final var current = CMonRaceDB.settings();
 		double total = getTotalTicketCount();
-		ArrayList<RationInfo> temporary_ration = new ArrayList<RationInfo>(5);
-		for (int row = 0; row < 5; row++) {
+		ArrayList<RationInfo> temporary_ration = new ArrayList<RationInfo>(LANES);
+		for (int row = 0; row < LANES; row++) {
 			double cnt = _ticketCount[row];
 			RationInfo rInfo = new RationInfo();
 			rInfo.idx = row;
@@ -708,9 +657,9 @@ public final class CBugRace extends CEvent {
 			temporary_ration.add(rInfo);
 		}
 		Collections.sort(temporary_ration);
-		for(int i=0; i<5; ++i){
-			double need_range = current.maxRates()[i] - 1D;
-			double range = current.maxRates()[i];
+		for(int i=0; i<LANES; ++i){
+			double range = current.maxRates().get(i);
+			double need_range = range - 1D;
 			RationInfo rInfo = temporary_ration.get(i);
 			if(rInfo.ration >= range){
 				double d = GameRandom.next_double();
@@ -948,7 +897,7 @@ public final class CBugRace extends CEvent {
     }
 
 	private void StartGame() {
-        final RunBug[] runners = new RunBug[5];
+        final RunBug[] runners = new RunBug[LANES];
 		for (int i = 0; i < runners.length; ++i) {
             runners[i] = new RunBug(i);
 		}
@@ -971,7 +920,7 @@ public final class CBugRace extends CEvent {
 
         RunBug(int lane) {
             _bugId = lane;
-            _remainRacingCount = COURSE[lane][0];
+            _remainRacingCount = CMonRaceDB.track(lane).steps().getFirst();
         }
 
         private void scheduleNext(long delayMs) {
@@ -1005,19 +954,17 @@ public final class CBugRace extends CEvent {
             return pending;
         }
 
-        private static final int[] HEADING = {6, 7, 0, 1, 2};
-
         private void move() {
             final L1NpcInstance racer = _littleBugBear[_bugId];
             final int x = racer.getX(), y = racer.getY();
-            racer.setDirectionMove(HEADING[_status]);
+            racer.setDirectionMove(CMonRaceDB.heading(_status));
             if (racer.getX() != x || racer.getY() != y) --_remainRacingCount;
             scheduleNext(_time[_bugId]);
         }
 
         private boolean autoTumble(L1NpcInstance racer) {
-            if (_status == 4 && racer.getX() >= 33522) return false;
-            final RaceSettings current = settings;
+            if (_status == CMonRaceDB.FINAL_SECTION && racer.getX() >= CMonRaceDB.NO_TUMBLE_X) return false;
+            final var current = CMonRaceDB.settings();
             final int threshold = _status == 0 ? 1 : 2;
             return current.autoTumble() && GameRandom.nextInt(current.tumbleProbability()) < threshold
                     && GameRandom.nextInt(100) > (int) _winRate[_bugId];
@@ -1031,11 +978,12 @@ public final class CBugRace extends CEvent {
                 due = DONE;
                 try {
                     final L1NpcInstance racer = _littleBugBear[_bugId];
-                    if (_status < 4 && _remainRacingCount == 0) {
+                    if (_status < CMonRaceDB.FINAL_SECTION && _remainRacingCount == 0) {
                         ++_status;
-                        if (_status < 4) _remainRacingCount = COURSE[_bugId][_status];
+                        if (_status < CMonRaceDB.FINAL_SECTION)
+                            _remainRacingCount = CMonRaceDB.track(_bugId).steps().get(_status);
                         scheduleNext(1L);
-                    } else if (_status == 4 && racer.getX() == 33527) {
+                    } else if (_status == CMonRaceDB.FINAL_SECTION && racer.getX() == CMonRaceDB.FINISH_X) {
                         GoalIn(_bugId, round);
                         finished = true;
                     } else if (forcedTumble() || autoTumble(racer)) {
@@ -1054,7 +1002,7 @@ public final class CBugRace extends CEvent {
 
 	public synchronized int getTotalTicketCount() {
 		int total = 0;
-		for (int row = 0; row < 5; row++) {
+		for (int row = 0; row < LANES; row++) {
 			total += this._ticketCount[row];
 		}
 		return total;
@@ -1066,16 +1014,5 @@ public final class CBugRace extends CEvent {
 
 	private void setBugState(int state) {
 		this._bugRaceState = state;
-	}
-
-	static class BugStruct{
-		public BugStruct(int id, int gfx, String name){
-			this.id = id;
-			this.gfx = gfx;
-			this.name = name;
-		}
-		public int id;
-		public int gfx;
-		public String name;
 	}
 }
