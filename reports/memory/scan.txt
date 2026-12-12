@@ -1,0 +1,9 @@
+files 1682 lines 454694 matched 626
+long_lived_collections 79
+thread_local 21
+timers_or_pending_tasks 91
+world_registration 63
+listeners_or_observers 56
+queues 26
+native_or_direct 3
+jdbc_or_stream 441

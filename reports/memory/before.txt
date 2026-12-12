@@ -1,0 +1,250 @@
+Output <run-dir>
+compiled 1682 production files
+compiled 26 test files
+PASS RaceRetention
+PASS RaceQuit
+PASS RankRetention
+PASS TimerTest-normal
+PASS RankReload
+PASS TimerTest-far
+PASS TimerTest-near
+PASS PrideTest
+PASS TicketTest
+PASS InnKeyTest
+PASS ProtectionTest
+PASS RaceTest
+PASS NpcLifecycle
+PASS ManagerListTest
+PASS WorldEventTest
+PASS ZoneTest
+PASS PoolCheck
+PASS CacheOwnershipTest
+PASS ScratchCheck
+PASS AdditionalScratch
+PASS GrantTest
+PASS GroundTest
+PASS WarehouseTest
+PASS DisplayTest
+PASS GroundEdges
+PASS GiveUiTest
+before 26/26 tests completed, see <run-dir>
+
+--- AdditionalScratch ---
+EXP interruption OK 500 cycles x 65 contributors, retained owners=0 members=0
+spatial sort + nested broadcast scans OK 500 cycles x 65 players, retained actors=0
+known object scan OK 2065 objects including 65 players, oversized slot discarded
+weak-reference check OK 66/66 cleared
+
+--- CacheOwnershipTest ---
+jobs=3000 accounts=0 activeUsers=0 itemOwners=0 queued=0 deferredRelease=OK
+
+--- DisplayTest ---
+runs=1000 per path, protoDelta=0 legacyDelta=0 findObject=0 idConsumption=2000
+proto SHA256 63abba1f4cdcc83acec567fe8db5661ffbc769f8ee1e7ac37b09401b9e019833
+legacy SHA256 0c603490d3cf565b3b0a5e6d36f65f2e641cb458bf298a24acb758ba60f615ff
+
+--- GiveUiTest ---
+after Swing Give clicks=20 mergedGrants=10 count=50 rows=1 mergeOrphans=0 refusedGrants=10 refusedOrphans=0 worldDeltaAfterInventoryClear=0
+
+--- GrantTest ---
+after names=1000 worldDelta=0 currency=아데나
+starter selections=16 instances=16 retainedAfterClear=0
+grants=1000 stackAmount=5000 inventoryRows=1 worldDelta=1
+rejections=1000 partial=11/1000000000 checks=31 worldDelta=1
+equipment=3 injectedError=1 logout=1 freeSlotsGranted=176 fullRejected=1 retainedAfterClear=0
+
+--- GroundEdges ---
+fuel normal=600 raid=0
+reservation, owner, enchant, raid, fantasy, bounds OK
+live timer registration and merge OK
+timer rejection rolled back, no tile and no registered object
+
+--- GroundTest ---
+tournament stored=2000 rows=1 ids=1 emptyTiles=0 retainedAfterClear=0
+zero-count stored=0 rows=0 ids=0 emptyTiles=0 retainedAfterClear=0
+nonstack-invalid stored=0 rows=0 ids=0 emptyTiles=0 retainedAfterClear=0
+raid stored=2000 rows=25 ids=25 emptyTiles=0 retainedAfterClear=0
+parallel stored=2000 rows=1 ids=1 emptyTiles=0 retainedAfterClear=0
+separate-objects stored=10 rows=10 ids=10 emptyTiles=0 retainedAfterClear=0
+zero-rate stored=0 rows=0 ids=0 emptyTiles=0 retainedAfterClear=0
+레이드 보상 아이템을 찾을 수 없습니다. ID 999999999
+unknown-template stored=0 rows=0 ids=0 emptyTiles=0 retainedAfterClear=0
+stale-map stored=0 rows=0 ids=0 emptyTiles=0 retainedAfterClear=0
+overflow stored=2000000000 rows=1 ids=1 emptyTiles=0 retainedAfterClear=0
+
+--- InnKeyTest ---
+logouts=200 worldDelta=200 retainedPC=200 retainedKey=200 rentalReentryAndRemoval=OK
+
+--- ManagerListTest ---
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+Dec 13, 2026 6:47:46 AM java.util.prefs.FileSystemPreferences$1 run
+INFO: Created user preferences directory.
+cycles=500 databaseRows=1 leftoverUiRows=500
+managerRemoveRemaining=1 alreadyHidden=OK unrelatedRow=OK
+
+--- NpcLifecycle ---
+template=13 cycles=200 directDelete=100 zoneCleanup=100 worldDelta=0 activeZones=0 tracked=400 aliveAfterGC=0
+template=1 cycles=200 directDelete=100 zoneCleanup=100 worldDelta=0 activeZones=0 tracked=400 aliveAfterGC=0
+template=5147 cycles=200 directDelete=100 zoneCleanup=100 worldDelta=0 activeZones=0 tracked=400 aliveAfterGC=0
+
+--- PoolCheck ---
+100 full cycles OK slots=248 across 6 buckets, direct bytes=5697536, max=5697536, idle=0 active
+8 workers x 12000 OK interrupted=952, total leases=120800, usedRecv=0, usedSend=0, usedShared=0, direct bytes=5697536
+JVM direct pool delta from warmup: capacity=0, buffers=0
+
+--- PrideTest ---
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+deleted=200 worldDelta=0 metadata=200 databaseExtra=200 invalidTileLeft=1 preservedTransfer=1
+
+--- ProtectionTest ---
+drops=300 merges=147 retainedAfterClear=147 interrupted=100 heldOnInterruption=100
+
+--- RaceQuit ---
+java.lang.IllegalStateException: Injected shape-send failure
+    at l1j.server.server.model.world.trap.RaceQuit$LeavingPc.sendShape(RaceQuit.java:13)
+    at l1j.server.server.model.L1HauntedHouse.clearBuff(L1HauntedHouse.java:176)
+    at l1j.server.server.model.Instance.L1PcInstance.quitGame(L1PcInstance.java:1637)
+    at l1j.server.server.model.world.trap.RaceQuit.main(RaceQuit.java:28)
+race quit before injected=true entries=2
+
+--- RaceRetention ---
+race before roster=0 checkpointEntries=6 weakHeld=2/2
+clear control weakHeld=0/2
+
+--- RaceTest ---
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+empty rounds=50 soldLanes=0 retainedTemplates=250 buybackOffers=250 unusedTemplates=250
+mixed rounds=70 soldLanes=20 retainedTemplates=350 buybackOffers=350 unusedTemplates=330
+allLanes rounds=71 soldLanes=25 retainedTemplates=355 buybackOffers=355 unusedTemplates=330
+preexistingTemplate=preserved itemCatalogReloads=2 pendingSale=preserved checkedShops=3 priorPrices=preserved
+
+--- RankReload ---
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+rank reload before stale=1/1 offlineEXP=830 liveEXP=1010
+
+--- RankRetention ---
+rank before normal=0/64 deletionFailure=64/64 lateOnUser=64/64 rows=192
+rank EXP preserved, replacement session retained
+
+--- ScratchCheck ---
+skills OK cycles=100 depth=12 cap=64 staleReferences=0
+nested AOI + interrupted area filter OK cycles=1000 depth=0 staleEntries=0
+weak-reference check OK 3/3 cleared
+
+--- TicketTest ---
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+refusals=200 retainedOnRefusal=200 sold=200 retainedOnMerge=199 totalLeft=399
+
+--- TimerTest-far ---
+Exception in thread "CIOThread-1" java.lang.IllegalStateException: test only: discard callback
+    at l1j.server.server.model.network.thread.TimerTest.lambda$schedule$1(TimerTest.java:17)
+    at l1j.server.server.model.network.thread.CServerTimer.discard(CServerTimer.java:156)
+    at l1j.server.server.model.network.thread.CThreadLocalTimer.discardOnShutdown(CThreadLocalTimer.java:636)
+    at l1j.server.server.model.network.thread.CIOThreadCallback$CIOThread.run(CIOThreadCallback.java:2488)
+    at java.base/java.lang.Thread.run(Thread.java:1583)
+mode=far scheduled=501 cancelled=500 fired=0 discarded=1 heldPermits=500 distant=500 retained=500
+
+--- TimerTest-near ---
+Exception in thread "CIOThread-1" java.lang.IllegalStateException: test only: discard callback
+    at l1j.server.server.model.network.thread.TimerTest.lambda$schedule$1(TimerTest.java:17)
+    at l1j.server.server.model.network.thread.CServerTimer.discard(CServerTimer.java:156)
+    at l1j.server.server.model.network.thread.CThreadLocalTimer.discardOnShutdown(CThreadLocalTimer.java:619)
+    at l1j.server.server.model.network.thread.CIOThreadCallback$CIOThread.run(CIOThreadCallback.java:2488)
+    at java.base/java.lang.Thread.run(Thread.java:1583)
+mode=near scheduled=501 cancelled=500 fired=0 discarded=1 heldPermits=500 distant=500 retained=500
+
+--- TimerTest-normal ---
+mode=normal scheduled=501 cancelled=500 fired=0 discarded=501 heldPermits=0 distant=0 retained=0
+
+--- WarehouseTest ---
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+sorted 11-column SHA-256 bc6ed8fae2b40350b65fd9f69d25ce17dac64ebed7b7e43757ea1bf6237e6dd7
+success rows=1006 worldDelta=0 inserts=3 explicitlyClosed=3 batches=4 commits=3
+org.h2.jdbc.JdbcBatchUpdateException: Check constraint violation: "FIRST_THOUSAND: "; SQL statement:
+INSERT INTO character_supplementary_service (id,account_name,item_id,item_name,count,is_equipped,enchantlvl,is_id,durability,charge_count,remaining_time) VALUES (?,?,?,?,?,0,?,1,0,0,0) [23513-232]
+    at org.h2.jdbc.JdbcPreparedStatement.executeBatch(JdbcPreparedStatement.java:1277)
+    at com.zaxxer.hikari.pool.ProxyStatement.executeBatch(ProxyStatement.java:127)
+    at com.zaxxer.hikari.pool.HikariProxyPreparedStatement.executeBatch(HikariProxyPreparedStatement.java)
+    at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+    at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+    at WarehouseTest.invoke(WarehouseTest.java:37)
+    at WarehouseTest$Pool.lambda$getConnection$0(WarehouseTest.java:29)
+    at jdk.proxy1/jdk.proxy1.$Proxy1.executeBatch(Unknown Source)
+    at l1j.server.DatabaseFactory.executeBatch(DatabaseFactory.java:285)
+    at l1j.server.server.model.inventory.warehouse.Warehouse.present(Warehouse.java:1077)
+    at l1j.server.server.model.inventory.warehouse.Warehouse.present(Warehouse.java:1015)
+    at WarehouseTest.main(WarehouseTest.java:93)
+org.h2.jdbc.JdbcSQLIntegrityConstraintViolationException: Check constraint violation: "FIRST_THOUSAND: "; SQL statement:
+INSERT INTO character_supplementary_service (id,account_name,item_id,item_name,count,is_equipped,enchantlvl,is_id,durability,charge_count,remaining_time) VALUES (?,?,?,?,?,0,?,1,0,0,0) [23513-232]
+    at org.h2.message.DbException.getJdbcSQLException(DbException.java:520)
+    at org.h2.message.DbException.getJdbcSQLException(DbException.java:489)
+    at org.h2.message.DbException.get(DbException.java:223)
+    at org.h2.message.DbException.get(DbException.java:199)
+    at org.h2.constraint.ConstraintCheck.checkRow(ConstraintCheck.java:107)
+    at org.h2.table.Table.fireConstraints(Table.java:1227)
+    at org.h2.table.Table.fireBeforeRow(Table.java:1218)
+    at org.h2.command.dml.Insert.insertRows(Insert.java:171)
+    at org.h2.command.dml.Insert.update(Insert.java:135)
+    at org.h2.command.dml.DataChangeStatement.update(DataChangeStatement.java:74)
+    at org.h2.command.CommandContainer.update(CommandContainer.java:139)
+    at org.h2.command.Command.executeUpdate(Command.java:304)
+    at org.h2.command.Command.executeBatchUpdate(Command.java:271)
+    at org.h2.jdbc.JdbcPreparedStatement.executeBatchInternal(JdbcPreparedStatement.java:1318)
+    at org.h2.jdbc.JdbcPreparedStatement.executeBatch(JdbcPreparedStatement.java:1267)
+    at com.zaxxer.hikari.pool.ProxyStatement.executeBatch(ProxyStatement.java:127)
+    at com.zaxxer.hikari.pool.HikariProxyPreparedStatement.executeBatch(HikariProxyPreparedStatement.java)
+    at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+    at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+    at WarehouseTest.invoke(WarehouseTest.java:37)
+    at WarehouseTest$Pool.lambda$getConnection$0(WarehouseTest.java:29)
+    at jdk.proxy1/jdk.proxy1.$Proxy1.executeBatch(Unknown Source)
+    at l1j.server.DatabaseFactory.executeBatch(DatabaseFactory.java:285)
+    at l1j.server.server.model.inventory.warehouse.Warehouse.present(Warehouse.java:1077)
+    at l1j.server.server.model.inventory.warehouse.Warehouse.present(Warehouse.java:1015)
+    at WarehouseTest.main(WarehouseTest.java:93)
+after row 1001 failure: rows=1006 worldDelta=0 rollbacks=1 inserts=4 explicitlyClosed=4 batches=6 connections=12/12
+
+--- WorldEventTest ---
+worldEventReloads=200 replacements=199 deactivations=201 active=0
+innCycles=200 keys=400 finalKeyRemoval=100 timedCloseCallback=100 slots=0
+tracked=600 aliveAfterGC=0
+
+--- ZoneTest ---
+observerCycles=200 liftAndChestRetained=0 observers=0
+cancelCycles=200 pendingEvents=0 zones=0
+retiredWeakRefs=1400 aliveAfterGC=0
+
+--- production ---
+src/l1j/server/server/datatables/CObjectDB.java:430: warning: [removal] ThreadDeath in java.lang has been deprecated and marked for removal
+        } catch (VirtualMachineError | ThreadDeath fatal) {
+                                       ^
+src/l1j/server/server/model/CNpcMaker.java:341: warning: [removal] ThreadDeath in java.lang has been deprecated and marked for removal
+                } catch (VirtualMachineError | ThreadDeath fatal) {
+                                               ^
+src/l1j/server/server/datatables/IncreaseEinhasadMap.java:39: warning: [removal] Double(double) in Double has been deprecated and marked for removal
+                m_increaseInfo.put(rs.getInt("target_map_id"), new Double(ratio * 0.01));
+                                                               ^
+src/l1j/server/server/datatables/RaceTable.java:63: warning: [removal] Integer(int) in Integer has been deprecated and marked for removal
+        return (L1Racer) _namelist.get(new Integer(name));
+                                       ^
+src/l1j/server/server/model/character/combat/arena/CombatObserver.java:159: warning: [removal] Integer(int) in Integer has been deprecated and marked for removal
+            _team_q.add(new Integer(i));
+                        ^
+src/l1j/server/server/utils/SystemUtil.java:56: warning: [removal] Integer(String) in Integer has been deprecated and marked for removal
+            list.add(new Integer(value));
+                     ^
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+6 warnings
