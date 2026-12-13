@@ -620,10 +620,12 @@ public class CPet extends CNPC{
     /** Keep a rejected wheel submission for the existing owner heartbeat. */
     public void deferFollowTransferRetry(CIOThreadCallback.WheelTask transfer) {
         for (;;) {
+            if (retiring || isDestroyed()) return;
             final var pending = pendingFollowTransfer;
             if (transfer.isCancelled() || (pending != null && !pending.isCancelled())) return;
             if (FOLLOW_TRANSFER.compareAndSet(this, pending, transfer)) {
-                if (transfer.isCancelled()) FOLLOW_TRANSFER.compareAndSet(this, transfer, null);
+                if (retiring || isDestroyed() || transfer.isCancelled())
+                    FOLLOW_TRANSFER.compareAndSet(this, transfer, null);
                 return;
             }
         }
@@ -632,7 +634,7 @@ public class CPet extends CNPC{
     public void repairFollowTransferRetry() {
         if (pendingFollowTransfer == null) return;
         final var transfer = FOLLOW_TRANSFER.getAndSet(this, null);
-        if (transfer != null && !transfer.isCancelled()) transfer.run();
+        if (transfer != null && !retiring && !isDestroyed() && !transfer.isCancelled()) transfer.run();
     }
 
     public synchronized void set_master(User master){
@@ -1716,6 +1718,13 @@ public class CPet extends CNPC{
     }
 
     private boolean finishRetirement() {
+        // Delayed loot admission needs the persisted owner id, not a retired
+        // player, its follow task or a reference to a replacement session.
+        pendingFollowTransfer = null;
+        if (m_master != null && m_master.isLogoutComplete()) {
+            m_master.clear_companion(this);
+            m_master = null;
+        }
         final User master = m_master;
         retirementCleanupPending = false;
         try {
@@ -1724,7 +1733,6 @@ public class CPet extends CNPC{
                 m_master.clear_companion(this);
                 m_master = null;
             }
-            pendingFollowTransfer = null;
             try {
                 remove_triggers();
             } catch (RuntimeException failure) {

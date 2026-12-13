@@ -1276,7 +1276,8 @@ l1j.server.server.model.network.core.broadcast.CSharedBroadcast.sendRecipient(ta
 
 		if (summonCount == 1) {
 			deleteAllSummons(pc);
-			summonCount = 0;
+			// An unfinished loot transfer keeps the old summon alive.
+			summonCount = countSummons(pc);
 		}
 
 		if (summonCount != 0) {
@@ -3755,31 +3756,29 @@ private static void sendIvenBuffIcon(final User pc, final int skillId, final int
 		return ((pc.getMap().isRecallPets() && !pc.isInWarArea()) || pc.isGm());
 	}
 
-	private static int countSummons(final User pc) {
-		if (pc == null) return 0;
-		int c = 0;
-		try {
-			for (Object pet : pc.getPetList().values()) {
-				if (pet instanceof CSummon) c += 1;
-			}
-		} catch (Throwable t) {
-			// ignore
-		}
-		return c;
-	}
+    private static int countSummons(final User pc) {
+        if (pc == null) return 0;
+        int count = 0;
+        for (var pet : pc.getPetList().values()) {
+            if (pet instanceof CSummon) count++;
+        }
+        return count;
+    }
 
-	private static void deleteAllSummons(final User pc) {
-		if (pc == null) return;
-		try {
-			for (Object pet : pc.getPetList().values()) {
-				if (pet instanceof CSummon) {
-					((CNPC) pet).deleteMe();
-				}
-			}
-		} catch (Throwable t) {
-			// ignore
-		}
-	}
+    private static void deleteAllSummons(final User pc) {
+        if (pc == null) return;
+        for (var pet : pc.getPetList().values()) {
+            if (!(pet instanceof CSummon summon)) continue;
+            try {
+                synchronized (summon) {
+                    if (summon.getMaster() == pc) summon.deleteMe();
+                }
+            } catch (RuntimeException failure) {
+                java.util.logging.Logger.getLogger(CSkillEffectActivation.class.getName()).log(
+                        java.util.logging.Level.WARNING, "Elemental replacement failed " + summon.getId(), failure);
+            }
+        }
+    }
 
 	private static int[] pickElementalCandidates(final int skillId, final boolean mythPoly) {
 		if (skillId == CSkillId.LESSER_ELEMENTAL) {

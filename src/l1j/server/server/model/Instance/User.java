@@ -1600,7 +1600,7 @@ public class User extends CCreature {
     private void releaseOwnedActors() {
         for (CNPC npc : getPetList().values()) {
             if (npc instanceof CSummon summon) {
-                try { summon.onDeath(null); }
+                try { summon.onOwnerLogout(this); }
                 catch (RuntimeException e) { _log.log(Level.WARNING, "Logout summon cleanup failed " + summon.getId(), e); }
             }
         }
@@ -2341,9 +2341,9 @@ public class User extends CCreature {
     public void setPetTarget(CCreature target) {
         final var pets = _petlist;
         if (pets == null) return;
-        for (CNPC npc : pets.values()) {
-            if (npc instanceof CSummon summon) summon.setMasterTarget(target);
-        }
+        pets.forEachValue(target, (npc, selected) -> {
+            if (npc instanceof CSummon summon) summon.setMasterTarget(selected);
+        });
     }
 
     public void set_pet_target(CCreature target) {

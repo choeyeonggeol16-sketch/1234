@@ -10,6 +10,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 /**
  * Very small int-key map.
@@ -180,6 +181,27 @@ public final class CSmallIntMap<V> extends AbstractMap<Integer, V> {
             Arrays.fill(values, 0, size, null);
         }
         size = 0;
+    }
+
+    /**
+     * Visit a snapshot in values() order, outside the lock. Passing the argument
+     * explicitly lets callers reuse a non-capturing action on every traversal.
+     */
+    public <T> void forEachValue(T argument, BiConsumer<? super V, ? super T> action) {
+        if (action == null) throw new NullPointerException("action");
+        final Object[] snapshot;
+        final int count;
+        synchronized (this) {
+            count = size;
+            if (count == 0) return;
+            sharedValues = true;
+            snapshot = values;
+        }
+        for (int i = 0; i < count; i++) {
+            @SuppressWarnings("unchecked")
+            final V value = (V) snapshot[i];
+            action.accept(value, argument);
+        }
     }
 
     @Override

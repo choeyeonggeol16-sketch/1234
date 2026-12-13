@@ -218,13 +218,25 @@ public class CSummon extends CNPC {
         }
     }
 
-	private void armLifetimeTimer() {
-		CIOThreadCallback.getInstance().scheduleNpcTimer(
-				this,
-				TIMER_LIFETIME,
-				TIMER_LIFETIME_GENERATION,
-				SUMMON_TIME);
-	}
+    private void armLifetimeTimer() {
+        scheduleSummonTimer(TIMER_LIFETIME, TIMER_LIFETIME_GENERATION, SUMMON_TIME);
+    }
+
+    private void scheduleSummonTimer(int timer, int generation, long delay) {
+        if (CIOThreadCallback.getInstance().tryScheduleNpcTimer(this, timer, generation, delay)) return;
+        // A full NPC queue must not strand a death settlement. Only the world
+        // generation crosses the timer boundary, never the owner or summon.
+        final long identity = CWorld.getInstance().smartIdOf(this);
+        if (identity == 0L) return;
+        try {
+            CWorldWork.scheduleRequiredOnWorldClock(() -> {
+                if (CWorld.getInstance().findObjectBySmartId(identity) instanceof CSummon summon)
+                    summon.TimerExpired(timer, generation);
+            }, delay);
+        } catch (RejectedExecutionException closed) {
+            LOG.log(Level.WARNING, "Both summon timers unavailable id=" + getId() + " timer=" + timer, closed);
+        }
+    }
 
 	@Override
 	public void TimerExpired(int timerId, int generation) {
@@ -310,40 +322,50 @@ public class CSummon extends CNPC {
         finishSummonDeath();
     }
 
+    // A roster snapshot can outlive a handoff to another session.
+    final synchronized void onOwnerLogout(User owner) {
+        if (_master != owner) {
+            owner.getPetList().remove(getId(), this);
+            return;
+        }
+        try {
+            onDeath(null);
+        } finally {
+            // Retries for an offline owner use this actor's tile. Retain the
+            // actor and any outstanding stacks, not the disconnected session.
+            if (_master == owner && isDead()) {
+                owner.getPetList().remove(getId(), this);
+                _master = null;
+            }
+        }
+    }
+
     // Keep death processing open until every confirmed transfer settles.
     private synchronized void finishSummonDeath() {
         if (_destroyed || !isDead() || !isDeathProcessing()) return;
         boolean settled = false;
         final CInventory source = getInventoryIfPresent();
         try {
-            final CCreature master = _master;
-            // A later retry may run after the owner's old session was removed.
-            // Never write into a retired PC inventory: use ground settlement.
-            final CInventory masterInventory = master instanceof User pc
-                    && CWorld.getInstance().getPlayer(pc.getName()) == pc
-                    ? pc.getInventory() : null;
+            final User master = _master;
+            // The initial logout transfer can still precede the final save.
+            final var masterInventory = master != null && !master.isLogoutComplete()
+                    && CWorld.getInstance().getPlayer(master.getName()) == master
+                    ? master.getInventory() : null;
             while (source != null && !source.getItems().isEmpty()) {
                 final CItem item = source.getItems().get(0);
                 if (item == null) return;
                 final int count = item.getCount();
                 if (count <= 0) return;
-                if (masterInventory != null
-                        && masterInventory.CheckAddable(item, count) == CInventory.OK
-                        && source.tradeItem(item, count, masterInventory) != null) {
-                    if (master instanceof User pc) {
-                        try {
-                            SC_ServerMessage.send(pc, 143, getName(), item.getLogName());
-                        } catch (RuntimeException failure) {
-                            LOG.log(Level.WARNING, "Summon return notification failed", failure);
-                        }
-                    }
-                } else {
+                final boolean sentToOwner = masterInventory != null
+                        && masterInventory.CheckAddableTransfer(item, count) == CInventory.OK
+                        && source.tradeItem(item, count, masterInventory) != null;
+                if (!sentToOwner) {
                     final CInventory ground = CWorld.getInstance().getInventory(getX(), getY(), getMapId());
                     if (source.tradeItem(item, count, ground) == null) return;
                 }
-                // This is a full-stack transfer. A reported success that did
-                // not retire the exact source must not spin on the same item.
+                // An unretired stack is still pending. Do not announce it twice.
                 if (source.GetByServerID(item.getId()) == item) return;
+                if (sentToOwner) notifyReturn(master, item);
             }
             settled = source == null || source.getItems().isEmpty();
         } catch (RuntimeException failure) {
@@ -370,8 +392,7 @@ public class CSummon extends CNPC {
 
     private void retryDeathReturn() {
         if (++deathReturnGeneration == 0) ++deathReturnGeneration;
-        CIOThreadCallback.getInstance().scheduleNpcTimer(
-                this, TIMER_DEATH_RETURN, deathReturnGeneration, DEATH_RETURN_RETRY_MS);
+        scheduleSummonTimer(TIMER_DEATH_RETURN, deathReturnGeneration, DEATH_RETURN_RETRY_MS);
     }
 
 	public synchronized void returnToNature() {
@@ -402,24 +423,27 @@ public class CSummon extends CNPC {
             final CInventory target = fits ? bag : CWorld.getInstance().getInventory(getX(), getY(), getMapId());
             if (source.tradeItem(item, count, target) == null || source.GetByServerID(item.getId()) == item)
                 return false;
-            if (fits) {
-                try {
-                    SC_ServerMessage.send(owner, 143, getName(), item.getLogName());
-                } catch (RuntimeException failure) {
-                    LOG.log(Level.WARNING, "Summon return notification failed", failure);
-                }
-            }
+            if (fits) notifyReturn(owner, item);
         }
         return source.getItems().isEmpty();
+    }
+
+    private void notifyReturn(User owner, CItem item) {
+        try {
+            SC_ServerMessage.send(owner, 143, getName(), item.getLogName());
+        } catch (RuntimeException failure) {
+            LOG.log(Level.WARNING, "Summon return notification failed", failure);
+        }
     }
 
     @Override
     public synchronized void deleteMe() {
         if (_destroyed) return;
         final CInventory source = getInventoryIfPresent();
-        if (isDead() && source != null && !source.getItems().isEmpty()) {
-            // External deletion must not discard an unsettled dead servant.
-            return;
+        if (source != null && !source.getItems().isEmpty()) {
+            // Death owns its own retry. Live replacement and war-zone removal
+            // must not let CNPC.clearItems discard a pending transfer either.
+            if (isDead() || isDeathProcessing() || !returnSummonItems()) return;
         }
         final CCreature master = _master;
         if (master instanceof User pc) {
@@ -632,35 +656,25 @@ public class CSummon extends CNPC {
 		return _currentPetStatus;
 	}
 
-	public boolean isExsistMaster() {
-		boolean isExistMaster = false;
-		if (this.getMaster() != null) {
-			String masterName = this.getMaster().getName();
-			if (CWorld.getInstance().getPlayer(masterName) != null) {
-				isExistMaster = true;
-			}
-		}
-		return isExistMaster;
-	}
+    public boolean isExsistMaster() {
+        final User owner = _master;
+        return owner != null && CWorld.getInstance().getPlayer(owner.getName()) == owner;
+    }
 
-	@Override
-	public boolean checkCondition(){
-		if(_master == null)	{
-			return true;
-		}
+    @Override
+    public boolean checkCondition() {
+        final User owner = _master;
+        if (owner == null) return true;
+        if (!owner.isInWarArea()) return false;
+        for (User viewer : CWorld.getInstance().getVisiblePlayer(this)) {
+            SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(viewer, this, viewer);
+        }
+        synchronized (this) {
+            if (_master == owner) deleteMe();
+        }
+        return true;
+    }
 
-		if( _master instanceof User && ((User)_master).isInWarArea()){
-
-			for (User visiblePc : CWorld.getInstance().getVisiblePlayer(this)) {
-			    SC_WORLD_PUT_OBJECT_NOTI.sendNewInstance(visiblePc, this, visiblePc);
-			}		
-			deleteMe();
-			_master = null;
-			return true;
-		}
-		return false;
-	}
-	
 	private static int _instanceType = -1;
 	@Override
 	public int getObjectTypeMask(){
