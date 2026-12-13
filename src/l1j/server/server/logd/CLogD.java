@@ -29,8 +29,24 @@ public final class CLogD {
     private static final int QUEUE_CAPACITY = 4096;
     private static final long SHUTDOWN_MILLIS = 3000;
 
+    private static volatile CLogD started;
+
     private static final class Holder {
         private static final CLogD INSTANCE = new CLogD();
+        static { started = INSTANCE; }
+    }
+
+    /** Reading the manager menu must never initialize Holder or start a LogD thread. */
+    public static String ReportStatus() {
+        CLogD current = started;
+        if (current == null) return "LogD 미시작";
+        CLogWriter.Diagnostics d = current.writer.diagnostics();
+        return "LogD 기록 스레드   " + (current.writer.IsRunning() ? "실행 중" : "종료 중 또는 종료됨")
+                + "\n감사 로그   대기 " + d.auditPending() + "   누락 " + d.auditDropped()
+                + "\n일반 로그   대기 " + d.generalPending() + "   누락 " + d.generalDropped()
+                + "\n수집 실패 " + d.captureFailures() + "   파일 실패 " + d.fileFailures()
+                + "\n기록 미확정 " + d.unconfirmedWrites() + "   종료 후 거절 " + d.rejectedAfterClose()
+                + "   화면 전달 실패 " + d.uiFailures();
     }
 
     public enum ChatType { Normal, Global, Clan, Alliance, Guardian, Party, Group, Shouting }

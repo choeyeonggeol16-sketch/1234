@@ -387,13 +387,13 @@ public final class Config {
 	public static int LEVEL_DOWN_RANGE;
 
 	/** Rate control */
-	public static double RATE_XP;
+	public static volatile double RATE_XP;
 	public static double RATE_XP_CLAUDIA;
-	public static double RATE_LAWFUL;
-	public static double RATE_KARMA;
-	public static double RATE_DROP_ADENA;
-	public static double RATE_DROP_ITEMS;
-	public static double RATE_WEIGHT_LIMIT;
+	public static volatile double RATE_LAWFUL;
+	public static volatile double RATE_KARMA;
+	public static volatile double RATE_DROP_ADENA;
+	public static volatile double RATE_DROP_ITEMS;
+	public static volatile double RATE_WEIGHT_LIMIT;
 	public static double RATE_WEIGHT_LIMIT_PET;
 	public static double RATE_SHOP_SELLING_PRICE;
 	public static double RATE_SHOP_PURCHASING_PRICE;
@@ -417,7 +417,7 @@ public final class Config {
 	public static int 깃털번호;
 	public static int 내성배율;
 	/** AltSettings control */
-	public static short GLOBAL_CHAT_LEVEL;
+	public static volatile short GLOBAL_CHAT_LEVEL;
 	public static short WHISPER_CHAT_LEVEL;
 	public static short To_ChatLevel;
 	public static int BoardLevel;

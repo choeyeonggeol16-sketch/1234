@@ -16,6 +16,12 @@ public class NPCTalkDataTable {
 
 	private final TIntObjectMap<CNpcTalkData> _datatable = new TIntObjectHashMap<CNpcTalkData>(512);
 
+	/** Report a single published generation without invoking the lazy loader. */
+	public static String ReportNpcTalk() {
+		NPCTalkDataTable current = _instance;
+		return current == null ? "NPC 대화 정의   미초기화" : "NPC 대화 정의   " + current._datatable.size() + "건";
+	}
+
 	public static NPCTalkDataTable getInstance() {
 		if (_instance == null) {
 			_instance = new NPCTalkDataTable();

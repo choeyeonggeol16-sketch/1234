@@ -810,6 +810,7 @@ for (User member : clan.getOnlineClanMember()) {
                 chocco.count += 1;
                 chocco.label2.setText(" " + chocco.count);
                 chocco.userlist.add(name);
+                chocco.OnNewConnection();
             } catch (Throwable ignore) {}
         });
 

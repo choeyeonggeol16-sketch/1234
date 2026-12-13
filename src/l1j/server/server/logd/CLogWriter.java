@@ -103,6 +103,8 @@ final class CLogWriter {
         lastFailure = failure.getClass().getName();
     }
 
+    boolean IsRunning() { return producers.get() >= 0 && worker.isAlive(); }
+
     Diagnostics diagnostics() {
         return new Diagnostics(audit.pending(), general.pending(), audit.dropped.sum(), general.dropped.sum(),
                 rejectedAfterClose.sum(), captureFailures.sum(), fileFailures.sum(), unconfirmedWrites.sum(),

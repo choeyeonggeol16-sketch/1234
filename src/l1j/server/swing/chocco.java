@@ -79,7 +79,25 @@ public class chocco extends JFrame {
     private ImageIcon so = new ImageIcon("data/img/so.jpg");
     private ImageIcon in = new ImageIcon("data/img/in.jpg");
 
-    private JButton set;
+    private JButton set, saveStartup, clearStartup;
+    private JLabel settingStatus;
+    private boolean savingStartup;
+    private String startupStatus = CManagerSettings.FILE;
+    // Owned exclusively by the existing Swing event thread.
+    private static boolean showConnections;
+    private static long pendingConnections;
+
+    public static void OnNewConnection() {
+        if (showConnections) ++pendingConnections;
+    }
+
+    private void DisplayConnections(String clock) {
+        if (showConnections && pendingConnections != 0 && setting == settingsWindow) {
+            long admissions = pendingConnections;
+            pendingConnections = 0;
+            appendLog(txtHistory, "[" + clock + "] 신규 접속 " + admissions + "건 · 유저 목록 등록 기준");
+        }
+    }
     public static volatile JLabel first, label2, stime;
     private JLabel label1, label4, lblThread, lblCPU;
     public static javax.swing.JLayeredPane layout1;
@@ -199,6 +217,8 @@ public class chocco extends JFrame {
             // The legacy fields are entry points for server-side UI callbacks.
             // Never clear a newer manager's targets when an older frame closes.
             if (setting == settingsWindow) {
+                showConnections = false;
+                pendingConnections = 0;
                 setting = null;
                 first = label2 = stime = null;
                 layout1 = null;
@@ -376,7 +396,10 @@ public class chocco extends JFrame {
         addItem(report, "유저", this::showUserManager);
         addItem(report, "참조·수명 상태", () -> showNetworkReport("참조·수명 상태", this::networkReferences));
         addItem(report, "풀·회수 진단", this::showPoolReport);
-        addItem(report, "서버 시간", () -> showSimpleReport("서버 시간", LocalTime.now().toString()));
+        addItem(report, "서버 시간", this::ReportTime);
+        addItem(report, "경로 · NPC 대화 데이터", () -> showNetworkReport("경로 · NPC 대화 데이터", () ->
+                l1j.server.server.model.ai.core.PathNodeWorld.ReportPathNodes() + "\n\n"
+                + l1j.server.server.model.npc.dialog.NPCTalkDataTable.ReportNpcTalk()));
         addItem(report, "공유 팩토리 보고", () -> ShowStatusWindow(CL2StatusWnd.WORLD, false));
 
         JMenu broadcast = menu("방송");
@@ -387,8 +410,16 @@ public class chocco extends JFrame {
 
         JMenu setMenu = menu("설정");
         addDisabledItem(setMenu, "유저 공격 차단");
-        addDisabledItem(setMenu, "시간");
-        addDisabledItem(setMenu, "신규 접속 출력");
+        addItem(setMenu, "시간 조회", this::ReportTime);
+        var connections = new javax.swing.JCheckBoxMenuItem("신규 접속 출력");
+        connections.setToolTipText("기록 탭에 신규 접속 건수만 모아서 표시합니다.");
+        connections.addActionListener(e -> {
+            if (managerDisposed || setting != settingsWindow) return;
+            showConnections = connections.isSelected();
+            pendingConnections = 0;
+            appendLog(txtHistory, "신규 접속 집계 " + (showConnections ? "시작" : "종료"));
+        });
+        setMenu.add(connections);
         addDisabledItem(setMenu, "HTML 캐시");
         addItem(setMenu, "접속 인원 제한", this::openServerSetting);
         addDisabledItem(setMenu, "유저 길찾기");
@@ -398,7 +429,11 @@ public class chocco extends JFrame {
         addItem(setMenu, "서버 설정", this::openServerSetting);
 
         JMenu log = menu("로그");
-        addDisabledItem(log, "LogD 연결");
+        addItem(log, "LogD 상태", () -> showNetworkReport("LogD 상태", () -> {
+            long[] ui = ManagerLogBuffer.diagnostics();
+            return CLogD.ReportStatus() + "\n\n화면 로그   대기 " + ui[0] + "건   "
+                    + ui[1] + "자   생략 " + ui[2] + "건";
+        }));
         log.addSeparator();
         addItem(log, "로컬 로그 지우기", () -> logclMouseClicked(null));
 
@@ -472,6 +507,17 @@ public class chocco extends JFrame {
                 + "\n" + networkSockets();
     }
 
+    private void ReportTime() {
+        int seconds = l1j.server.server.model.gametime.CGameTime.getSecondOfDay();
+        String phase = seconds < 6 * 3600 || seconds >= 18 * 3600 ? "밤" : "낮";
+        var wall = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Seoul"));
+        String uptime = serverStartAt > 0L ? formatElapsed(Math.max(0L, System.currentTimeMillis() - serverStartAt)) : "시작 전";
+        showSimpleReport("서버 시간", "한국 시각   " + wall.format(DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss"))
+                + "\n서버 현지 시각   " + LocalTime.now().withNano(0) + "  " + java.time.ZoneId.systemDefault()
+                + "\n게임 시각   " + LocalTime.ofSecondOfDay(seconds) + "  " + phase
+                + "\n가동 시간   " + uptime);
+    }
+
     private void showPoolReport() {
         if (poolWindow != null && poolWindow.isDisplayable()) { poolWindow.toFront(); return; }
         javax.swing.JDialog dialog = new javax.swing.JDialog(this, "풀·회수 진단", false);
@@ -493,7 +539,7 @@ public class chocco extends JFrame {
                     text.append("프로세스/Native 메모리는 위 JVM 수치와 범위가 다릅니다.\n")
                         .append(Server.ReportBufferPool()).append("\n화면로그 [대기건수,대기글자,생략건수,갱신예약]=")
                         .append(java.util.Arrays.toString(ManagerLogBuffer.diagnostics()))
-                        .append("\nLogD ").append(CLogD.getInstance().diagnostics());
+                        .append("\nLogD ").append(CLogD.ReportStatus());
                     return text.toString();
                 }
                 protected void done() {
@@ -650,6 +696,8 @@ public class chocco extends JFrame {
     }
 
     private void initServerSetting() {
+        showConnections = false;
+        pendingConnections = 0;
         setting = settingsWindow = new JFrame("서버 설정");
         setting.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
         setting.setResizable(false);
@@ -662,14 +710,14 @@ public class chocco extends JFrame {
         weightlimit = new JTextField("", 5);
         lawful = new JTextField("", 5);
         karma = new JTextField("", 5);
-        set = new JButton("설정 저장");
+        set = new JButton("지금 적용");
 
         chatlvl1 = new JLabel(" 채팅 레벨");
-        maxuser1 = new JLabel(" 최대 인원");
+        maxuser1 = new JLabel(" 최대 인원 (다음 시작)");
         exp1 = new JLabel("경험치 배율");
         adena1 = new JLabel("아데나 배율");
         item1 = new JLabel("아이템 배율");
-        weightlimit1 = new JLabel("무게 최대치");
+        weightlimit1 = new JLabel("무게 배율");
         lawful1 = new JLabel("라우풀 배율");
         karma1 = new JLabel("카르마 배율");
 
@@ -688,15 +736,80 @@ public class chocco extends JFrame {
         set.setMargin(new Insets(2, 8, 2, 8));
         set.addActionListener(e -> setMouseClicked(null));
 
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        bottom.setBackground(WIN_FACE);
-        bottom.add(set);
-
+        saveStartup = new JButton("다음 시작용 저장");
+        clearStartup = new JButton("저장 해제");
+        saveStartup.addActionListener(e -> SaveSettings(false));
+        clearStartup.addActionListener(e -> SaveSettings(true));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        actions.add(clearStartup);
+        actions.add(saveStartup);
+        actions.add(set);
+        JPanel bottom = new JPanel(new GridLayout(0, 1));
+        bottom.setBorder(BorderFactory.createEmptyBorder(0, 8, 4, 8));
+        bottom.add(new JLabel("지금 적용은 현재 실행에만 반영됩니다. 최대 인원은 시작할 때만 바뀝니다."));
+        bottom.add(new JLabel("다음 시작용 저장은 8개 항목을 별도로 저장합니다. 현재 값은 유지됩니다."));
+        settingStatus = new JLabel(CManagerSettings.FILE);
+        bottom.add(settingStatus);
+        bottom.add(actions);
         setting.getContentPane().setLayout(new BorderLayout());
         setting.getContentPane().add(panel, BorderLayout.CENTER);
         setting.getContentPane().add(bottom, BorderLayout.SOUTH);
         setting.pack();
-        setting.setSize(340, 300);
+    }
+
+    private CManagerSettings ReadSettings() {
+        return CManagerSettings.Parse(chatlvl.getText(), maxuser.getText(), exp.getText(),
+                adena.getText(), item.getText(), weightlimit.getText(), lawful.getText(), karma.getText());
+    }
+
+    private void SetSaving(boolean saving, String result) {
+        savingStartup = saving;
+        for (JTextField field : new JTextField[]{chatlvl, maxuser, exp, adena, item, weightlimit, lawful, karma})
+            field.setEnabled(!saving);
+        set.setEnabled(!saving);
+        saveStartup.setEnabled(!saving);
+        clearStartup.setEnabled(!saving);
+        settingStatus.setText(result);
+    }
+
+    private void SaveSettings(boolean clear) {
+        if (savingStartup || managerDisposed || setting != settingsWindow) return;
+        final CManagerSettings values;
+        try {
+            values = clear ? null : ReadSettings();
+        } catch (IllegalArgumentException invalid) {
+            settingStatus.setText(invalid.getMessage());
+            return;
+        }
+        String message = clear ? "다음 시작부터 원래 설정 파일을 사용할까요?"
+                : "다음 시작부터 8개 항목을 원래 설정 파일보다 우선 적용할까요?";
+        if (JOptionPane.showConfirmDialog(settingsWindow, message, "다음 시작용 설정",
+                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION || managerDisposed) return;
+        SetSaving(true, "저장 중…");
+        try {
+            WriteSettings(new java.lang.ref.WeakReference<>(this), values);
+        } catch (RuntimeException failure) {
+            SetSaving(false, "저장 작업을 시작할 수 없습니다.");
+        }
+    }
+
+    // One write per confirmed request. Do not retain a disposed frame during a slow filesystem operation.
+    private static void WriteSettings(java.lang.ref.WeakReference<chocco> owner, CManagerSettings values) {
+        Thread.ofPlatform().daemon().name("RKern-SaveSettings").start(() -> {
+            String outcome;
+            try {
+                CManagerSettings.SaveStartup(values);
+                outcome = (values == null ? "저장 해제 완료" : "다음 시작용 저장 완료") + " · 현재 실행은 유지됩니다.";
+            } catch (java.io.IOException | RuntimeException failure) {
+                outcome = "저장 실패 · 파일과 쓰기 권한을 확인하세요. 현재 실행은 유지됩니다.";
+            }
+            String result = outcome;
+            SwingUtilities.invokeLater(() -> {
+                chocco frame = owner.get();
+                if (frame != null && !frame.managerDisposed && setting == frame.settingsWindow)
+                    frame.SetSaving(false, frame.startupStatus = result);
+            });
+        });
     }
 
     private void openServerSetting() {
@@ -705,6 +818,13 @@ public class chocco extends JFrame {
             return;
         }
 
+        if (managerDisposed || setting != settingsWindow) return;
+        if (savingStartup || settingsWindow.isVisible()) {
+            settingsWindow.setVisible(true);
+            settingsWindow.toFront();
+            return;
+        }
+        settingStatus.setText(startupStatus);
         chatlvl.setText(String.valueOf(Config.GLOBAL_CHAT_LEVEL));
         maxuser.setText(String.valueOf(Config.MAX_ONLINE_USERS));
         exp.setText(String.valueOf(Config.RATE_XP));
@@ -886,28 +1006,19 @@ public class chocco extends JFrame {
 		} else JOptionPane.showMessageDialog(this, "서버가 실행되지 않았습니다.", "Server Message", JOptionPane.ERROR_MESSAGE);
 	}
 
-	private void setMouseClicked(java.awt.event.MouseEvent evt) {
-		try {
-			Config.GLOBAL_CHAT_LEVEL = Short.parseShort(chatlvl.getText());
-			Config.MAX_ONLINE_USERS = Short.parseShort(maxuser.getText());
-			Config.RATE_XP = Double.parseDouble(exp.getText());
-			Config.RATE_DROP_ADENA = Double.parseDouble(adena.getText());
-			Config.RATE_DROP_ITEMS = Double.parseDouble(item.getText());
-			Config.RATE_WEIGHT_LIMIT = Double.parseDouble(weightlimit.getText());
-			Config.RATE_LAWFUL = Double.parseDouble(lawful.getText());
-			Config.RATE_KARMA = Double.parseDouble(karma.getText());
-
-			appendLog(txtGlobalChat, "\n        [   서버 설정   ]");
-			appendLog(txtGlobalChat, "    [설정] 채팅 레벨 : " + Config.GLOBAL_CHAT_LEVEL);
-			appendLog(txtGlobalChat, "    [설정] 최대 접속 인원 : " + Config.MAX_ONLINE_USERS);
-			appendLog(txtGlobalChat, "    [설정] 경험치 : " + Config.RATE_XP + " - 아데나 : " + Config.RATE_DROP_ADENA + " - 아이템 : " + Config.RATE_DROP_ITEMS);
-			appendLog(txtGlobalChat, "    [설정] 무게 : " + Config.RATE_WEIGHT_LIMIT + " - 라우풀 : " + Config.RATE_LAWFUL + " - 카르마 : " + Config.RATE_KARMA);
-			appendLog(txtGlobalChat, "       [  서버 설정 완료  ]");
-			setting.setVisible(false);
-		} catch (Exception e) {
-			JOptionPane.showMessageDialog(this, "입력값이 올바르지 않습니다.", "Server Message", JOptionPane.ERROR_MESSAGE);
-		}
-	}
+    private void setMouseClicked(java.awt.event.MouseEvent evt) {
+        if (savingStartup || managerDisposed || setting != settingsWindow || !serverstart) return;
+        try {
+            CManagerSettings values = ReadSettings();
+            values.ApplyLive();
+            appendLog(txtGlobalChat, "[서버 설정] 현재 실행에 적용 · 채팅 레벨 " + values.chat()
+                    + " · 경험치 " + values.xp() + " · 아데나 " + values.adena() + " · 아이템 " + values.items()
+                    + " · 무게 " + values.weight() + " · 라우풀 " + values.lawful() + " · 카르마 " + values.karma());
+            settingsWindow.setVisible(false);
+        } catch (IllegalArgumentException invalid) {
+            settingStatus.setText(invalid.getMessage());
+        }
+    }
 
 	private void chatKeyPressed(java.awt.event.KeyEvent evt) {
 		if (evt.getKeyCode() == java.awt.event.KeyEvent.VK_ENTER) {
@@ -1049,6 +1160,7 @@ public class chocco extends JFrame {
 					lblThread.setText("스레드        : " + thread);
 					lblCPU.setText("시스템 CPU    : " + finalCpu + "%");
 					stime.setText(serverClock);
+                    DisplayConnections(serverClock);
 
 					statusArea.setText(
                             "힙 확보 " + Runtime.getRuntime().totalMemory() / 1048576 + " MiB\n"
@@ -1083,8 +1195,10 @@ public class chocco extends JFrame {
 				UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
 			} catch (Exception ignored) {
 			}
-			Config.load();
-			new chocco().setVisible(true);
+            Config.load();
+            String startup = CManagerSettings.LoadStartup();
+            new chocco().setVisible(true);
+            appendLog(txtHistory, "[서버 설정] " + startup);
 		});
 	}
 }

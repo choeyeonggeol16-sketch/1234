@@ -70,6 +70,28 @@ public final class PathNodeWorld {
     private PathNodeWorld() {
     }
 
+    /** Inspect published graphs only. graph(mapId) can load a file and take the loader lock. */
+    public static String ReportPathNodes() {
+        final int limit = 1024;
+        final var loaded = INSTANCE.graphs.values().iterator();
+        if (!loaded.hasNext()) return "패스노드   적재된 맵 없음";
+
+        int maps = 0;
+        long nodes = 0, edges = 0, bytes = 0;
+        while (maps < limit && loaded.hasNext()) {
+            PathGraph g = loaded.next();
+            maps++;
+            nodes += g.nodeX.length;
+            edges += g.edgeTarget.length;
+            // Array payload only. Never traverse the nodes or allocate a per-map snapshot.
+            bytes += g.edgeCount.length + Integer.BYTES * ((long) g.nodeX.length + g.nodeY.length
+                    + g.edgeStart.length + g.edgeTarget.length + g.sectionHead.length + g.nodeNextInSection.length);
+        }
+        return "패스노드   맵 " + maps + "개" + (loaded.hasNext() ? " (일부만 집계)" : "")
+                + "   노드 " + nodes + "개   연결 " + edges + "개\n"
+                + "경로 배열 데이터 " + bytes + " B (객체 헤더 제외)";
+    }
+
     /** Load()처럼 이미 컴파일된 graph만 메모리에 올린다. */
     public void preload(int mapId) {
         final PathGraph g = load(mapId);
