@@ -64,27 +64,16 @@ public final class CDesirePQ {
     public static final byte BLOCKED_ATTACK_LANE = 1;
     public static final byte BLOCKED_ATTACK_RING = 2;
 
-    private static final float MAX_DESIRE_VALUE = 3.3e30f;
+    static final float MAX_DESIRE_VALUE = 3.3e30f;
     private static final float IMMEDIATE_VALUE = -1.0f;
     private static final int IMMEDIATE_INDEX = -2;
     private static final int INITIAL_SIZE = 4;
 
-    private static final float MOVE_AROUND_VALUE = 5.0f;
-    private static final float ATTACK_DECAY = 6.6f;
-    private static final float ATTACK_BOOST = 300.0f;
-    private static final int DEFAULT_ATTACK_BOOST_BITS = Float.floatToRawIntBits(ATTACK_BOOST);
-    private static final float USE_SKILL_DECAY = 66000.0f;
-
+    static final float MOVE_AROUND_VALUE = 5.0f;
     private static final long DECAY_INTERVAL_MS = 5_000L;
 
-    /** warrior ATTACKED: damage/max_hp/0.05*100 = damage/max_hp*2000 */
-    private static final float ATTACKED_SCALE = 2000.0f;
-
-    /** warrior CLAN_ATTACKED: damage/max_hp/0.05*30 = damage/max_hp*600 */
-    private static final float CLAN_ATTACKED_SCALE = 600.0f;
-
-    /** warrior_aggressive SEE_CREATURE */
-    private static final float SIGHT_ATTACK_VALUE = 200.0f;
+    // Pair BoostUp and BoostDown with the same numbers across a GM reload.
+    private final CAIParameter parameters;
 
     // A single ordinary desire needs no backing arrays. Promotion keeps the
     // existing heap layout and is retained until the queue is cleared.
@@ -93,28 +82,24 @@ public final class CDesirePQ {
     private float inlineValue = MOVE_AROUND_VALUE;
     private boolean inlineBoosted;
 
-    // Only ordinary PS_* values enter the heap. Its high bit travels with
-    // the action during swaps, removals and growth. The separate immediate
-    // slot still accepts the full byte supplied by addImmediateDesire.
+    // Only the fixed PS_* states enter the heap. Both flags travel with the
+    // slot through swaps and growth. Immediate states keep all eight bits.
     private static final int BOOSTED = 0x80;
-    private static final int STATE_MASK = 0x7f;
+    private static final int FORCE_ATTACK = 0x40;
+    private static final int STATE_MASK = 0x3f;
     private byte[] slotTags;
     private int[] targetIds;
     private float[] values;
 
-    // Flat optional payload: ordinary warrior ATTACK desires retain the
-    // default 300 boost without allocating this array. Four ints per slot.
-    private int[] attackPayload;
+    // A slot has exactly one action. ATTACK uses [move type, level difference,
+    // boost bits], USE_SKILL uses [skill ID, flags, boost bits]. Ordinary attacks
+    // need no payload until the first custom attack or skill joins the heap.
+    private static final int PAYLOAD_WORDS = 3;
+    private int[] payload;
     private int immediateAttackMoveType;
     private int immediateAttackFlag;
     private int immediateAttackEffectPointBits;
     private int immediateAttackOffset;
-
-    // Skill payload is allocated only when an NPC actually receives a
-    // PS_USE_SKILL desire. Indexes follow the ordinary desire max heap.
-    private int[] skillIds;
-    private int[] skillFlags;
-    private float[] skillBoosts;
 
     private int size = 1;
 
@@ -149,7 +134,8 @@ public final class CDesirePQ {
 
     private long lastDecayAt;
 
-    private CDesirePQ(final long nowMs) {
+    private CDesirePQ(final long nowMs, CAIParameter parameters) {
+        this.parameters = parameters;
         lastDecayAt = nowMs;
     }
 
@@ -198,7 +184,7 @@ public final class CDesirePQ {
 
         CDesirePQ pq = npc._desirePQ;
         if (pq == null) {
-            pq = new CDesirePQ(nowMs);
+            pq = new CDesirePQ(nowMs, CNPCAIManager.GetAIParameter(npc));
             npc._desirePQ = pq;
         }
         return pq;
@@ -217,7 +203,8 @@ public final class CDesirePQ {
             return;
         }
 
-        addAttackDesireEx(npc, target, SIGHT_ATTACK_VALUE, nowMs);
+        if (npc.isDead() || npc.getCurrentHp() <= 0) return;
+        addAttackDesireEx(npc, target, ensure(npc, nowMs).parameters.sightAttack(), nowMs);
     }
 
     public static void addAttacked(
@@ -238,9 +225,9 @@ public final class CDesirePQ {
             return;
         }
 
-        final float value =
-                ((float) damage / (float) maxHp)
-                        * ATTACKED_SCALE;
+        if (npc.isDead() || npc.getCurrentHp() <= 0) return;
+        final float value = ((float) damage / (float) maxHp)
+                * ensure(npc, nowMs).parameters.attackedScale();
 
         addAttackDesireEx(npc, attacker, value, nowMs);
     }
@@ -266,9 +253,9 @@ public final class CDesirePQ {
             return false;
         }
 
-        final float value =
-                ((float) damage / (float) maxHp)
-                        * CLAN_ATTACKED_SCALE;
+        if (npc.isDead() || npc.getCurrentHp() <= 0) return false;
+        final float value = ((float) damage / (float) maxHp)
+                * ensure(npc, nowMs).parameters.clanAttackedScale();
 
         if (value <= 0.0f) {
             return false;
@@ -469,8 +456,14 @@ public final class CDesirePQ {
             final CCreature target,
             final float desireValue,
             final long nowMs) {
-        return addAttackDesire(npc, target, 0, false,
-                desireValue, ATTACK_BOOST, 0, nowMs);
+        if (!canAddAttack(npc, target, desireValue)) return false;
+        final var pq = ensure(npc, nowMs);
+        return pq.addAttack(target.getId(), 0, false, desireValue, pq.parameters.attackBoost(), 0, nowMs);
+    }
+
+    private static boolean canAddAttack(CMonster npc, CCreature target, float value) {
+        return npc != null && !npc.isDead() && npc.getCurrentHp() > 0
+                && validActorTarget(npc, target) && Float.isFinite(value);
     }
 
     public static boolean addAttackDesire(
@@ -483,36 +476,39 @@ public final class CDesirePQ {
             final int levelDifference,
             final long nowMs) {
 
-        if (npc == null || npc.isDead() || npc.getCurrentHp() <= 0
-                || !validActorTarget(npc, target)
-                || !Float.isFinite(desireValue)
-                || !Float.isFinite(boost)) {
-            return false;
-        }
+        if (!canAddAttack(npc, target, desireValue) || !Float.isFinite(boost)) return false;
+        return ensure(npc, nowMs).addAttack(target.getId(), moveType, flag, desireValue, boost,
+                levelDifference, nowMs);
+    }
 
-        final CDesirePQ pq = ensure(npc, nowMs);
-        final int id = target.getId();
-        pq.decay(nowMs);
-        final int previous = pq.findKey(PS_ATTACK, id);
-        pq.addValue(PS_ATTACK, id, desireValue, nowMs);
+    private boolean addAttack(int id, int moveType, boolean flag, float desireValue,
+            float boost, int levelDifference, long nowMs) {
         if (desireValue == IMMEDIATE_VALUE) {
-            pq.immediateAttackMoveType = moveType;
-            pq.immediateAttackFlag = flag ? 1 : 0;
-            pq.immediateAttackEffectPointBits = Float.floatToRawIntBits(boost);
-            pq.immediateAttackOffset = levelDifference;
+            addValue(PS_ATTACK, id, desireValue, nowMs);
+            immediateAttackMoveType = moveType;
+            immediateAttackFlag = flag ? 1 : 0;
+            immediateAttackEffectPointBits = Float.floatToRawIntBits(boost);
+            immediateAttackOffset = levelDifference;
             return true;
         }
-        final int index = pq.findKey(PS_ATTACK, id);
-        if (index >= 0) {
-            if (previous < 0) {
-                pq.putAttackPayload(index, moveType, flag, boost, levelDifference);
-            } else if (pq.attackPayload != null) {
-                pq.attackPayload[(index << 2) + 1] = flag ? 1 : 0;
-            } else if (flag) {
-                // Duplicate CDesire updates +0x80 even if the initial
-                // MakeAttack had no nonzero payload to allocate.
-                pq.putAttackPayload(index, 0, true, ATTACK_BOOST, 0);
+
+        decay(nowMs);
+        int index = findKey(PS_ATTACK, id);
+        if (index < 0) {
+            index = size;
+            addKey(PS_ATTACK, id, desireValue);
+            if (moveType != 0 || levelDifference != 0 || boost != parameters.attackBoost()) {
+                putPayload(index, moveType, levelDifference, boost);
             }
+        } else {
+            // Duplicate targets keep their original move type, offset and boost.
+            accumulate(index, desireValue);
+        }
+        if (flag) {
+            if (slotTags == null) ensureCapacity(INITIAL_SIZE);
+            slotTags[index] |= FORCE_ATTACK;
+        } else if (slotTags != null) {
+            slotTags[index] &= ~FORCE_ATTACK;
         }
         return true;
     }
@@ -522,11 +518,7 @@ public final class CDesirePQ {
             final CCreature target,
             final float desireValue,
             final long nowMs) {
-        if (npc == null || npc.isDead() || npc.getCurrentHp() <= 0
-                || !validActorTarget(npc, target)
-                || !Float.isFinite(desireValue)) {
-            return false;
-        }
+        if (!canAddAttack(npc, target, desireValue)) return false;
         // Native AddAttackDesireEx adds a secondary master desire *before*
         // adding the original target desire (0x00485D9D / 0x00485DCC).
         if (target instanceof CNPC) {
@@ -544,29 +536,21 @@ public final class CDesirePQ {
         return CDesireFactory.MakeAttack(npc, target, desireValue, nowMs);
     }
 
-    private void putAttackPayload(
-            final int index, final int moveType, final boolean force,
-            final float boost, final int levelDifference) {
-        if (attackPayload == null) {
-            if (moveType == 0 && !force && boost == ATTACK_BOOST
-                    && levelDifference == 0) {
-                return;
-            }
+    private void putPayload(final int index, final int first, final int second, final float boost) {
+        if (payload == null) {
             if (slotTags == null) ensureCapacity(INITIAL_SIZE);
-            attackPayload = new int[slotTags.length << 2];
-            // Existing ordinary ATTACK keys were represented without a
-            // payload. Materialize their implicit default boost on demand.
+            payload = new int[slotTags.length * PAYLOAD_WORDS];
+            // Preserve the implicit boost of ordinary attacks already in the heap.
             for (int i = 0; i < size; i++) {
                 if (stateAt(i) == PS_ATTACK) {
-                    attackPayload[(i << 2) + 2] = DEFAULT_ATTACK_BOOST_BITS;
+                    payload[i * PAYLOAD_WORDS + 2] = Float.floatToRawIntBits(parameters.attackBoost());
                 }
             }
         }
-        final int pos = index << 2;
-        attackPayload[pos] = moveType;
-        attackPayload[pos + 1] = force ? 1 : 0;
-        attackPayload[pos + 2] = Float.floatToRawIntBits(boost);
-        attackPayload[pos + 3] = levelDifference;
+        final int pos = index * PAYLOAD_WORDS;
+        payload[pos] = first;
+        payload[pos + 1] = second;
+        payload[pos + 2] = Float.floatToRawIntBits(boost);
     }
 
     /** Read fields from the active CDesireFactory::MakeAttack payload. */
@@ -575,8 +559,7 @@ public final class CDesirePQ {
         if (pq == null || pq.activeState != PS_ATTACK) return 0;
         if (pq.activeImmediate) return pq.immediateAttackMoveType;
         final int i = pq.findKey(PS_ATTACK, pq.activeTargetId);
-        return i >= 0 && pq.attackPayload != null
-                ? pq.attackPayload[i << 2] : 0;
+        return i >= 0 && pq.payload != null ? pq.payload[i * PAYLOAD_WORDS] : 0;
     }
 
     public static boolean activeAttackFlag(final CMonster npc) {
@@ -584,24 +567,15 @@ public final class CDesirePQ {
         if (pq == null || pq.activeState != PS_ATTACK) return false;
         if (pq.activeImmediate) return pq.immediateAttackFlag != 0;
         final int i = pq.findKey(PS_ATTACK, pq.activeTargetId);
-        return i >= 0 && pq.attackPayload != null
-                && pq.attackPayload[(i << 2) + 1] != 0;
+        return i >= 0 && pq.slotTags != null && (pq.slotTags[i] & FORCE_ATTACK) != 0;
     }
 
     public static float activeAttackAuxFloat(final CMonster npc) {
         final CDesirePQ pq = npc != null ? npc._desirePQ : null;
         if (pq == null || pq.activeState != PS_ATTACK) return 0;
-        final int v;
-        if (pq.activeImmediate) v = pq.immediateAttackEffectPointBits;
-        else {
-            final int i = pq.findKey(PS_ATTACK, pq.activeTargetId);
-            v = i >= 0
-                    ? (pq.attackPayload != null
-                            ? pq.attackPayload[(i << 2) + 2]
-                            : DEFAULT_ATTACK_BOOST_BITS)
-                    : 0;
-        }
-        return Float.intBitsToFloat(v);
+        if (pq.activeImmediate) return Float.intBitsToFloat(pq.immediateAttackEffectPointBits);
+        final int i = pq.findKey(PS_ATTACK, pq.activeTargetId);
+        return i >= 0 ? pq.boostFor(i) : 0.0f;
     }
 
     public static int activeAttackAuxInt(final CMonster npc) {
@@ -609,8 +583,7 @@ public final class CDesirePQ {
         if (pq == null || pq.activeState != PS_ATTACK) return 0;
         if (pq.activeImmediate) return pq.immediateAttackOffset;
         final int i = pq.findKey(PS_ATTACK, pq.activeTargetId);
-        return i >= 0 && pq.attackPayload != null
-                ? pq.attackPayload[(i << 2) + 3] : 0;
+        return i >= 0 && pq.payload != null ? pq.payload[i * PAYLOAD_WORDS + 1] : 0;
     }
 
     public static boolean addUseSkillDesire(
@@ -698,7 +671,7 @@ public final class CDesirePQ {
         final int index = pq.findSkillKey(targetId, skillId);
         if (index < 0) return false;
 
-        if ((pq.skillFlags[index] & DF_ONE_TIME_METHOD) != 0) {
+        if ((pq.payload[index * PAYLOAD_WORDS + 1] & DF_ONE_TIME_METHOD) != 0) {
             pq.removeAt(index);
             if (pq.size == 0) pq.addMoveAround();
             return true;
@@ -706,7 +679,7 @@ public final class CDesirePQ {
 
         if (pq.isBoosted(index)) {
             pq.values[index] -= pq.boostFor(index);
-            pq.slotTags[index] &= STATE_MASK;
+            pq.slotTags[index] &= ~BOOSTED;
             pq.heapDirty = true;
         }
         return true;
@@ -896,7 +869,7 @@ public final class CDesirePQ {
 
     /**
      * Add one ATTACK candidate only when that exact key does not already exist.
-     * BLOCKED retarget must not keep stacking +200 every retry tick.
+     * BLOCKED retarget applies the sight score as a floor, once.
      */
     public static boolean ensureAttackCandidate(
             final CMonster npc,
@@ -925,10 +898,10 @@ public final class CDesirePQ {
              * a recognized alternate target must beat MOVE_AROUND(5) instead
              * of being ignored behind random-walk.
              *
-             * Floor only; never stack +200 every retry tick.
+             * Floor only; never add the sight score again on each retry.
              */
-            if (pq.valueAt(index) < SIGHT_ATTACK_VALUE) {
-                pq.setValueAt(index, SIGHT_ATTACK_VALUE);
+            if (pq.valueAt(index) < pq.parameters.sightAttack()) {
+                pq.setValueAt(index, pq.parameters.sightAttack());
             }
 
             return true;
@@ -937,7 +910,7 @@ public final class CDesirePQ {
         pq.addValue(
                 PS_ATTACK,
                 target.getId(),
-                SIGHT_ATTACK_VALUE,
+                pq.parameters.sightAttack(),
                 nowMs);
 
         return true;
@@ -1220,16 +1193,18 @@ public final class CDesirePQ {
         final int existing = findKey(state, targetId);
 
         if (existing >= 0) {
-            // CDesirePQ::AddValue (0x0041EF5E..0x0041EF99):
-            // accumulate the exact key and saturate to the native float limit.
-            final float accumulated = valueAt(existing) + value;
-            setValueAt(existing, accumulated > MAX_DESIRE_VALUE ? MAX_DESIRE_VALUE : accumulated);
+            accumulate(existing, value);
             return;
         }
 
         // DesirePqSize (50). It inserts the new key and may issue a warning
         // when the configured threshold is exceeded. Keep every distinct key.
         addKey(state, targetId, value);
+    }
+
+    private void accumulate(final int index, final float value) {
+        final float sum = valueAt(index) + value;
+        setValueAt(index, sum > MAX_DESIRE_VALUE ? MAX_DESIRE_VALUE : sum);
     }
 
     private void addKey(final byte state, final int targetId, final float value) {
@@ -1245,12 +1220,9 @@ public final class CDesirePQ {
         slotTags[size] = state;
         targetIds[size] = targetId;
         values[size] = value;
-        if (attackPayload != null) {
-            final int pos = size << 2;
-            attackPayload[pos] = attackPayload[pos + 1] = 0;
-            attackPayload[pos + 2] = state == PS_ATTACK
-                    ? DEFAULT_ATTACK_BOOST_BITS : 0;
-            attackPayload[pos + 3] = 0;
+        if (payload != null && state == PS_ATTACK) {
+            // Vacated and newly grown slots are zeroed. Only the boost is nonzero.
+            payload[size * PAYLOAD_WORDS + 2] = Float.floatToRawIntBits(parameters.attackBoost());
         }
         size++;
         heapDirty = true;
@@ -1286,49 +1258,30 @@ public final class CDesirePQ {
         }
         int index = findSkillKey(targetId, skillId);
         if (index >= 0) {
-            final float sum = values[index] + value;
-            values[index] = sum > MAX_DESIRE_VALUE ? MAX_DESIRE_VALUE : sum;
-        } else {
-            ensureCapacity(size + 1);
-            ensureSkillPayload();
-            index = size++;
-            slotTags[index] = PS_USE_SKILL;
-            targetIds[index] = targetId;
-            values[index] = value;
-            skillIds[index] = skillId;
-            skillFlags[index] = flags;
-            skillBoosts[index] = boost;
-            if (attackPayload != null) {
-                final int pos = index << 2;
-                attackPayload[pos] = attackPayload[pos + 1] =
-                        attackPayload[pos + 2] = attackPayload[pos + 3] = 0;
-            }
+            accumulate(index, value);
+            return;
         }
+        ensureCapacity(size + 1);
+        putPayload(size, skillId, flags, boost);
+        slotTags[size] = PS_USE_SKILL;
+        targetIds[size] = targetId;
+        values[size] = value;
+        size++;
         heapDirty = true;
     }
 
     private int findSkillKey(final int targetId, final int skillId) {
-        if (skillIds == null) {
+        if (payload == null) {
             return -1;
         }
         for (int i = 0; i < size; i++) {
             if (stateAt(i) == PS_USE_SKILL
                     && targetIds[i] == targetId
-                    && skillIds[i] == skillId) {
+                    && payload[i * PAYLOAD_WORDS] == skillId) {
                 return i;
             }
         }
         return -1;
-    }
-
-    private void ensureSkillPayload() {
-        if (skillIds != null) {
-            return;
-        }
-        final int n = slotTags.length;
-        skillIds = new int[n];
-        skillFlags = new int[n];
-        skillBoosts = new float[n];
     }
 
     private byte activateTop(
@@ -1362,7 +1315,7 @@ public final class CDesirePQ {
                 ? immediateTargetId : targetIdAt(top);
         final int topSkill = topState != PS_USE_SKILL ? 0
                 : top == IMMEDIATE_INDEX ? immediateSkillId
-                : skillIds != null ? skillIds[top] : 0;
+                : payload[top * PAYLOAD_WORDS];
 
         if (isActiveKey(topState, topTargetId)
                 && activeSkillId == topSkill
@@ -1398,7 +1351,7 @@ public final class CDesirePQ {
         activeState = stateAt(top);
         activeTargetId = targetIdAt(top);
         activeSkillId = activeState == PS_USE_SKILL
-                ? skillIds[top] : 0;
+                ? payload[top * PAYLOAD_WORDS] : 0;
         return activeState;
     }
 
@@ -1479,27 +1432,16 @@ public final class CDesirePQ {
             final float value = values[parent];
             values[parent] = values[child];
             values[child] = value;
-            if (skillIds != null) {
-                swapSkillPayload(parent, child);
-            }
-            if (attackPayload != null) {
-                final int a = parent << 2, b = child << 2;
-                for (int j = 0; j < 4; j++) {
-                    final int p = attackPayload[a + j];
-                    attackPayload[a + j] = attackPayload[b + j];
-                    attackPayload[b + j] = p;
+            if (payload != null) {
+                final int a = parent * PAYLOAD_WORDS, b = child * PAYLOAD_WORDS;
+                for (int j = 0; j < PAYLOAD_WORDS; j++) {
+                    final int word = payload[a + j];
+                    payload[a + j] = payload[b + j];
+                    payload[b + j] = word;
                 }
             }
             parent = child;
         }
-    }
-
-    private void swapSkillPayload(final int a, final int b) {
-        int v = skillIds[a]; skillIds[a] = skillIds[b]; skillIds[b] = v;
-        v = skillFlags[a]; skillFlags[a] = skillFlags[b]; skillFlags[b] = v;
-        final float f = skillBoosts[a];
-        skillBoosts[a] = skillBoosts[b];
-        skillBoosts[b] = f;
     }
 
     private void pruneHardInvalidAttackTargets(
@@ -1748,7 +1690,7 @@ public final class CDesirePQ {
         final byte state = stateAt(index);
         if (!activeImmediate && isActiveKey(state, targetIdAt(index))
                 && (state != PS_USE_SKILL
-                        || activeSkillId == skillIds[index])) {
+                        || activeSkillId == payload[index * PAYLOAD_WORDS])) {
             activeState = -1;
             activeTargetId = 0;
             activeSkillId = 0;
@@ -1768,27 +1710,13 @@ public final class CDesirePQ {
             slotTags[index] = slotTags[last];
             targetIds[index] = targetIds[last];
             values[index] = values[last];
-            if (skillIds != null) {
-                skillIds[index] = skillIds[last];
-                skillFlags[index] = skillFlags[last];
-                skillBoosts[index] = skillBoosts[last];
-            }
-            if (attackPayload != null) {
-                final int a = index << 2, b = last << 2;
-                for (int j = 0; j < 4; j++) {
-                    attackPayload[a + j] = attackPayload[b + j];
-                }
+            if (payload != null) {
+                System.arraycopy(payload, last * PAYLOAD_WORDS, payload, index * PAYLOAD_WORDS, PAYLOAD_WORDS);
             }
         }
-        if (attackPayload != null) {
-            final int pos = last << 2;
-            attackPayload[pos] = attackPayload[pos + 1] =
-                    attackPayload[pos + 2] = attackPayload[pos + 3] = 0;
-        }
-        if (skillIds != null) {
-            skillIds[last] = 0;
-            skillFlags[last] = 0;
-            skillBoosts[last] = 0.0f;
+        if (payload != null) {
+            final int pos = last * PAYLOAD_WORDS;
+            payload[pos] = payload[pos + 1] = payload[pos + 2] = 0;
         }
 
         slotTags[last] = 0;
@@ -1881,13 +1809,8 @@ public final class CDesirePQ {
         slotTags = newTags;
         targetIds = newTargets;
         values = newValues;
-        if (skillIds != null) {
-            skillIds = java.util.Arrays.copyOf(skillIds, next);
-            skillFlags = java.util.Arrays.copyOf(skillFlags, next);
-            skillBoosts = java.util.Arrays.copyOf(skillBoosts, next);
-        }
-        if (attackPayload != null) {
-            attackPayload = java.util.Arrays.copyOf(attackPayload, next << 2);
+        if (payload != null) {
+            payload = java.util.Arrays.copyOf(payload, next * PAYLOAD_WORDS);
         }
     }
 
@@ -1905,7 +1828,7 @@ public final class CDesirePQ {
         if (pq.slotTags == null) {
             if (!pq.inlineBoosted) {
                 pq.inlineBoosted = true;
-                pq.inlineValue += ATTACK_BOOST;
+                pq.inlineValue += pq.parameters.attackBoost();
             }
             return;
         }
@@ -1915,23 +1838,17 @@ public final class CDesirePQ {
         pq.heapDirty = true;
     }
 
-    private static float decayFor(final byte state) {
-        if (state == PS_ATTACK) return ATTACK_DECAY;
-        if (state == PS_USE_SKILL) return USE_SKILL_DECAY;
+    private float decayFor(final byte state) {
+        if (state == PS_ATTACK) return parameters.attackDecay();
+        if (state == PS_USE_SKILL) return parameters.skillDecay();
         return 0.0f;
     }
 
     private float boostFor(final int index) {
-        if (stateAt(index) == PS_ATTACK) {
-            return attackPayload == null ? ATTACK_BOOST
-                    : Float.intBitsToFloat(attackPayload[(index << 2) + 2]);
-        }
-        // Native CDesirePQ::_BoostUp/_BoostDown use each CDesire::boost,
-        // not the warrior script's global UseSkill_BoostValue default.
-        if (stateAt(index) == PS_USE_SKILL) {
-            return skillBoosts != null ? skillBoosts[index] : 0.0f;
-        }
-        return 0.0f;
+        final byte state = stateAt(index);
+        if (state != PS_ATTACK && state != PS_USE_SKILL) return 0.0f;
+        if (payload == null) return state == PS_ATTACK ? parameters.attackBoost() : 0.0f;
+        return Float.intBitsToFloat(payload[index * PAYLOAD_WORDS + 2]);
     }
 
     private static boolean validActorTarget(

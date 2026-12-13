@@ -181,7 +181,7 @@ public final class CNpcController {
             return true;
         }
 
-        return executeAction(creature, nowMs);
+        return executeAction(creature, creature.npcActionGeneration(), nowMs);
     }
 
     private static void runOwnerTick(
@@ -262,7 +262,7 @@ public final class CNpcController {
             return;
         }
 
-        final boolean stop = executeAction(creature, nowMs);
+        final boolean stop = executeAction(creature, generation, nowMs);
 
         if (stop) {
             if (generation != creature.npcActionGeneration()) return;
@@ -397,11 +397,20 @@ public final class CNpcController {
     // Owner-side action execution
     // ---------------------------------------------------------------------
 
+    // A virtual hook may cancel or replace an action before its tick returns.
+    // Check both fields: an inline transition can keep the generation, while
+    // a new owner command can reuse the very same action id.
+    private static boolean stillOwnsAction(CNPC creature, int generation, byte action) {
+        return generation == creature.npcActionGeneration() && action == currentAction(creature);
+    }
+
     private static boolean executeAction(
             final CNPC creature,
+            final int generation,
             final long nowMs) {
 
-        switch (CNpcController.currentAction(creature)) {
+        final byte current = currentAction(creature);
+        switch (current) {
         case ACTION_ATTACK:
         case ACTION_MOVE_TO_TARGET:
         case ACTION_MOVE_TO_TARGET_RELATIVE:
@@ -422,7 +431,7 @@ public final class CNpcController {
             final byte result =
                     CMoveAroundAction.onTick(creature);
 
-            if (result != RESULT_RUNNING) {
+            if (result != RESULT_RUNNING && stillOwnsAction(creature, generation, current)) {
                 CMoveAroundAction.onEnd(
                         creature,
                         result);
@@ -433,7 +442,7 @@ public final class CNpcController {
         case ACTION_GET_ITEM: {
             final byte result = CNpcGetItemAction.onTick(creature);
 
-            if (result != RESULT_RUNNING) {
+            if (result != RESULT_RUNNING && stillOwnsAction(creature, generation, current)) {
                 CNpcGetItemAction.onEnd(
                         creature,
                         result);
@@ -446,22 +455,15 @@ public final class CNpcController {
         case ACTION_MOVE:
         case ACTION_MOVE_TO_POINT:
         case ACTION_MOVE_TO_OBJECT: {
-            final byte current = CNpcController.currentAction(creature);
-            final int generation = creature.npcActionGeneration();
             final byte result = CNpcMoveAction.onTick(
                     creature,
                     current);
 
-            if (result != RESULT_RUNNING
-                    && generation == creature.npcActionGeneration()
-                    && current == CNpcController.currentAction(creature)) {
-                // Move/teleport callbacks may synchronously install B while
-                // A's old action tick is returning. A must not retire B.
-                CNpcMoveAction.onEnd(
-                        creature,
-                        current,
-                        result);
+            // An obsolete INVALID must not stop the successor's AI either.
+            if (result == RESULT_RUNNING || !stillOwnsAction(creature, generation, current)) {
+                return false;
             }
+            CNpcMoveAction.onEnd(creature, current, result);
 
             return result == RESULT_INVALID
                     && current != ACTION_MOVE_TO_POINT
@@ -471,7 +473,7 @@ public final class CNpcController {
         case ACTION_STAND: {
             final byte result = CStandAction.onTick(creature);
 
-            if (result != RESULT_RUNNING) {
+            if (result != RESULT_RUNNING && stillOwnsAction(creature, generation, current)) {
                 CStandAction.onEnd(
                         creature,
                         result);
@@ -504,13 +506,17 @@ public final class CNpcController {
                     || result == RESULT_INVALID;
         }
 
-        case ACTION_COMPANION:
+        case ACTION_COMPANION: {
             /*
              * Preserve the original virtual contract exactly, but execute it
              * on the CIO owner so its movement/item side effects are serialized
              * with every other NPC action.
              */
-            if (creature.noTarget()) {
+            final boolean stop = creature.noTarget();
+            if (!stillOwnsAction(creature, generation, current)) {
+                return false;
+            }
+            if (stop) {
 
                 /*
                  * Guard reaction race:
@@ -562,6 +568,7 @@ public final class CNpcController {
 
             think(creature);
             return false;
+        }
 
         case ACTION_THINK:
         default:
@@ -636,9 +643,10 @@ public final class CNpcController {
             final CNPC creature,
             final CCreature target) {
 
+        final int generation = creature.npcActionGeneration();
         final byte result = CEscapeAction.onTick(creature, target);
 
-        if (result != RESULT_RUNNING) {
+        if (result != RESULT_RUNNING && stillOwnsAction(creature, generation, ACTION_ESCAPE)) {
             CEscapeAction.onEnd(
                     creature,
                     target,
@@ -650,9 +658,10 @@ public final class CNpcController {
             final CNPC creature,
             final CCreature target) {
 
+        final int generation = creature.npcActionGeneration();
         final byte result = CNpcAttackAction.onTick(creature, target);
 
-        if (result != RESULT_RUNNING) {
+        if (result != RESULT_RUNNING && stillOwnsAction(creature, generation, ACTION_ATTACK)) {
             CNpcAttackAction.onEnd(
                     creature,
                     target,
@@ -665,12 +674,13 @@ public final class CNpcController {
             final CCreature target,
             final boolean tryCombatAbility) {
 
+        final int generation = creature.npcActionGeneration();
         final byte result = CNpcMoveToTargetAction.onTick(
                 creature,
                 target,
                 tryCombatAbility);
 
-        if (result != RESULT_RUNNING) {
+        if (result != RESULT_RUNNING && stillOwnsAction(creature, generation, ACTION_MOVE_TO_TARGET)) {
             CNpcMoveToTargetAction.onEnd(
                     creature,
                     target,
@@ -682,12 +692,13 @@ public final class CNpcController {
             final CNPC creature,
             final CCreature target) {
 
+        final int generation = creature.npcActionGeneration();
         final byte result =
                 CNpcMoveToTargetWaitAction.onTick(
                         creature,
                         target);
 
-        if (result != RESULT_RUNNING) {
+        if (result != RESULT_RUNNING && stillOwnsAction(creature, generation, ACTION_MOVE_TO_TARGET_WAIT)) {
             CNpcMoveToTargetWaitAction.onEnd(
                     creature,
                     target,

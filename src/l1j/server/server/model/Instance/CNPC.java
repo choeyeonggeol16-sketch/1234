@@ -557,6 +557,21 @@ public class CNPC extends CCreature {
         }
     }
 
+    /** A deferred timer may outlive this life. Check each state under its
+     * own monitor, without acquiring the digest lock under the NPC lock. */
+    public final boolean isPendingNpcTimer(int timerId, int generation) {
+        if (timerId == TIMER_CORPSE_DELETE) {
+            synchronized (this) {
+                return generation == _corpseTimerGeneration && (generation & 1) != 0
+                        && _corpseQueuedGeneration != generation && !_corpseDeleteStarted
+                        && !_destroyed && isDead() && !_deathProcessing;
+            }
+        }
+        if (timerId != CItemDigest.TIMER_DIGEST) return false;
+        final CItemDigest digest = _itemDigest;
+        return digest != null && digest.isArmed(generation);
+    }
+
     public final boolean handleCorpseDeleteTimer(int timerId, int generation) {
         if (timerId != TIMER_CORPSE_DELETE) {
             return false;

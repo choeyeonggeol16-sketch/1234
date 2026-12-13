@@ -1,0 +1,7 @@
+npcid	attack_decay	attack_boost	skill_decay	sight_attack	attacked_scale	clan_attacked_scale
+# 몬스터 AI 수치 (UTF-8, 탭 구분). 활성 행이 없으면 모든 NPC에 기존 값을 사용합니다.
+# NPC 번호 / 공격 감쇠 / 공격 활성 보너스 / 스킬 감쇠 / 발견 점수 / 피격 계수 / 동족 피격 계수
+# * 는 해당 칸의 기존 값을 사용합니다. 감쇠는 기존 5초 주기를 유지합니다. 발견 점수는 5보다 커야 합니다.
+# NPC AI 재로드 성공 후 새 행동 큐부터 적용됩니다. 이미 쌓인 점수와 진행 중인 전투는 유지합니다.
+# 1	6.6	300	66000	200	2000	600
+# 1	*	350	*	*	*	*

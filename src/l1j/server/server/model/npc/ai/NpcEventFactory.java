@@ -2,8 +2,6 @@ package l1j.server.server.model.npc.ai;
 
 import java.util.ArrayList;
 
-import gnu.trove.map.hash.TIntIntHashMap;
-
 import l1j.server.Config;
 import l1j.server.server.model.Instance.CCastleGuard;
 import l1j.server.server.model.Instance.CPet;
@@ -113,29 +111,39 @@ public final class NpcEventFactory {
 			{ 2786, 2796 }
 	};
 
-	private static final int F_NONE       = 0;
-	private static final int F_PRIEST     = 1;
-	private static final int F_BALROG     = 2;
-	private static final int F_ISLE_GUARD = 3;
-	private static final int F_ISLE_MON   = 4;
-	private static final int F_GATE_A     = 5;
+    // Each template has one role. A positive result is an exclusive target
+    // template id. Negative values distinguish factions and passive targets.
+    private static final int NONE = 0;
+    private static final int TARGET_ONLY = -1;
+    private static final int F_PRIEST = -2;
+    private static final int F_BALROG = -3;
+    private static final int F_ISLE_GUARD = -4;
+    private static final int F_ISLE_MON = -5;
+    private static final int F_GATE_A = -6;
 
-	/*
-	 * Integer boxing 제거.
-	 * 존재하지 않는 key의 기본값 0 == F_NONE.
-	 */
-	private static final TIntIntHashMap FACTION = new TIntIntHashMap(64);
+    private static int relationOf(int id) {
+        if (id >= 5000119 && id <= 5000126) return F_ISLE_MON;
+        if (id >= 5100000 && id <= 5100016) return F_GATE_A;
+        if (id >= 7200008 && id <= 7200020) return 7200003;
+        // Adjacent duel pairs 08/09 through 14/15 attack each other.
+        if (id >= 50000008 && id <= 50000015) return id ^ 1;
+        return switch (id) {
+            case 45570, 45571, 45582, 45587, 45605, 45685 -> F_PRIEST;
+            case 45391, 45450, 45482, 45569, 45579, 45315, 45647 -> F_BALROG;
+            case 7310130, 7310131, 7310132, 7310133 -> F_ISLE_GUARD;
+            case 14905, 14907 -> 7200003;
+            case 50000004 -> 50000003;
+            case 50000006 -> 50000007;
+            // These must also trigger a scan when the target itself moves.
+            case 7200003, 50000003, 50000007 -> TARGET_ONLY;
+            default -> NONE;
+        };
+    }
 
-	private static final TIntIntHashMap DUEL = new TIntIntHashMap(16);
-
-	private static final TIntIntHashMap IMMEDIATE = new TIntIntHashMap(32);
-
-	/*
-	 * NPC↔NPC relation event fast gate.
-	 * 일반 몬스터는 이 map에 없으므로 이동/스폰 때 주변 NPC query 자체를 하지 않는다.
-	 */
-	private static final TIntIntHashMap NPC_RELATION = new TIntIntHashMap(96);
-
+    private static boolean opposingFaction(int relation, int otherId) {
+        final int other = relationOf(otherId);
+        return other < TARGET_ONLY && other != relation;
+    }
 
 	/*
 	 * NpcAiTicker worker별로 사실상 하나씩 생성되어 계속 재사용.
@@ -150,102 +158,11 @@ public final class NpcEventFactory {
             CLAN_HELP_RANGE_TILES * CLAN_HELP_RANGE_TILES;
 
 
-	static {
-		setFaction(F_PRIEST,
-				45570, 45571, 45582, 45587, 45605, 45685);
+    private NpcEventFactory() {}
 
-		setFaction(F_BALROG,
-				45391, 45450, 45482, 45569,
-				45579, 45315, 45647);
-
-		setFaction(F_ISLE_GUARD,
-				7310130, 7310131, 7310132, 7310133);
-
-		setFactionRange(F_ISLE_MON, 5000119, 5000126);
-		setFactionRange(F_GATE_A, 5100000, 5100016);
-
-		setDuel(50000004, 50000003);
-		setDuel(50000006, 50000007);
-
-		setDuel(50000008, 50000009);
-		setDuel(50000009, 50000008);
-
-		setDuel(50000010, 50000011);
-		setDuel(50000011, 50000010);
-
-		setDuel(50000012, 50000013);
-		setDuel(50000013, 50000012);
-
-		setDuel(50000014, 50000015);
-		setDuel(50000015, 50000014);
-
-		for (int id = 7200008; id <= 7200020; id++) {
-			setImmediate(id, 7200003);
-		}
-
-		setImmediate(14905, 7200003);
-		setImmediate(14907, 7200003);
-	}
-
-
-	private NpcEventFactory() {
-	}
-
-
-	private static void setFaction(int faction, int... ids) {
-		for (int id : ids) {
-			FACTION.put(id, faction);
-			NPC_RELATION.put(id, 1);
-		}
-	}
-
-
-	private static void setFactionRange(
-			int faction,
-			int from,
-			int to) {
-
-		for (int id = from; id <= to; id++) {
-			FACTION.put(id, faction);
-			NPC_RELATION.put(id, 1);
-		}
-	}
-
-
-	private static void setDuel(int npcId, int targetId) {
-		DUEL.put(npcId, targetId);
-		NPC_RELATION.put(npcId, 1);
-		NPC_RELATION.put(targetId, 1);
-	}
-
-	private static void setImmediate(int npcId, int targetId) {
-		IMMEDIATE.put(npcId, targetId);
-		NPC_RELATION.put(npcId, 1);
-		NPC_RELATION.put(targetId, 1);
-	}
-
-	public static boolean needsNpcRelationEvent(CNPC npc) {
-		return npc != null
-				&& npc.getNpcTemplate() != null
-				&& NPC_RELATION.containsKey(npc.getNpcId());
-	}
-
-	private static int factionOf(int npcId) {
-		return FACTION.get(npcId);
-	}
-
-
-	private static int specialTargetId(int npcId) {
-		int target = IMMEDIATE.get(npcId);
-
-		if (target == 0) {
-			target = DUEL.get(npcId);
-		}
-
-		return target;
-	}
-
-
+    public static boolean needsNpcRelationEvent(CNPC npc) {
+        return npc != null && npc.getNpcTemplate() != null && relationOf(npc.getNpcId()) != NONE;
+    }
 
 	public static void seeCreature(
 			CNPC npc,
@@ -1231,63 +1148,52 @@ public final class NpcEventFactory {
         if (pc.isGmInvis() || pc.isGhost() || pc.isDead()
                 || pc.isPrivateShop() || pc.getCurrentHp() <= 0) return;
 
-		for (CWorldObject obj : pc.getKnownObjects()) {
-			if (!(obj instanceof CMonster)) {
-				continue;
-			}
-			final CMonster monster = (CMonster) obj;
-			if (monster.isDestroyed() || monster.isDead()
-					|| monster.getCurrentHp() <= 0
-					|| monster.getMapId() != pc.getMapId()
-					|| !monster.isInScreen(pc)) {
-				continue;
-			}
-            if (CDesirePQ.hasCloakFocus(monster, pc)) {
-                CNPCServer.getInstance().HandleEvent(monster,
-                        CNPCEvent.Create(pc, CNPC.HATE_EVENT_CLOAK_FOCUS, monster.npcEventEpoch()));
+        final var nearby = pc.borrowKnownObjects();
+        try {
+            for (int i = 0, size = nearby.size(); i < size; i++) {
+                if (!(nearby.get(i) instanceof CMonster monster)
+                        || monster.isDestroyed() || monster.isDead()
+                        || monster.getCurrentHp() <= 0 || monster.getMapId() != pc.getMapId()
+                        || !monster.isInScreen(pc)) continue;
+                if (CDesirePQ.hasCloakFocus(monster, pc)) {
+                    CNPCServer.getInstance().HandleEvent(monster,
+                            CNPCEvent.Create(pc, CNPC.HATE_EVENT_CLOAK_FOCUS, monster.npcEventEpoch()));
+                }
+                onSeePlayer(monster, pc);
             }
-			onSeePlayer(monster, pc);
-		}
-	}
+        } finally {
+            pc.releaseKnownObjects(nearby);
+        }
+    }
 
-	public static User findInvisibilityRetarget(
-			final CMonster monster,
-			final CCreature oldTarget) {
+    public static User findInvisibilityRetarget(final CMonster monster, final CCreature oldTarget) {
+        if (monster == null || oldTarget == null) return null;
 
-		if (monster == null || oldTarget == null) {
-			return null;
-		}
+        final CWorld world = CWorld.getInstance();
+        final var players = world.borrowVisiblePlayerFast(monster);
+        try {
+            User best = null;
+            int bestDist = Integer.MAX_VALUE;
+            int bestId = Integer.MAX_VALUE;
+            for (int i = 0, size = players.size(); i < size; i++) {
+                final User pc = players.get(i);
+                if (pc == null || pc == oldTarget || pc.getMapId() != monster.getMapId()
+                        || pc.isDead() || pc.getCurrentHp() <= 0 || pc.isInvisble()
+                        || pc.isGhost() || pc.isPrivateShop() || !monster.isInScreen(pc)) continue;
 
-		User best = null;
-		int bestDist = Integer.MAX_VALUE;
-		int bestId = Integer.MAX_VALUE;
-
-		for (User pc : CWorld.getInstance().getVisiblePlayerFast(monster)) {
-			if (pc == null || pc == oldTarget) {
-				continue;
-			}
-
-			if (pc.getMapId() != monster.getMapId()
-					|| pc.isDead()
-					|| pc.getCurrentHp() <= 0
-					|| pc.isInvisble()
-					|| pc.isGhost()
-					|| pc.isPrivateShop()
-					|| !monster.isInScreen(pc)) {
-				continue;
-			}
-
-			final int dist = monster.getTileLineDistance(pc);
-			final int id = pc.getId();
-			if (dist < bestDist || (dist == bestDist && id < bestId)) {
-				best = pc;
-				bestDist = dist;
-				bestId = id;
-			}
-		}
-
-		return best;
-	}
+                final int dist = monster.getTileLineDistance(pc);
+                final int id = pc.getId();
+                if (dist < bestDist || (dist == bestDist && id < bestId)) {
+                    best = pc;
+                    bestDist = dist;
+                    bestId = id;
+                }
+            }
+            return best;
+        } finally {
+            world.releaseVisiblePlayerFast(players);
+        }
+    }
 
 	/**
 	 * Player -> Monster SeeCreature event.
@@ -1386,7 +1292,7 @@ public final class NpcEventFactory {
 	/**
 	 * NPC spawn/move event.
 	 *
-	 * 일반 NPC/몬스터는 NPC_RELATION fast gate에서 즉시 끝난다.
+	 * 일반 NPC/몬스터는 needsNpcRelationEvent에서 즉시 끝난다.
 	 * 실제 주변 query는 faction/duel/immediate 관계에 참가하는 소수 NPC만 수행한다.
 	 * 양방향을 한 번에 검사하므로 moved가 공격자든 피공격자든 관계를 놓치지 않는다.
 	 */
@@ -1514,38 +1420,13 @@ public final class NpcEventFactory {
 			return false;
 		}
 
-		final int myId = npc.getNpcId();
-		final int otherId = target.getNpcId();
-		final int want = specialTargetId(myId);
-
-		/* IMMEDIATE / DUEL은 기존 searchTarget과 동일하게 최우선 exclusive target. */
-		if (want != 0) {
-			return otherId == want;
-		}
-
-		final int myFaction = factionOf(myId);
-		if (myFaction == F_NONE) {
-			return false;
-		}
-
-		final int otherFaction = factionOf(otherId);
-		if (otherFaction == F_NONE || otherFaction == myFaction) {
-			return false;
-		}
-
-		/* GATE_A는 Scarecrow 포함 기존 규칙을 그대로 허용. */
-		if (myFaction == F_GATE_A) {
-			return target instanceof CMonster
-					|| target instanceof CScarecrow;
-		}
-
-		/* 일반 faction enemy는 Monster만. */
-		if (!(target instanceof CMonster)) {
-			return false;
-		}
-
-		return ((CMonster) target).getHiddenStatus() == 0;
-	}
+        final int relation = relationOf(npc.getNpcId());
+        final int otherId = target.getNpcId();
+        if (relation > 0) return otherId == relation;
+        if (relation >= TARGET_ONLY || !opposingFaction(relation, otherId)) return false;
+        if (relation == F_GATE_A) return target instanceof CMonster || target instanceof CScarecrow;
+        return target instanceof CMonster monster && monster.getHiddenStatus() == 0;
+    }
 
 	/** owner drain에서 SEE sentinel을 검증할 때 사용. */
 	public static boolean isSightTargetCandidate(
@@ -1595,8 +1476,9 @@ public final class NpcEventFactory {
 		}
 
 		if (candidateNpc) {
-			final int cr = npcTargetRank(npc, (CNPC) candidate);
-			final int rr = npcTargetRank(npc, (CNPC) current);
+            final int relation = relationOf(npc.getNpcId());
+            final int cr = npcTargetRank(relation, (CNPC) candidate);
+            final int rr = npcTargetRank(relation, (CNPC) current);
 			if (cr != rr) {
 				return cr > rr;
 			}
@@ -1619,121 +1501,39 @@ public final class NpcEventFactory {
 		return ad < bd;
 	}
 
-	private static int npcTargetRank(
-			CMonster npc,
-			CNPC target) {
+    private static int npcTargetRank(int relation, CNPC target) {
+        if (relation > 0) return target.getNpcId() == relation ? 3 : 0;
+        if (relation >= TARGET_ONLY || !opposingFaction(relation, target.getNpcId())) return 0;
+        return relation == F_GATE_A ? 2 : 1;
+    }
 
-		final int want = specialTargetId(npc.getNpcId());
-		if (want != 0) {
-			return target.getNpcId() == want ? 3 : 0;
-		}
-
-		final int myFaction = factionOf(npc.getNpcId());
-		if (myFaction == F_NONE) {
-			return 0;
-		}
-
-		final int otherFaction = factionOf(target.getNpcId());
-		if (otherFaction == F_NONE || otherFaction == myFaction) {
-			return 0;
-		}
-
-		return myFaction == F_GATE_A ? 2 : 1;
-	}
-
-	/*
-	 * 특수 타겟 + 진영 적대를 주변 NPC 1회 스캔으로 처리.
-	 * 우선순위:
-	 * 1. IMMEDIATE / DUEL
-	 * 2. GATE_A 적대
-	 * 3. 일반 진영 적대
-	 */
-	public static CNPC findNpcTarget(CMonster npc) {
-		final int myId = npc.getNpcId();
-		final int want = specialTargetId(myId);
-		final int myFaction = factionOf(myId);
-
-		final boolean gateScan =
-				myFaction == F_GATE_A;
-
-		final boolean factionScan =
-				myFaction != F_NONE;
-
-		if (want == 0 && !gateScan && !factionScan) {
-			return null;
-		}
-
-		final var grid = CWorld.getInstance().getClusterGrid();
-		final var nearby = grid.borrowNearby(npc, -1);
-
-		CMonster factionTarget = null;
-
-		try {
-			for (int i = 0, size = nearby.size(); i < size; i++) {
-				final CWorldObject obj = nearby.get(i);
-
-				if (!(obj instanceof CMonster)
-						&& !(obj instanceof CScarecrow)) {
-					continue;
-				}
-
-				final CNPC target =
-						(CNPC) obj;
-
-				if (target.isDead()) {
-					continue;
-				}
-
-				final int otherId =
-						target.getNpcTemplate().get_npcId();
-
-				if (want != 0 && otherId == want) {
-					return target;
-				}
-
-				if (gateScan) {
-					final int otherFaction =
-							factionOf(otherId);
-
-					if (otherFaction != F_NONE
-							&& otherFaction != myFaction) {
-
-						return target;
-					}
-				}
-
-				/*
-				 * 일반 faction enemy는 Monster만 가능.
-				 */
-				if (!(target instanceof CMonster)) {
-					continue;
-				}
-
-				final CMonster mon =
-						(CMonster) target;
-
-				if (mon.getHiddenStatus() != 0) {
-					continue;
-				}
-
-				final int otherFaction =
-						factionOf(otherId);
-
-				if (otherFaction != F_NONE
-						&& otherFaction != myFaction
-						&& factionTarget == null) {
-					factionTarget = mon;
-				}
-			}
-
-			return factionTarget;
-
-		} finally {
-			grid.releaseNearby(nearby);
-		}
-	}
-
-
+    /** Keep the original grid order. Exclusive targets and gate enemies can
+     * include scarecrows. Normal faction enemies must be visible monsters. */
+    public static CNPC findNpcTarget(CMonster npc) {
+        final int relation = relationOf(npc.getNpcId());
+        if (relation == NONE || relation == TARGET_ONLY) return null;
+        final var grid = CWorld.getInstance().getClusterGrid();
+        final var nearby = grid.borrowNearby(npc, -1);
+        try {
+            for (int i = 0, size = nearby.size(); i < size; i++) {
+                final CWorldObject obj = nearby.get(i);
+                if (!(obj instanceof CMonster) && !(obj instanceof CScarecrow)) continue;
+                final CNPC target = (CNPC) obj;
+                if (target.isDead()) continue;
+                final int otherId = target.getNpcTemplate().get_npcId();
+                if (relation > 0) {
+                    if (otherId == relation) return target;
+                    continue;
+                }
+                if (!opposingFaction(relation, otherId)) continue;
+                if (relation == F_GATE_A
+                        || target instanceof CMonster monster && monster.getHiddenStatus() == 0) return target;
+            }
+            return null;
+        } finally {
+            grid.releaseNearby(nearby);
+        }
+    }
 
 	/**
 	 * SeeCreature 전용 단일 PC 판정.

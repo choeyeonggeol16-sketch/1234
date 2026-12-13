@@ -49,13 +49,15 @@ public final class dMoveFormation {
         for (int i = 0; i < 8; i++) {
             final int dir = (i + npc.getFormationIndex()) & 7;
             final long pos = SetMoving.pack(x + DX[dir], y + DY[dir]);
-            if (pos == rejected || !valid(npc, pos)) continue;
+            if (pos == rejected) continue;
             if (SetMoving.unpackX(pos) == leader.getX()
                     && SetMoving.unpackY(pos) == leader.getY()) continue;
             final long dx = (long) SetMoving.unpackX(pos) - npc.getX();
             final long dy = (long) SetMoving.unpackY(pos) - npc.getY();
             final long d = dx * dx + dy * dy;
-            if (d < distance) {
+            // Earlier slots win ties. Only a strictly closer candidate needs
+            // terrain and occupancy probes once we have a valid choice.
+            if (d < distance && valid(npc, pos)) {
                 best = pos;
                 distance = d;
             }

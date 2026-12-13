@@ -15,7 +15,17 @@ public final class CNPCAIManager {
     private static final CReloadableNPCEventHandler EVENTS = new CReloadableNPCEventHandler(new CNPCAIManager());
 
     private final TIntObjectHashMap<CNpcSpecialAction> classes = new TIntObjectHashMap<>(8);
+    private final TIntObjectHashMap<CAIParameter> parameters = new TIntObjectHashMap<>(0);
     private long possibleIds;
+
+    static CAIParameter GetAIParameter(CNPC npc) {
+        final var current = EVENTS.InterlockedGetEventHandler();
+        if (current.parameters.isEmpty()) return CAIParameter.DEFAULT;
+        final var template = npc.getNpcTemplate();
+        if (template == null) return CAIParameter.DEFAULT;
+        final var profile = current.parameters.get(template.get_npcId());
+        return profile != null ? profile : CAIParameter.DEFAULT;
+    }
 
     // Preserve built-in behaviour for tools and before script bootstrapping.
     private CNPCAIManager() {
@@ -79,6 +89,8 @@ public final class CNPCAIManager {
         } catch (SQLException | RuntimeException invalid) {
             throw new IllegalStateException("npc_ai.tsv NPC " + npcId + " - " + invalid.getMessage(), invalid);
         }
+        // Publish both tables together. A malformed profile leaves both old tables active.
+        CAIParameter.loadInto(staged.parameters, templates);
         EVENTS.InterlockedSetEventHandler(staged);
         return staged.classes.size();
     }

@@ -52,6 +52,7 @@ import l1j.server.server.model.network.core.sc.packet.SC_SPMR;
 import l1j.server.server.model.network.core.transport.selector.CSelectorTransport;
 import l1j.server.server.model.network.core.config.CIOConfig;
 import l1j.server.server.model.npc.ai.CNPCServer;
+import l1j.server.server.model.world.CWorldWork;
 import l1j.server.server.utils.GameUtils;
 
 /**
@@ -3045,7 +3046,7 @@ public final class CIOThreadCallback {
 	 * wheel에는 smartId + timerId + generation만 저장한다.
 	 */
 	public void scheduleNpcTimer(CNPC npc, int timerId, int generation, long delayMs) {
-		tryScheduleNpcTimer(npc, timerId, generation, delayMs);
+		scheduleNpcTimer(npc, timerId, generation, delayMs, true);
 	}
 
 	public boolean tryScheduleNpcTimer(
@@ -3053,7 +3054,13 @@ public final class CIOThreadCallback {
 			int timerId,
 			int generation,
 			long delayMs) {
+		return scheduleNpcTimer(npc, timerId, generation, delayMs, false);
+	}
 
+	// Callers of tryScheduleNpcTimer own their failure policy. The void path
+	// can recover a pending corpse or digest without changing those callers.
+	private boolean scheduleNpcTimer(CNPC npc, int timerId, int generation, long delayMs,
+			boolean recover) {
 		if (npc == null
 				|| npc.getId() <= 0
 				|| timerId <= 0
@@ -3070,34 +3077,37 @@ public final class CIOThreadCallback {
 			return false;
 		}
 
-		final CIOThread owner =
-				npcOwner(npc);
-
-		if (owner == null || !owner.running) {
-			return false;
+		final long start = recover ? System.nanoTime() : 0L;
+		final CIOThread owner = npcOwner(npc);
+		if (owner != null && owner.running) {
+			if (currentShardIndex() == owner.idx) {
+				owner.onNpcTimerSchedule(delayMs, smartId, timerId, generation);
+				return true;
+			}
+			if (owner.admitTimer(TimerOp.NPC_TIMER, (int) smartId, delayMs,
+					(int) (smartId >>> 32), timerId, generation, null, null, null)) return true;
 		}
-
-		if (currentShardIndex() == owner.idx) {
-			owner.onNpcTimerSchedule(
-					delayMs,
-					smartId,
-					timerId,
-					generation);
-			return true;
+		if (recover && watchdogRunning && npc.isPendingNpcTimer(timerId, generation)
+				&& CNPCServer.getInstance().isRunning()) {
+			final long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+			deferNpcTimer(smartId, timerId, generation, Math.max(1L, delayMs - elapsed));
 		}
-
-		return owner.admitTimer(
-				TimerOp.NPC_TIMER,
-				(int) smartId,
-				delayMs,
-				(int) (smartId >>> 32),
-				timerId,
-				generation,
-				null,
-				null,
-				null);
+		return false;
 	}
 
+	// Only IDs cross this boundary. The world clock never mutates an inventory
+	// or deletes an NPC. Owner dispatch still rechecks identity and generation.
+	private static void deferNpcTimer(long smartId, int timerId, int generation, long delayMs) {
+		CWorldWork.scheduleActorTimer(smartId, delayMs, identity -> {
+			if (!getInstance().watchdogRunning
+					|| !(CWorld.getInstance().findObjectBySmartId(identity) instanceof CNPC npc)
+					|| !npc.isPendingNpcTimer(timerId, generation)) return;
+			final CNPCServer server = CNPCServer.getInstance();
+			if (!server.postNpcTimer(npc, identity, timerId, generation) && server.isRunning()) {
+				deferNpcTimer(identity, timerId, generation, 250L);
+			}
+		}, null);
+	}
 
 	/**
 	 * PC affinity와 무관한 world object이므로 objectId hash로 고정 owner를 정한다.

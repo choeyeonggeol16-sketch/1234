@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import gnu.trove.map.hash.TLongObjectHashMap;
 import l1j.server.Config;
@@ -85,6 +86,9 @@ public final class CSuperPointManager {
     private static CSuperPointManager read(String source, BufferedReader reader) throws IOException {
         final var result = new CSuperPointManager();
         final Map<String,Builder> routes = new HashMap<>();
+        // Only this load owns the lookup tables. Node equality includes the
+        // delay, action and message, which may differ at the same location.
+        final Map<SuperPointNode,SuperPointNode> nodes = new HashMap<>();
         final var encoder = Charset.forName("MS949").newEncoder();
         final boolean[] header = { false };
         ItemScript.readRows(source, reader, row -> {
@@ -110,12 +114,14 @@ public final class CSuperPointManager {
             final String text = row[9].equals("-") ? "" : row[9];
             if (text.length() > 128 || text.chars().anyMatch(Character::isISOControl) || !encoder.canEncode(text))
                 throw new IllegalArgumentException("invalid NPC message: " + name);
-            builder.nodes.add(new SuperPointNode(x, y, number(row[7], 0, 60000),
-                    number(row[8], -1, 255), text));
+            final var node = new SuperPointNode(x, y, number(row[7], 0, 60000),
+                    number(row[8], -1, 255), text);
+            builder.nodes.add(nodes.computeIfAbsent(node, point -> point));
         });
         if (!header[0]) throw new IllegalArgumentException("missing header");
         if (routes.isEmpty()) return result;
-        final Map<Long,Builder> assignments = new HashMap<>();
+        final var assignments = new TLongObjectHashMap<Builder>(routes.size());
+        final Map<List<SuperPointNode>,SuperPointNode[]> paths = new HashMap<>();
         for (var entry : routes.entrySet()) {
             final String name = entry.getKey();
             final var b = entry.getValue();
@@ -134,14 +140,17 @@ public final class CSuperPointManager {
                 if (distance == 0 || distance > 40)
                     throw new IllegalArgumentException("invalid leg length: " + name);
             }
-            final var route = new CSuperPoint(b.nodes.toArray(SuperPointNode[]::new), b.map, ++generation);
+            // The lists are complete now. Share only the ordered node array,
+            // never the spawn's map binding or the generation used by its cursor.
+            final var points = paths.computeIfAbsent(b.nodes, list -> list.toArray(SuperPointNode[]::new));
+            final var route = new CSuperPoint(points, b.map, ++generation);
             result.byName.put(name, route);
             result.bySpawn.put(key(b.spawn, b.npc), route);
         }
         // Check source definitions only when at least one patrol is enabled.
         validateSpawns(assignments, "spawnlist");
         validateSpawns(assignments, "spawnlist_npc");
-        for (var b : assignments.values()) if (!b.matched)
+        for (var b : routes.values()) if (!b.matched)
             throw new IllegalArgumentException("no matching spawn: " + b.spawn + "/" + b.npc);
         return result;
     }
@@ -156,7 +165,7 @@ public final class CSuperPointManager {
         return false;
     }
 
-    private static void validateSpawns(Map<Long,Builder> assignments, String table) throws IOException {
+    private static void validateSpawns(TLongObjectHashMap<Builder> assignments, String table) throws IOException {
         try (var rows = CDefinitionScript.open(table)) {
             while (rows.next()) {
                 final var b = assignments.get(key(rows.getInt("id"), rows.getInt("npc_templateid")));

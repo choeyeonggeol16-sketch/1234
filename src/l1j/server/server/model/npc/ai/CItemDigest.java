@@ -125,6 +125,11 @@ public final class CItemDigest {
         if (size != 0 && armedDeadline == 0L && live()) armNext();
     }
 
+    /** Check before retrying delivery. Only the NPC owner consumes the deadline. */
+    public synchronized boolean isArmed(int timerGeneration) {
+        return timerGeneration == generation && armedDeadline != 0L && size != 0 && live();
+    }
+
     /** Invoked on the existing NPC owner, independently of active AI. */
     public synchronized void TimerExpired(final int timerGeneration) {
         if (timerGeneration != generation || armedDeadline == 0L) return;
