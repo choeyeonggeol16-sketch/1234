@@ -1687,7 +1687,11 @@ public final class LocalWorldMap {
             final CWorldObject[] candidates = playersOnly ? cell._players : cell._objects;
             final int size = playersOnly ? cell._playerCount : cell._objectCount;
             final long[] mask = family != 0 && !playersOnly ? cell.nonGroundMask() : null;
-            for (int i = nextSlot(mask, 0, size); i < size; i = nextSlot(mask, i + 1, size)) {
+            for (int i = 0; i < size; i++) {
+                if (mask != null) {
+                    i = nextSlot(mask, i, size);
+                    if (i >= size) break;
+                }
                 final CWorldObject candidate = candidates[i];
                 if (candidate.getMap() != map || (excludesOrigin && candidate.getId() == originId)) continue;
                 if (family != 0 && !matchesFamily(candidate)) continue;
