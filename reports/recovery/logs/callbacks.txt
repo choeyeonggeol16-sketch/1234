@@ -1,0 +1,8 @@
+before
+OBSERVATION lateCommandException=true
+OBSERVATION lateCommandChangedNewRoster=true
+PASS active owner commands, stale callback and final dismissal
+after
+OBSERVATION lateCommandException=false
+OBSERVATION lateCommandChangedNewRoster=false
+PASS active owner commands, stale callback and final dismissal

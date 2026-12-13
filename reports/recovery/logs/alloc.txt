@@ -1,0 +1,13 @@
+Default JIT
+round 1 before ALLOC targetDispatch bytes=0 samples=[0, 0, 0, 0, 0]
+round 1 after ALLOC targetDispatch bytes=0 samples=[0, 0, 0, 0, 0]
+round 2 after ALLOC targetDispatch bytes=0 samples=[0, 0, 0, 0, 0]
+round 2 before ALLOC targetDispatch bytes=720000 samples=[720000, 720000, 720000, 720000, 720000]
+round 3 before ALLOC targetDispatch bytes=0 samples=[0, 0, 0, 0, 160]
+round 3 after ALLOC targetDispatch bytes=0 samples=[0, 0, 0, 448, 9072]
+round 4 after ALLOC targetDispatch bytes=0 samples=[0, 0, 0, 0, 0]
+round 4 before ALLOC targetDispatch bytes=720000 samples=[720000, 720000, 720000, 720000, 720000]
+round 5 before ALLOC targetDispatch bytes=0 samples=[0, 0, 0, 0, 0]
+round 5 after ALLOC targetDispatch bytes=0 samples=[0, 0, 0, 0, 0]
+before median 0 min 0 max 720000
+after median 0 min 0 max 0

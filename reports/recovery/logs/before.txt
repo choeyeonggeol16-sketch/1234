@@ -1,0 +1,25 @@
+== SummonRecoveryCheck ==
+OBSERVATION rejectedReplacementContinued=true discarded=[2]
+PASS elemental replacement, blocked and empty cases
+OBSERVATION warEntryDiscarded=1
+PASS war-area check, item ownership and eventual removal
+OBSERVATION staleLogoutDestroyedNewOwnerActor=true
+PASS stale owner snapshot, replacement owner and final cleanup
+OBSERVATION expiryDestinations=[owner8, owner9]
+OBSERVATION pendingNotices=1
+PASS lifetime expiry, stale timer, per-stack admission and notices
+OBSERVATION deadRetainsOwner=true ownerList=1
+PASS real timer settles a pending logout exactly once
+
+== SummonTimerCheck ==
+OBSERVATION death-timer-refusal destroyed=false transfer=[] retained=1 discarded=[]
+PASS NPC timer refusal, live world clock, source identity and ownership
+
+== PetRelogCheck ==
+OBSERVATION offlineRetainedOldUser=1
+OBSERVATION offlineRetainedCancelledFollow=1
+PASS three blocked offline retries, old collar released only after settlement, replacement intact
+
+== TargetSnapshotCheck ==
+ALLOC targetSnapshot bytes=0 samples=[0, 0, 0, 0, 0]
+PASS target callbacks unlocked, reentrant snapshot, remove/replace/add/clear, concurrent writer, failure propagation

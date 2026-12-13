@@ -1,0 +1,2 @@
+PASS javap -public 1642 public types and 20107 existing public members preserved
+PASS one new CSmallIntMap operation public <T> void forEachValue(T, java.util.function.BiConsumer<? super V, ? super T>);
