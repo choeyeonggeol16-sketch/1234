@@ -1,0 +1,194 @@
+== before KnownLiveCheck ==
+SIZE knownEmpty bytes=56 arrays=0 total=0 players=0
+SIZE oneNpc bytes=136 arrays=1 total=1 players=0
+SIZE oneUser bytes=168 arrays=2 total=1 players=1
+SIZE knownSmall bytes=168 arrays=2 total=8 players=1
+SIZE knownMixed bytes=664 arrays=2 total=64 players=12
+SIZE knownCrowd bytes=2280 arrays=3 total=160 players=32
+SIZE knownDense bytes=8424 arrays=3 total=512 players=32
+ALLOC knownCycles bytes=2616000 rounds=500 total=160 users=32
+PASS wraparound collisions, identity, 20000 random edits with ordered snapshots, shrink, nested scans, views, close
+PASS 4 writers, 12800 adds and removals, 400 concurrent stable scans
+PASS 2000 singleton cycles, promotion, snapshot isolation and close
+PASS 65540 players, random replacement, growth and shrink across all position widths
+== after KnownLiveCheck ==
+SIZE knownEmpty bytes=56 arrays=0 total=0 players=0
+SIZE oneNpc bytes=56 arrays=0 total=1 players=0
+SIZE oneUser bytes=56 arrays=0 total=1 players=1
+SIZE knownSmall bytes=168 arrays=2 total=8 players=1
+SIZE knownMixed bytes=664 arrays=2 total=64 players=12
+SIZE knownCrowd bytes=1512 arrays=3 total=160 players=32
+SIZE knownDense bytes=6376 arrays=3 total=512 players=32
+ALLOC knownCycles bytes=1896000 rounds=500 total=160 users=32
+PASS wraparound collisions, identity, 20000 random edits with ordered snapshots, shrink, nested scans, views, close
+PASS 4 writers, 12800 adds and removals, 400 concurrent stable scans
+PASS 2000 singleton cycles, promotion, snapshot isolation and close
+PASS 65540 players, random replacement, growth and shrink across all position widths
+MATCH KnownLiveCheck
+== before RouteCellCheck ==
+OBSERVATION fresh bytes=36208 objects=12
+PASS all 4096 slots, signed aliases, single consumption, repeated arming
+OBSERVATION both bytes=232968 objects=20
+PASS signed epoch and wrap, reserved tile, all 256 masks, maze distance=840
+PASS 4620800 distance/heading pairs SHA256=39909d722dffedc35d80ae6a42a56aece1b7c103f34bc46f47d4fe0bd78c661d
+== after RouteCellCheck ==
+OBSERVATION fresh bytes=26992 objects=9
+PASS all 4096 slots, signed aliases, single consumption, repeated arming
+OBSERVATION both bytes=223752 objects=17
+PASS signed epoch and wrap, reserved tile, all 256 masks, maze distance=840
+PASS 4620800 distance/heading pairs SHA256=39909d722dffedc35d80ae6a42a56aece1b7c103f34bc46f47d4fe0bd78c661d
+MATCH RouteCellCheck
+== before ItemIndexCheck ==
+PASS items=6185 names=5676 duplicateNames=344 compactNames=5665 independent copies
+SIZE names bytes=459120 objects=12379 lists=344
+PASS descriptions=3580 singleton=3188 pairs=302 crafted=6185 nonfirst=1424 immutable
+SIZE descriptions bytes=212960 objects=3676 lists=3580
+PASS failed reload Cannot load ETC item metadata
+PASS generation rollback and independence
+PASS items=6185 names=5676 duplicateNames=344 compactNames=5665 independent copies
+SIZE names bytes=459120 objects=12379 lists=344
+PASS descriptions=3580 singleton=3188 pairs=302 crafted=6185 nonfirst=1424 immutable
+SIZE descriptions bytes=212960 objects=3676 lists=3580
+PASS SHA-256 f47096d88211498b968dd9c0b24177ead03ca5d3bcee2556f53e53cb4379e36e
+ALLOC median=13675360 samples=[13675360, 13675360, 13675360, 13675360, 13675360]
+== after ItemIndexCheck ==
+PASS items=6185 names=5676 duplicateNames=344 compactNames=5665 independent copies
+SIZE names bytes=152928 objects=697 lists=344
+PASS descriptions=3580 singleton=3188 pairs=302 crafted=6185 nonfirst=1424 immutable
+SIZE descriptions bytes=172552 objects=3676 lists=3580
+PASS failed reload Cannot load ETC item metadata
+PASS generation rollback and independence
+PASS items=6185 names=5676 duplicateNames=344 compactNames=5665 independent copies
+SIZE names bytes=152928 objects=697 lists=344
+PASS descriptions=3580 singleton=3188 pairs=302 crafted=6185 nonfirst=1424 immutable
+SIZE descriptions bytes=172552 objects=3676 lists=3580
+PASS SHA-256 f47096d88211498b968dd9c0b24177ead03ca5d3bcee2556f53e53cb4379e36e
+ALLOC median=12993136 samples=[12993136, 12993136, 12993136, 12993136, 12993136]
+MATCH ItemIndexCheck
+== before l1j.server.server.model.WorldOrderCheck ==
+RESULT checks=663 concurrent=6000 digest=a72b7ee8f0a2c1b3
+BENCH owned n=31 order=2 cpuNs=4322.8 B=416.0 sink=359841367
+BENCH owned n=32 order=2 cpuNs=5384.9 B=624.0 sink=348817167
+BENCH owned n=128 order=2 cpuNs=9176.5 B=2576.0 sink=96157319
+BENCH owned n=512 order=2 cpuNs=66888.7 B=7960.0 sink=65188605
+BENCH owned n=513 order=2 cpuNs=60420.6 B=7960.0 sink=65135168
+BENCH owned n=128 order=0 cpuNs=4832.6 B=2576.0 sink=391962
+BENCH borrow n=128 order=0 cpuNs=3855.5 B=0.0 sink=391962
+BENCH owned n=128 order=1 cpuNs=3058.7 B=2576.0 sink=393915
+BENCH borrow n=128 order=1 cpuNs=4725.8 B=0.0 sink=393915
+BENCH borrow n=128 order=2 cpuNs=5221.0 B=0.0 sink=96157319
+PASS
+== after l1j.server.server.model.WorldOrderCheck ==
+RESULT checks=663 concurrent=6000 digest=a72b7ee8f0a2c1b3
+BENCH owned n=31 order=2 cpuNs=4380.1 B=416.0 sink=359841367
+BENCH owned n=32 order=2 cpuNs=5820.7 B=624.0 sink=348817167
+BENCH owned n=128 order=2 cpuNs=15686.5 B=2576.0 sink=96157319
+BENCH owned n=512 order=2 cpuNs=80194.9 B=7960.0 sink=65188605
+BENCH owned n=513 order=2 cpuNs=77940.6 B=7960.0 sink=65135168
+BENCH owned n=128 order=0 cpuNs=6369.0 B=2576.0 sink=391962
+BENCH borrow n=128 order=0 cpuNs=4468.8 B=0.0 sink=391962
+BENCH owned n=128 order=1 cpuNs=7204.3 B=2576.0 sink=393915
+BENCH borrow n=128 order=1 cpuNs=5579.8 B=0.0 sink=393915
+BENCH borrow n=128 order=2 cpuNs=11435.0 B=0.0 sink=96157319
+PASS
+MATCH l1j.server.server.model.WorldOrderCheck
+== before l1j.server.server.model.network.core.connection.NetworkCheck ==
+PASS retain limit, double release, no resurrection after lease reuse
+PASS 8 threads, 200000 concurrent retain/release and isolated encoders
+PASS MS949+S2 cases=8544 digest=20ac6792ea0ee228effa921bcd0d92eae57dce017699334c97b3b923ea9b0fb4
+PASS failed encoding releases source string and destination buffer
+ALLOC mode=source rounds=100000 B/op=112.000 checksum=12700000
+ALLOC mode=direct-ascii rounds=100000 B/op=432.000 checksum=371300000
+ALLOC mode=direct-korean rounds=100000 B/op=432.000 checksum=739300000
+ALLOC mode=direct-replace rounds=100000 B/op=456.000 checksum=225600000
+ALLOC mode=heap-korean rounds=100000 B/op=432.000 checksum=739300000
+PASS network
+== after l1j.server.server.model.network.core.connection.NetworkCheck ==
+PASS retain limit, double release, no resurrection after lease reuse
+PASS 8 threads, 200000 concurrent retain/release and isolated encoders
+PASS MS949+S2 cases=8544 digest=20ac6792ea0ee228effa921bcd0d92eae57dce017699334c97b3b923ea9b0fb4
+PASS failed encoding releases source string and destination buffer
+ALLOC mode=source rounds=100000 B/op=96.000 checksum=12700000
+ALLOC mode=direct-ascii rounds=100000 B/op=56.000 checksum=371300000
+ALLOC mode=direct-korean rounds=100000 B/op=56.000 checksum=739300000
+ALLOC mode=direct-replace rounds=100000 B/op=56.000 checksum=225600000
+ALLOC mode=heap-korean rounds=100000 B/op=56.000 checksum=739300000
+PASS network
+MATCH l1j.server.server.model.network.core.connection.NetworkCheck
+== before StatusSelectionCheck ==
+OBSERVATION active=8 selected=0 bytesPerSnapshot=0
+OBSERVATION active=8 selected=4 bytesPerSnapshot=152
+OBSERVATION active=8 selected=8 bytesPerSnapshot=104
+OBSERVATION active=32 selected=0 bytesPerSnapshot=0
+OBSERVATION active=32 selected=4 bytesPerSnapshot=344
+OBSERVATION active=32 selected=32 bytesPerSnapshot=296
+OBSERVATION active=64 selected=0 bytesPerSnapshot=0
+OBSERVATION active=64 selected=4 bytesPerSnapshot=600
+OBSERVATION active=64 selected=64 bytesPerSnapshot=552
+OBSERVATION active=65 selected=0 bytesPerSnapshot=0
+OBSERVATION active=65 selected=4 bytesPerSnapshot=608
+OBSERVATION active=65 selected=65 bytesPerSnapshot=560
+PASS 900000 status checks, 0-160 filtered slots, exact NPC stun, ward, retry, exception, 40000 concurrent reads
+== after StatusSelectionCheck ==
+OBSERVATION active=8 selected=0 bytesPerSnapshot=0
+OBSERVATION active=8 selected=4 bytesPerSnapshot=72
+OBSERVATION active=8 selected=8 bytesPerSnapshot=104
+OBSERVATION active=32 selected=0 bytesPerSnapshot=0
+OBSERVATION active=32 selected=4 bytesPerSnapshot=72
+OBSERVATION active=32 selected=32 bytesPerSnapshot=296
+OBSERVATION active=64 selected=0 bytesPerSnapshot=0
+OBSERVATION active=64 selected=4 bytesPerSnapshot=72
+OBSERVATION active=64 selected=64 bytesPerSnapshot=552
+OBSERVATION active=65 selected=0 bytesPerSnapshot=0
+OBSERVATION active=65 selected=4 bytesPerSnapshot=608
+OBSERVATION active=65 selected=65 bytesPerSnapshot=560
+PASS 900000 status checks, 0-160 filtered slots, exact NPC stun, ward, retry, exception, 40000 concurrent reads
+MATCH StatusSelectionCheck
+== before CapacityCheck ==
+PASS capacity cases=31
+ALLOC owners=1 rows=1 keys=1 bytes=416 ns=4258
+ALLOC owners=1 rows=4 keys=4 bytes=464 ns=427
+ALLOC owners=1 rows=12 keys=12 bytes=1128 ns=1250
+ALLOC owners=1 rows=13 keys=13 bytes=1128 ns=269
+ALLOC owners=1 rows=16 keys=16 bytes=1128 ns=946
+ALLOC owners=1 rows=24 keys=24 bytes=2448 ns=1111
+ALLOC owners=1 rows=25 keys=25 bytes=2448 ns=4386
+ALLOC owners=1 rows=48 keys=48 bytes=2448 ns=1171
+ALLOC owners=1 rows=49 keys=49 bytes=5064 ns=2238
+ALLOC owners=1 rows=64 keys=64 bytes=5064 ns=2328
+ALLOC owners=1 rows=96 keys=96 bytes=5064 ns=3286
+ALLOC owners=1 rows=97 keys=97 bytes=5064 ns=2743
+ALLOC owners=1 rows=98 keys=98 bytes=5064 ns=2528
+ALLOC owners=1 rows=99 keys=99 bytes=10280 ns=4300
+ALLOC owners=1 rows=103 keys=103 bytes=10280 ns=4310
+ALLOC owners=1 rows=104 keys=104 bytes=10280 ns=10594
+ALLOC owners=1 rows=128 keys=128 bytes=10280 ns=5122
+ALLOC owners=1 rows=180 keys=180 bytes=10280 ns=5796
+ALLOC owners=1 rows=180 keys=4 bytes=464 ns=1675
+ALLOC owners=2 rows=180 keys=180 bytes=20560 ns=10484
+ALLOC owners=3 rows=180 keys=180 bytes=30840 ns=19353
+== after CapacityCheck ==
+PASS capacity cases=31
+ALLOC owners=1 rows=1 keys=1 bytes=312 ns=3591
+ALLOC owners=1 rows=4 keys=4 bytes=360 ns=362
+ALLOC owners=1 rows=12 keys=12 bytes=360 ns=422
+ALLOC owners=1 rows=13 keys=13 bytes=360 ns=917
+ALLOC owners=1 rows=16 keys=16 bytes=792 ns=762
+ALLOC owners=1 rows=24 keys=24 bytes=792 ns=761
+ALLOC owners=1 rows=25 keys=25 bytes=792 ns=5006
+ALLOC owners=1 rows=48 keys=48 bytes=1608 ns=1901
+ALLOC owners=1 rows=49 keys=49 bytes=1608 ns=1178
+ALLOC owners=1 rows=64 keys=64 bytes=3192 ns=2109
+ALLOC owners=1 rows=96 keys=96 bytes=3192 ns=3568
+ALLOC owners=1 rows=97 keys=97 bytes=3192 ns=2579
+ALLOC owners=1 rows=98 keys=98 bytes=3192 ns=3252
+ALLOC owners=1 rows=99 keys=99 bytes=3192 ns=4287
+ALLOC owners=1 rows=103 keys=103 bytes=3192 ns=3259
+ALLOC owners=1 rows=104 keys=104 bytes=6312 ns=5817
+ALLOC owners=1 rows=128 keys=128 bytes=6312 ns=3583
+ALLOC owners=1 rows=180 keys=180 bytes=6312 ns=4470
+ALLOC owners=1 rows=180 keys=4 bytes=360 ns=2546
+ALLOC owners=2 rows=180 keys=180 bytes=6360 ns=10549
+ALLOC owners=3 rows=180 keys=180 bytes=6408 ns=7602
+MATCH CapacityCheck
+PASS all 7 scenario groups, behavior and order

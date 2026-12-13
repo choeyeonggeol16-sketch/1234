@@ -1,0 +1,2 @@
+PASS javap -public retained 1651 public types and 20200 members
+Added 0 public types and 0 public members

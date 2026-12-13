@@ -1,0 +1,4 @@
+paired 128 owned order=0 oldNs=5641.2 newNs=5977.6 ratio=1.058 bytes=2576->2072 checksum=442052
+paired 128 owned order=1 oldNs=3296.4 newNs=3531.9 ratio=1.059 bytes=2576->2072 checksum=444252
+paired 128 owned order=2 oldNs=8886.2 newNs=9309.8 ratio=1.075 bytes=2576->2072 checksum=108728394
+PASS

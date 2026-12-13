@@ -1,0 +1,53 @@
+Probe	Before (bytes)	After (bytes)	Saved (bytes)	Saved (%)
+size knownEmpty	56	56	0	0.0
+size oneNpc	136	56	80	58.82
+size oneUser	168	56	112	66.67
+size knownSmall	168	168	0	0.0
+size knownMixed	664	664	0	0.0
+size knownCrowd	2280	1512	768	33.68
+size knownDense	8424	6376	2048	24.31
+known cycle	5232	3792	1440	27.52
+pathfinder fresh	36208	26992	9216	25.45
+pathfinder both	232968	223752	9216	3.96
+size names	459120	152928	306192	66.69
+size descriptions	212960	172552	40408	18.97
+item reload median	13675360	12993136	682224	4.99
+wire source	112	96	16	14.29
+wire direct-ascii	432	56	376	87.04
+wire direct-korean	432	56	376	87.04
+wire direct-replace	456	56	400	87.72
+wire heap-korean	432	56	376	87.04
+effects active=8 selected=0	0	0	0	-
+effects active=8 selected=4	152	72	80	52.63
+effects active=8 selected=8	104	104	0	0.0
+effects active=32 selected=0	0	0	0	-
+effects active=32 selected=4	344	72	272	79.07
+effects active=32 selected=32	296	296	0	0.0
+effects active=64 selected=0	0	0	0	-
+effects active=64 selected=4	600	72	528	88.0
+effects active=64 selected=64	552	552	0	0.0
+effects active=65 selected=0	0	0	0	-
+effects active=65 selected=4	608	608	0	0.0
+effects active=65 selected=65	560	560	0	0.0
+capacity owners=1 rows=1 keys=1	416	312	104	25.0
+capacity owners=1 rows=4 keys=4	464	360	104	22.41
+capacity owners=1 rows=12 keys=12	1128	360	768	68.09
+capacity owners=1 rows=13 keys=13	1128	360	768	68.09
+capacity owners=1 rows=16 keys=16	1128	792	336	29.79
+capacity owners=1 rows=24 keys=24	2448	792	1656	67.65
+capacity owners=1 rows=25 keys=25	2448	792	1656	67.65
+capacity owners=1 rows=48 keys=48	2448	1608	840	34.31
+capacity owners=1 rows=49 keys=49	5064	1608	3456	68.25
+capacity owners=1 rows=64 keys=64	5064	3192	1872	36.97
+capacity owners=1 rows=96 keys=96	5064	3192	1872	36.97
+capacity owners=1 rows=97 keys=97	5064	3192	1872	36.97
+capacity owners=1 rows=98 keys=98	5064	3192	1872	36.97
+capacity owners=1 rows=99 keys=99	10280	3192	7088	68.95
+capacity owners=1 rows=103 keys=103	10280	3192	7088	68.95
+capacity owners=1 rows=104 keys=104	10280	6312	3968	38.6
+capacity owners=1 rows=128 keys=128	10280	6312	3968	38.6
+capacity owners=1 rows=180 keys=180	10280	6312	3968	38.6
+capacity owners=1 rows=180 keys=4	464	360	104	22.41
+capacity owners=2 rows=180 keys=180	20560	6360	14200	69.07
+capacity owners=3 rows=180 keys=180	30840	6408	24432	79.22
+size name + description indices	672080	325480	346600	51.57
