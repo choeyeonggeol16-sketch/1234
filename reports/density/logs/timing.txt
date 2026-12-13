@@ -1,0 +1,14 @@
+before wallNs 211252195 threadCpuNs 131851935
+after wallNs 155215553 threadCpuNs 107557817
+after wallNs 155270593 threadCpuNs 108117868
+before wallNs 231888676 threadCpuNs 127534544
+before wallNs 176564043 threadCpuNs 131796084
+after wallNs 144170691 threadCpuNs 104303209
+after wallNs 138343981 threadCpuNs 108446990
+before wallNs 171075367 threadCpuNs 126103027
+before wallNs 170148768 threadCpuNs 129743876
+after wallNs 155686850 threadCpuNs 115848401
+after wallNs 160635177 threadCpuNs 112378701
+before wallNs 178596992 threadCpuNs 134692302
+before median wallMs 177.581 threadCpuMs 130.77
+after median wallMs 155.243 threadCpuMs 108.282

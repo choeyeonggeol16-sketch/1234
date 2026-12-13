@@ -1,0 +1,61 @@
+Results /tmp/rkern-density-eifgpgug
+COMPILED before 1685
+PASS before NpcTextCheck
+PASS before FieldsCheck
+PASS before MobSkillCheck
+PASS before PortalCheck
+PASS before ShopDataCheck
+PASS before DesireCheck
+PASS before ObjectDbCheck
+PASS before ItemStatsCheck
+PASS before SpriteCheck
+PASS before TileCapacity
+PASS before BookIndexCheck
+PASS before BookWireCheck
+PASS before AllDefinitions
+PASS before ScriptCheck
+COMPILED after 1685
+PASS after NpcTextCheck
+PASS after FieldsCheck
+PASS after MobSkillCheck
+PASS after PortalCheck
+PASS after ShopDataCheck
+PASS after DesireCheck
+PASS after ObjectDbCheck
+PASS after ItemStatsCheck
+PASS after SpriteCheck
+PASS after TileCapacity
+PASS after BookIndexCheck
+PASS after BookWireCheck
+PASS after AllDefinitions
+PASS after ScriptCheck
+MATCH NpcTextCheck
+MATCH FieldsCheck
+MATCH MobSkillCheck
+MATCH PortalCheck
+MATCH ShopDataCheck
+MATCH DesireCheck
+MATCH ObjectDbCheck
+MATCH ItemStatsCheck
+MATCH SpriteCheck
+MATCH TileCapacity
+MATCH BookIndexCheck
+MATCH BookWireCheck
+MATCH AllDefinitions
+MATCH ScriptCheck
+SIZE npcText bytes= 904032 -> 308776 bytes, saved 595256 (65.84%)
+ALLOC compactMiss bytes= 38168000 -> 0 bytes, saved 38168000 (100.00%)
+SIZE mobskill bytes= 568320 -> 538440 bytes, saved 29880 (5.26%)
+ALLOC mobskill medianBytes= 9562152 -> 2913296 bytes, saved 6648856 (69.53%)
+SIZE portals bytes= 201152 -> 119984 bytes, saved 81168 (40.35%)
+SIZE catalogs bytes= 694312 -> 586880 bytes, saved 107432 (15.47%)
+SIZE roaming bytes= 144 -> 120 bytes, saved 24 (16.67%)
+SIZE oneSkill bytes= 392 -> 304 bytes, saved 88 (22.45%)
+SIZE mixed97 bytes= 6048 -> 4968 bytes, saved 1080 (17.86%)
+ALLOC allTables bytes= 174927464 -> 90850776 bytes, saved 84076688 (48.06%)
+SIZE npc bytes= 18056168 -> 3994176 bytes, saved 14061992 (77.88%)
+SIZE spawnlist bytes= 8192312 -> 2308760 bytes, saved 5883552 (71.82%)
+SIZE spr_action bytes= 26399128 -> 13913912 bytes, saved 12485216 (47.29%)
+SIZE droplist bytes= 13674472 -> 6127480 bytes, saved 7546992 (55.19%)
+ALLOC sumOfMedians= 99506008 -> 60209656 bytes, saved 39296352 (39.49%)
+PASS all 14 comparisons

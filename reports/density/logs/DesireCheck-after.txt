@@ -1,0 +1,5 @@
+SIZE roaming bytes=120 arrays=0
+SIZE immediate bytes=120 arrays=0
+SIZE oneSkill bytes=304 arrays=6
+SIZE mixed97 bytes=4968 arrays=7
+PASS roaming, immediate, validation, merge, finish, attack, decay, 97 skills, 5000 events SHA256=a07d0b593c948bf6948607f83455272c2f340326e5d611355209d6320eadef2c

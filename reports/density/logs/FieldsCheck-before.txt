@@ -1,0 +1,6 @@
+ALLOC allTables bytes=174927464 runs=[174880064, 174927464, 174927464, 174927696, 174928408]
+SIZE npc bytes=18056168 strings=342540 rows=5000 cells=350000
+SIZE spawnlist bytes=8192312 strings=153275 rows=7299 cells=153279
+SIZE spr_action bytes=26399128 strings=474467 rows=79091 cells=474546
+SIZE droplist bytes=13674472 strings=232641 rows=25851 cells=232659
+PASS 20000 generated fields, escapes, nulls, rewind, mixed case, malformed widths and errors

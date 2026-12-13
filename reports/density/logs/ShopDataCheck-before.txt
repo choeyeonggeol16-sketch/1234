@@ -1,0 +1,4 @@
+PASS catalogs=252 rows=7683 sales=3716 purchases=3936 SHA256=f2d48e68697280468fbf3bcdb901d9861594ef09d70b46c8e7543437179829b7
+SIZE catalogs bytes=694312 objects=9637
+PASS single NPC and entire table reload, independent revisions and stock rows
+PASS duplicates, enchants, zero and signed boundaries, price ceilings, rate change, stock

@@ -1,0 +1,5 @@
+ALLOC compactMiss bytes=38168000 samples=[38168000, 38168000, 38168000, 38168000, 38168000]
+PASS compact lookups=3212
+PASS prototypes=5000 references=20000 unique=5773 nameLookups=3234 SHA256=fdbae629f9d4ddd4df90e3e8029fa8834c6ccfc75098301fc5f49f0c61a37da8
+SIZE npcText bytes=904032 strings=17405 objects=34810
+PASS independent setters, clone, replacement, failed reload, previous snapshot

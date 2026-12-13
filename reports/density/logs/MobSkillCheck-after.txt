@@ -1,0 +1,4 @@
+SIZE mobskill bytes=538440 names=1334 nameBytes=101576
+PASS mobs=1727 slots=3536 fields=18 sha256=a12c539e770243cc78cd22861f9690760ed077d0baa08ec68e9cbad81054d009
+ALLOC mobskill medianBytes=2913296 samples=[2913296, 2913296, 2913296, 2913296, 2913296]
+PASS sparse slots, names, row isolation, invalid reloads, empty table
