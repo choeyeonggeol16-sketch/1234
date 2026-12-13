@@ -5,6 +5,7 @@ import java.nio.BufferOverflowException;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.Charset;
+import java.nio.charset.CharsetEncoder;
 import java.nio.charset.CodingErrorAction;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
@@ -189,19 +190,20 @@ public final class CSharedBroadcast {
         void write(ByteBuffer output);
     }
 
-    private static final Charset MS949 =
-            Charset.forName("MS949");
+    private static final Charset MS949 = Charset.forName("MS949");
+    private static final ThreadLocal<CharsetEncoder> MS949_ENCODER =
+            ThreadLocal.withInitial(() -> MS949.newEncoder()
+                    .onMalformedInput(CodingErrorAction.REPLACE)
+                    .onUnmappableCharacter(CodingErrorAction.REPLACE));
 
-    public static void writeMS949(ByteBuffer out,String text) {
-        final var encoder=MS949.newEncoder()
-                .onMalformedInput(CodingErrorAction.REPLACE)
-                .onUnmappableCharacter(CodingErrorAction.REPLACE);
-        var result=encoder.encode(CharBuffer.wrap(text==null?"":text),out,true);
-        if(result.isOverflow())throw new BufferOverflowException();
-        if(result.isError())throw new IllegalArgumentException("MS949 encode error");
-        result=encoder.flush(out);
-        if(result.isOverflow())throw new BufferOverflowException();
-        if(result.isError())throw new IllegalArgumentException("MS949 flush error");
+    public static void writeMS949(ByteBuffer out, String text) {
+        final CharsetEncoder encoder = MS949_ENCODER.get().reset();
+        var result = encoder.encode(CharBuffer.wrap(text == null ? "" : text), out, true);
+        if (result.isOverflow()) throw new BufferOverflowException();
+        if (result.isError()) throw new IllegalArgumentException("MS949 encode error");
+        result = encoder.flush(out);
+        if (result.isOverflow()) throw new BufferOverflowException();
+        if (result.isError()) throw new IllegalArgumentException("MS949 flush error");
     }
 
     public static void sendWritten(CWorldObject anchor,NativeWireWriter writer,boolean fast,

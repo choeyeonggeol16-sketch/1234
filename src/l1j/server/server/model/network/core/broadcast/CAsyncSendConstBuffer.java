@@ -4,7 +4,7 @@ package l1j.server.server.model.network.core.broadcast;
 import java.nio.BufferOverflowException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 
 import l1j.server.server.model.CPledge;
 import l1j.server.server.model.CWorldObject;
@@ -190,9 +190,11 @@ public class CAsyncSendConstBuffer implements AutoCloseable {
     }
 
     public static final class Source {
+        private static final AtomicIntegerFieldUpdater<Source> REFERENCES =
+                AtomicIntegerFieldUpdater.newUpdater(Source.class, "references");
         public final ByteBuffer wire;
         public ByteBuffer mutableWire;
-        private final AtomicInteger references = new AtomicInteger(1);
+        private volatile int references = 1;
         private final CIOBufferPool javaPool;
         private final CIOBufferEx javaLease;
 
@@ -212,16 +214,16 @@ public class CAsyncSendConstBuffer implements AutoCloseable {
         }
         public Source retain() {
             for (;;) {
-                int n = references.get();
+                int n = references;
                 if (n <= 0 || n == Integer.MAX_VALUE) throw new IllegalStateException("constant source lifetime");
-                if (references.compareAndSet(n, n + 1)) return this;
+                if (REFERENCES.compareAndSet(this, n, n + 1)) return this;
             }
         }
         public void release() {
             for (;;) {
-                final int n = references.get();
+                final int n = references;
                 if (n <= 0) throw new IllegalStateException("constant source double release");
-                if (references.compareAndSet(n, n - 1)) {
+                if (REFERENCES.compareAndSet(this, n, n - 1)) {
                     if (n == 1) {
                         javaPool.release(javaLease);
                     }

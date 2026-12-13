@@ -64,9 +64,12 @@ public final class PathFinder {
     private static final int BODY_ROUTE_SIDE = BODY_ROUTE_RADIUS * 2 + 1;
     private static final int BODY_ROUTE_CELLS = BODY_ROUTE_SIDE * BODY_ROUTE_SIDE;
     private static final int[] BODY_ROUTE_ORDER = { 0, 1, 7, 2, 6, 3, 5, 4 };
-    private final int[] bodyRouteSeen = new int[BODY_ROUTE_CELLS];
-    private final short[] bodyRouteDistance = new short[BODY_ROUTE_CELLS];
-    private final byte[] bodyRouteFirst = new byte[BODY_ROUTE_CELLS];
+    private static final int HEADING_BITS = 4;
+    private static final int NO_HEADING = (1 << HEADING_BITS) - 1;
+    private static final int DISTANCE_BITS = Integer.SIZE - Integer.numberOfLeadingZeros(BODY_ROUTE_CELLS - 1);
+    private static final int EPOCH_STEP = 1 << (DISTANCE_BITS + HEADING_BITS);
+    private static final int ROUTE_DATA_MASK = EPOCH_STEP - 1;
+    private final int[] bodyRouteCells = new int[BODY_ROUTE_CELLS];
     private final short[] bodyRouteQueue = new short[BODY_ROUTE_CELLS];
     private int bodyRouteEpoch;
     private int bodyRouteOriginX;
@@ -149,11 +152,12 @@ public final class PathFinder {
             final int centerX,
             final int centerY,
             final int radius) {
-        int epoch = ++bodyRouteEpoch;
-        if (epoch <= 0) {
-            Arrays.fill(bodyRouteSeen, 0);
-            epoch = bodyRouteEpoch = 1;
+        int epoch = bodyRouteEpoch + EPOCH_STEP;
+        if (epoch == 0) {
+            Arrays.fill(bodyRouteCells, 0);
+            epoch = EPOCH_STEP;
         }
+        bodyRouteEpoch = epoch;
 
         bodyRouteOriginX = centerX;
         bodyRouteOriginY = centerY;
@@ -176,9 +180,7 @@ public final class PathFinder {
         if (rootX < minCell || rootX > maxCell
                 || rootY < minCell || rootY > maxCell) return;
         final int root = rootY * BODY_ROUTE_SIDE + rootX;
-        bodyRouteSeen[root] = epoch;
-        bodyRouteDistance[root] = 0;
-        bodyRouteFirst[root] = -1;
+        bodyRouteCells[root] = epoch | NO_HEADING;
         int read = 0;
         int write = 1;
         bodyRouteQueue[0] = (short) root;
@@ -194,7 +196,9 @@ public final class PathFinder {
             final int cy = at / BODY_ROUTE_SIDE;
             final int x = bodyRouteOriginX + cx - BODY_ROUTE_RADIUS;
             final int y = bodyRouteOriginY + cy - BODY_ROUTE_RADIUS;
-            final int nextDist = bodyRouteDistance[at] + 1;
+            final int cell = bodyRouteCells[at];
+            final int nextStep = (cell & ~NO_HEADING) + (1 << HEADING_BITS);
+            final int firstHeading = cell & NO_HEADING;
 
             for (int i = 0; i < 8; i++) {
                 final int heading = (preferred + BODY_ROUTE_ORDER[i]) & 7;
@@ -205,7 +209,7 @@ public final class PathFinder {
                     continue;
                 }
                 final int index = ny * BODY_ROUTE_SIDE + nx;
-                if (bodyRouteSeen[index] == epoch) {
+                if ((bodyRouteCells[index] & ~ROUTE_DATA_MASK) == epoch) {
                     continue;
                 }
                 final int worldX = x + DX[heading];
@@ -219,10 +223,7 @@ public final class PathFinder {
                         && !collision.canEnter(mapId, x, y + DY[heading], actorId)) {
                     continue;
                 }
-                bodyRouteSeen[index] = epoch;
-                bodyRouteDistance[index] = (short) nextDist;
-                bodyRouteFirst[index] = (byte) (at == root
-                        ? heading : bodyRouteFirst[at]);
+                bodyRouteCells[index] = nextStep | (at == root ? heading : firstHeading);
                 if (stopAtGoal && worldX == goalX && worldY == goalY) {
                     return;
                 }
@@ -254,8 +255,9 @@ public final class PathFinder {
             return -1;
         }
         final int index = dy * BODY_ROUTE_SIDE + dx;
-        return bodyRouteSeen[index] == bodyRouteEpoch
-                ? bodyRouteDistance[index] : -1;
+        final int cell = bodyRouteCells[index];
+        return (cell & ~ROUTE_DATA_MASK) == bodyRouteEpoch
+                ? (cell & ROUTE_DATA_MASK) >>> HEADING_BITS : -1;
     }
 
     public int bodyRouteFirstHeadingTo(final int x, final int y) {
@@ -266,8 +268,10 @@ public final class PathFinder {
             return -1;
         }
         final int index = dy * BODY_ROUTE_SIDE + dx;
-        return bodyRouteSeen[index] == bodyRouteEpoch
-                ? bodyRouteFirst[index] : -1;
+        final int cell = bodyRouteCells[index];
+        final int heading = cell & NO_HEADING;
+        return (cell & ~ROUTE_DATA_MASK) == bodyRouteEpoch && heading != NO_HEADING
+                ? heading : -1;
     }
 
     public static boolean DEBUG_PATH = false;
@@ -298,8 +302,10 @@ public final class PathFinder {
     }
     private NativeRoutes nativeRoutes;
 
-    private final int[] initialChaseActor = new int[ROUTE_CACHE_SIZE];
-    private final byte[] initialChaseState = new byte[ROUTE_CACHE_SIZE];
+    private static final int CHASE_ARMED = 1;
+    private static final int CHASE_CONSUMED = 2;
+    private static final int CHASE_PRESENT = 4;
+    private final int[] initialChase = new int[ROUTE_CACHE_SIZE];
 
     private boolean lastNativeAstarBuilt;
 
@@ -746,9 +752,9 @@ public final class PathFinder {
         final int actorId = actor.getId();
         final int slot = routeSlot(actorId);
 
-        if (initialChaseActor[slot] == actorId
-                && initialChaseState[slot] == 0) {
-            initialChaseState[slot] = 1;
+        final int owner = chaseOwner(actorId);
+        if (initialChase[slot] == owner) {
+            initialChase[slot] = owner | CHASE_ARMED;
         }
     }
 
@@ -762,15 +768,18 @@ public final class PathFinder {
         final int actorId = actor.getId();
         final int slot = routeSlot(actorId);
 
-        if (initialChaseActor[slot] != actorId
-                || initialChaseState[slot] != 1
+        if (initialChase[slot] != (chaseOwner(actorId) | CHASE_ARMED)
                 || nativeRoutes == null
                 || nativeRoutes.key[slot] != routeKey(actorId, actor.getMapId())) {
             return false;
         }
 
-        initialChaseState[slot] = 2;
+        initialChase[slot] = (initialChase[slot] & ~CHASE_ARMED) | CHASE_CONSUMED;
         return true;
+    }
+
+    private static int chaseOwner(int actorId) {
+        return actorId == 0 ? 0 : (actorId & ~ROUTE_CACHE_MASK) | CHASE_PRESENT;
     }
 
     private void observeInitialChaseActor(
@@ -783,9 +792,9 @@ public final class PathFinder {
         final int actorId = actor.getId();
         final int slot = routeSlot(actorId);
 
-        if (initialChaseActor[slot] != actorId) {
-            initialChaseActor[slot] = actorId;
-            initialChaseState[slot] = 0;
+        final int owner = chaseOwner(actorId);
+        if ((initialChase[slot] & ~(CHASE_ARMED | CHASE_CONSUMED)) != owner) {
+            initialChase[slot] = owner;
         }
     }
 

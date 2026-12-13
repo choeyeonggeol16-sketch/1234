@@ -7,6 +7,7 @@ import gnu.trove.map.TIntObjectMap;
 import gnu.trove.map.TLongObjectMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.map.hash.TLongObjectHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.lang.ref.WeakReference;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -549,16 +550,16 @@ public final class CObjectDB {
 
         private final CDogFightTickets dogFight = new CDogFightTickets();
         private volatile boolean legacyTickets;
-        private TIntObjectMap<CItemConstInfo> _allTemplates;
+        private final TIntObjectMap<CItemConstInfo> _allTemplates;
         public final TIntObjectMap<CEtcItem> _etcitems;
         public final TIntObjectMap<CWeapon> _weapons;
         public final TIntObjectMap<CArmor> _armors;
         private final TIntObjectMap<List<CItemConstInfo>> descriptionItems;
         private final TIntObjectMap<TLongObjectMap<CItemConstInfo>> largeCraftGroups;
 
-        private final Map<String, CItemConstInfo> firstByName = new HashMap<>();
-        private final Map<String, CItemConstInfo> firstByCompactName = new HashMap<>();
-        private final Map<String, List<CItemConstInfo>> duplicateNames = new HashMap<>();
+        private final Map<String, CItemConstInfo> firstByName;
+        private final Map<String, CItemConstInfo> firstByCompactName;
+        private final Map<String, List<CItemConstInfo>> duplicateNames = new Object2ObjectOpenHashMap<>();
 
         public TIntObjectMap<CItemConstInfo> getAllTemplates() {
     		return _allTemplates;
@@ -570,6 +571,12 @@ public final class CObjectDB {
             _etcitems = allEtcItem(EtcItemBaseOptions.load());
             _weapons = allWeapon(baseOptions, weaponTriggers);
             _armors = allArmor(baseOptions);
+            _allTemplates = new TIntObjectHashMap<>(_etcitems.size() + _weapons.size() + _armors.size());
+            _allTemplates.putAll(_etcitems);
+            _allTemplates.putAll(_weapons);
+            _allTemplates.putAll(_armors);
+            firstByName = new Object2ObjectOpenHashMap<>(_allTemplates.size(), 0.8f);
+            firstByCompactName = new Object2ObjectOpenHashMap<>(_allTemplates.size(), 0.8f);
             descriptionItems = buildFastLookupTable();
             largeCraftGroups = buildCraftGroups(descriptionItems);
     	}
@@ -820,25 +827,25 @@ public final class CObjectDB {
         }
 
         private TIntObjectMap<List<CItemConstInfo>> buildFastLookupTable() {
-            _allTemplates = new TIntObjectHashMap<CItemConstInfo>(_etcitems.size() + _weapons.size() + _armors.size());
-    		_allTemplates.putAll(_etcitems);
-    		_allTemplates.putAll(_weapons);
-    		_allTemplates.putAll(_armors);
-
-            final TIntObjectMap<List<CItemConstInfo>> descriptions = new TIntObjectHashMap<>(_allTemplates.size());
-
-    		int[] keys = _allTemplates.keys();
-    		for (int key : keys) {
-                CItemConstInfo item = _allTemplates.get(key);
+            final TIntObjectMap<List<CItemConstInfo>> descriptions = new TIntObjectHashMap<>(_allTemplates.size(), 0.8f);
+            for (var rows = _allTemplates.iterator(); rows.hasNext();) {
+                rows.advance();
+                CItemConstInfo item = rows.value();
                 if (item == null) continue;
 
                 final int description = item.getItemDescId();
                 List<CItemConstInfo> matching = descriptions.get(description);
                 if (matching == null) {
-                    matching = new ArrayList<>(1);
-                    descriptions.put(description, matching);
+                    descriptions.put(description, List.of(item));
+                } else if (matching.size() == 1) {
+                    descriptions.put(description, List.of(matching.getFirst(), item));
+                } else {
+                    if (matching.size() == 2) {
+                        matching = new ArrayList<>(matching);
+                        descriptions.put(description, matching);
+                    }
+                    matching.add(item);
                 }
-                matching.add(item);
 
                 final String name = item.getName();
                 if (name == null) continue;
@@ -857,7 +864,7 @@ public final class CObjectDB {
             var entries = descriptions.iterator();
             while (entries.hasNext()) {
                 entries.advance();
-                entries.setValue(List.copyOf(entries.value()));
+                if (entries.value().size() > 2) entries.setValue(List.copyOf(entries.value()));
             }
             return descriptions;
     	}

@@ -1089,16 +1089,30 @@ public final class CWorld {
                 order = new long[capacity];
             }
             inUse = true;
+            int copied = 0;
             try {
+                boolean ascending = true;
+                boolean descending = true;
+                long previous = 0;
                 for (int i = 0; i < size; i++) {
-                    final CWorldObject object = objects.get(i);
-                    snapshot[i] = object;
-                    order[i] = ((long) (object.getId() ^ Integer.MIN_VALUE) << Integer.SIZE) | i;
+                    final long key = ((long) (objects.get(i).getId() ^ Integer.MIN_VALUE) << Integer.SIZE) | i;
+                    order[i] = key;
+                    if (i > 0) {
+                        ascending &= key > previous;
+                        descending &= key < previous;
+                    }
+                    previous = key;
+                }
+                if (ascending) return;
+                if (descending) {
+                    Collections.reverse(objects);
+                    return;
                 }
                 LongArrays.quickSort(order, 0, size);
+                for (; copied < size; copied++) snapshot[copied] = objects.get(copied);
                 for (int i = 0; i < size; i++) objects.set(i, snapshot[(int) order[i]]);
             } finally {
-                Arrays.fill(snapshot, 0, size, null);
+                Arrays.fill(snapshot, 0, copied, null);
                 inUse = false;
             }
         }

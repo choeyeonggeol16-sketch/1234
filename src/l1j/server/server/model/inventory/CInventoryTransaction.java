@@ -1,8 +1,8 @@
 // 여러 소지품 변경을 하나의 거래로 묶어 적용하거나 되돌린다.
 package l1j.server.server.model.inventory;
 
-import gnu.trove.map.hash.TIntLongHashMap;
 import gnu.trove.map.hash.TIntObjectHashMap;
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -837,10 +837,11 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
     }
     private void validateCapacity() {
         if (capacityCannotIncrease()) return;
+        Int2LongOpenHashMap totals = new Int2LongOpenHashMap(8, 0.8f);
         for(int i=0;i<owners.size();i++) {
             User pc=owners.get(i);
             long slots=0,weight=0;
-            TIntLongHashMap totals = new TIntLongHashMap();
+            if (i != 0) totals.clear();
             for(CItem item:pc.getInventory().getItems()) {
                 if(findEntry(item.getId()) != null) continue;
                 slots++;weight+=weight(item);
@@ -871,8 +872,8 @@ public final class CInventoryTransaction implements AutoCloseable, Consumer<Thro
         }
         return true;
     }
-    private static void addProjectedAmount(TIntLongHashMap totals, int itemId, int count) {
-        if (totals.adjustOrPutValue(itemId, count, count) > CInventory.MAX_AMOUNT)
+    private static void addProjectedAmount(Int2LongOpenHashMap totals, int itemId, int count) {
+        if (totals.addTo(itemId, count) + count > CInventory.MAX_AMOUNT)
             throw new IllegalStateException("Inventory quantity limit");
     }
     private static long weight(CItem item) {

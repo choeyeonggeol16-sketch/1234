@@ -691,14 +691,28 @@ public final class SkillEffectContainer {
             final int[] slots = infectedSkills;
             if (count > capacity(slots)) continue;
             int used = 0;
+            long selected = 0L;
             boolean includeSprite = false;
             for (int i = 0; i < count; i++) {
                 final int id = slots[i];
                 final int shift = wardShift(id);
                 if ((shift >= 0 && (int) (wards >>> shift) >= 0) || !include.test(id)) continue;
-                if (matched.length < count) matched = new long[count];
-                matched[used++] = ((long) id << 32) | Math.max(0, slots[capacity(slots) + i]);
+                if (count <= Long.SIZE) {
+                    selected |= 1L << i;
+                } else {
+                    if (matched.length < count) matched = new long[count];
+                    matched[used] = ((long) id << 32) | Math.max(0, slots[capacity(slots) + i]);
+                }
+                used++;
                 includeSprite |= id == firstSpriteEffect || id == secondSpriteEffect;
+            }
+            if (selected != 0L) {
+                if (matched.length != used) matched = new long[used];
+                for (int i = 0; i < used; i++) {
+                    final int slot = Long.numberOfTrailingZeros(selected);
+                    matched[i] = ((long) slots[slot] << 32) | Math.max(0, slots[capacity(slots) + slot]);
+                    selected &= selected - 1;
+                }
             }
             final int transform = owner.getTransformId();
             final int sprite = includeSprite ? (transform == 0 ? owner.getCurrentSpriteId() : transform) : 0;
