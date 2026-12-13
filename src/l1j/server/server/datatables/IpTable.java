@@ -48,7 +48,8 @@ public class IpTable {
 	
 	public static void reload() {
 		IpTable oldInstance = _instance;
-		chocco.iplist.removeAll();
+		java.awt.List view = chocco.iplist;
+		if (view != null) view.removeAll();
 		_instance = new IpTable();
 		oldInstance._banip.clear();
 	}
@@ -64,7 +65,8 @@ public class IpTable {
 			pstm.setString(1, ip);
 			pstm.execute();
 			_banip.add(ip);
-			chocco.iplist.add(ip);
+			java.awt.List view = chocco.iplist;
+			if (view != null) view.add(ip);
 		} catch (SQLException e) {
 			e.printStackTrace();
 		} finally {
@@ -91,7 +93,8 @@ public class IpTable {
 			while (rs.next()) {
 				String s = rs.getString(1);
 				_banip.add(s);
-				chocco.iplist.add(s);
+				java.awt.List view = chocco.iplist;
+				if (view != null) view.add(s);
 			}
 
 			isInitialized = true;

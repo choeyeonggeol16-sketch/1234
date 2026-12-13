@@ -220,6 +220,34 @@ public final class CWorld {
         if (world != null) world.npcLookup.furniture.rekey(furniture);
     }
 
+    /** Read only published counters. Do not initialize maps or actors from the manager. */
+    public static String GetNpcCount() {
+        final CWorld world = _instance;
+        if (world == null) return "월드 초기화 전";
+        return "등록 NPC " + world.npcLookup.all.size() + " · 전체 객체 " + world.objectFactory.size()
+                + " · 아이템 " + world.objectFactory.classWork.GetItemCount();
+    }
+
+    public static long[] GetClassWork() {
+        final CWorld world = _instance;
+        return world == null ? new long[0] : world.objectFactory.classWork.GetClassWork();
+    }
+
+    public static String ReportClassWorkDelta(long[] start, long[] end) {
+        return CClassWork.ReportClassWorkDelta(start, end);
+    }
+
+    public static String ReportDistribution() {
+        final CWorld world = _instance;
+        if (world == null) return "월드 초기화 전";
+        final StringBuilder out = new StringBuilder(2048);
+        out.append("월드 등록 객체 ").append(world.objectFactory.size())
+                .append("개   ·   동시 이동 중에는 집계 시점에 따라 차이가 날 수 있습니다.\n\n");
+        world.objectFactory.classWork.Report(out);
+        world.mapObjects.ReportDistribution(out);
+        return out.toString();
+    }
+
     public int objectCount() {
         return objectFactory.size();
     }

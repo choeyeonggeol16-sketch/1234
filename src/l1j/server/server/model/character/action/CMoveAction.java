@@ -1,5 +1,6 @@
 package l1j.server.server.model.character.action;
 
+import l1j.server.diagnostics.CProfile;
 import l1j.server.server.model.Dungeon;
 import l1j.server.server.model.DungeonRandom;
 import l1j.server.server.model.Instance.User;
@@ -61,6 +62,16 @@ public final class CMoveAction extends CNewAction {
 
     /** One approved step, a blocked step, or time until the next eligible step. */
     long moveStep(User pc, int originX, int originY, int heading,
+            long nowMs, long nowNanos, boolean predictedByClient) {
+        final long profile = CProfile.Begin(CProfile.MOVE);
+        try {
+            return DoMove(pc, originX, originY, heading, nowMs, nowNanos, predictedByClient);
+        } finally {
+            if (profile != 0L) CProfile.End(CProfile.MOVE, 0, profile, 0);
+        }
+    }
+
+    private long DoMove(User pc, int originX, int originY, int heading,
             long nowMs, long nowNanos, boolean predictedByClient) {
         if (pc == null || pc.isDead() || pc.isGhost() || pc.get_teleport() || pc.isLogoutStarted()) {
             return BLOCKED;

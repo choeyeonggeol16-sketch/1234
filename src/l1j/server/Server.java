@@ -57,6 +57,25 @@ public class Server {
         final var listener=gameListener;return listener==null?new long[4]:listener.accountRegistryDiagnostics();
     }
     public static long[][] networkSocketDiagnostics(){final var listener=gameListener;return listener==null?new long[0][]:listener.ReportSocket();}
+    public static long[][] ReportSocket(int maxRows) {
+        final var listener = gameListener;
+        return listener == null ? new long[0][] : listener.ReportSocket(maxRows);
+    }
+
+    public static String ReportBufferPool() {
+        final var listener = gameListener;
+        return listener == null ? "게임 네트워크 시작 전입니다." : listener.ReportBufferPool();
+    }
+
+    public static long GetSleepCount() {
+        return gameListener == null ? 0 : CIOThreadCallback.getInstance().GetSleepCount();
+    }
+
+    public static String ReportPacketBufferUsage() {
+        final var listener = gameListener;
+        return listener == null ? "네트워크 시작 전" : listener.ReportPacketBufferUsage();
+    }
+
     public static String networkPoolReport(){final var listener=gameListener;return listener==null?"게임 네트워크 시작 전입니다.":listener.poolReport();}
     public static long[][] networkPoolSnapshot() {
         final var listener = gameListener;
@@ -250,6 +269,7 @@ public class Server {
     }
 
     public static boolean startGameServer() {
+        l1j.server.diagnostics.CCrashReport.Init();
         try {
             GameServer
                     .getInstance()
@@ -260,6 +280,7 @@ public class Server {
             return true;
 
         } catch (Exception e) {
+            l1j.server.diagnostics.CCrashReport.OnException(Thread.currentThread(), e);
             e.printStackTrace();
             return false;
         }

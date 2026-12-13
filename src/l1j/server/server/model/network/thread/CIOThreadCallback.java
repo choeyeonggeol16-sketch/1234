@@ -100,6 +100,13 @@ public final class CIOThreadCallback {
     private static final CIOThreadCallback INSTANCE = new CIOThreadCallback(SHARDS);
     public static CIOThreadCallback getInstance() { return INSTANCE; }
 
+    /** Number of idle waits entered by the socket owners, including selector waits. */
+    public long GetSleepCount() {
+        long total = 0;
+        for (CIOThread shard : shards) if (shard != null) total += shard.sleepCount;
+        return total;
+    }
+
 	private static final AtomicInteger ITEM_TIMER_TOKEN = new AtomicInteger(1);
 
 	public static int nextItemTimerToken() {
@@ -1675,6 +1682,7 @@ public final class CIOThreadCallback {
         // There is no CIO deferred command queue or game owner mailbox.
         volatile long lastProgressNs = System.nanoTime();
         volatile long lastProgressCounter;
+        private volatile long sleepCount; // single writer
         volatile int restartCount;
 		final PcStateTable states = new PcStateTable(2048);
 		final CThreadLocalTimer threadLocalTimer = new CThreadLocalTimer(WHEEL_TICK_MS, WHEEL_SIZE, this);
@@ -2450,6 +2458,7 @@ public final class CIOThreadCallback {
                     }
                     if (turnBacklog) continue;
                     if (!preparePark()) continue;
+                    sleepCount++;
                     try {
                         if (driver != null && driver.active()) {
                             driver.awaitWork(Math.min(MAX_SLEEP_MS, Math.max(1L, turnSleepMs)));

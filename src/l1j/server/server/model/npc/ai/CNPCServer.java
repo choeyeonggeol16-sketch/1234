@@ -12,6 +12,7 @@ import org.jctools.queues.MpmcArrayQueue;
 import org.jctools.queues.MpscUnboundedArrayQueue;
 import org.jctools.queues.MpscArrayQueue;
 
+import l1j.server.diagnostics.CProfile;
 import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.CMonster;
 import l1j.server.server.model.Instance.CPet;
@@ -71,7 +72,22 @@ public final class CNPCServer {
         }
     }
 
+    private static final VarHandle SCHEDULED_COUNT;
+    static {
+        try {
+            SCHEDULED_COUNT = MethodHandles.lookup().findVarHandle(Shard.class, "_scheduledCount", int.class);
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
     private static final CNPCServer INSTANCE = new CNPCServer();
+
+    /** Approximate number of NPCs waiting on the AI wheels. No traversal of NPC references. */
+    public static int GetScheduledCount() {
+        int total = 0;
+        for (Shard shard : INSTANCE._shards) total += (int) SCHEDULED_COUNT.getOpaque(shard);
+        return total;
+    }
 
     public static CNPCServer getInstance() {
         return INSTANCE;
@@ -1244,7 +1260,7 @@ public final class CNPCServer {
                 }
 
                 try {
-                    final long nextDeadline = npc.aiEngineStep(nowMs);
+                    final long nextDeadline = DispatchAITick(npc, nowMs, aiDeadline);
                     npc.aiEngineDeadlineMs(nextDeadline > 0L
                             && npc.aiEngineIsRunning() ? nextDeadline : 0L);
                 } catch (Throwable t) {
@@ -1404,6 +1420,20 @@ public final class CNPCServer {
                 }
             }
             _scheduledCount = 0;
+        }
+    }
+
+    private static long DispatchAITick(CNPC npc, long nowMs, long deadlineMs) {
+        final long profile = CProfile.Begin(CProfile.AI);
+        if (profile == 0L) return npc.aiEngineStep(nowMs);
+        // The owner reuses nowMs for a whole batch. Take a fresh clock reading
+        // only for sampled dispatches, never changing the game clock of a tick.
+        final long delay = Math.max(0L, System.currentTimeMillis() - deadlineMs);
+        final int templateId = safeNpcId(npc);
+        try {
+            return npc.aiEngineStep(nowMs);
+        } finally {
+            CProfile.End(CProfile.AI, templateId, profile, (int) Math.min(delay, Integer.MAX_VALUE));
         }
     }
 

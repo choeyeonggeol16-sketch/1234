@@ -11,6 +11,24 @@ import javax.swing.text.*;
 public final class ManagerLogBuffer {
     public static final int MAX_PENDING=1024, MAX_PENDING_CHARS=256*1024;
     public static final int MAX_MESSAGE_CHARS=2048, MAX_DOCUMENT_CHARS=64*1024, MAX_LINES=300;
+    static final class CLogArea extends JTextArea {
+        private static final long serialVersionUID = 1L;
+        private boolean retired; // protected by QUEUE
+    }
+    // Called on the EDT. A writer can already hold this component when the
+    // manager disconnects. Reject that last publish as well as queued entries.
+    static void Retire(JTextArea area) {
+        synchronized (QUEUE) {
+            if (area instanceof CLogArea log) log.retired = true;
+            for (var it = QUEUE.iterator(); it.hasNext();) {
+                Entry entry = it.next();
+                if (entry.area == area) {
+                    pendingChars -= entry.text.length();
+                    it.remove();
+                }
+            }
+        }
+    }
     private record Entry(JTextArea area,String text) {}
     private static final ArrayDeque<Entry> QUEUE=new ArrayDeque<>();
     private static int pendingChars;
@@ -28,6 +46,7 @@ public final class ManagerLogBuffer {
         if(!text.endsWith("\n"))text+='\n';
         boolean post=false;
         synchronized(QUEUE){
+            if(area instanceof CLogArea log && log.retired)return;
             while(!QUEUE.isEmpty()&&(QUEUE.size()>=MAX_PENDING||pendingChars+text.length()>MAX_PENDING_CHARS)){
                 pendingChars-=QUEUE.removeFirst().text.length();++dropped;
             }

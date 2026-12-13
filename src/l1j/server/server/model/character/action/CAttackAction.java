@@ -1,5 +1,6 @@
 package l1j.server.server.model.character.action;
 
+import l1j.server.diagnostics.CProfile;
 import l1j.server.server.packets.Protocol.MainServer.PlaySupport.PlaySupport2019;
 
 import java.util.Random;
@@ -610,6 +611,15 @@ public final class CAttackAction extends CNewAction {
     }
 
     private static void DoAttack(CCreature attacker, CCreature target, boolean poison) {
+        final long profile = CProfile.Begin(CProfile.ATTACK);
+        try {
+            OnAttack(attacker, target, poison);
+        } finally {
+            if (profile != 0L) CProfile.End(CProfile.ATTACK, 0, profile, 0);
+        }
+    }
+
+    private static void OnAttack(CCreature attacker, CCreature target, boolean poison) {
         final AttackTargetDataType attack = BeginAttack(attacker, target);
         try {
             final long focusTargetLife = attack.focusTargetLife();

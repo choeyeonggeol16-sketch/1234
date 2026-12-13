@@ -22,6 +22,8 @@ import java.util.logging.Logger;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import com.zaxxer.hikari.pool.HikariPool;
+import l1j.server.diagnostics.CProfile;
+import l1j.server.diagnostics.CQueryStat;
 import l1j.server.server.model.network.core.execution.CIOShardContext;
 
 /**
@@ -47,6 +49,20 @@ public class DatabaseFactory {
     private static final int JDBC_MAX_SITES = 16384;
     private static final ConcurrentHashMap<String, Boolean> JDBC_LOGGED_SITES =
             new ConcurrentHashMap<>();
+
+    static {
+        CQueryStat.BindPoolReport(DatabaseFactory::QsPoolReport);
+    }
+
+    private static String QsPoolReport() {
+        HikariDataSource source = DATABASE_POOL;
+        if (source == null || source.isClosed()) return "DB 풀 미시작 또는 종료";
+        var bean = source.getHikariPoolMXBean();
+        if (bean == null) return "DB 풀 준비 중";
+        return "DB 풀 현재 상태   사용 " + bean.getActiveConnections() + "   유휴 " + bean.getIdleConnections()
+                + "   전체 " + bean.getTotalConnections() + " / " + source.getMaximumPoolSize()
+                + "   연결 대기 스레드 " + bean.getThreadsAwaitingConnection();
+    }
 
     private DatabaseFactory() {}
 
@@ -209,6 +225,8 @@ public class DatabaseFactory {
     }
 
     private static Connection getConnectionInstance(long timeoutMillis) {
+        final long acquired = CProfile.Begin(CProfile.DB_WAIT);
+        final long epoch = acquired == 0 ? 0 : CProfile.GetEpoch();
         final long startNs = JDBC_TRACE ? System.nanoTime() : 0L;
         try {
             HikariDataSource pool = DATABASE_POOL;
@@ -224,16 +242,18 @@ public class DatabaseFactory {
             } else {
                 throw new SQLException("HikariDataSource cannot honor a bounded checkout.");
             }
-            if (!JDBC_TRACE) {
-                return con;
-            }
+            if (acquired != 0) CProfile.End(CProfile.DB_WAIT, 0, acquired, 0);
+            // Sampling must never turn on the independent SQL text/tracing feature.
+            final long sample = epoch != 0 && CQueryStat.TakeSample(epoch) ? epoch : 0;
+            if (!JDBC_TRACE && sample == 0) return con;
 
-            traceJdbc("CONNECTION", "getConnection()", System.nanoTime() - startNs, null);
+            if (JDBC_TRACE) traceJdbc("CONNECTION", "getConnection()", System.nanoTime() - startNs, null);
             return (Connection) Proxy.newProxyInstance(
                     DatabaseFactory.class.getClassLoader(),
                     new Class<?>[] {Connection.class},
-                    new ConnectionTrace(con));
+                    new ConnectionTrace(con, sample));
         } catch (SQLException e) {
+            if (acquired != 0) CProfile.Failed(CProfile.DB_WAIT, 0, acquired);
             if (JDBC_TRACE) {
                 traceJdbc("CONNECTION", "getConnection()", System.nanoTime() - startNs, e);
             }
@@ -416,9 +436,11 @@ public class DatabaseFactory {
 
     private static final class ConnectionTrace implements InvocationHandler {
         private final Connection connection;
+        private final long epoch;
 
-        ConnectionTrace(Connection connection) {
+        ConnectionTrace(Connection connection, long epoch) {
             this.connection = connection;
+            this.epoch = epoch;
         }
 
         @Override
@@ -443,11 +465,11 @@ public class DatabaseFactory {
                 return Proxy.newProxyInstance(
                         DatabaseFactory.class.getClassLoader(),
                         new Class<?>[] {iface},
-                        new StatementTrace((Statement) stmt, proxy, sql));
+                        new StatementTrace((Statement) stmt, proxy, sql, epoch));
             }
 
-            if ("commit".equals(name) || "rollback".equals(name)
-                    || "setAutoCommit".equals(name)) {
+            if (JDBC_TRACE && ("commit".equals(name) || "rollback".equals(name)
+                    || "setAutoCommit".equals(name))) {
                 final long startNs = System.nanoTime();
                 Throwable failure = null;
                 try {
@@ -470,13 +492,17 @@ public class DatabaseFactory {
         private final Statement stmt;
         private final Object connectionProxy;
         private final String preparedSql;
+        private final long epoch;
+        private final int queryId;
         private int batchCount;
         private String batchSql;
 
-        StatementTrace(Statement stmt, Object connectionProxy, String preparedSql) {
+        StatementTrace(Statement stmt, Object connectionProxy, String preparedSql, long epoch) {
             this.stmt = stmt;
             this.connectionProxy = connectionProxy;
-            this.preparedSql = preparedSql;
+            this.preparedSql = JDBC_TRACE ? preparedSql : null;
+            this.epoch = epoch;
+            this.queryId = epoch != 0 && epoch == CProfile.GetEpoch() ? CQueryStat.QueryId(preparedSql) : 0;
         }
 
         @Override
@@ -489,13 +515,13 @@ public class DatabaseFactory {
             if ("getConnection".equals(name)) {
                 return connectionProxy;
             }
-            if ("clearBatch".equals(name)) {
+            if (JDBC_TRACE && "clearBatch".equals(name)) {
                 final Object result = invokeJdbc(stmt, method, args);
                 batchCount = 0;
                 batchSql = null;
                 return result;
             }
-            if ("addBatch".equals(name)) {
+            if (JDBC_TRACE && "addBatch".equals(name)) {
                 final Object result = invokeJdbc(stmt, method, args);
                 batchCount++;
                 if (args != null && args.length > 0 && args[0] instanceof String && batchSql == null) {
@@ -508,11 +534,12 @@ public class DatabaseFactory {
                     || "executeUpdate".equals(name) || "executeLargeUpdate".equals(name)
                     || "executeBatch".equals(name) || "executeLargeBatch".equals(name)) {
 
-                String sql = preparedSql;
-                if (args != null && args.length > 0 && args[0] instanceof String) {
-                    sql = (String) args[0];
-                }
-                final boolean batch = "executeBatch".equals(name) || "executeLargeBatch".equals(name);
+                boolean sample = epoch != 0 && epoch == CProfile.GetEpoch();
+                if (!sample && !JDBC_TRACE) return invokeJdbc(stmt, method, args);
+                String direct = args != null && args.length > 0 && args[0] instanceof String s ? s : null;
+                int id = sample && direct != null ? CQueryStat.QueryId(direct) : queryId;
+                String sql = direct != null ? direct : preparedSql;
+                final boolean batch = JDBC_TRACE && ("executeBatch".equals(name) || "executeLargeBatch".equals(name));
                 if (batch) {
                     if (sql == null) sql = batchSql;
                     sql = (sql == null ? "(batch SQL unavailable)" : sql)
@@ -527,7 +554,9 @@ public class DatabaseFactory {
                     failure = t;
                     throw t;
                 } finally {
-                    traceJdbc(name, sql, System.nanoTime() - startNs, failure);
+                    long elapsed = System.nanoTime() - startNs;
+                    if (sample) CQueryStat.RecordQuery(epoch, id, elapsed, failure != null);
+                    if (JDBC_TRACE) traceJdbc(name, sql, elapsed, failure);
                     if (batch) {
                         batchCount = 0;
                         batchSql = null;

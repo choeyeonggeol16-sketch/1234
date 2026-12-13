@@ -4,7 +4,11 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicIntegerArray;
 import java.util.concurrent.atomic.AtomicReferenceArray;
+import l1j.server.server.model.Instance.CItem;
+import l1j.server.server.model.Instance.CMonster;
+import l1j.server.server.model.Instance.CNPC;
 import l1j.server.server.model.Instance.User;
 import l1j.server.server.model.inventory.CGroundInventory;
 import l1j.server.server.model.map.CMap;
@@ -22,9 +26,21 @@ final class CWorldMapObjects {
     private final BitSet configured = new BitSet();
     private final CObjectFactory identities;
 
+    private static final int MONSTERS = 0, OTHER_NPCS = 1, ITEMS = 2, TILES = 3;
+
     private static final class MapMembers {
         final CIntRegistry<CWorldObject> objects = new CIntRegistry<>();
         volatile CIntRegistry<User> players;
+        final AtomicIntegerArray counts = new AtomicIntegerArray(4);
+
+        // A single counter per relevant map membership transition. Movement on
+        // the same map and all spatial queries bypass this accounting.
+        void Record(CWorldObject actor, int delta) {
+            if (actor instanceof CItem) counts.getAndAdd(ITEMS, delta);
+            else if (actor instanceof CMonster) counts.getAndAdd(MONSTERS, delta);
+            else if (actor instanceof CNPC) counts.getAndAdd(OTHER_NPCS, delta);
+            else if (actor instanceof CGroundInventory) counts.getAndAdd(TILES, delta);
+        }
 
         // The actor's factory ID stripe serializes changes to this identity across both
         // registries. Never nest their shared radix write stripes.
@@ -43,6 +59,80 @@ final class CWorldMapObjects {
             var roster = players;
             if (roster != null) roster.remove(pc.getId(), pc);
         }
+    }
+
+    // Only the highest ten values per dimension are retained during a report.
+    // Equal scores keep the lower ID because pages are read in ascending order.
+    private static final class TopMaps {
+        private static final int LIMIT = 10, STRIDE = 7;
+        private final int[] rows = new int[LIMIT * STRIDE];
+        private int size;
+
+        void Add(int score, int id, int users, int npcs, int monsters, int items, int tiles) {
+            if (score <= 0) return;
+            int index = size;
+            while (index > 0 && rows[(index - 1) * STRIDE] < score) --index;
+            if (index == LIMIT) return;
+            if (size < LIMIT) ++size;
+            final int pos = index * STRIDE;
+            if (index + 1 < size)
+                System.arraycopy(rows, pos, rows, pos + STRIDE, (size - index - 1) * STRIDE);
+            rows[pos] = score;
+            rows[pos + 1] = id;
+            rows[pos + 2] = users;
+            rows[pos + 3] = npcs;
+            rows[pos + 4] = monsters;
+            rows[pos + 5] = items;
+            rows[pos + 6] = tiles;
+        }
+
+        void Report(StringBuilder out, String title) {
+            out.append('\n').append(title).append("    맵 / 유저 / 전체 NPC / 몬스터 / 바닥 아이템 / 바닥 칸\n");
+            if (size == 0) out.append("해당 맵 없음\n");
+            for (int pos = 0; pos < size * STRIDE; pos += STRIDE) {
+                out.append("맵 ").append(rows[pos + 1]);
+                for (int col = 2; col < STRIDE; ++col) out.append(" / ").append(rows[pos + col]);
+                out.append('\n');
+            }
+        }
+    }
+
+    /** Never walk a registry, acquire an actor lock, or create a cold map. */
+    void ReportDistribution(StringBuilder out) {
+        final TopMaps npcTop = new TopMaps(), itemTop = new TopMaps(), monsterTop = new TopMaps();
+        int active = 0;
+        long users = 0, npcs = 0, monsters = 0, items = 0, tiles = 0;
+        for (int p = 0; p < pages.length(); p++) {
+            final var page = pages.get(p);
+            if (page == null) continue;
+            for (int s = 0; s < PAGE_SIZE; s++) {
+                final MapMembers members = page.get(s);
+                if (members == null || members.objects.isEmpty()) continue;
+                final int id = (p << PAGE_BITS) + s;
+                final CIntRegistry<User> roster = members.players;
+                final int u = roster == null ? 0 : roster.size();
+                final int m = members.counts.get(MONSTERS);
+                final int n = members.counts.get(OTHER_NPCS) + m;
+                final int i = members.counts.get(ITEMS);
+                final int t = members.counts.get(TILES);
+                active++;
+                users += u;
+                npcs += n;
+                monsters += m;
+                items += i;
+                tiles += t;
+                npcTop.Add(n, id, u, n, m, i, t);
+                itemTop.Add(i, id, u, n, m, i, t);
+                if (u > 0) monsterTop.Add(m, id, u, n, m, i, t);
+            }
+        }
+        out.append("\n맵 분포    점유 맵 ").append(active).append(" · 유저 ").append(users)
+                .append(" · 전체 NPC ").append(npcs).append(" (몬스터 ").append(monsters)
+                .append(") · 바닥 아이템 ").append(items).append(" · 바닥 칸 ").append(tiles)
+                .append("\n맵에 표시된 아이템은 묶음당 1개로 집계합니다. NPC 수는 AI 실행 여부와 무관합니다.\n");
+        npcTop.Report(out, "NPC 상위 10");
+        itemTop.Report(out, "아이템 상위 10");
+        monsterTop.Report(out, "유저가 있는 맵의 몬스터 상위 10");
     }
 
     private boolean containsPlayer(MapMembers members, User pc, CMap terrain) {
@@ -126,6 +216,7 @@ final class CWorldMapObjects {
         final var members = slot(mapId, false);
         if (members == null || !members.objects.remove(object.getId(), object)) return false;
         if (object instanceof User pc) members.removePlayer(pc);
+        else members.Record(object, -1);
         return true;
     }
 
@@ -160,7 +251,11 @@ final class CWorldMapObjects {
             previous = map.get(id);
             if (previous != null && previous != object && (!canonical || previous instanceof CGroundInventory))
                 return false;
-            if (previous != object) map.put(id, object);
+            if (previous != object) {
+                map.put(id, object);
+                if (previous != null) members.Record(previous, -1);
+                members.Record(object, 1);
+            }
         }
         if (previous != object) {
             if (object instanceof User pc) members.addPlayer(pc);

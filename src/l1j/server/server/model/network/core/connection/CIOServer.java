@@ -1,6 +1,8 @@
 package l1j.server.server.model.network.core.connection;
 
 import java.io.IOException;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -249,16 +251,89 @@ public final class CIOServer implements AutoCloseable, CUserSocket.Closed {
 
     public boolean isJavaTransport() { return true; }
     public long[][] ReportSocket() { return reportSockets(); }
+
+    /** Manual manager view. One look-ahead row lets a 512-row UI signal
+     * overflow. The existing unbounded API remains available to full exports. */
+    public long[][] ReportSocket(int maxRows) {
+        final int limit = Math.clamp(maxRows, 0, 513);
+        if (limit == 0 || retained.isEmpty()) return new long[0][];
+        final long[][] result = new long[limit][];
+        int visited = 0, count = 0;
+        for (CUserSocket socket : retained) {
+            if (++visited > 2048 || count == limit) break;
+            if (socket.isServerDrainReported()) continue;
+            final long[] row = socket.selectorReport();
+            row[8] = Backlog.pendingBytes(socket);
+            result[count++] = row;
+        }
+        return count == limit ? result : Arrays.copyOf(result, count);
+    }
+
     public long[] listenerDiagnostics() {
         return new long[] {isOpen() ? 1 : 0, liveConnections()};
     }
     public long[][] poolSnapshot() { return pool.snapshot(); }
-    public String poolReport(){
+    /** Sample the existing concurrent retention index without taking listener
+     * or socket locks. No per-connection rows and no references escape. */
+    public String ReportPacketBufferUsage() {
+        return ReportPacketBufferUsage(retained, liveConnections());
+    }
+
+    // Reading existing counters with opaque semantics keeps diagnostic writes
+    // out of the I/O path. This is a weak sample: a reservation can move into
+    // the outstanding counter during a read. Never use it for flow control.
+    private static final class Backlog {
+        static final VarHandle ADMITTED, RESERVED;
+
+        static int pendingBytes(CSocket socket) {
+            final int admitted = (int) ADMITTED.getOpaque(socket);
+            final int reserved = (int) RESERVED.getOpaque(socket);
+            return Math.min(CSocket.MAX_PENDING_WIRE_BYTES, admitted + reserved);
+        }
+
+        static {
+            try {
+                MethodHandles.Lookup lookup = MethodHandles.lookup();
+                ADMITTED = lookup.findVarHandle(CSocket.class, "_outstandingWireBytes", int.class);
+                RESERVED = lookup.findVarHandle(CSocket.class, "_reservedWireBytes", int.class);
+            } catch (ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
+    }
+
+    static String ReportPacketBufferUsage(Iterable<CUserSocket> retained, int online) {
+        final long start = System.nanoTime();
+        long bytes = 0;
+        int visited = 0, sampled = 0, paused = 0;
+        boolean partial = false;
+        for (CUserSocket socket : retained) {
+            if (visited >= 2048 || (visited > 0 && (visited & 31) == 0
+                    && System.nanoTime() - start >= 1_000_000L)) {
+                partial = true;
+                break;
+            }
+            visited++;
+            if (socket.isServerDrainReported()) continue;
+            sampled++;
+            bytes += Backlog.pendingBytes(socket);
+            if (socket._sendReadPaused) paused++;
+        }
+        return "쓰기 대기 약 " + bytes + " B (예약 포함)  ·  소켓 " + sampled + "/" + online
+                + (partial ? " (일부)" : "") + "  ·  읽기 보류 " + paused;
+    }
+
+    /** For the periodic manager refresh. No listener or owner mailbox locks. */
+    public String ReportBufferPool() {
         return "JProRing direct bytes=" + pool.allocatedDirectBytes() + "/" + pool.maxDirectBytes()
                 + " receive slots=" + pool.usedRecvSlots() + " send slots=" + pool.usedSendSlots()
                 + " shared source slots=" + pool.usedSharedSourceSlots()
                 + " shared source refused=" + pool.sharedSourceRefusals()
-                + " optional broadcast refused=" + pool.optionalBroadcastRefusals()
+                + " optional broadcast refused=" + pool.optionalBroadcastRefusals();
+    }
+
+    public String poolReport(){
+        return ReportBufferPool()
                 + " accounts=" + Arrays.toString(accountRegistryDiagnostics())
                 + " owners=" + ownerDiagnostics();
     }

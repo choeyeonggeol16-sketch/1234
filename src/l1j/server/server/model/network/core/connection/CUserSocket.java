@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import l1j.server.diagnostics.CProfile;
 import l1j.server.server.Account;
 import l1j.server.server.Opcodes;
 import l1j.server.server.authd.CAccountContainer;
@@ -2381,6 +2382,18 @@ public final class CUserSocket extends CSocket {
 
     @Override final boolean dispatchPlaintext(Disassemble decoded) {
         final int opcode = decoded.readUnsignedByte();
+        final long stamp = CProfile.Begin(CProfile.RECEIVE);
+        if (stamp == 0L) return DispatchPacket(opcode, decoded);
+        // Capture wire length before the callback advances or clears its view.
+        final int bytes = decoded.limit() + Integer.BYTES + CIOBufferPool.HEADER_BYTES;
+        try {
+            return DispatchPacket(opcode, decoded);
+        } finally {
+            CProfile.End(CProfile.RECEIVE, opcode, stamp, bytes);
+        }
+    }
+
+    private boolean DispatchPacket(int opcode, Disassemble decoded) {
         if (this.checkPacketRateLimit(System.currentTimeMillis())) return false;
         if (!allowed(opcode, this.getConnectionState(), this.getAccount() != null,
                 this.getActiveChar() != null, this.isGameSessionReady())) return inboundHandlerConnected();

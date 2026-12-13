@@ -2,6 +2,7 @@ package l1j.server.server.model.character.skill;
 
 import java.util.Random;
 
+import l1j.server.diagnostics.CProfile;
 import l1j.server.server.model.character.skill.CSkillDB;
 import l1j.server.server.model.CCreature;
 import l1j.server.server.model.CWorldObject;
@@ -583,6 +584,15 @@ public class CSkillUse {
 	}
 
 	private void executeByType(int type, int skillId) {
+		final long profile = CProfile.Begin(CProfile.SKILL);
+		try {
+			UseSkill(type, skillId);
+		} finally {
+			if (profile != 0L) CProfile.End(CProfile.SKILL, skillId, profile, 0);
+		}
+	}
+
+	private void UseSkill(int type, int skillId) {
         final boolean revealingSelf = _player != null && SkillUseHelper.isInvisibilityRevealSkill(skillId)
                 && _player.isInvisble();
 		switch (type) {

@@ -76,25 +76,20 @@ public class chocco extends JFrame {
     private long serverStartAt;
 
     // 기존 코드/외부 참조 호환 필드.
-    private ImageIcon start = new ImageIcon("data/img/start.jpg");
-    private ImageIcon exit = new ImageIcon("data/img/exit.jpg");
-    private ImageIcon down = new ImageIcon("data/img/down.jpg");
     private ImageIcon so = new ImageIcon("data/img/so.jpg");
     private ImageIcon in = new ImageIcon("data/img/in.jpg");
 
-    private JButton buf, ex, info, info1, max, logsv, logcl, st, sv, updown, set;
-    public static JLabel first, label2, stime;
-    private JLabel label1, label4, lblThread, lblCPU, lblCPUProgressBack, lblCPUProgress;
+    private JButton set;
+    public static volatile JLabel first, label2, stime;
+    private JLabel label1, label4, lblThread, lblCPU;
     public static javax.swing.JLayeredPane layout1;
-    private javax.swing.JLayeredPane layout2, layout3, layout4, layout5;
-    private javax.swing.JInternalFrame iframe, iframe2, iframe3;
     private JTextField chat, name, exp, lawful, karma, adena, item, weightlimit, chatlvl, maxuser;
     private JTabbedPane tabframe, chocco;
     private JScrollPane spGlobalChat, spClanChat, spPartyChat, spWhisper, spShop, spTrade, spWarehouse, spEnchant, spPickup, spUserList;
 
-    public static JTextArea txtGlobalChat, txtClanChat, txtPartyChat, txtWhisper, txtShop, txtTrade, txtWarehouse, txtEnchant, txtPickup;
-    public static JTextArea txtHistory;
-    public static java.awt.List userlist, iplist;
+    public static volatile JTextArea txtGlobalChat, txtClanChat, txtPartyChat, txtWhisper, txtShop, txtTrade, txtWarehouse, txtEnchant, txtPickup;
+    public static volatile JTextArea txtHistory;
+    public static volatile java.awt.List userlist, iplist;
     private javax.swing.JPopupMenu popmenu1, popmenu2;
     private JMenuItem menu1, menu2, menu3, menu4, menu5, menu6, menu7;
 
@@ -102,7 +97,40 @@ public class chocco extends JFrame {
     private JLabel exp1, lawful1, karma1, adena1, item1, weightlimit1, chatlvl1, maxuser1;
 
     private JFrame userFrame;
+    private JFrame settingsWindow;
+    private javax.swing.SwingWorker<String, Void> networkWorker;
+    private javax.swing.Timer poolTimer;
     private JTextArea statusArea;
+    private CL2StatusWnd statusWindow;
+    private long nextCommonUpdate;
+    private String commonStatus = "진단 대기";
+
+    void ReleaseStatusWindow(CL2StatusWnd window) {
+        if (statusWindow == window) statusWindow = null;
+    }
+
+    private void ShowStatusWindow(int view, boolean begin) {
+        if (managerDisposed) return;
+        if (statusWindow == null || !statusWindow.isDisplayable()) statusWindow = new CL2StatusWnd(this);
+        statusWindow.Open(view, begin);
+    }
+
+    // Status worker only. A new detail snapshot is limited to once every five seconds.
+    private String DisplayCommon() {
+        final long now = System.nanoTime();
+        if (nextCommonUpdate == 0 || now - nextCommonUpdate >= 0) {
+            nextCommonUpdate = now + TimeUnit.SECONDS.toNanos(5);
+            String backlog = l1j.server.diagnostics.CNetworkReport.ReportPacketBufferUsage();
+            int split = backlog.indexOf("  ·  소켓");
+            if (split > 0) backlog = backlog.substring(0, split) + (backlog.contains("(일부)") ? " (일부)" : "");
+            commonStatus = l1j.server.diagnostics.CWorldReport.GetNpcCount().replace(" · 아이템", "\n아이템")
+                    + (serverstart ? "\n예약 NPC " + l1j.server.server.model.npc.ai.CNPCServer.GetScheduledCount() : "")
+                    + "\n" + l1j.server.diagnostics.CReport.GetGCStatus()
+                    + "\nI/O 대기 진입 " + Server.GetSleepCount() + "회\n" + backlog;
+        }
+        return commonStatus;
+    }
+
     private ScheduledExecutorService monitorScheduler;
     private final java.util.concurrent.atomic.AtomicBoolean statusUpdatePending = new java.util.concurrent.atomic.AtomicBoolean();
     private volatile boolean managerDisposed;
@@ -116,6 +144,7 @@ public class chocco extends JFrame {
     // A real UI can be exercised without booting a game server or database.
     chocco(boolean autoStart) {
         initComponents();
+        ConfigureResize(getRootPane());
         restoreWindowBounds();
         x_size = getHeight();
 
@@ -129,11 +158,63 @@ public class chocco extends JFrame {
         if (autoStart) { startMonitoring(); stMouseClicked(); }
     }
 
+    // A software back buffer can be recreated at each new window size. Descendant
+    // panels may also request growing buffers when only the root is disabled.
+    // Paint this manager directly. Never change the process-wide RepaintManager.
+    static void ConfigureResize(java.awt.Component component) {
+        if (component instanceof javax.swing.JComponent view && view.isDoubleBuffered()) {
+            view.setDoubleBuffered(false);
+        }
+        if (component instanceof java.awt.Container group) {
+            for (java.awt.Component child : group.getComponents()) ConfigureResize(child);
+        }
+    }
+
     @Override public void dispose() {
-        managerDisposed = true; latestStatus = null;
-        if (monitorScheduler != null) monitorScheduler.shutdownNow();
-        if (userFrame != null) userFrame.dispose();
-        if (setting != null) setting.dispose();
+        if (!SwingUtilities.isEventDispatchThread()) {
+            try { SwingUtilities.invokeAndWait(this::dispose); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+            catch (java.lang.reflect.InvocationTargetException failure) { throw new IllegalStateException(failure.getCause()); }
+            return;
+        }
+        if (!managerDisposed) {
+            managerDisposed = true;
+            if (statusWindow != null) { statusWindow.dispose(); statusWindow = null; }
+            latestStatus = null;
+            if (monitorScheduler != null) monitorScheduler.shutdownNow();
+            if (poolTimer != null) poolTimer.stop();
+            if (poolWindow != null) poolWindow.dispose();
+            if (networkWorker != null) networkWorker.cancel(false);
+            if (userFrame != null) userFrame.dispose();
+            if (settingsWindow != null) settingsWindow.dispose();
+
+            // Some Swing themes retain the painted menu bar in a soft image
+            // cache. Break both parent and command-listener paths to this frame.
+            JMenuBar menuBar = getJMenuBar();
+            if (menuBar != null) {
+                setJMenuBar(null);
+                menuBar.removeAll();
+            }
+
+            // The legacy fields are entry points for server-side UI callbacks.
+            // Never clear a newer manager's targets when an older frame closes.
+            if (setting == settingsWindow) {
+                setting = null;
+                first = label2 = stime = null;
+                layout1 = null;
+                userlist = iplist = null;
+                txtGlobalChat = txtClanChat = txtPartyChat = txtWhisper = null;
+                txtShop = txtTrade = txtWarehouse = txtEnchant = txtPickup = txtHistory = null;
+            }
+            for (int i = 0; i < tabframe.getTabCount(); i++) {
+                if (tabframe.getComponentAt(i) instanceof JScrollPane pane
+                        && pane.getViewport().getView() instanceof JTextArea log) {
+                    ManagerLogBuffer.Retire(log);
+                    pane.setViewportView(null);
+                }
+            }
+            tabframe.removeAll();
+        }
         super.dispose();
     }
 
@@ -157,32 +238,8 @@ public class chocco extends JFrame {
         getContentPane().setBackground(WIN_FACE);
         getContentPane().setLayout(new BorderLayout(2, 2));
 
-        // -----------------------------------------------------------------
-        // Compatibility objects from the old manager. They are no longer a
-        // toolbar; menu entries call the same handlers instead.
-        // -----------------------------------------------------------------
+        // Preserve the public compatibility field without creating unused toolbars.
         layout1 = new javax.swing.JLayeredPane();
-        layout2 = new javax.swing.JLayeredPane();
-        layout3 = new javax.swing.JLayeredPane();
-        layout4 = new javax.swing.JLayeredPane();
-        layout5 = new javax.swing.JLayeredPane();
-        iframe = new javax.swing.JInternalFrame();
-        iframe2 = new javax.swing.JInternalFrame();
-        iframe3 = new javax.swing.JInternalFrame();
-
-        st = new JButton(start);
-        ex = new JButton(exit);
-        sv = new JButton();
-        buf = new JButton();
-        info = new JButton();
-        info1 = new JButton();
-        max = new JButton();
-        logsv = new JButton();
-        logcl = new JButton();
-        updown = new JButton(down);
-        lblCPUProgressBack = new JLabel();
-        lblCPUProgress = new JLabel();
-
         setJMenuBar(buildMenuBar());
 
         // -----------------------------------------------------------------
@@ -291,29 +348,36 @@ public class chocco extends JFrame {
     private JMenuBar buildMenuBar() {
         JMenuBar bar = new JMenuBar();
         bar.setFont(UI_FONT);
+        bar.setBackground(WIN_FACE);
 
         JMenu file = menu("파일");
-        addItem(file, "크래시 및 보고", () -> showSimpleReport("크래시 및 보고", "수동 크래시/보고 기능은 아직 연결되지 않았습니다."));
+        addItem(file, "장애 기록 및 보고", () -> ShowStatusWindow(CL2StatusWnd.INCIDENT, false));
         file.addSeparator();
         addItem(file, "종료", this::onCloseRequest);
 
+        JMenu diagnostics = menu("성능 분석");
+        addItem(diagnostics, "60초 정밀 진단", () -> ShowStatusWindow(CL2StatusWnd.PERF, true));
+        addItem(diagnostics, "프로파일 · 처리 시간", () -> ShowStatusWindow(CL2StatusWnd.PERF, false));
+        addItem(diagnostics, "패킷 · 전송 대기", () -> ShowStatusWindow(CL2StatusWnd.PACKETS, false));
+        addItem(diagnostics, "DB · 느린 쿼리", () -> ShowStatusWindow(CL2StatusWnd.QS, false));
+        addItem(diagnostics, "객체 수명 · 월드 분포", () -> ShowStatusWindow(CL2StatusWnd.WORLD, false));
+
         JMenu report = menu("보고서");
-        addItem(report, "메모리", () -> showSimpleReport("메모리", "사용 메모리 : " + SystemUtil.getUsedMemoryMB() + " MB"));
-        addItem(report, "인스턴스", () -> showSimpleReport("인스턴스", "온라인 유저 : " + CAccountContainer.getInstance().getOnlinePlayerCount() + "\n스레드 : " + Thread.activeCount()));
+        addItem(report, "메모리", () -> ShowStatusWindow(CL2StatusWnd.MEMORY, false));
+        addItem(report, "인스턴스", () -> ShowStatusWindow(CL2StatusWnd.WORLD, false));
         JMenu creature = menu("크리처 분포");
         addItem(creature, "유저 분포", this::showUserManager);
-        addDisabledItem(creature, "NPC 분포");
+        addItem(creature, "NPC 분포", () -> ShowStatusWindow(CL2StatusWnd.WORLD, false));
         report.add(creature);
-        addDisabledItem(report, "아이템 분포");
-        addDisabledItem(report, "공격형 몬스터 주변");
-        addDisabledItem(report, "테스트");
-        addDisabledItem(report, "NPC 핑");
+        addItem(report, "아이템 분포", () -> ShowStatusWindow(CL2StatusWnd.WORLD, false));
+        addItem(report, "유저가 있는 맵의 몬스터", () -> ShowStatusWindow(CL2StatusWnd.WORLD, false));
+        addItem(report, "NPC AI 지연", () -> ShowStatusWindow(CL2StatusWnd.PERF, false));
         addItem(report, "소켓", () -> showNetworkReport("소켓", this::networkSockets));
         addItem(report, "유저", this::showUserManager);
         addItem(report, "참조·수명 상태", () -> showNetworkReport("참조·수명 상태", this::networkReferences));
         addItem(report, "풀·회수 진단", this::showPoolReport);
         addItem(report, "서버 시간", () -> showSimpleReport("서버 시간", LocalTime.now().toString()));
-        addDisabledItem(report, "공유 팩토리 보고");
+        addItem(report, "공유 팩토리 보고", () -> ShowStatusWindow(CL2StatusWnd.WORLD, false));
 
         JMenu broadcast = menu("방송");
         addItem(broadcast, "서버 종료", () -> exMouseClicked(null));
@@ -357,6 +421,7 @@ public class chocco extends JFrame {
 
         bar.add(file);
         bar.add(report);
+        bar.add(diagnostics);
         bar.add(broadcast);
         bar.add(setMenu);
         bar.add(log);
@@ -380,19 +445,23 @@ public class chocco extends JFrame {
     }
 
     private void showNetworkReport(String title, java.util.function.Supplier<String> read) {
-        new javax.swing.SwingWorker<String, Void>() {
+        if (managerDisposed || networkWorker != null) return;
+        networkWorker = new javax.swing.SwingWorker<String, Void>() {
             protected String doInBackground() { return read.get(); }
             protected void done() {
+                networkWorker = null;
+                if (managerDisposed || isCancelled()) return;
                 try { showSimpleReport(title, get()); }
                 catch (InterruptedException failure) { Thread.currentThread().interrupt(); showSimpleReport(title, "조회가 중단되었습니다."); }
                 catch (java.util.concurrent.ExecutionException failure) { showSimpleReport(title, "서버가 시작/종료 중이거나 조회할 수 없습니다: " + failure.getCause()); }
             }
-        }.execute();
+        };
+        networkWorker.execute();
     }
     private String networkSockets() {
-        long[][] rows = l1j.server.Server.networkSocketDiagnostics();
-        StringBuilder text = new StringBuilder("JProRing sockets=").append(rows.length)
-                .append("\n[id,number,socket,closing,terminal,packetLease,readPosted,writePosted,outputBytes,addressFamily,ipv4,port]\n");
+        long[][] rows = Server.ReportSocket(513);
+        StringBuilder text = new StringBuilder("소켓 표본 (최대 512개) ").append(Math.min(512, rows.length))
+                .append("\n[id,number,socket,closing,terminal,packetLease,readPosted,writePosted,approxPendingBytes,addressFamily,ipv4,port]\n");
         for (int i = 0; i < Math.min(rows.length, 512); i++) text.append(java.util.Arrays.toString(rows[i])).append('\n');
         if (rows.length > 512) text.append("최대 512개 표시\n");
         return text.toString();
@@ -408,7 +477,9 @@ public class chocco extends JFrame {
         javax.swing.JDialog dialog = new javax.swing.JDialog(this, "풀·회수 진단", false);
         dialog.setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         JTextArea area = new JTextArea(24, 85); area.setEditable(false); area.setFont(FIXED_FONT);
-        dialog.add(new JScrollPane(area)); dialog.pack(); dialog.setLocationRelativeTo(this); poolWindow = dialog;
+        dialog.add(new JScrollPane(area));
+        ConfigureResize(dialog.getRootPane());
+        dialog.pack(); dialog.setLocationRelativeTo(this); poolWindow = dialog;
         java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean();
         Runnable refresh = () -> {
             if (!dialog.isDisplayable() || !busy.compareAndSet(false, true)) return;
@@ -420,7 +491,7 @@ public class chocco extends JFrame {
                     for (java.lang.management.BufferPoolMXBean p : ManagementFactory.getPlatformMXBeans(java.lang.management.BufferPoolMXBean.class))
                         if (p.getName().equals("direct")) text.append("JVM direct 전체 bytes=").append(p.getMemoryUsed()).append('\n');
                     text.append("프로세스/Native 메모리는 위 JVM 수치와 범위가 다릅니다.\n")
-                        .append(Server.networkPoolReport()).append("\n화면로그 [대기건수,대기글자,생략건수,갱신예약]=")
+                        .append(Server.ReportBufferPool()).append("\n화면로그 [대기건수,대기글자,생략건수,갱신예약]=")
                         .append(java.util.Arrays.toString(ManagerLogBuffer.diagnostics()))
                         .append("\nLogD ").append(CLogD.getInstance().diagnostics());
                     return text.toString();
@@ -433,7 +504,13 @@ public class chocco extends JFrame {
             }.execute();
         };
         javax.swing.Timer timer = new javax.swing.Timer(2000, e -> refresh.run());
-        dialog.addWindowListener(new WindowAdapter() { public void windowClosed(WindowEvent e) { timer.stop(); if(poolWindow==dialog)poolWindow=null; } });
+        poolTimer = timer;
+        dialog.addWindowListener(new WindowAdapter() {
+            @Override public void windowClosed(WindowEvent e) {
+                timer.stop();
+                if (poolWindow == dialog) { poolWindow = null; poolTimer = null; }
+            }
+        });
         dialog.setVisible(true); refresh.run(); timer.start();
     }
 
@@ -476,14 +553,7 @@ public class chocco extends JFrame {
         statusArea.setFont(FIXED_FONT);
         statusArea.setForeground(WIN_TEXT);
         statusArea.setLineWrap(false);
-        statusArea.setText(
-                "IO버퍼풀크기: n/a\n"
-                + "플레이 유저: 0\n"
-                + "최대 유저: 0\n\n"
-                + "가동 시간: 0일 00시간 00분 00초\n"
-                + "서버 시간: --:--\n\n"
-                + "슬립 카운트 : n/a\n"
-                + "대기중 쓰기 : n/a, /8k (n/a)");
+        statusArea.setText("서버 시작 대기\n\n성능 분석 메뉴에서 60초 진단을 시작하세요.");
         statusArea.setAlignmentX(LEFT_ALIGNMENT);
 
         JPanel javaStats = new JPanel(new GridLayout(4, 1, 0, 1));
@@ -567,6 +637,7 @@ public class chocco extends JFrame {
         userFrame.setLocation(getX() + 80, getY() + 80);
         userFrame.getContentPane().setLayout(new BorderLayout());
         userFrame.getContentPane().add(chocco, BorderLayout.CENTER);
+        ConfigureResize(userFrame.getRootPane());
     }
 
     private void showUserManager() {
@@ -579,7 +650,7 @@ public class chocco extends JFrame {
     }
 
     private void initServerSetting() {
-        setting = new JFrame("서버 설정");
+        setting = settingsWindow = new JFrame("서버 설정");
         setting.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
         setting.setResizable(false);
 
@@ -673,7 +744,7 @@ public class chocco extends JFrame {
 
     // Fixed-font, low-overhead log area close to the original Win32 server log.
     private JTextArea createLogArea() {
-        JTextArea area = new JTextArea(5, 20);
+        JTextArea area = new ManagerLogBuffer.CLogArea();
         area.setEditable(false);
         area.setColumns(20);
         area.setRows(5);
@@ -725,7 +796,7 @@ public class chocco extends JFrame {
 					SwingUtilities.invokeLater(() -> {
 						serverstart = false;
 						serverStartAt = 0L;
-						first.setText("서버 준비 실패 · DB 확인 후 재시도");
+						if (!managerDisposed && setting == settingsWindow) first.setText("서버 준비 실패 · DB 확인 후 재시도");
 					});
 					return;
 				}
@@ -951,10 +1022,12 @@ public class chocco extends JFrame {
 
 		 CAccountContainer lc = CAccountContainer.getInstance();
 
-		monitorScheduler.scheduleAtFixedRate(() -> {
+		monitorScheduler.scheduleWithFixedDelay(() -> {
+			if (managerDisposed || statusUpdatePending.get()) return;
 			try {
 				final long mem = SystemUtil.getUsedMemoryMB();
-				final int thread = Thread.activeCount();
+				final int thread = ManagementFactory.getThreadMXBean().getThreadCount();
+                final String common = DisplayCommon();
 				double cpuLoad = osBean.getSystemCpuLoad();
 				int cpuVal = (int) (cpuLoad * 100D);
 				if (cpuVal < 0) cpuVal = 0;
@@ -974,19 +1047,15 @@ public class chocco extends JFrame {
 					label2.setText(" "+ String.valueOf(players));
 					label4.setText("JVM 힙 사용   : " + mem + " MB");
 					lblThread.setText("스레드        : " + thread);
-					lblCPU.setText("CPU          : " + finalCpu + "%");
+					lblCPU.setText("시스템 CPU    : " + finalCpu + "%");
 					stime.setText(serverClock);
 
 					statusArea.setText(
-							"힙 확보: " + Runtime.getRuntime().totalMemory()/1048576 + " MB (사용량과 구분)\n"
-							+ "플레이 유저: " + players + "\n"
-							+ "최대 유저: " + Config.MAX_ONLINE_USERS + "\n\n"
-							+ "가동 시간: " + elapsed + "\n"
-							+ "서버 시간: " + serverClock + "\n\n"
-							+ "슬립 카운트 : n/a\n"
-							+ "대기중 쓰기 : n/a, /8k (n/a)");
+                            "힙 확보 " + Runtime.getRuntime().totalMemory() / 1048576 + " MiB\n"
+                            + "플레이 " + players + " / " + Config.MAX_ONLINE_USERS + "명\n"
+                            + "가동 " + elapsed + "\n서버 시간 " + serverClock + "\n\n" + common);
 
-					if (serverstart) {
+                    if (serverstart) {
 						first.setText("상태 : 실행중");
 						first.setForeground(new Color(0, 96, 0));
 					}

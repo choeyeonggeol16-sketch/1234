@@ -5,6 +5,7 @@ import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import l1j.server.diagnostics.CProfile;
 import l1j.server.server.model.network.buffer.Disassemble;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.codec.SocketSecureKey;
@@ -148,6 +149,31 @@ public abstract class CSocket extends CIOSocket {
         }
     }
 
+    // Time the first preparation of an outbound frame, never a repost after a
+    // short write. The opcode must be sampled before in-place preparation.
+    private boolean PreparePacket(Assemble writer, int offset, int length) {
+        final long stamp = CProfile.Begin(CProfile.SEND);
+        if (stamp == 0L) return encrypt(writer, offset, length);
+        final int opcode = writer.readByte(offset) & 0xff;
+        try {
+            return encrypt(writer, offset, length);
+        } finally {
+            CProfile.End(CProfile.SEND, opcode, stamp, length + CIOBufferPool.HEADER_BYTES);
+        }
+    }
+
+    private boolean PrepareActionBurst(Assemble writer, int frames) {
+        final long stamp = CProfile.Begin(CProfile.SEND);
+        if (stamp == 0L) return encryptActionBurst(writer, frames);
+        // This internal pack contains only 8-byte frames with the same opcode.
+        final int opcode = writer.readByte(CIOBufferPool.HEADER_BYTES) & 0xff;
+        try {
+            return encryptActionBurst(writer, frames);
+        } finally {
+            CProfile.End(CProfile.SEND, opcode, stamp, frames * Long.BYTES, frames);
+        }
+    }
+
     /**
      * The client cipher advances per game packet, not per transport write.
      * Each packed frame is encrypted individually in wire order.
@@ -158,9 +184,9 @@ public abstract class CSocket extends CIOSocket {
         if (lease._actionOnly) {
             final int frameCount = lease._frameCount;
             if (length != frameCount * Long.BYTES) return false;
-            if (frameCount >= 4) return encryptActionBurst(writer, frameCount);
+            if (frameCount >= 4) return PrepareActionBurst(writer, frameCount);
             for (int offset = 0; offset < length; offset += Long.BYTES) {
-                if (!encrypt(writer, offset + CIOBufferPool.HEADER_BYTES, 6)) return false;
+                if (!PreparePacket(writer, offset + CIOBufferPool.HEADER_BYTES, 6)) return false;
             }
             return true;
         }
@@ -171,7 +197,7 @@ public abstract class CSocket extends CIOSocket {
             final int frameLength = Short.toUnsignedInt(bytes.getShort(offset));
             if (frameLength <= CIOBufferPool.HEADER_BYTES
                     || frameLength > length - offset) return false;
-            if (!encrypt(writer,
+            if (!PreparePacket(writer,
                     offset + CIOBufferPool.HEADER_BYTES,
                     frameLength - CIOBufferPool.HEADER_BYTES)) return false;
             offset += frameLength;
@@ -886,7 +912,7 @@ public abstract class CSocket extends CIOSocket {
             final ByteBuffer bytes = lease.buffer();
             if (!lease._writePrepared) {
                 if (lease._packedFrames ? !preparePackedEncryption(lease)
-                        : !encrypt(lease.writer(), CIOBufferPool.HEADER_BYTES,
+                        : !PreparePacket(lease.writer(), CIOBufferPool.HEADER_BYTES,
                                 lease.wireLength() - CIOBufferPool.HEADER_BYTES)) return false;
                 bytes.limit(lease.wireLength());
                 bytes.position(0);
@@ -1002,7 +1028,7 @@ public abstract class CSocket extends CIOSocket {
             if (preparing) {
                 final Assemble writer = lease.writer();
                 if (lease._packedFrames ? !preparePackedEncryption(lease)
-                        : !encrypt(writer,
+                        : !PreparePacket(writer,
                                 CIOBufferPool.HEADER_BYTES,
                                 lease.wireLength() - CIOBufferPool.HEADER_BYTES)) {
                     lease._ioPending = false;

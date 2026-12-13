@@ -50,6 +50,7 @@ final class CObjectFactory {
 
     // A compound world mutation must keep its lock when its last slot disappears.
     private final Object[] slotLocks = locks(256);
+    final CClassWork classWork = new CClassWork(slotLocks.length);
     private final Object[] groupLocks = locks(32);
     private final PageGroup[] groups = new PageGroup[GROUP_COUNT];
     // Readers may still hold a detached page, so reuse it only at the same directory position.
@@ -65,15 +66,20 @@ final class CObjectFactory {
     }
 
     Object slotLock(int objectId) {
+        return slotLocks[GetSlotStripe(objectId)];
+    }
+
+    private int GetSlotStripe(int objectId) {
         final int page = objectId >>> SLOT_BITS;
-        return slotLocks[(page ^ (page >>> 8) ^ (page >>> 16)) & (slotLocks.length - 1)];
+        return (page ^ (page >>> 8) ^ (page >>> 16)) & (slotLocks.length - 1);
     }
 
     void install(CWorldObject object) {
         if (object == null) throw new NullPointerException("object");
         final int id = object.getId();
         final int slot = slotIndex(id);
-        synchronized (slotLock(id)) {
+        final int stripe = GetSlotStripe(id);
+        synchronized (slotLocks[stripe]) {
             Page page = pageIfPresent(id);
             if (page == null) page = createPage(id);
             final Object previous = OBJECT_HANDLE.getAcquire(page.objects, slot);
@@ -86,7 +92,10 @@ final class CObjectFactory {
             if (previous == null) {
                 page.size++;
                 objectCount.incrementAndGet();
+            } else {
+                classWork.Record(stripe, previous, true);
             }
+            classWork.Record(stripe, object, false);
         }
     }
 
@@ -94,13 +103,15 @@ final class CObjectFactory {
         if (object == null) return false;
         final int id = object.getId();
         final int slot = slotIndex(id);
-        synchronized (slotLock(id)) {
+        final int stripe = GetSlotStripe(id);
+        synchronized (slotLocks[stripe]) {
             final Page page = pageIfPresent(id);
             if (page == null || OBJECT_HANDLE.getAcquire(page.objects, slot) != object) return false;
             OBJECT_HANDLE.setRelease(page.objects, slot, null);
             INT_HANDLE.setRelease(page.generations, slot, 0);
             if (--page.size == 0) dropPage(id);
             objectCount.decrementAndGet();
+            classWork.Record(stripe, object, true);
             return true;
         }
     }
