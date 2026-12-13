@@ -31,6 +31,7 @@ import static l1j.server.server.model.character.skill.CSkillId.*;
 public final class SkillEffectContainer {
 	private static final Logger LOG = Logger.getLogger(SkillEffectContainer.class.getName());
 
+	private static final int[] EMPTY_SLOTS = new int[0];
 	private static final long[] NO_ACTIVE_EFFECTS = new long[0];
 	private static final int PLAYER_CAPACITY = 8;
 	private static final int NPC_CAPACITY = 2;
@@ -40,9 +41,10 @@ public final class SkillEffectContainer {
 
 	private final CCreature owner;
 
-	// Two words per effect: [signed ID | signed remaining seconds], next tick in ms.
+	// One allocation with three columns: contiguous IDs, signed seconds, and
+	// two ints per 64-bit deadline. An ID lookup touches only the first column.
 	// Aura and modifier state alone need no slots. Only the owner grows this array.
-	private long[] infectedSkills = NO_ACTIVE_EFFECTS;
+	private int[] infectedSkills = EMPTY_SLOTS;
 	private int[] expiredScratch;
 	private CCreatureSkillMod m_SkillMod;
     private volatile CSkillEffect_p_aura activeAura;
@@ -608,7 +610,7 @@ public final class SkillEffectContainer {
         for (;;) {
             final int before = revision;
             if ((before & 1) != 0) { Thread.onSpinWait(); continue; }
-            final boolean found = findOffset(infectedSkills, size, skillId) >= 0;
+            final boolean found = indexOf(infectedSkills, size, skillId) >= 0;
             if (isStable(before)) return found;
         }
     }
@@ -657,11 +659,11 @@ public final class SkillEffectContainer {
             final int before = revision;
             if ((before & 1) != 0) { Thread.onSpinWait(); continue; }
             final int count = size;
-            final long[] slots = infectedSkills;
-            if (count > slots.length / 2) continue;
+            final int[] slots = infectedSkills;
+            if (count > capacity(slots)) continue;
             long mask = 0;
             for (int i = 0; i < count; i++) {
-                final int id = effectId(slots[i * 2]);
+                final int id = slots[i];
                 if (id >= first && id <= last) mask |= 1L << (id - first);
             }
             if (isStable(before)) return mask;
@@ -686,17 +688,16 @@ public final class SkillEffectContainer {
                 continue;
             }
             final int count = size;
-            final long[] slots = infectedSkills;
-            if (count > slots.length / 2) continue;
+            final int[] slots = infectedSkills;
+            if (count > capacity(slots)) continue;
             int used = 0;
             boolean includeSprite = false;
             for (int i = 0; i < count; i++) {
-                final long effect = slots[i * 2];
-                final int id = effectId(effect);
+                final int id = slots[i];
                 final int shift = wardShift(id);
                 if ((shift >= 0 && (int) (wards >>> shift) >= 0) || !include.test(id)) continue;
                 if (matched.length < count) matched = new long[count];
-                matched[used++] = (int) effect < 0 ? packEffect(id, 0) : effect;
+                matched[used++] = ((long) id << 32) | Math.max(0, slots[capacity(slots) + i]);
                 includeSprite |= id == firstSpriteEffect || id == secondSpriteEffect;
             }
             final int transform = owner.getTransformId();
@@ -717,9 +718,9 @@ public final class SkillEffectContainer {
 				continue;
 			}
 
-			final long[] slots = infectedSkills;
-			final int offset = findOffset(slots, size, skillId);
-			final int result = offset < 0 ? -1 : Math.max(0, (int) slots[offset]);
+			final int[] slots = infectedSkills;
+			final int offset = indexOf(slots, size, skillId);
+			final int result = offset < 0 ? -1 : Math.max(0, slots[capacity(slots) + offset]);
 
 			if (isStable(before)) {
 				return shift >= 0 && (int) (wards >>> shift) >= 0 ? -1 : result;
@@ -760,9 +761,9 @@ public final class SkillEffectContainer {
 							? System.currentTimeMillis() + 1000L
 							: 0L;
 
-			final int offset = findOffset(infectedSkills, size, skillId);
+			final int offset = indexOf(infectedSkills, size, skillId);
 			if (offset >= 0) {
-				final int oldRemaining = (int) infectedSkills[offset];
+				final int oldRemaining = infectedSkills[capacity(infectedSkills) + offset];
                 if (skillId == BERSERKERS && berserkersVariant >= 0) {
                     supportBerserkers = berserkersVariant == 1;
                     // Normal casts keep the original extend-only timer policy.
@@ -776,17 +777,17 @@ public final class SkillEffectContainer {
 					timedCount++;
 				}
 
-				infectedSkills[offset] = packEffect(skillId, newRemaining);
-				infectedSkills[offset + 1] = nextTick;
+				infectedSkills[capacity(infectedSkills) + offset] = newRemaining;
+				setDeadline(offset, nextTick);
 				if (skillId == ARMOR_BRAKE) armorBreakSource = source;
                 activateWard(skillId);
 				return;
 			}
 
-			final int tail = size * 2;
-			if (tail == infectedSkills.length) growSlots();
-			infectedSkills[tail] = packEffect(skillId, newRemaining);
-			infectedSkills[tail + 1] = nextTick;
+			if (size == capacity(infectedSkills)) growSlots();
+			infectedSkills[size] = skillId;
+			infectedSkills[capacity(infectedSkills) + size] = newRemaining;
+			setDeadline(size, nextTick);
 			size++;
 			activeSkillMask = CCreatureSkillMod.PumpStart(
 					CCreatureTrigger.PumpStart(activeSkillMask, skillId), skillId) | experienceSkillBit(skillId);
@@ -813,7 +814,7 @@ public final class SkillEffectContainer {
 
 		beginWrite();
 		try {
-			final int offset = findOffset(infectedSkills, size, skillId);
+			final int offset = indexOf(infectedSkills, size, skillId);
 			if (offset >= 0) {
 				removeAt(offset);
 				removed = true;
@@ -940,16 +941,16 @@ public final class SkillEffectContainer {
 
 			final long now = System.currentTimeMillis();
 
+			final int seconds = capacity(infectedSkills);
 			int offset = 0;
-			while (offset < size * 2) {
-				final long effect = infectedSkills[offset];
-				final int remaining = (int) effect;
+			while (offset < size) {
+				final int remaining = infectedSkills[seconds + offset];
 				if (remaining < 0) {
-					offset += 2;
+					offset++;
 					continue;
 				}
 
-				long due = infectedSkills[offset + 1];
+				long due = deadline(offset);
 
 				if (now >= due) {
 					/*
@@ -958,7 +959,7 @@ public final class SkillEffectContainer {
 					 */
 					long elapsedTicks = ((now - due) / 1000L) + 1L;
 
-					final int id = effectId(effect);
+					final int id = infectedSkills[offset];
 					final boolean paused = id == CSkillId.EXP_POTION
 							&& owner.getMap() != null && AreaBasedRule.isRawSafetyTile(owner);
 					if (!paused) {
@@ -970,14 +971,14 @@ public final class SkillEffectContainer {
 							removeAt(offset);
 							continue;
 						}
-						infectedSkills[offset] = packEffect(id, remaining - (int) elapsedTicks);
+						infectedSkills[seconds + offset] = remaining - (int) elapsedTicks;
 					}
 					due += elapsedTicks * 1000L;
-					infectedSkills[offset + 1] = due;
+					setDeadline(offset, due);
 				}
 
 				if (due < nextDue) nextDue = due;
-				offset += 2;
+				offset++;
 			}
 
 			if (timedCount <= 0) {
@@ -1005,9 +1006,9 @@ public final class SkillEffectContainer {
 			if (!isHeartbeatValid(generation)) return 0L;
 			if (expiryRevision != revision) {
 				nextDue = Long.MAX_VALUE;
-				for (int offset = 0; offset < size * 2; offset += 2) {
-					if ((int) infectedSkills[offset] >= 0)
-						nextDue = Math.min(nextDue, infectedSkills[offset + 1]);
+				for (int offset = 0; offset < size; offset++) {
+					if (infectedSkills[capacity(infectedSkills) + offset] >= 0)
+						nextDue = Math.min(nextDue, deadline(offset));
 				}
 			}
 		}
@@ -1077,28 +1078,32 @@ public final class SkillEffectContainer {
 		return before == revision;
 	}
 
-	private static long packEffect(int id, int remaining) {
-		return ((long) id << 32) | Integer.toUnsignedLong(remaining);
+	private static int capacity(int[] slots) { return slots.length >>> 2; }
+
+	private long deadline(int index) {
+		int word = (infectedSkills.length >>> 1) + 2 * index;
+		return ((long) infectedSkills[word] << 32) | Integer.toUnsignedLong(infectedSkills[word + 1]);
 	}
 
-	private static int effectId(long effect) {
-		return (int) (effect >>> 32);
+	private void setDeadline(int index, long millis) {
+		int word = (infectedSkills.length >>> 1) + 2 * index;
+		infectedSkills[word] = (int) (millis >>> 32);
+		infectedSkills[word + 1] = (int) millis;
 	}
 
-	private static int findOffset(long[] slots, int count, int skillId) {
-		// A concurrent growth may expose a newer count with the old array.
-		// The caller retries on the changed revision, using a fresh array.
-		if (count > slots.length / 2) return -1;
-		for (int offset = 0; offset < count * 2; offset += 2) {
-			if (effectId(slots[offset]) == skillId) return offset;
+	private static int indexOf(int[] slots, int count, int skillId) {
+		// A reader may observe a newer count before it sees the new array.
+		// Its revision check will then retry with the current array.
+		if (count > capacity(slots)) return -1;
+		for (int i = 0; i < count; i++) {
+			if (slots[i] == skillId) return i;
 		}
 		return -1;
 	}
 
 	private void removeAt(int offset) {
-		// Both explicit removal and timer expiry use this path before publishing the revision.
-		final long effect = infectedSkills[offset];
-		final int skillId = effectId(effect);
+		final int skillId = infectedSkills[offset];
+		final int seconds = capacity(infectedSkills);
         final int wardShift = wardShift(skillId);
         if (wardShift >= 0) setWard(wardShift, 0);
 		if (skillId == ARMOR_BRAKE) armorBreakSource = 0L;
@@ -1107,15 +1112,17 @@ public final class SkillEffectContainer {
 		activeSkillMask = CCreatureSkillMod.PumpEnd(
 				CCreatureTrigger.PumpEnd(activeSkillMask, skillId), skillId) & ~((long) experienceSkillBit(skillId));
         activeNpcStuns &= ~CCreatureSkillMod.npcStunBit(skillId);
-		if ((int) effect >= 0) timedCount--;
+		if (infectedSkills[seconds + offset] >= 0) timedCount--;
 
-		final int tail = --size * 2;
+		final int tail = --size;
 		if (offset != tail) {
 			infectedSkills[offset] = infectedSkills[tail];
-			infectedSkills[offset + 1] = infectedSkills[tail + 1];
+			infectedSkills[seconds + offset] = infectedSkills[seconds + tail];
+			setDeadline(offset, deadline(tail));
 		}
-		infectedSkills[tail] = 0L;
-		infectedSkills[tail + 1] = 0L;
+		infectedSkills[tail] = 0;
+		infectedSkills[seconds + tail] = 0;
+		setDeadline(tail, 0L);
 	}
 
 	private int experienceSkillBit(int skillId) {
@@ -1137,12 +1144,16 @@ public final class SkillEffectContainer {
 	}
 
 	private void growSlots() {
-		if (infectedSkills.length == 0) {
-			final int capacity = owner instanceof User ? PLAYER_CAPACITY : NPC_CAPACITY;
-			infectedSkills = new long[capacity * 2];
-		} else {
-			infectedSkills = Arrays.copyOf(infectedSkills, infectedSkills.length * 2);
+		int[] old = infectedSkills;
+		int previous = capacity(old);
+		int next = previous == 0 ? (owner instanceof User ? PLAYER_CAPACITY : NPC_CAPACITY) : previous * 2;
+		int[] grown = new int[Math.multiplyExact(next, 4)];
+		if (size != 0) {
+			System.arraycopy(old, 0, grown, 0, size);
+			System.arraycopy(old, previous, grown, next, size);
+			System.arraycopy(old, previous * 2, grown, next * 2, size * 2);
 		}
+		infectedSkills = grown;
 	}
 
 	private void saveAdditionalExpiry(int index, int id) {
