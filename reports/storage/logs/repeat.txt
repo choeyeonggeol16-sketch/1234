@@ -1,0 +1,57 @@
+PASS repeat 1 before CapacityDbCheck
+PASS repeat 1 before OwnerDbCheck
+OBSERVATION Bpredecessor=false additional=false earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=false additional=true earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=true additional=false earlyBlock=false resumed=0 retainedWaiters=true
+OBSERVATION Bpredecessor=true additional=true earlyBlock=false resumed=0 retainedWaiters=true
+OBSERVATION itemAtOwnerHead=true earlyBlock=false lateBlock=true resumed=0 retainedWaiters=true
+PASS repeat 1 before SocialDbCheck
+OBSERVATION eventGroup retiredUsersRetained=1 prematureReady=1
+PASS repeat 1 before HadinDbCheck
+OBSERVATION hadin path=entered retainedParticipantSlots=3
+OBSERVATION hadin path=interrupted retainedParticipantSlots=3
+OBSERVATION hadin path=exception retainedParticipantSlots=3
+OBSERVATION hadin path=neverStarted retainedParticipantSlots=3
+PASS repeat 1 after CapacityDbCheck
+PASS repeat 1 after OwnerDbCheck
+OBSERVATION Bpredecessor=false additional=false earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=false additional=true earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=true additional=false earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=true additional=true earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION itemAtOwnerHead=true earlyBlock=false lateBlock=true resumed=1 retainedWaiters=false
+PASS repeat 1 after SocialDbCheck
+OBSERVATION eventGroup retiredUsersRetained=0 prematureReady=0
+PASS repeat 1 after HadinDbCheck
+OBSERVATION hadin path=entered retainedParticipantSlots=0
+OBSERVATION hadin path=interrupted retainedParticipantSlots=0
+OBSERVATION hadin path=exception retainedParticipantSlots=0
+OBSERVATION hadin path=neverStarted retainedParticipantSlots=0
+PASS repeat 2 before CapacityDbCheck
+PASS repeat 2 before OwnerDbCheck
+OBSERVATION Bpredecessor=false additional=false earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=false additional=true earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=true additional=false earlyBlock=false resumed=0 retainedWaiters=true
+OBSERVATION Bpredecessor=true additional=true earlyBlock=false resumed=0 retainedWaiters=true
+OBSERVATION itemAtOwnerHead=true earlyBlock=false lateBlock=true resumed=0 retainedWaiters=true
+PASS repeat 2 before SocialDbCheck
+OBSERVATION eventGroup retiredUsersRetained=1 prematureReady=1
+PASS repeat 2 before HadinDbCheck
+OBSERVATION hadin path=entered retainedParticipantSlots=3
+OBSERVATION hadin path=interrupted retainedParticipantSlots=3
+OBSERVATION hadin path=exception retainedParticipantSlots=3
+OBSERVATION hadin path=neverStarted retainedParticipantSlots=3
+PASS repeat 2 after CapacityDbCheck
+PASS repeat 2 after OwnerDbCheck
+OBSERVATION Bpredecessor=false additional=false earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=false additional=true earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=true additional=false earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=true additional=true earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION itemAtOwnerHead=true earlyBlock=false lateBlock=true resumed=1 retainedWaiters=false
+PASS repeat 2 after SocialDbCheck
+OBSERVATION eventGroup retiredUsersRetained=0 prematureReady=0
+PASS repeat 2 after HadinDbCheck
+OBSERVATION hadin path=entered retainedParticipantSlots=0
+OBSERVATION hadin path=interrupted retainedParticipantSlots=0
+OBSERVATION hadin path=exception retainedParticipantSlots=0
+OBSERVATION hadin path=neverStarted retainedParticipantSlots=0
+PASS repeated JVMs 16

@@ -1,0 +1,48 @@
+== CapacityDbCheck ==
+PASS 2044 ordinary, 4 independent, 2048 rejection, one terminal logout above cap
+PASS ordered 2041, terminal last, rejected callbacks 0, account and item owners 0
+
+== OwnerDbCheck ==
+OBSERVATION Bpredecessor=false additional=false earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=false additional=true earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=true additional=false earlyBlock=true resumed=1 retainedWaiters=false
+OBSERVATION Bpredecessor=true additional=true earlyBlock=true resumed=1 retainedWaiters=false
+PASS 8 owner quarantine scenarios, reverse-order isolation, extra resources and logout diagnostics
+OBSERVATION itemAtOwnerHead=true earlyBlock=false lateBlock=true resumed=1 retainedWaiters=false
+PASS worker completion with prior item save and quarantined shared resource
+
+== SocialDbCheck ==
+OBSERVATION eventGroup retiredUsersRetained=0 prematureReady=0
+PASS logout removes membership and late cleanup preserves same-ID replacement
+PASS duplicate suppression, two-player READY, ordered snapshots and removal
+
+== HadinDbCheck ==
+OBSERVATION hadin path=entered retainedParticipantSlots=0
+OBSERVATION hadin path=interrupted retainedParticipantSlots=0
+OBSERVATION hadin path=exception retainedParticipantSlots=0
+OBSERVATION hadin path=neverStarted retainedParticipantSlots=0
+PASS Hadin admission filters retired players and preserves active order and party roster
+PASS Hadin interrupted entry, partial failure and repeated pre-start cleanup
+
+== SaveDbCheck ==
+OBSERVATION save index int slots pending=3 history=5 inventory=33
+PASS single pending item, transferred and unknown owners, independent release
+PASS 4096 pending rows, last-row release and full cleanup
+PASS capture queue rejection, deferred inventory, failed character save and retry
+PASS accepted captures drain on shutdown and late admissions are rejected
+
+== ItemDbCheck ==
+PASS warehouse rejects invalid rows and duplicate identities before publication
+OBSERVATION warehouseIds1Bytes=120
+OBSERVATION warehouseDuplicate1Bytes=952
+OBSERVATION warehouseIds64Bytes=616
+OBSERVATION warehouseDuplicate64Bytes=1448
+OBSERVATION warehouseIds512Bytes=4200
+OBSERVATION warehouseDuplicate512Bytes=5032
+PASS distinct IDs sharing a template, prior inventory, world identity and cleanup
+
+== AccountDbCheck ==
+PASS 30000 account operations, duplicate and wrong owner checks, promotion, removal and empty reuse
+OBSERVATION characters=1 cycles=10000 allocated=0 samples=[0, 0, 0, 0, 0]
+OBSERVATION characters=2 cycles=10000 allocated=0 samples=[0, 0, 0, 0, 0]
+PASS single and overlapping account detach cycles

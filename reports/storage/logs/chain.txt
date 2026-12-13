@@ -1,0 +1,9 @@
+== before ==
+OBSERVATION queues=512 queries=8192 missed=447 falsePositives=0
+OBSERVATION jobsIncludingFailed=2044 missed=1 falsePositives=0
+PASS forward simulation of 512 queues and a 2044-job backlog
+== after ==
+OBSERVATION queues=512 queries=8192 missed=0 falsePositives=0
+OBSERVATION jobsIncludingFailed=2044 missed=0 falsePositives=0
+PASS forward simulation of 512 queues and a 2044-job backlog
+PASS both chain simulations

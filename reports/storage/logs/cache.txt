@@ -1,0 +1,7 @@
+PASS 1 before jobs=3000 accounts=0 activeUsers=0 itemOwners=0 queued=0 deferredRelease=OK
+PASS 1 after jobs=3000 accounts=0 activeUsers=0 itemOwners=0 queued=0 deferredRelease=OK
+PASS 2 after jobs=3000 accounts=0 activeUsers=0 itemOwners=0 queued=0 deferredRelease=OK
+PASS 2 before jobs=3000 accounts=0 activeUsers=0 itemOwners=0 queued=0 deferredRelease=OK
+PASS 3 before jobs=3000 accounts=0 activeUsers=0 itemOwners=0 queued=0 deferredRelease=OK
+PASS 3 after jobs=3000 accounts=0 activeUsers=0 itemOwners=0 queued=0 deferredRelease=OK
+Completed 6 cache runs {'before': 3, 'after': 3}

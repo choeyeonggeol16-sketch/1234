@@ -1,0 +1,33 @@
+== before ==
+OBSERVATION bindings=0 bytes=128
+OBSERVATION bindings=1 bytes=256
+OBSERVATION bindings=2 bytes=272
+OBSERVATION bindings=3 bytes=272
+OBSERVATION bindings=8 bytes=368
+OBSERVATION bindings=16 bytes=496
+OBSERVATION backToOne bytes=368
+PASS account index sizes, promotion, shrink, exact release
+OBSERVATION pending=1 allocatedPerFillAndDrain=200 samples=[200, 200, 200, 200, 200]
+OBSERVATION pending=2 allocatedPerFillAndDrain=200 samples=[200, 200, 200, 200, 200]
+OBSERVATION pending=10 allocatedPerFillAndDrain=200 samples=[200, 200, 200, 200, 200]
+OBSERVATION pending=64 allocatedPerFillAndDrain=1448 samples=[1448, 1448, 1448, 1448, 1448]
+OBSERVATION pending=512 allocatedPerFillAndDrain=12344 samples=[12344, 12344, 12344, 12344, 12344]
+OBSERVATION pending=4096 allocatedPerFillAndDrain=98504 samples=[98504, 98504, 98504, 98504, 98504]
+PASS pending owner growth from 1 through 4096 and cleanup
+== after ==
+OBSERVATION bindings=0 bytes=144
+OBSERVATION bindings=1 bytes=144
+OBSERVATION bindings=2 bytes=144
+OBSERVATION bindings=3 bytes=288
+OBSERVATION bindings=8 bytes=384
+OBSERVATION bindings=16 bytes=512
+OBSERVATION backToOne bytes=144
+PASS account index sizes, promotion, shrink, exact release
+OBSERVATION pending=1 allocatedPerFillAndDrain=80 samples=[80, 80, 80, 80, 80]
+OBSERVATION pending=2 allocatedPerFillAndDrain=120 samples=[120, 120, 120, 120, 120]
+OBSERVATION pending=10 allocatedPerFillAndDrain=264 samples=[264, 264, 264, 264, 264]
+OBSERVATION pending=64 allocatedPerFillAndDrain=1752 samples=[1752, 1752, 1752, 1752, 1752]
+OBSERVATION pending=512 allocatedPerFillAndDrain=12648 samples=[12648, 12648, 12648, 12648, 12648]
+OBSERVATION pending=4096 allocatedPerFillAndDrain=98808 samples=[98808, 98808, 98808, 98808, 98808]
+PASS pending owner growth from 1 through 4096 and cleanup
+PASS footprint comparison
