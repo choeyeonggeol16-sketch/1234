@@ -89,7 +89,8 @@ import l1j.server.server.model.npc.ai.CNPCServer;
 import l1j.server.server.model.npc.dialog.NPCTalkDataTable;
 import l1j.server.server.utils.SystemUtil;
 
-public class chocco extends JFrame {
+public class CServerManager extends JFrame {
+    static final String WINDOW_TITLE = "서버진단";
     private static final long serialVersionUID = 1L;
 
     private static final Color WIN_FACE = new Color(212, 208, 200);
@@ -137,7 +138,7 @@ public class chocco extends JFrame {
     private JLabel label1, label4, lblThread, lblCPU;
     public static JLayeredPane layout1;
     private JTextField chat, name, exp, lawful, karma, adena, item, weightlimit, chatlvl, maxuser;
-    private JTabbedPane tabframe, chocco;
+    private JTabbedPane tabframe;
     private JScrollPane spGlobalChat, spClanChat, spPartyChat, spWhisper, spShop, spTrade, spWarehouse, spEnchant, spPickup, spUserList;
 
     public static volatile JTextArea txtGlobalChat, txtClanChat, txtPartyChat, txtWhisper, txtShop, txtTrade, txtWarehouse, txtEnchant, txtPickup;
@@ -189,11 +190,11 @@ public class chocco extends JFrame {
     private volatile Runnable latestStatus;
     private JDialog poolWindow;
 
-    public chocco() {
+    public CServerManager() {
         this(true);
     }
 
-    chocco(boolean autoStart) {
+    CServerManager(boolean autoStart) {
         initComponents();
         ConfigureResize(getRootPane());
         restoreWindowBounds();
@@ -285,7 +286,7 @@ public class chocco extends JFrame {
 
     private void initComponents() {
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-        setTitle("Lineage Server");
+        setTitle(WINDOW_TITLE);
         setName("LineageServer");
         setResizable(true);
         setMinimumSize(new Dimension(640, 480));
@@ -472,8 +473,8 @@ public class chocco extends JFrame {
         JMenu help = menu("도움말");
         addItem(help, "정보...", () -> JOptionPane.showMessageDialog(
                 this,
-                "Lineage Server\nL1J Server Manager",
-                "Lineage Server",
+                "접속자 관리, 서버 로그 및 성능 진단",
+                WINDOW_TITLE,
                 JOptionPane.INFORMATION_MESSAGE));
 
         JMenu petition = menu("청원");
@@ -699,17 +700,17 @@ public class chocco extends JFrame {
         });
         userlist.addActionListener(e -> userlistActionPerformed(e));
 
-        chocco = new JTabbedPane();
-        chocco.setFont(UI_FONT);
-        chocco.addTab("유저", so, userlist);
-        chocco.addTab("IP", so, iplist);
+        JTabbedPane userTabs = new JTabbedPane();
+        userTabs.setFont(UI_FONT);
+        userTabs.addTab("유저", so, userlist);
+        userTabs.addTab("IP", so, iplist);
 
         userFrame = new JFrame("유저 관리");
         userFrame.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
         userFrame.setSize(300, 420);
         userFrame.setLocation(getX() + 80, getY() + 80);
         userFrame.getContentPane().setLayout(new BorderLayout());
-        userFrame.getContentPane().add(chocco, BorderLayout.CENTER);
+        userFrame.getContentPane().add(userTabs, BorderLayout.CENTER);
         ConfigureResize(userFrame.getRootPane());
     }
 
@@ -820,7 +821,7 @@ public class chocco extends JFrame {
         }
     }
 
-    private static void WriteSettings(WeakReference<chocco> owner, CManagerSettings values) {
+    private static void WriteSettings(WeakReference<CServerManager> owner, CManagerSettings values) {
         Thread.ofPlatform().daemon().name("RKern-SaveSettings").start(() -> {
             String outcome;
             try {
@@ -831,7 +832,7 @@ public class chocco extends JFrame {
             }
             String result = outcome;
             SwingUtilities.invokeLater(() -> {
-                chocco frame = owner.get();
+                CServerManager frame = owner.get();
                 if (frame != null && !frame.managerDisposed && setting == frame.settingsWindow)
                     frame.SetSaving(false, frame.startupStatus = result);
             });
@@ -840,7 +841,7 @@ public class chocco extends JFrame {
 
     private void openServerSetting() {
         if (!serverstart) {
-            JOptionPane.showMessageDialog(this, "서버가 실행되지 않았습니다.", "Lineage Server", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "서버가 실행되지 않았습니다.", WINDOW_TITLE, JOptionPane.ERROR_MESSAGE);
             return;
         }
 
@@ -867,7 +868,7 @@ public class chocco extends JFrame {
 
     private void showGodsVoiceDialog() {
         if (!serverstart) {
-            JOptionPane.showMessageDialog(this, "서버가 실행되지 않았습니다.", "Lineage Server", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "서버가 실행되지 않았습니다.", WINDOW_TITLE, JOptionPane.ERROR_MESSAGE);
             return;
         }
 
@@ -936,7 +937,7 @@ public class chocco extends JFrame {
 				try {
 					new Server();
 				} catch (IllegalStateException failure) {
-					Logger.getLogger(chocco.class.getName())
+					Logger.getLogger(CServerManager.class.getName())
 							.log(Level.SEVERE, "서버 준비 실패", failure);
 					SwingUtilities.invokeLater(() -> {
 						serverstart = false;
@@ -948,7 +949,7 @@ public class chocco extends JFrame {
 				new ServerStart();
 			}, "Lineage Server-Boot").start();
 		} else {
-			JOptionPane.showMessageDialog(this, "이미 서버가 실행중입니다.", "Lineage Server", JOptionPane.ERROR_MESSAGE);
+			JOptionPane.showMessageDialog(this, "이미 서버가 실행중입니다.", WINDOW_TITLE, JOptionPane.ERROR_MESSAGE);
 		}
 	}
 
@@ -1219,7 +1220,7 @@ public class chocco extends JFrame {
 			}
             Config.load();
             String startup = CManagerSettings.LoadStartup();
-            new chocco().setVisible(true);
+            new CServerManager().setVisible(true);
             appendLog(txtHistory, "[서버 설정] " + startup);
 		});
 	}

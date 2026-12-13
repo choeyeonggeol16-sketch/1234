@@ -200,7 +200,7 @@ import l1j.server.server.storage.mysql.CharacterStatReceipt;
 import l1j.server.server.templates.BookmarkSlot;
 import l1j.server.server.templates.CItemConstInfo;
 import l1j.server.server.utils.CPCParamDB;
-import l1j.server.swing.chocco;
+import l1j.server.swing.CServerManager;
 
 public class User extends CCreature {
     private volatile long cacheDSessionEpoch;
@@ -1570,9 +1570,9 @@ public class User extends CCreature {
 			final String departingName = getName();
 			SwingUtilities.invokeLater(() -> {
 				try {
-					chocco.count -= 1;
-					chocco.label2.setText(" " + chocco.count);
-					chocco.userlist.remove(departingName);
+					CServerManager.count -= 1;
+					CServerManager.label2.setText(" " + CServerManager.count);
+					CServerManager.userlist.remove(departingName);
 				} catch (Throwable ignore) {}
 			});
 

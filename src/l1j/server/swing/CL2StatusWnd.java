@@ -56,8 +56,8 @@ final class CL2StatusWnd extends JDialog {
     private long[] classWork;
     private String before = "", comparison = "";
 
-    CL2StatusWnd(chocco parent) {
-        super(parent, "RKern  ·  서버 진단", false);
+    CL2StatusWnd(CServerManager parent) {
+        super(parent, CServerManager.WINDOW_TITLE, false);
         worker.allowCoreThreadTimeOut(true);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setMinimumSize(new Dimension(640, 390));
@@ -99,7 +99,7 @@ final class CL2StatusWnd extends JDialog {
         save.addActionListener(e -> Request(SAVE));
         tabs.addChangeListener(e -> Request(REFRESH));
         timer.setCoalesce(true);
-        chocco.ConfigureResize(getRootPane());
+        CServerManager.ConfigureResize(getRootPane());
     }
 
     void Open(int view, boolean begin) {
@@ -207,11 +207,11 @@ final class CL2StatusWnd extends JDialog {
         if (!closed) {
             closed = true;
             timer.stop();
-            if (getOwner() instanceof chocco parent) parent.ReleaseStatusWindow(this);
+            if (getOwner() instanceof CServerManager parent) parent.ReleaseStatusWindow(this);
             worker.getQueue().clear();
             worker.execute(() -> CProfile.CancelProfile(owner));
             worker.shutdown();
-            chocco.ReleaseButtons(start, stop, refresh, reset, save);
+            CServerManager.ReleaseButtons(start, stop, refresh, reset, save);
             for (var listener : tabs.getChangeListeners()) tabs.removeChangeListener(listener);
             text.setText("");
             getContentPane().removeAll();

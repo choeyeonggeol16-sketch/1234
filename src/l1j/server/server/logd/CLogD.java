@@ -20,7 +20,7 @@ import l1j.server.server.logd.CLogRecord.View;
 import l1j.server.server.model.Instance.CItem;
 import l1j.server.server.model.Instance.User;
 import l1j.server.swing.ManagerLogBuffer;
-import l1j.server.swing.chocco;
+import l1j.server.swing.CServerManager;
 
 public final class CLogD {
     private static final int MAX_NAME = 128;
@@ -270,16 +270,16 @@ public final class CLogD {
 
     private static void appendUi(View view, String line) {
         JTextArea area = switch (view) {
-            case SHOP -> chocco.txtShop;
-            case CLAN -> chocco.txtClanChat;
-            case GLOBAL -> chocco.txtGlobalChat;
-            case PARTY -> chocco.txtPartyChat;
-            case WHISPER -> chocco.txtWhisper;
-            case ENCHANT -> chocco.txtEnchant;
-            case TRADE -> chocco.txtTrade;
-            case WAREHOUSE -> chocco.txtWarehouse;
-            case PICKUP -> chocco.txtPickup;
-            case HISTORY -> chocco.txtHistory;
+            case SHOP -> CServerManager.txtShop;
+            case CLAN -> CServerManager.txtClanChat;
+            case GLOBAL -> CServerManager.txtGlobalChat;
+            case PARTY -> CServerManager.txtPartyChat;
+            case WHISPER -> CServerManager.txtWhisper;
+            case ENCHANT -> CServerManager.txtEnchant;
+            case TRADE -> CServerManager.txtTrade;
+            case WAREHOUSE -> CServerManager.txtWarehouse;
+            case PICKUP -> CServerManager.txtPickup;
+            case HISTORY -> CServerManager.txtHistory;
             case NONE -> null;
         };
         ManagerLogBuffer.append(area, line);

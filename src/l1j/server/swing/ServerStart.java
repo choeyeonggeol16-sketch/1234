@@ -22,7 +22,7 @@ public class ServerStart extends JFrame {
 			_mngr = CManager.getInstance();
 		}
 
-		JLabel status = chocco.first;
+		JLabel status = CServerManager.first;
 		PublishStatus(status, "로딩 중", Color.red, false);
 		if (!Server.startGameServer()) {
 			PublishStatus(status, "서버 초기화 실패", Color.red, false);
@@ -35,7 +35,7 @@ public class ServerStart extends JFrame {
 	private static void PublishStatus(JLabel target, String text, Color color, boolean ready) {
 		if (target == null) return;
 		SwingUtilities.invokeLater(() -> {
-			if (target != chocco.first) return;
+			if (target != CServerManager.first) return;
 			target.setText(text);
 			target.setForeground(color);
 			if (ready) JOptionPane.showMessageDialog(SwingUtilities.getWindowAncestor(target),

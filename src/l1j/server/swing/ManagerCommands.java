@@ -99,6 +99,6 @@ public class ManagerCommands extends JFrame {
 	private void onCancel(ActionEvent evt){
 		setVisible(false);
 		dispose();
-		chocco._isManagerCommands = false;
+		CServerManager._isManagerCommands = false;
 	}
 }

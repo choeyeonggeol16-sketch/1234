@@ -112,7 +112,7 @@ import l1j.server.server.templates.BookmarkSlot;
 import l1j.server.server.templates.CCharName;
 import l1j.server.server.templates.CItemBookmark;
 import l1j.server.server.utils.CheckInitStat;
-import l1j.server.swing.chocco;
+import l1j.server.swing.CServerManager;
 
 public final class CS_EnterWorld {
 
@@ -773,10 +773,10 @@ for (User member : clan.getOnlineClanMember()) {
         final String name = pc.getName();
         SwingUtilities.invokeLater(() -> {
             try {
-                chocco.count += 1;
-                chocco.label2.setText(" " + chocco.count);
-                chocco.userlist.add(name);
-                chocco.OnNewConnection();
+                CServerManager.count += 1;
+                CServerManager.label2.setText(" " + CServerManager.count);
+                CServerManager.userlist.add(name);
+                CServerManager.OnNewConnection();
             } catch (Throwable ignore) {}
         });
 

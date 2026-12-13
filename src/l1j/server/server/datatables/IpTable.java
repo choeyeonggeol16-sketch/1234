@@ -12,7 +12,7 @@ import java.util.logging.Logger;
 
 import l1j.server.DatabaseFactory;
 import l1j.server.server.utils.SQLUtil;
-import l1j.server.swing.chocco;
+import l1j.server.swing.CServerManager;
 
 public class IpTable {
 
@@ -32,7 +32,7 @@ public class IpTable {
 
 	public static void reload() {
 		IpTable oldInstance = _instance;
-		List view = chocco.iplist;
+		List view = CServerManager.iplist;
 		if (view != null) view.removeAll();
 		_instance = new IpTable();
 		oldInstance._banip.clear();
@@ -49,7 +49,7 @@ public class IpTable {
 			pstm.setString(1, ip);
 			pstm.execute();
 			_banip.add(ip);
-			List view = chocco.iplist;
+			List view = CServerManager.iplist;
 			if (view != null) view.add(ip);
 		} catch (SQLException e) {
 			e.printStackTrace();
@@ -77,7 +77,7 @@ public class IpTable {
 			while (rs.next()) {
 				String s = rs.getString(1);
 				_banip.add(s);
-				List view = chocco.iplist;
+				List view = CServerManager.iplist;
 				if (view != null) view.add(s);
 			}
 
@@ -104,7 +104,7 @@ public class IpTable {
 			pstm.setString(1, ip);
 			pstm.execute();
 			ret = _banip.remove(ip);
-			List view = chocco.iplist;
+			List view = CServerManager.iplist;
 			if (view != null) {
 				synchronized (view) {
 					for (int i = view.getItemCount() - 1; i >= 0; i--) {
