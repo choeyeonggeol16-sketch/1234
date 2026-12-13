@@ -2,29 +2,29 @@ package l1j.server.server.model.network.core.sc.packet;
 
 import l1j.server.server.Opcodes;
 import l1j.server.server.model.Instance.User;
+import l1j.server.server.model.character.bookmark.CUserBookmark;
 import l1j.server.server.model.network.buffer.Assemble;
 import l1j.server.server.model.network.core.connection.CUserSocket;
 import l1j.server.server.model.network.core.connection.CIOBufferEx.CIOFrame;
-import java.nio.charset.Charset;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import l1j.server.server.templates.BookmarkSlot;
 
 public final class SC_BookMarkLoad {
     private static final Logger LOG = Logger.getLogger(SC_BookMarkLoad.class.getName());
-    private static final Charset MS949 = Charset.forName("MS949");
+    private static final Comparator<Entry> DISPLAY_ORDER =
+            Comparator.comparingInt((Entry e) -> e.order).thenComparingInt(e -> e.id);
     private SC_BookMarkLoad() {}
 
     private static final class Entry {
         final int id, order, map, x, y;
-        final byte[] name;
+        final String name;
         Entry(BookmarkSlot mark) {
             id = mark.getNumId();
             order = mark.getTemp_id();
-            String s = mark.getName();
-            name = (s == null ? "" : s).getBytes(MS949);
+            name = mark.getName();
             map = mark.getMapId();
             x = mark.getLocX();
             y = mark.getLocY();
@@ -33,35 +33,37 @@ public final class SC_BookMarkLoad {
 
     public static boolean send(User pc) {
         if (pc == null) return false;
-        int booksize = 0, markCount = 0;
-        int[] speed = new int[0];
-        List<Entry> marks = new ArrayList<>();
+        final int booksize, markCount;
+        final byte[] speed = new byte[CUserBookmark.SHORTCUTS];
+        final Entry[] marks;
+        final int wireSize;
         try {
-            markCount = Math.clamp(pc.getMark_count(), 0, 100);
-            booksize = markCount + 6;
-            for (BookmarkSlot mark : pc.getBookMarkArray()) marks.add(new Entry(mark));
-            final BookmarkSlot[] shortcuts = pc.getSpeedBookMarkArray();
-            int last = -1;
-            for (BookmarkSlot mark : shortcuts)
-                if (mark.getSpeed_id() >= 0 && mark.getSpeed_id() < 5)
-                    last = Math.max(last, mark.getSpeed_id());
-            speed = new int[last + 1];
-            java.util.Arrays.fill(speed, 0xFF);
-            for (BookmarkSlot mark : shortcuts)
-                if (mark.getSpeed_id() >= 0 && mark.getSpeed_id() < speed.length)
-                    speed[mark.getSpeed_id()] = mark.getNumId();
+            markCount = Math.clamp(pc.getMark_count(), 0, CUserBookmark.MAX_SLOT);
+            booksize = markCount + 1 + CUserBookmark.SHORTCUTS;
+            final BookmarkSlot[] slots = pc.getBookMarkArray();
+            if (slots.length > markCount) return false;
+            marks = new Entry[slots.length];
+            // Freeze the row fields before frame admission. Display order may
+            // have changed while session IDs stay stable until a full reload.
+            boolean ordered = true;
+            long payload = 0;
+            for (int i = 0; i < slots.length; ++i) {
+                final Entry entry = marks[i] = new Entry(slots[i]);
+                if (i > 0 && DISPLAY_ORDER.compare(marks[i-1], entry) > 0) ordered = false;
+                payload += 10L + Assemble.GetStringSize(entry.name);
+            }
+            if (!ordered) Arrays.sort(marks, DISPLAY_ORDER);
+            // The five shortcut bytes and unused list positions share 0xff
+            // padding, so sparse shortcuts need no search for the last one.
+            Arrays.fill(speed, (byte) 0xFF);
+            for (BookmarkSlot mark : pc.getSpeedBookMarkArray()) {
+                final int index = mark.getSpeed_id();
+                if (index >= 0 && index < speed.length) speed[index] = (byte) mark.getNumId();
+            }
+            wireSize = Math.toIntExact(2 + 5 + markCount + speed.length + 2 + 2 + payload);
         } catch (Exception ex) {
             LOG.log(Level.WARNING, "SC_BookMarkLoad snapshot failed", ex);
             return false;
-        }
-        if (marks.size() > markCount) return false;
-        // Display order is independent of the stable session wire IDs.
-        marks.sort(java.util.Comparator.comparingInt((Entry e) -> e.order).thenComparingInt(e -> e.id));
-        final int tempSize = Math.max(0, booksize - 1 - marks.size() - speed.length);
-        int wireSize = 2 + 5 + marks.size() + speed.length + tempSize + 2 + 2;
-        for (Entry mark : marks) {
-            if (wireSize > Integer.MAX_VALUE - (11 + mark.name.length)) return false;
-            wireSize += 11 + mark.name.length;
         }
 
         final CUserSocket client = pc.getNetConnection();
@@ -79,14 +81,13 @@ public final class SC_BookMarkLoad {
             b.writeC(0);
             b.writeC(2);
             for (Entry mark : marks) b.writeC(mark.id);
-            for (int num : speed) b.writeC(num);
-            for (int i = 0; i < tempSize; i++) b.writeC(0xFF);
+            b.writeByte(speed);
+            for (int i = marks.length; i < markCount; ++i) b.writeC(0xFF);
             b.writeH(markCount);
-            b.writeH(marks.size());
+            b.writeH(marks.length);
             for (Entry mark : marks) {
                 b.writeD(mark.id);
-                b.writeByte(mark.name);
-                b.writeC(0);
+                b.writeS(mark.name);
                 b.writeH(mark.map);
                 b.writeH(mark.x);
                 b.writeH(mark.y);

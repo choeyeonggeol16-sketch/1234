@@ -27,6 +27,8 @@ import l1j.server.server.templates.CItemBookmark;
 public final class CUserBookmark {
     private static final Logger LOG = Logger.getLogger(CUserBookmark.class.getName());
     public static final int MAX_SLOT = 100, SHORTCUTS = 5;
+    private static final Comparator<BookmarkSlot> DISPLAY_ORDER =
+            Comparator.comparingInt(BookmarkSlot::getTemp_id).thenComparingInt(BookmarkSlot::getId);
     private final ArrayList<BookmarkSlot> slots = new ArrayList<>();
     private final ArrayList<BookmarkSlot> shortcuts = new ArrayList<>();
 
@@ -65,7 +67,7 @@ public final class CUserBookmark {
         slots.clear();
         shortcuts.clear();
         slots.addAll(rows);
-        slots.sort(Comparator.comparingInt(BookmarkSlot::getTemp_id).thenComparingInt(BookmarkSlot::getId));
+        slots.sort(DISPLAY_ORDER);
         reindex();
     }
 
@@ -91,18 +93,17 @@ public final class CUserBookmark {
         int used = 0;
         for (int i = 0, n = slots.size(); i < n; i++) {
             BookmarkSlot b = slots.get(i);
-            if (b.getSpeed_id() < -1 || b.getSpeed_id() >= SHORTCUTS) b.setSpeed_id(-1);
-        }
-        for (int s = 0; s < SHORTCUTS; s++) {
-            for (int i = 0, n = slots.size(); i < n; i++) {
-                BookmarkSlot b = slots.get(i);
-                if (b.getSpeed_id() == s) {
-                    if ((used & (1 << s)) == 0) {
-                        shortcuts.add(b);
-                        used |= 1 << s;
-                    } else b.setSpeed_id(-1);
-                }
+            final int shortcut = b.getSpeed_id();
+            if (shortcut == -1) continue;
+            if (shortcut < 0 || shortcut >= SHORTCUTS || (used & (1 << shortcut)) != 0) {
+                b.setSpeed_id(-1);
+                continue;
             }
+            // First row wins. The occupied lower positions give the insertion
+            // index in the compact list, even when the client left gaps.
+            final int bit = 1 << shortcut;
+            shortcuts.add(Integer.bitCount(used & (bit - 1)), b);
+            used |= bit;
         }
     }
 
@@ -248,7 +249,7 @@ public final class CUserBookmark {
             }
         }, () -> {
             RemoveCommittedSlot(b);
-            slots.sort(Comparator.comparingInt(BookmarkSlot::getTemp_id).thenComparingInt(BookmarkSlot::getId));
+            slots.sort(DISPLAY_ORDER);
             reindex();
             resync(pc);
         });
